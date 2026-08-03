@@ -61,7 +61,7 @@ function confirm() {
   </Modal>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .confirm-trigger {
   display: contents;
 }

@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 
+import { bucketListRouter } from "./routers/bucket-list.js";
 import { entriesRouter } from "./routers/entries.js";
 import { promptGroupsRouter } from "./routers/prompt-groups.js";
 import { promptResponsesRouter } from "./routers/prompt-responses.js";
 import { promptsRouter } from "./routers/prompts.js";
+import { tagsRouter } from "./routers/tags.js";
 import { tasksRouter } from "./routers/tasks.js";
 
 // Routes must stay chained off one expression — AppType is inferred from the
@@ -23,7 +25,9 @@ const routes = new Hono()
   .route("/", promptResponsesRouter)
   .route("/", promptGroupsRouter)
   .route("/", promptsRouter)
-  .route("/", tasksRouter);
+  .route("/", tasksRouter)
+  .route("/", bucketListRouter)
+  .route("/", tagsRouter);
 
 export const app = routes;
 export type AppType = typeof routes;

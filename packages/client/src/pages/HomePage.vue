@@ -26,7 +26,7 @@ watch(
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .empty-state {
   flex: 1;
   display: flex;

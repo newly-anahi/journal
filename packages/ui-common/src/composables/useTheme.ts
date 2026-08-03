@@ -1,26 +1,26 @@
-import { ref, watchEffect } from "vue";
+import { watchEffect } from "vue";
+
+import { usePersistedRef } from "./usePersistedRef";
 
 type Theme = "light" | "dark";
-
-const STORAGE_KEY = "journal-theme";
 
 function systemPrefersDark(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-function readStoredTheme(): Theme | null {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === "light" || stored === "dark" ? stored : null;
+function isTheme(value: string): value is Theme {
+  return value === "light" || value === "dark";
 }
 
 // Module-level singleton: one theme for the whole app, no provide/inject needed.
-const theme = ref<Theme>(
-  readStoredTheme() ?? (systemPrefersDark() ? "dark" : "light"),
+const theme = usePersistedRef<Theme>(
+  "journal-theme",
+  systemPrefersDark() ? "dark" : "light",
+  isTheme,
 );
 
 watchEffect(() => {
   document.documentElement.setAttribute("data-theme", theme.value);
-  localStorage.setItem(STORAGE_KEY, theme.value);
 });
 
 export function useTheme() {

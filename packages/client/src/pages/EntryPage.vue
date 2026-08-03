@@ -54,7 +54,7 @@ function handleError(message: string) {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .entry-page {
   display: flex;
   flex-direction: column;

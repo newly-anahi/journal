@@ -51,6 +51,26 @@ type CreateTaskBody = InferRequestType<typeof client.tasks.$post>["json"];
 const taskById = client.tasks[":id"];
 type UpdateTaskBody = InferRequestType<typeof taskById.$patch>["json"];
 
+export type BucketListItem = InferResponseType<
+  (typeof client)["bucket-list"]["$get"]
+>[number];
+type CreateBucketListItemBody = InferRequestType<
+  (typeof client)["bucket-list"]["$post"]
+>["json"];
+const bucketListItemById = client["bucket-list"][":id"];
+type UpdateBucketListItemBody = InferRequestType<
+  typeof bucketListItemById.$patch
+>["json"];
+const bucketListCompletions = bucketListItemById.completions;
+type CreateCompletionBody = InferRequestType<
+  typeof bucketListCompletions.$post
+>["json"];
+const bucketListCompletionById = client["bucket-list-completions"][":id"];
+
+export type Tag = InferResponseType<typeof client.tags.$get>[number];
+type CreateTagBody = InferRequestType<typeof client.tags.$post>["json"];
+const tagById = client.tags[":id"];
+
 export const api = {
   entry: {
     list: async (): Promise<Entry[]> => {
@@ -182,6 +202,71 @@ export const api = {
 
     remove: async (id: string): Promise<void> => {
       const res = await taskById.$delete({ param: { id } });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    },
+  },
+
+  bucketList: {
+    list: async (): Promise<BucketListItem[]> => {
+      const res = await client["bucket-list"].$get();
+      return res.json();
+    },
+
+    create: async (body: CreateBucketListItemBody): Promise<BucketListItem> => {
+      const res = await client["bucket-list"].$post({ json: body });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    },
+
+    update: async (
+      id: string,
+      body: UpdateBucketListItemBody,
+    ): Promise<BucketListItem> => {
+      const res = await bucketListItemById.$patch({
+        param: { id },
+        json: body,
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    },
+
+    remove: async (id: string): Promise<void> => {
+      const res = await bucketListItemById.$delete({ param: { id } });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    },
+
+    addCompletion: async (
+      itemId: string,
+      body: CreateCompletionBody,
+    ): Promise<BucketListItem["completions"][number]> => {
+      const res = await bucketListCompletions.$post({
+        param: { id: itemId },
+        json: body,
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    },
+
+    removeCompletion: async (id: string): Promise<void> => {
+      const res = await bucketListCompletionById.$delete({ param: { id } });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    },
+  },
+
+  tag: {
+    list: async (): Promise<Tag[]> => {
+      const res = await client.tags.$get();
+      return res.json();
+    },
+
+    create: async (body: CreateTagBody): Promise<Tag> => {
+      const res = await client.tags.$post({ json: body });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    },
+
+    remove: async (id: string): Promise<void> => {
+      const res = await tagById.$delete({ param: { id } });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
     },
   },

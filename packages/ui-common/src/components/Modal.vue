@@ -37,7 +37,7 @@ onUnmounted(() => {
   </Teleport>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -47,16 +47,17 @@ onUnmounted(() => {
   padding: 1rem;
   background: rgb(0 0 0 / 0.4);
   z-index: 100;
-}
-.modal-panel {
-  width: 100%;
-  max-width: 420px;
-  box-sizing: border-box;
-  padding: 1.5rem;
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-md);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
-  font-family: var(--font-sans);
+
+  .modal-panel {
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+    padding: 1.5rem;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+    font-family: var(--font-sans);
+  }
 }
 </style>

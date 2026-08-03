@@ -43,6 +43,8 @@ export const listPrompts = async (): Promise<
   using client = await smartClient();
   const rows = await Select(...PromptTable.star)
     .from(PromptTable)
+    .orderBy(PromptTable.c.group_id, "asc")
+    .orderBy(PromptTable.c.position, "asc")
     .many(client);
   return rows.map(toApiPrompt);
 };

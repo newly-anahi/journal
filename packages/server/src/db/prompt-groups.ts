@@ -22,6 +22,7 @@ export const listPromptGroups = async (): Promise<
   using client = await smartClient();
   return Select(...PromptGroupTable.star)
     .from(PromptGroupTable)
+    .orderBy(PromptGroupTable.c.name, "asc")
     .many(client);
 };
 

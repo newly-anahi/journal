@@ -4,7 +4,7 @@
   </p>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .alert {
   margin: 0;
   font-family: var(--font-sans);

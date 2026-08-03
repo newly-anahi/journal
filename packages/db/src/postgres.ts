@@ -167,3 +167,76 @@ export namespace Task {
     };
 }
 
+export namespace BucketListItem {
+    export const name = "bucket_list_item";
+    
+    export type t = {
+        "id": string;
+        "text": string;
+        "created_at": Date;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["text", String],
+            ["created_at", Date],
+        ] as const,
+    };
+}
+
+export namespace Tag {
+    export const name = "tag";
+    
+    export type t = {
+        "id": string;
+        "name": string;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["name", String],
+        ] as const,
+    };
+}
+
+export namespace BucketListTag {
+    export const name = "bucket_list_tag";
+    
+    export type t = {
+        "bucket_list_item_id": string;
+        "tag_id": string;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["bucket_list_item_id", String],
+            ["tag_id", String],
+        ] as const,
+    };
+}
+
+export namespace BucketListCompletion {
+    export const name = "bucket_list_completion";
+    
+    export type t = {
+        "id": string;
+        "bucket_list_item_id": string;
+        /** One row per time the item was done. Day, not a moment -- see piqued-sql.md. */
+        "done_date": Date;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["bucket_list_item_id", String],
+            ["done_date", Date],
+        ] as const,
+    };
+}
+

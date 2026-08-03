@@ -6,11 +6,14 @@ import {
   ListGroupItem,
   Sidebar,
   ThemeToggle,
+  usePersistedRef,
 } from "@journal/ui-common";
-import { Plus } from "lucide-vue-next";
+import { CalendarDays, Plus, Type } from "lucide-vue-next";
+import { DateTime } from "luxon";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import type { Entry } from "../api";
 import { useEntries } from "../composables/useEntries";
 
 const { entries } = useEntries();
@@ -23,6 +26,28 @@ const activeId = computed(() => {
   const id = route.params.id;
   return Array.isArray(id) ? id[0] : id;
 });
+
+function isLabelBy(value: string): value is "name" | "date" {
+  return value === "name" || value === "date";
+}
+
+const labelBy = usePersistedRef<"name" | "date">(
+  "journal-sidebar-label-by",
+  "name",
+  isLabelBy,
+);
+
+function toggleLabelBy() {
+  labelBy.value = labelBy.value === "name" ? "date" : "name";
+}
+
+// ISO -> name or Jan 2, 2020
+function entryLabel(entry: Entry): string {
+  if (labelBy.value === "name") return entry.name;
+  return DateTime.fromISO(entry.entry_date, { zone: "utc" }).toFormat(
+    "MMM d, yyyy",
+  );
+}
 </script>
 
 <template>
@@ -38,10 +63,14 @@ const activeId = computed(() => {
         :active="entry.id === activeId"
         @click="router.push(`/entries/${entry.id}`)"
       >
-        {{ entry.name }}
+        {{ entryLabel(entry) }}
       </ListGroupItem>
     </ListGroup>
     <template #footer>
+      <Button block @click="toggleLabelBy">
+        <Icon :icon="labelBy === 'name' ? CalendarDays : Type" />
+        {{ labelBy === "name" ? "Show dates" : "Show names" }}
+      </Button>
       <ThemeToggle />
     </template>
   </Sidebar>

@@ -3,6 +3,7 @@ import { Tabs } from "@journal/ui-common";
 import { ref } from "vue";
 
 import type { Entry } from "../api";
+import BucketListPanel from "./BucketListPanel.vue";
 import EntryBodyEditor from "./EntryBodyEditor.vue";
 import PromptsPanel from "./PromptsPanel.vue";
 import TasksPanel from "./TasksPanel.vue";
@@ -15,10 +16,10 @@ const emit = defineEmits<{
 }>();
 
 const activeTab = ref("questions");
-// Bucket list tab added here once that branch lands.
 const tabs = [
   { id: "questions", label: "Questions" },
   { id: "task", label: "Task" },
+  { id: "bucket-list", label: "Bucket list" },
 ];
 </script>
 
@@ -37,11 +38,14 @@ const tabs = [
       <template #task>
         <TasksPanel :entry-id="entry.id" :entry-date="entry.entry_date" />
       </template>
+      <template #bucket-list>
+        <BucketListPanel :entry-id="entry.id" :entry-date="entry.entry_date" />
+      </template>
     </Tabs>
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .entry-detail {
   display: flex;
   flex: 1;

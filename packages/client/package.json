@@ -13,11 +13,13 @@
     "@journal/ui-common": "workspace:*",
     "hono": "^4.12.23",
     "lucide-vue-next": "^1.0.0",
+    "luxon": "^3.7.2",
     "vue": "^3.5.34",
     "vue-router": "^5.0.7"
   },
   "devDependencies": {
     "@journal/server": "workspace:*",
+    "@types/luxon": "^3.7.2",
     "@vitejs/plugin-vue": "^6.0.7",
     "sass": "1.100.0",
     "typescript": "^6.0.3",

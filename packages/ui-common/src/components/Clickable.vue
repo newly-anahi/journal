@@ -11,7 +11,7 @@
   </button>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .clickable {
   display: inline-flex;
   align-items: center;

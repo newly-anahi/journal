@@ -12,7 +12,7 @@ const model = defineModel<string>({ required: true });
   ></textarea>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .text-area {
   width: 100%;
   box-sizing: border-box;
@@ -26,11 +26,13 @@ const model = defineModel<string>({ required: true });
   outline: none;
   resize: none;
   background: var(--color-surface-raised);
-}
-.text-area:focus {
-  border-color: var(--color-accent);
-}
-.text-area::placeholder {
-  color: var(--color-text-muted);
+
+  &:focus {
+    border-color: var(--color-accent);
+  }
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
 }
 </style>

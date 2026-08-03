@@ -13,7 +13,7 @@ withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
   </aside>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .sidebar {
   flex-shrink: 0;
   height: 100%;
@@ -23,19 +23,24 @@ withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
   font-family: var(--font-sans);
-}
-.sidebar-content {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.sidebar-footer {
-  flex-shrink: 0;
-  padding: 1rem;
-  border-top: 1px solid var(--color-border);
+
+  .sidebar-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .sidebar-footer {
+    flex-shrink: 0;
+    padding: 1rem;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
 }
 </style>

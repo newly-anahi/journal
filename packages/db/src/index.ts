@@ -1,10 +1,14 @@
 export { smartClient, upgrade } from "./client.js";
 export {
+  BucketListCompletionTable,
+  BucketListItemTable,
+  BucketListTagTable,
   EntryTable,
   PromptGroupTable,
   PromptResponseTable,
   PromptTable,
   RecordingTable,
+  TagTable,
   TaskTable,
 } from "./tables.js";
 

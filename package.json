@@ -22,7 +22,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "check": "yarn format && yarn lint && yarn typecheck && yarn build"
   },
   "dependencies": {
     "@journal/db": "workspace:*"

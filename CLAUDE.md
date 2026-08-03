@@ -16,6 +16,8 @@ Journal — a personal journaling app for Anahí and a few friends. Voice record
 
 `yarn dev`, `yarn typecheck`, `yarn lint`/`lint:fix`, `yarn format`/`format:check`, `yarn db:up`/`db:down`, `yarn build`
 
+`yarn check` runs format + lint + typecheck + build in sequence. Use it after a change instead of chaining the individual commands. `build` is the only one of the four that actually invokes the Sass compiler, typecheck skips `<style>` blocks entirely.
+
 ## Conventions
 
 - Git: Graphite (`gt`) stacked-PR workflow, `gt create` not raw `git checkout -b`

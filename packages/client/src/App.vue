@@ -17,7 +17,7 @@ onMounted(loadEntries);
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .app-shell {
   display: flex;
   height: 100vh;

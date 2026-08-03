@@ -87,7 +87,7 @@ async function remove() {
   </section>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .body-editor {
   display: flex;
   flex-direction: column;

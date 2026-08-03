@@ -242,7 +242,7 @@ function cancel() {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .new-entry-page {
   flex: 1;
   min-height: 0;
@@ -250,19 +250,22 @@ function cancel() {
   box-sizing: border-box;
   font-family: var(--font-sans);
   color: var(--color-text);
-}
-.new-entry-page > * {
-  max-width: 720px;
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
-}
-.new-entry-page > :first-child {
-  padding-top: 2rem;
-}
-.new-entry-page > :last-child {
-  padding-bottom: 4rem;
+
+  > * {
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+
+  > :first-child {
+    padding-top: 2rem;
+  }
+
+  > :last-child {
+    padding-bottom: 4rem;
+  }
 }
 .page-header {
   display: flex;
@@ -270,11 +273,12 @@ function cancel() {
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1.5rem;
-}
-.page-header h1 {
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-  margin: 0;
+
+  h1 {
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    margin: 0;
+  }
 }
 .header-actions {
   display: flex;
@@ -337,9 +341,10 @@ function cancel() {
 .group-delete {
   flex-shrink: 0;
   color: var(--color-text-muted);
-}
-.group-delete:hover {
-  color: var(--color-danger);
+
+  &:hover {
+    color: var(--color-danger);
+  }
 }
 .prompt-list {
   list-style: none;
@@ -348,41 +353,47 @@ function cancel() {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-}
-.prompt-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.875rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-}
-.prompt-list li :deep(svg) {
-  color: var(--color-text-muted);
-}
-.prompt-list li:hover :deep(svg) {
-  color: var(--color-danger);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+
+    :deep(svg) {
+      color: var(--color-text-muted);
+    }
+
+    &:hover :deep(svg) {
+      color: var(--color-danger);
+    }
+  }
 }
 .add-prompt {
   display: flex;
   gap: 0.5rem;
   margin-top: 0.75rem;
-}
-.add-prompt .text-input {
-  flex: 1;
+
+  .text-input {
+    flex: 1;
+  }
 }
 .new-group {
   display: flex;
   gap: 0.5rem;
   align-items: center;
   margin-top: 1.5rem;
-}
-.new-group > :first-child {
-  flex: 1;
-}
-.new-group > :nth-child(2) {
-  flex: 1;
+
+  > :first-child {
+    flex: 1;
+  }
+
+  > :nth-child(2) {
+    flex: 1;
+  }
 }
 </style>

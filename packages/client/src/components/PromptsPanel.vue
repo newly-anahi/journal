@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import {
-  Alert,
-  Button,
-  Clickable,
-  Confirm,
-  Icon,
-  TextArea,
-  TextInput,
-} from "@journal/ui-common";
-import { Plus, Trash2 } from "lucide-vue-next";
+import { Alert, Button, Icon, TextInput } from "@journal/ui-common";
+import { Plus } from "lucide-vue-next";
 import { ref, watch } from "vue";
 
 import { api } from "../api";
+import PromptResponseItem from "./PromptResponseItem.vue";
 
 const props = defineProps<{ entryId: string }>();
 
@@ -93,27 +86,15 @@ async function removePrompt(id: string) {
     <h2>Prompts</h2>
     <Alert v-if="error">{{ error }}</Alert>
     <div class="response-list">
-      <div v-for="item in responses" :key="item.id" class="response-item">
-        <div class="response-item-header">
-          <p class="prompt-text">{{ item.prompt_text }}</p>
-          <Confirm
-            title="Remove this prompt?"
-            message="Your response will be deleted too."
-            confirm-label="Remove"
-            variant="danger"
-          >
-            <Clickable class="response-delete" @click="removePrompt(item.id)">
-              <Icon :icon="Trash2" :size="14" />
-            </Clickable>
-          </Confirm>
-        </div>
-        <TextArea
-          v-model="item.response"
-          placeholder="Your response..."
-          class="response-input"
-          @blur="save(item)"
-        />
-      </div>
+      <PromptResponseItem
+        v-for="item in responses"
+        :key="item.id"
+        :prompt-text="item.prompt_text"
+        :response="item.response"
+        @update-response="item.response = $event"
+        @save="save(item)"
+        @remove="removePrompt(item.id)"
+      />
       <div class="new-prompt">
         <TextInput
           v-model="newPromptText"
@@ -129,52 +110,31 @@ async function removePrompt(id: string) {
   </section>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .prompts-panel {
   height: 100%;
   overflow-y: auto;
   padding: 1.5rem;
   box-sizing: border-box;
-}
-.prompts-panel h2 {
-  font-family: var(--font-serif);
-  font-size: 1.1rem;
-  margin: 0 0 1rem;
-  color: var(--color-text);
+
+  h2 {
+    font-family: var(--font-serif);
+    font-size: 1.1rem;
+    margin: 0 0 1rem;
+    color: var(--color-text);
+  }
 }
 .response-list {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
-.response-item-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
-}
-.prompt-text {
-  font-family: var(--font-serif);
-  font-size: 0.95rem;
-  margin: 0;
-  color: var(--color-text);
-}
-.response-delete {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-}
-.response-delete:hover {
-  color: var(--color-danger);
-}
-.response-input {
-  min-height: 70px;
-}
 .new-prompt {
   display: flex;
   gap: 0.5rem;
-}
-.new-prompt .text-input {
-  flex: 1;
+
+  .text-input {
+    flex: 1;
+  }
 }
 </style>
