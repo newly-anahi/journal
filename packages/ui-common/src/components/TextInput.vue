@@ -1,7 +1,10 @@
 <script setup lang="ts">
 // Attrs (blur/change/etc listeners) fall through to the native input.
 withDefaults(
-  defineProps<{ type?: "text" | "date"; variant?: "default" | "heading" }>(),
+  defineProps<{
+    type?: "text" | "date" | "password";
+    variant?: "default" | "heading";
+  }>(),
   { type: "text", variant: "default" },
 );
 const model = defineModel<string>({ required: true });

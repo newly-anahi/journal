@@ -240,3 +240,32 @@ export namespace BucketListCompletion {
     };
 }
 
+export namespace AppUser {
+    export const name = "app_user";
+    
+    export type t = {
+        "id": boolean;
+        /** The client's PBKDF2 salt, handed back at login so any device can re-derive its keys. */
+        "salt": string;
+        /** scrypt of the client-derived auth key -- the server never holds the passphrase or the auth key itself. */
+        "auth_hash": string;
+        /** The server's own random scrypt salt for auth_hash, unrelated to the client's salt. */
+        "auth_hash_salt": string;
+        /** The data-encryption key, wrapped by a key only the passphrase can derive -- opaque to the server. */
+        "wrapped_dek": string;
+        "created_at": Date;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", Boolean],
+            ["salt", String],
+            ["auth_hash", String],
+            ["auth_hash_salt", String],
+            ["wrapped_dek", String],
+            ["created_at", Date],
+        ] as const,
+    };
+}
+

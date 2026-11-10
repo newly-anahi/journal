@@ -8,15 +8,17 @@ import {
   ThemeToggle,
   usePersistedRef,
 } from "@journal/ui-common";
-import { CalendarDays, Plus, Type } from "lucide-vue-next";
+import { CalendarDays, Lock, Plus, Type } from "lucide-vue-next";
 import { DateTime } from "luxon";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Entry } from "../api";
+import { useAuth } from "../composables/useAuth";
 import { useEntries } from "../composables/useEntries";
 
 const { entries } = useEntries();
+const { lock } = useAuth();
 const route = useRoute();
 const router = useRouter();
 
@@ -72,6 +74,10 @@ function entryLabel(entry: Entry): string {
         {{ labelBy === "name" ? "Show dates" : "Show names" }}
       </Button>
       <ThemeToggle />
+      <Button block @click="lock">
+        <Icon :icon="Lock" />
+        Lock
+      </Button>
     </template>
   </Sidebar>
 </template>

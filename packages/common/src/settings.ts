@@ -1,8 +1,15 @@
 import { z } from "zod";
 
+// Dev-only fallback so `yarn dev` works with no .env. Public in the repo, so
+// it protects nothing: production refuses to start without a real secret.
+const DEV_SESSION_SECRET = "dev-only-session-secret-not-for-production";
+
 const settingsSchema = z.object({
   server: z.object({
     port: z.coerce.number().int().default(3000),
+  }),
+  auth: z.object({
+    sessionSecret: z.string().min(32),
   }),
   db: z.object({
     host: z.string().default("localhost"),
@@ -19,9 +26,17 @@ export type Settings = z.infer<typeof settingsSchema>;
 const emptyToUndefined = (value: string | undefined) =>
   value ? value : undefined;
 
+// Required in production (no default), a fixed dev default elsewhere.
+const sessionSecret =
+  emptyToUndefined(process.env.SESSION_SECRET) ??
+  (process.env.NODE_ENV === "production" ? undefined : DEV_SESSION_SECRET);
+
 export const settings: Settings = settingsSchema.parse({
   server: {
     port: emptyToUndefined(process.env.PORT),
+  },
+  auth: {
+    sessionSecret,
   },
   db: {
     host: emptyToUndefined(process.env.DB_HOST),

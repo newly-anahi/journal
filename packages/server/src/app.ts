@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 
+import { requireSession } from "./session.js";
+import { authRouter } from "./routers/auth.js";
 import { bucketListRouter } from "./routers/bucket-list.js";
 import { entriesRouter } from "./routers/entries.js";
 import { promptGroupsRouter } from "./routers/prompt-groups.js";
@@ -21,6 +23,10 @@ const routes = new Hono()
       time: new Date().toISOString(),
     }),
   )
+  .route("/", authRouter)
+  // Everything registered below this line needs a session; health and
+  // /api/auth/* sit above it on purpose.
+  .use(requireSession)
   .route("/", entriesRouter)
   .route("/", promptResponsesRouter)
   .route("/", promptGroupsRouter)

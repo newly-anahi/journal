@@ -1,16 +1,27 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { watch } from "vue";
 
 import AppSidebar from "./components/AppSidebar.vue";
+import { useAuth } from "./composables/useAuth";
 import { useEntries } from "./composables/useEntries";
 
+const { unlocked } = useAuth();
 const { loadEntries } = useEntries();
-onMounted(loadEntries);
+
+// Entries load once the journal is unlocked, not at mount: before that every
+// API call would 401.
+watch(
+  unlocked,
+  (isUnlocked) => {
+    if (isUnlocked) loadEntries();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
   <div class="app-shell">
-    <AppSidebar />
+    <AppSidebar v-if="unlocked" />
     <main class="main-area">
       <RouterView />
     </main>

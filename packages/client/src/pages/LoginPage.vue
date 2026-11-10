@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import { Alert, Button, TextInput } from "@journal/ui-common";
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+
+import AuthCard from "../components/AuthCard.vue";
+import { useAuth } from "../composables/useAuth";
+
+const router = useRouter();
+const { login } = useAuth();
+
+const passphrase = ref("");
+const error = ref<string | null>(null);
+const submitting = ref(false);
+
+async function submit() {
+  if (submitting.value || passphrase.value === "") return;
+
+  error.value = null;
+  submitting.value = true;
+  try {
+    await login(passphrase.value);
+    await router.replace("/");
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    submitting.value = false;
+  }
+}
+</script>
+
+<template>
+  <AuthCard title="Unlock your journal">
+    <Alert v-if="error">{{ error }}</Alert>
+    <TextInput
+      v-model="passphrase"
+      type="password"
+      placeholder="Passphrase"
+      autocomplete="current-password"
+      @keyup.enter="submit"
+    />
+    <Button variant="accent" :disabled="submitting" @click="submit">
+      {{ submitting ? "Unlocking..." : "Unlock" }}
+    </Button>
+  </AuthCard>
+</template>

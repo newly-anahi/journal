@@ -7,7 +7,26 @@ import type { AppType } from "@journal/server";
 // the server's inferred AppType (type-only import, so no server code is
 // bundled). `api` below wraps it into a friendlier surface — components call
 // api.entry.create(...) etc. instead of touching this directly.
-const client = hc<AppType>("/").api;
+// A 401 from any route but /api/auth/* means the session is gone. The
+// handler is set once at startup (main.ts), because api.ts can't import the
+// router without a cycle.
+let onUnauthorized: () => void = () => {};
+
+export const setUnauthorizedHandler = (handler: () => void): void => {
+  onUnauthorized = handler;
+};
+
+const fetchWithUnauthorizedHandler: typeof fetch = async (input, init) => {
+  const res = await fetch(input, init);
+  const isAuthRoute = new URL(res.url).pathname.startsWith("/api/auth/");
+  if (res.status === 401 && !isAuthRoute) onUnauthorized();
+  return res;
+};
+
+const client = hc<AppType>("/", { fetch: fetchWithUnauthorizedHandler }).api;
+
+export type AuthStatus = InferResponseType<typeof client.auth.status.$get>;
+type SetupBody = InferRequestType<typeof client.auth.setup.$post>["json"];
 
 export type Entry = InferResponseType<typeof client.entries.$get>[number];
 
@@ -72,6 +91,41 @@ type CreateTagBody = InferRequestType<typeof client.tags.$post>["json"];
 const tagById = client.tags[":id"];
 
 export const api = {
+  auth: {
+    status: async (): Promise<AuthStatus> => {
+      const res = await client.auth.status.$get();
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    },
+
+    salt: async (): Promise<string> => {
+      const res = await client.auth.salt.$get();
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const body = await res.json();
+      return body.salt;
+    },
+
+    setup: async (body: SetupBody): Promise<void> => {
+      const res = await client.auth.setup.$post({ json: body });
+      if (res.status === 409) throw new Error("This journal is already set up");
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    },
+
+    // Resolves to the wrapped DEK, or null when the key doesn't match.
+    login: async (authKey: string): Promise<string | null> => {
+      const res = await client.auth.login.$post({ json: { authKey } });
+      if (res.status === 401) return null;
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const body = await res.json();
+      return body.wrappedDek;
+    },
+
+    logout: async (): Promise<void> => {
+      const res = await client.auth.logout.$post();
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    },
+  },
+
   entry: {
     list: async (): Promise<Entry[]> => {
       const res = await client.entries.$get();

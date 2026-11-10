@@ -1,5 +1,6 @@
 export { smartClient, upgrade } from "./client.js";
 export {
+  AppUserTable,
   BucketListCompletionTable,
   BucketListItemTable,
   BucketListTagTable,
