@@ -1,12 +1,10 @@
 import {
   Delete,
-  fromCivilDate,
   Insert,
   Op,
   Select,
   smartClient,
   TaskTable,
-  toCivilDate,
   Update,
 } from "@journal/db";
 import { DateTime } from "luxon";
@@ -29,19 +27,19 @@ export const updateTaskSchema = z.object({
 type UpdateTask = z.infer<typeof updateTaskSchema>;
 
 // created_at needs an explicit ISO-string conversion so the inferred client
-// type matches what's actually sent over the wire, not the raw pg Date shape
+// type matches what's actually sent over the wire, not the raw DateTime shape
 // (see entries.ts's toApiEntry for the same pattern). done_date is a plain
 // YYYY-MM-DD, not a full ISO instant, same treatment as entry.entry_date.
 const toApiTask = (row: {
   id: string;
   text: string;
-  done_date: Date | null;
-  created_at: Date;
+  done_date: DateTime | null;
+  created_at: DateTime;
 }) => ({
   id: row.id,
   text: row.text,
-  done_date: row.done_date ? toCivilDate(row.done_date) : null,
-  created_at: row.created_at.toISOString(),
+  done_date: row.done_date ? row.done_date.toISODate() : null,
+  created_at: row.created_at.toISO(),
 });
 
 // Not-done items first (created_at asc, oldest task first); done items below,
@@ -74,8 +72,16 @@ export const createTask = async (input: CreateTask) => {
 };
 
 // done: true with no entry_date means "done today" -- marked from the
-// standalone task page/tab, not backdated to some other entry's day.
-const today = (): string => DateTime.now().toISODate();
+// standalone task page/tab, not backdated to some other entry's day. The
+// client normally sends the date; the fallback assumes UTC rather than the
+// process's zone, which the host can change.
+const today = (): DateTime => DateTime.now().setZone("utc").startOf("day");
+
+const toDoneDate = (entryDate: string | undefined): DateTime => {
+  return entryDate === undefined
+    ? today()
+    : DateTime.fromISO(entryDate, { zone: "utc" });
+};
 
 export const updateTask = async (
   id: string,
@@ -87,9 +93,7 @@ export const updateTask = async (
       ...(input.text !== undefined ? { text: input.text } : {}),
       ...(input.done !== undefined
         ? {
-            done_date: input.done
-              ? fromCivilDate(input.entry_date ?? today())
-              : null,
+            done_date: input.done ? toDoneDate(input.entry_date) : null,
           }
         : {}),
     })

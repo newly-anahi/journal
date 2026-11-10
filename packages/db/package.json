@@ -10,12 +10,14 @@
   },
   "dependencies": {
     "@journal/common": "workspace:*",
-    "@piqued/client": "^0.8.1",
+    "@piqued/client": "patch:@piqued/client@npm%3A0.8.1#~/.yarn/patches/@piqued-client-npm-0.8.1-606a91829a.patch",
+    "luxon": "^3.7.2",
     "pg": "^8.22.0",
     "pg-cursor": "^2.21.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@types/luxon": "^3.7.2",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.20.0",
     "typescript": "^6.0.3"

@@ -19,6 +19,9 @@ const {
 
 try {
   await upgrade(version, { allowDowngrade });
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
 } finally {
   await closePool();
 }

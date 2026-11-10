@@ -1,7 +1,8 @@
 node_modules/
 dist/
 /.claude/
-.yarn/
+.yarn/*
+!.yarn/patches
 *.log
 .env
 .DS_Store

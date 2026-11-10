@@ -1,25 +1,36 @@
 import { settings } from "@journal/common/node";
-import {
-  buildColumnOrderCache,
-  PiquedUpgradeControl,
-  SmartClient,
-} from "@piqued/client";
+import { PiquedUpgradeControl, SmartClient } from "@piqued/client";
+import { DateTime, Settings } from "luxon";
 import pg from "pg";
 
-import { fromCivilDate } from "./civil-date.js";
-import * as tables from "./postgres.js";
-
-const DATE_TYPE_OID = 1082;
+const DATE_OID = 1082;
+const TIMESTAMP_OID = 1114;
+const TIMESTAMPTZ_OID = 1184;
 
 const upgradesDir = new URL("../upgrades", import.meta.url).pathname;
 
 type UpgradeOptions = { allowDowngrade?: boolean };
 
-// pg reads a `date` column in the process's local time and writes a Date
-// parameter's local parts. Both are pinned to UTC so a calendar day
-// round-trips in any process timezone.
-pg.types.setTypeParser(DATE_TYPE_OID, fromCivilDate);
-pg.defaults.parseInputDatesAsUTC = true;
+// An invalid DateTime throws instead of passing through, so every DateTime in
+// the server's program is typed (and is) valid.
+declare module "luxon" {
+  interface TSSettings {
+    throwOnInvalid: true;
+  }
+}
+Settings.throwOnInvalid = true;
+
+const fromPostgresDate = (value: string): DateTime => {
+  return DateTime.fromSQL(value, { zone: "utc" });
+};
+
+// Every date, timestamp and timestamptz column reads as a UTC DateTime. A
+// `date` is UTC midnight of its day, so the process timezone never shifts it.
+// piqued's patched parser (.yarn/patches) does the same for composite and
+// array values, and serializes a DateTime parameter as its ISO string.
+pg.types.setTypeParser(DATE_OID, fromPostgresDate);
+pg.types.setTypeParser(TIMESTAMP_OID, fromPostgresDate);
+pg.types.setTypeParser(TIMESTAMPTZ_OID, fromPostgresDate);
 
 const pool = new pg.Pool({
   host: settings.db.host,
@@ -29,23 +40,7 @@ const pool = new pg.Pool({
   database: settings.db.database,
 });
 
-// Memoised so the first query builds it, not the import.
-let columnOrderCache: Promise<void> | undefined;
-
-const ensureColumnOrderCache = async (): Promise<void> => {
-  columnOrderCache ??= buildColumnOrderCache(tables, pool).catch(
-    (error: unknown) => {
-      columnOrderCache = undefined;
-      throw error;
-    },
-  );
-
-  await columnOrderCache;
-};
-
 export const smartClient = async (): Promise<SmartClient> => {
-  await ensureColumnOrderCache();
-
   const client = await pool.connect();
   return new SmartClient(client);
 };
@@ -55,13 +50,28 @@ export const closePool = async (): Promise<void> => {
   await pool.end();
 };
 
+/**
+ * Upgrades to `version` (the latest if omitted). Throws when piqued refuses
+ * (a downgrade without `allowDowngrade`) or `version` isn't in the graph.
+ */
 export const upgrade = async (
   version?: string,
   options: UpgradeOptions = {},
-) => {
+): Promise<void> => {
   using client = await smartClient();
   const upgradeControl = await PiquedUpgradeControl.fromDir(upgradesDir);
-  await upgradeControl.upgradeToVersion(client, version, {
+  const done = await upgradeControl.upgradeToVersion(client, version, {
     preventDowngrade: !options.allowDowngrade,
   });
+  if (!done) throw new Error("Upgrade refused: see the message above");
+
+  // piqued logs an unknown version and returns true without changing anything.
+  if (version === undefined) return;
+
+  const row = await client.q1<{ head: string | null }>`
+    SELECT head FROM _piqued_head WHERE index_key = 1
+  `;
+  if (row.head !== version) {
+    throw new Error(`Database head is ${row.head}, not ${version}`);
+  }
 };

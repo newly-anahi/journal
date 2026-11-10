@@ -6,6 +6,7 @@ import {
   Select,
   smartClient,
 } from "@journal/db";
+import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -19,19 +20,19 @@ type CreatePrompt = z.infer<typeof createPromptSchema>;
 
 // See entries.ts's toApiEntry -- created_at needs an explicit ISO-string
 // conversion so the inferred client type matches what's actually sent over
-// the wire, not the raw pg Date shape.
+// the wire, not the raw DateTime.
 const toApiPrompt = (row: {
   id: string;
   group_id: string;
   position: number;
   text: string;
-  created_at: Date;
+  created_at: DateTime;
 }) => ({
   id: row.id,
   group_id: row.group_id,
   position: row.position,
   text: row.text,
-  created_at: row.created_at.toISOString(),
+  created_at: row.created_at.toISO(),
 });
 
 // Unfiltered -- the client groups prompts by group_id itself. Dataset is

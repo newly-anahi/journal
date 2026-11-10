@@ -34,6 +34,7 @@ CREATE INDEX bucket_list_tag_tag_id_idx ON bucket_list_tag (tag_id);
 
 -- NOT VALID: a database that still holds plaintext rows can migrate. New and
 -- updated rows are checked at once. `yarn db:encrypt-existing` validates them.
+-- Until then, any UPDATE of a plaintext row fails, even one touching another column.
 ALTER TABLE entry
     ADD CONSTRAINT entry_name_ciphertext CHECK (name LIKE 'v1.%') NOT VALID,
     ADD CONSTRAINT entry_body_ciphertext CHECK (body IS NULL OR body LIKE 'v1.%') NOT VALID;

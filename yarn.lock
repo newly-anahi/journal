@@ -1873,9 +1873,11 @@ __metadata:
   resolution: "@journal/db@workspace:packages/db"
   dependencies:
     "@journal/common": "workspace:*"
-    "@piqued/client": "npm:^0.8.1"
+    "@piqued/client": "patch:@piqued/client@npm%3A0.8.1#~/.yarn/patches/@piqued-client-npm-0.8.1-606a91829a.patch"
+    "@types/luxon": "npm:^3.7.2"
     "@types/node": "npm:^24.0.0"
     "@types/pg": "npm:^8.20.0"
+    luxon: "npm:^3.7.2"
     pg: "npm:^8.22.0"
     pg-cursor: "npm:^2.21.0"
     typescript: "npm:^6.0.3"
@@ -2133,7 +2135,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@piqued/client@npm:^0.8.1":
+"@piqued/client@npm:0.8.1":
   version: 0.8.1
   resolution: "@piqued/client@npm:0.8.1"
   dependencies:
@@ -2147,6 +2149,23 @@ __metadata:
     piqued-migrate: dist/bin/piqued-migrate.js
     pqm: dist/bin/piqued-migrate.js
   checksum: 10c0/17e1da0f8ed4c2137528cb6a0532852ec401cbd8faf55872d7193c383a30c524ce01a32489b23b0969a58bce1c912c1f8e263e5b8c9d9853ef4d6dd91d491825
+  languageName: node
+  linkType: hard
+
+"@piqued/client@patch:@piqued/client@npm%3A0.8.1#~/.yarn/patches/@piqued-client-npm-0.8.1-606a91829a.patch":
+  version: 0.8.1
+  resolution: "@piqued/client@patch:@piqued/client@npm%3A0.8.1#~/.yarn/patches/@piqued-client-npm-0.8.1-606a91829a.patch::version=0.8.1&hash=c59c98"
+  dependencies:
+    chalk: "npm:^5.6.2"
+    smol-toml: "npm:^1.3.4"
+  peerDependencies:
+    pg: "*"
+    pg-cursor: "*"
+    zod: "*"
+  bin:
+    piqued-migrate: dist/bin/piqued-migrate.js
+    pqm: dist/bin/piqued-migrate.js
+  checksum: 10c0/d58d89e56b9b83e3f8d8933b5395e64468fbd446569f57188ac36263b44af79e22eb7a3d104cbe607a6e900877851f7ee90bda9d540dee898e4fdec42c872ea0
   languageName: node
   linkType: hard
 

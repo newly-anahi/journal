@@ -6,6 +6,7 @@ import {
   Update,
   smartClient,
 } from "@journal/db";
+import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -22,19 +23,19 @@ type UpdatePromptResponse = z.infer<typeof updatePromptResponseSchema>;
 
 // See entries.ts's toApiEntry -- created_at needs an explicit ISO-string
 // conversion so the inferred client type matches what's actually sent over
-// the wire, not the raw pg Date shape.
+// the wire, not the raw DateTime.
 const toApiPromptResponse = (row: {
   id: string;
   entry_id: string;
   prompt_text: string;
   response: string | null;
-  created_at: Date;
+  created_at: DateTime;
 }) => ({
   id: row.id,
   entry_id: row.entry_id,
   prompt_text: row.prompt_text,
   response: row.response,
-  created_at: row.created_at.toISOString(),
+  created_at: row.created_at.toISO(),
 });
 
 export const listPromptResponsesForEntry = async (

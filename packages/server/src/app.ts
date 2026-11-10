@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { DateTime } from "luxon";
 
 import { requireSession } from "./session.js";
 import { authRouter } from "./routers/auth.js";
@@ -21,7 +22,7 @@ const routes = new Hono()
   .get("/health", (c) =>
     c.json({
       status: "ok" as const,
-      time: new Date().toISOString(),
+      time: DateTime.now().toUTC().toISO(),
     }),
   )
   .route("/", authRouter)

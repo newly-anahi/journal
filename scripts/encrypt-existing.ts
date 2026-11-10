@@ -121,6 +121,21 @@ const validateChecks = async (client: Client): Promise<void> => {
 
 // ============= Run =============
 
+// A refused connection is an AggregateError (one per address tried) with an
+// empty message, so name the inner errors instead.
+const describeError = (error: unknown): string => {
+  if (error instanceof AggregateError) {
+    const inner = error.errors.map((e) => describeError(e));
+    return `${error.name}: ${inner.join("; ")}`;
+  }
+  if (error instanceof Error) {
+    const code = (error as { code?: string }).code;
+    return error.message === "" ? (code ?? error.name) : error.message;
+  }
+
+  return String(error);
+};
+
 const main = async (): Promise<void> => {
   console.log(`Database: ${settings.db.database}`);
 
@@ -149,7 +164,7 @@ const main = async (): Promise<void> => {
 try {
   await main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(describeError(error));
   process.exitCode = 1;
 } finally {
   await closePool();

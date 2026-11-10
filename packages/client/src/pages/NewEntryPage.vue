@@ -8,6 +8,7 @@ import {
   TextInput,
 } from "@journal/ui-common";
 import { Plus, Trash2, X } from "lucide-vue-next";
+import { DateTime } from "luxon";
 import { computed, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 
@@ -17,14 +18,7 @@ import { useEntries } from "../composables/useEntries";
 const router = useRouter();
 const { entries } = useEntries();
 
-function todayIsoDate(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-const entryDate = ref(todayIsoDate());
+const entryDate = ref(DateTime.now().toISODate());
 const entryName = ref("");
 const error = ref<string | null>(null);
 const submitting = ref(false);

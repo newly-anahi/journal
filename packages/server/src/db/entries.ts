@@ -1,16 +1,15 @@
 import {
   Delete,
   EntryTable,
-  fromCivilDate,
   Insert,
   Op,
   PromptResponseTable,
   PromptTable,
   Select,
   smartClient,
-  toCivilDate,
   Update,
 } from "@journal/db";
+import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -35,13 +34,13 @@ const toApiPromptResponse = (row: {
   entry_id: string;
   prompt_text: string;
   response: string | null;
-  created_at: Date;
+  created_at: DateTime;
 }) => ({
   id: row.id,
   entry_id: row.entry_id,
   prompt_text: row.prompt_text,
   response: row.response,
-  created_at: row.created_at.toISOString(),
+  created_at: row.created_at.toISO(),
 });
 
 export const createEntrySchema = z.object({
@@ -62,22 +61,22 @@ export const updateEntrySchema = z.object({
 
 type UpdateEntry = z.infer<typeof updateEntrySchema>;
 
-// entry_date comes back from pg as a JS Date at UTC midnight of the stored
-// calendar day.
+// entry_date comes back as a DateTime at UTC midnight of the stored calendar
+// day.
 // No explicit return type here -- let it flow structurally rather than naming
 // an "Entry" type that would just duplicate piqued's generated Entry.t.
 const toApiEntry = (row: {
   id: string;
-  entry_date: Date;
+  entry_date: DateTime;
   name: string;
   body: string | null;
-  created_at: Date;
+  created_at: DateTime;
 }) => ({
   id: row.id,
-  entry_date: toCivilDate(row.entry_date),
+  entry_date: row.entry_date.toISODate(),
   name: row.name,
   body: row.body,
-  created_at: row.created_at.toISOString(),
+  created_at: row.created_at.toISO(),
 });
 
 // Explicit ReturnType annotations below: Hono's c.json() type inference
@@ -103,15 +102,16 @@ export const createEntry = async (
   input: CreateEntry,
 ): Promise<{ entry: ReturnType<typeof toApiEntry>; created: boolean }> => {
   using client = await smartClient();
+  const entryDate = DateTime.fromISO(input.entry_date, { zone: "utc" });
   const existing = await Select(...EntryTable.star)
     .from(EntryTable)
-    .where(Op.eq(EntryTable.c.entry_date, fromCivilDate(input.entry_date)))
+    .where(Op.eq(EntryTable.c.entry_date, entryDate))
     .opt(client);
   if (existing) return { entry: toApiEntry(existing), created: false };
 
   const row = await Insert(EntryTable)
     .values({
-      entry_date: fromCivilDate(input.entry_date),
+      entry_date: entryDate,
       name: input.name,
       body: input.body ?? null,
     })
@@ -125,9 +125,10 @@ export const updateEntry = async (
   input: UpdateEntry,
 ): Promise<ReturnType<typeof toApiEntry> | undefined> => {
   using client = await smartClient();
+  const entryDate = DateTime.fromISO(input.entry_date, { zone: "utc" });
   const row = await Update(EntryTable)
     .set({
-      entry_date: fromCivilDate(input.entry_date),
+      entry_date: entryDate,
       name: input.name,
       body: input.body,
     })

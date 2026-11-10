@@ -117,7 +117,7 @@ packages/
 packages/db/
   upgrades/       piqued's DAG-based schema migrations
   src/
-    client.ts     pg.Pool, smartClient(), lazy column-order cache, upgrade(), closePool()
+    client.ts     pg.Pool, smartClient(), upgrade(), closePool()
     civil-date.ts toCivilDate / fromCivilDate
     postgres.ts   piqued-generated raw per-table types/specs
     tables.ts     piqued-generated TableBuilder per table
@@ -187,8 +187,10 @@ Date/time typing
 - Instant ("this moment happened"): `created_at`, server `now()`, `timestamptz`
 - Civil date ("the day as experienced"): `entry_date`, `done_date`
   - Client sends its local date, stored literally, no timezone math
-  - `@journal/db` reads a `date` column as a `Date` at UTC midnight and writes a `Date` by its UTC day (pg settings in `client.ts`), so the process timezone doesn't matter
-  - `toCivilDate` / `fromCivilDate` convert to and from `YYYY-MM-DD`
+  - Every `date`, `timestamp`, `timestamptz` leaves `@journal/db` as a luxon `DateTime` in zone `utc`; a civil date is UTC midnight, so the process timezone doesn't matter
+  - `DateTime` parameters write as `toISO()`. pg type parsers plus a `yarn patch` of `@piqued/client` (`.yarn/patches`) do both directions
+  - The API sends strings: `.toISODate()` for civil dates, `.toISO()` for instants, converted in the server's `toApi*` mappers
+  - The client does its date work in `DateTime`, never `Date`
 
 ## API surface (all under /api, zod-validated)
 

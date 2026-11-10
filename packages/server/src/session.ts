@@ -1,6 +1,7 @@
 import { settings } from "@journal/common/node";
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { DateTime } from "luxon";
 
 const COOKIE_NAME = "session";
 const SESSION_DAYS = 30;
@@ -11,7 +12,7 @@ const SESSION_SECONDS = SESSION_DAYS * 24 * 60 * 60;
 // Max-Age; the server rejects a value that is past.
 const isUnexpired = (value: string | false | undefined): boolean => {
   if (typeof value !== "string") return false;
-  return Number(value) > Date.now();
+  return Number(value) > DateTime.now().toMillis();
 };
 
 export const isSignedIn = async (c: Context): Promise<boolean> => {
@@ -24,7 +25,7 @@ export const isSignedIn = async (c: Context): Promise<boolean> => {
 };
 
 export const startSession = async (c: Context): Promise<void> => {
-  const expiresAt = Date.now() + SESSION_SECONDS * 1000;
+  const expiresAt = DateTime.now().plus({ days: SESSION_DAYS }).toMillis();
 
   await setSignedCookie(
     c,

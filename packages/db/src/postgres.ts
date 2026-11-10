@@ -4,6 +4,8 @@
 // Or file a bug report on our definitely-extant github
 
 
+import type { DateTime } from "luxon";
+
 export namespace PiquedHead {
     export const name = "_piqued_head";
     
@@ -52,7 +54,7 @@ export namespace Prompt {
         "position": number;
         /** Client-side ciphertext, never readable by the server. */
         "text": string;
-        "created_at": Date;
+        "created_at": DateTime;
     };
     
     export const spec = {
@@ -73,10 +75,10 @@ export namespace Entry {
     export type t = {
         "id": string;
         /** A civil/wall-clock date, not an instant -- the client sends its local date and it is stored literally, with no timezone conversion. */
-        "entry_date": Date;
+        "entry_date": DateTime;
         /** Client-side ciphertext, never readable by the server. The free-form journal text for this day, independent of attached prompts. */
         "body": string | null;
-        "created_at": Date;
+        "created_at": DateTime;
         /** Client-side ciphertext, never readable by the server. Short label for the entry, editable independently of body. */
         "name": string;
     };
@@ -102,7 +104,7 @@ export namespace Recording {
         "path": string;
         "mime_type": string;
         "duration_ms": number;
-        "created_at": Date;
+        "created_at": DateTime;
         /** The prompt this recording answers -- NULL for a recording of the entry body. */
         "prompt_response_id": string | null;
     };
@@ -131,7 +133,7 @@ export namespace PromptResponse {
         "prompt_text": string;
         /** Client-side ciphertext, never readable by the server. The answer to prompt_text. */
         "response": string | null;
-        "created_at": Date;
+        "created_at": DateTime;
     };
     
     export const spec = {
@@ -154,8 +156,8 @@ export namespace Task {
         /** Client-side ciphertext, never readable by the server. */
         "text": string;
         /** NULL = not done, else the day it was done. */
-        "done_date": Date | null;
-        "created_at": Date;
+        "done_date": DateTime | null;
+        "created_at": DateTime;
     };
     
     export const spec = {
@@ -176,7 +178,7 @@ export namespace BucketListItem {
         "id": string;
         /** Client-side ciphertext, never readable by the server. */
         "text": string;
-        "created_at": Date;
+        "created_at": DateTime;
     };
     
     export const spec = {
@@ -231,7 +233,7 @@ export namespace BucketListCompletion {
         "id": string;
         "bucket_list_item_id": string;
         /** The day it was done -- a calendar date, not an instant. */
-        "done_date": Date;
+        "done_date": DateTime;
     };
     
     export const spec = {
@@ -257,7 +259,7 @@ export namespace AppUser {
         "auth_hash_salt": string;
         /** The data-encryption key, wrapped by a key only the passphrase can derive -- opaque to the server. */
         "wrapped_dek": string;
-        "created_at": Date;
+        "created_at": DateTime;
     };
     
     export const spec = {

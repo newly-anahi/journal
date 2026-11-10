@@ -83,7 +83,7 @@ async function start() {
   chunks = [];
   active.ondataavailable = (event) => chunks.push(event.data);
   active.onstop = () => {
-    const durationMs = Date.now() - startedAt;
+    const durationMs = performance.now() - startedAt;
     const mimeType = active.mimeType || chunks[0]?.type || "";
     const blob = new Blob(chunks, { type: mimeType });
     releaseMicrophone();
@@ -91,10 +91,10 @@ async function start() {
     emit("recorded", blob, mimeType, durationMs);
   };
 
-  startedAt = Date.now();
+  startedAt = performance.now();
   elapsedMs.value = 0;
   timer = setInterval(() => {
-    elapsedMs.value = Date.now() - startedAt;
+    elapsedMs.value = performance.now() - startedAt;
   }, TICK_MS);
   active.start();
   recording.value = true;

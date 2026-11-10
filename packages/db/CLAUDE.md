@@ -5,8 +5,7 @@
 ## Layout
 
 - `src/client.ts` — the pg pool, `smartClient()` (`using client = await smartClient();`), `upgrade()`, `closePool()`
-- `src/civil-date.ts` — `toCivilDate` / `fromCivilDate`, the only place a `date` column converts to and from a string
-- `src/postgres.ts`, `src/tables.ts` — piqued-generated per-table types and `TableBuilder`s. Never hand-edit, regenerate
+- `src/postgres.ts`, `src/tables.ts` — piqued-generated per-table types and `TableBuilder`s. Never hand-edit, regenerate with `yarn db:codegen`
 - `src/index.ts` — the package's public surface: the above plus the query-builder primitives, so callers never import `@piqued/client`
 - `upgrades/` — migrations, a DAG: each `<name>#<hash>/` holds `upgrade.sql`, `downgrade.sql`, `migration.toml` (its parents)
 
@@ -20,9 +19,14 @@
   - The migration adds them `NOT VALID`: a database holding old plaintext still migrates, new writes are checked at once
   - `yarn db:encrypt-existing` encrypts the old rows and validates the CHECKs
   - So the server can't sort or search these columns
-- A `date` column reads back as a `Date` at UTC midnight, and a `Date` parameter writes its UTC calendar day
-  - Set once in `client.ts`, so the process timezone doesn't matter
-  - Convert with the civil-date helpers, never `toISOString` or luxon zones at call sites
+- Every `date`, `timestamp` and `timestamptz` value is a luxon `DateTime` in zone `utc`, on read and write
+  - A `date` is a civil day: UTC midnight, `.toISODate()` gives the day back. The process timezone never matters
+  - Top-level columns: pg type parsers in `client.ts` (OIDs 1082, 1114, 1184)
+  - Composite and array values: piqued's own `parse()`, which `.yarn/patches` changes to return a `DateTime` for its `Date` spec tag
+  - A `DateTime` parameter: the same patch sends it as `toISO()`, which Postgres reads as a date, timestamp or timestamptz by the column it meets
+  - `client.ts` sets luxon's `throwOnInvalid` and its type flag, so every `DateTime` is typed valid
+  - Callers never use `Date`. Convert to the API's strings at the edge: `.toISODate()` for a day, `.toISO()` for an instant
+- piqued's patch is in `.yarn/patches` (`@piqued/client`): re-apply with `yarn patch -u @piqued/client` when upgrading it
 - Deleting a parent row cascades to its children (prompts, tag links, completions, recordings, prompt responses): callers don't delete children first
 - An applied migration is history: never edit one, add a new one
 - Codegen reads the URI in the root `piqued.toml`, which is hard-coded to the local `journal` database
@@ -34,7 +38,9 @@
 1. `yarn db:up` starts Postgres in Docker
 2. `yarn db:new <name>` creates a migration, then write both its SQL files
 3. `yarn db:upgrade` applies pending migrations (`DB_NAME` picks the database)
-4. `piqued --config piqued.toml` regenerates `postgres.ts` and `tables.ts` from the live schema. Run it after step 3
+4. `yarn db:codegen` runs `piqued --config piqued.toml`, then retypes the `Date` row types in `postgres.ts` as `DateTime`. Run it after step 3
+   - The runtime `spec` keeps piqued's `Date` tag on purpose
+   - The script fails if piqued's output format changes
 5. Commit the generated files: Prettier and ESLint skip them
 
 `yarn setup` runs steps 1, 3 and 4 on a fresh machine.

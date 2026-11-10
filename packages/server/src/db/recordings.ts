@@ -9,6 +9,7 @@ import {
   Select,
   smartClient,
 } from "@journal/db";
+import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { storage } from "../storage.js";
@@ -41,14 +42,14 @@ const toApiRecording = (row: {
   entry_id: string;
   mime_type: string;
   duration_ms: number;
-  created_at: Date;
+  created_at: DateTime;
   prompt_response_id: string | null;
 }) => ({
   id: row.id,
   entry_id: row.entry_id,
   mime_type: row.mime_type,
   duration_ms: row.duration_ms,
-  created_at: row.created_at.toISOString(),
+  created_at: row.created_at.toISO(),
   prompt_response_id: row.prompt_response_id,
 });
 

@@ -3,13 +3,11 @@ import {
   BucketListItemTable,
   BucketListTagTable,
   Delete,
-  fromCivilDate,
   Insert,
   Op,
   Select,
   smartClient,
   TagTable,
-  toCivilDate,
   Update,
 } from "@journal/db";
 import { DateTime } from "luxon";
@@ -40,25 +38,27 @@ type CreateCompletion = z.infer<typeof createCompletionSchema>;
 // entry_date not given -- logged from the entry tab, always with an entry_date
 // in hand (see tasks.ts's identical today() -- no dedicated standalone page
 // exists for either domain, both only get marked done from inside an entry).
-const today = (): string => DateTime.now().toISODate();
+// The client normally sends the date; the fallback assumes UTC rather than
+// the process's zone, which the host can change.
+const today = (): DateTime => DateTime.now().setZone("utc").startOf("day");
 
 const toApiCompletion = (row: {
   id: string;
   bucket_list_item_id: string;
-  done_date: Date;
+  done_date: DateTime;
 }) => ({
   id: row.id,
-  done_date: toCivilDate(row.done_date),
+  done_date: row.done_date.toISODate(),
 });
 
 const toApiItem = (
-  row: { id: string; text: string; created_at: Date },
+  row: { id: string; text: string; created_at: DateTime },
   completions: Array<ReturnType<typeof toApiCompletion>>,
   tags: Array<{ id: string; name: string }>,
 ) => ({
   id: row.id,
   text: row.text,
-  created_at: row.created_at.toISOString(),
+  created_at: row.created_at.toISO(),
   completions,
   tags,
 });
@@ -224,7 +224,10 @@ export const createCompletion = async (
   const row = await Insert(BucketListCompletionTable)
     .values({
       bucket_list_item_id: itemId,
-      done_date: fromCivilDate(input.entry_date ?? today()),
+      done_date:
+        input.entry_date === undefined
+          ? today()
+          : DateTime.fromISO(input.entry_date, { zone: "utc" }),
     })
     .returning(...BucketListCompletionTable.star)
     .one(client);

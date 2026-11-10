@@ -47,9 +47,9 @@ if (!dockerRunning()) {
 run("docker compose up -d");
 
 console.log("\nWaiting for Postgres to accept connections...");
-const deadline = Date.now() + 30_000;
+const deadline = performance.now() + 30_000;
 while (!postgresReady()) {
-  if (Date.now() > deadline) {
+  if (performance.now() > deadline) {
     console.error("Postgres never came up after 30s.");
     process.exit(1);
   }
@@ -63,10 +63,10 @@ await closePool();
 
 console.log("\nGenerating typed queries (piqued codegen)...");
 try {
-  run("piqued --config piqued.toml");
+  run("yarn db:codegen");
 } catch {
   console.error(
-    "\n`piqued` isn't on your PATH. Install it first:\n" +
+    "\nCodegen failed. If `piqued` isn't on your PATH, install it first:\n" +
       "  curl https://raw.githubusercontent.com/zwade/piqued/refs/heads/master/rust/piqued/scripts/install.sh | bash\n" +
       "then re-run `yarn setup`.",
   );

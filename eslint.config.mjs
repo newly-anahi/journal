@@ -10,6 +10,8 @@ export default tseslint.config(
       "**/dist/**",
       "**/node_modules/**",
       ".yarn/**",
+      // gitignored scratch scripts
+      "scripts/playground/**",
       // piqued-generated
       "packages/db/src/postgres.ts",
       "packages/db/src/tables.ts",
