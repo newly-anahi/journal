@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Tabs } from "@journal/ui-common";
-import { ref } from "vue";
+import { ref, toRef } from "vue";
 
 import type { Entry } from "../api";
+import { provideRecordings } from "../composables/useRecordings";
 import BucketListPanel from "./BucketListPanel.vue";
 import EntryBodyEditor from "./EntryBodyEditor.vue";
 import PromptsPanel from "./PromptsPanel.vue";
@@ -14,6 +15,9 @@ const emit = defineEmits<{
   deleted: [];
   error: [message: string];
 }>();
+
+// Loaded once per entry: the body's strip and every prompt's strip read it.
+provideRecordings(toRef(() => entry.value.id));
 
 const activeTab = ref("questions");
 const tabs = [

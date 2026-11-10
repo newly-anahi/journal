@@ -1,7 +1,12 @@
 import { hc } from "hono/client";
 import type { InferRequestType, InferResponseType } from "hono/client";
 
-import { decryptText, encryptText } from "@journal/common";
+import {
+  decryptBytes,
+  decryptText,
+  encryptBytes,
+  encryptText,
+} from "@journal/common";
 import type { AppType } from "@journal/server";
 import { DateTime } from "luxon";
 
@@ -74,6 +79,14 @@ const promptResponseById = client["prompt-responses"][":id"];
 type UpdatePromptResponseBody = InferRequestType<
   typeof promptResponseById.$patch
 >["json"];
+
+const entryRecordings = entryById.recordings;
+// Status 200 named: the param validator adds a 400 body to the inferred union.
+export type Recording = InferResponseType<
+  typeof entryRecordings.$get,
+  200
+>[number];
+const recordingById = client.recordings[":id"];
 
 export type Task = InferResponseType<typeof client.tasks.$get>[number];
 type CreateTaskBody = InferRequestType<typeof client.tasks.$post>["json"];
@@ -356,6 +369,61 @@ export const api = {
 
     remove: async (id: string): Promise<void> => {
       const res = await promptResponseById.$delete({ param: { id } });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    },
+  },
+
+  // The server holds only ciphertext audio. The mime type and duration are
+  // plaintext columns, so they pass through as sent.
+  recording: {
+    list: async (entryId: string): Promise<Recording[]> => {
+      const res = await entryRecordings.$get({ param: { id: entryId } });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    },
+
+    upload: async (
+      entryId: string,
+      blob: Blob,
+      mimeType: string,
+      durationMs: number,
+      promptResponseId?: string,
+    ): Promise<Recording> => {
+      const plaintext = new Uint8Array(await blob.arrayBuffer());
+      const encrypted = await encryptBytes(await requireDek(), plaintext);
+      const audio = new File([encrypted], "recording", {
+        type: "application/octet-stream",
+      });
+
+      const res = await entryRecordings.$post({
+        param: { id: entryId },
+        form: {
+          audio,
+          mime_type: mimeType,
+          duration_ms: String(Math.round(durationMs)),
+          // Omitted = a recording of the entry's journal body.
+          ...(promptResponseId === undefined
+            ? {}
+            : { prompt_response_id: promptResponseId }),
+        },
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    },
+
+    // Takes the row's mime type because the server only stores ciphertext:
+    // the decrypted bytes need it to become a playable Blob.
+    audio: async (id: string, mimeType: string): Promise<Blob> => {
+      const res = await recordingById.audio.$get({ param: { id } });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+
+      const encrypted = new Uint8Array(await res.arrayBuffer());
+      const decrypted = await decryptBytes(await requireDek(), encrypted);
+      return new Blob([decrypted], { type: mimeType });
+    },
+
+    remove: async (id: string): Promise<void> => {
+      const res = await recordingById.$delete({ param: { id } });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
     },
   },

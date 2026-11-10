@@ -5,6 +5,7 @@ import { computed } from "vue";
 
 import { api, type Entry } from "../api";
 import { downloadEntryMarkdown } from "../export";
+import VoiceNotes from "./VoiceNotes.vue";
 
 const entry = defineModel<Entry>({ required: true });
 
@@ -88,6 +89,7 @@ async function remove() {
       class="entry-body"
       @blur="save"
     />
+    <VoiceNotes />
   </section>
 </template>
 

@@ -9,6 +9,10 @@ import {
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
+import {
+  deleteStoredFiles,
+  listRecordingKeysForPromptResponse,
+} from "./recordings.js";
 
 export const updatePromptResponseSchema = z.object({
   response: ciphertext.nullable(),
@@ -59,8 +63,14 @@ export const updatePromptResponse = async (
 };
 
 export const deletePromptResponse = async (id: string): Promise<void> => {
+  // The recording rows cascade away with the response, so their file keys
+  // are read first -- same as deleteEntry.
+  const keys = await listRecordingKeysForPromptResponse(id);
+
   using client = await smartClient();
   await Delete(PromptResponseTable)
     .where(Op.eq(PromptResponseTable.c.id, id))
     .execute(client);
+
+  await deleteStoredFiles(keys);
 };

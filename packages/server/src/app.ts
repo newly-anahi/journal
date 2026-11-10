@@ -7,6 +7,7 @@ import { entriesRouter } from "./routers/entries.js";
 import { promptGroupsRouter } from "./routers/prompt-groups.js";
 import { promptResponsesRouter } from "./routers/prompt-responses.js";
 import { promptsRouter } from "./routers/prompts.js";
+import { recordingsRouter } from "./routers/recordings.js";
 import { tagsRouter } from "./routers/tags.js";
 import { tasksRouter } from "./routers/tasks.js";
 
@@ -29,6 +30,7 @@ const routes = new Hono()
   .use(requireSession)
   .route("/", entriesRouter)
   .route("/", promptResponsesRouter)
+  .route("/", recordingsRouter)
   .route("/", promptGroupsRouter)
   .route("/", promptsRouter)
   .route("/", tasksRouter)

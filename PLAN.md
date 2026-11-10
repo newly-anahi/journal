@@ -137,8 +137,8 @@ prompt_group           id, name, description
 prompt                 id, group_id, position, text, archived, created_at
 
 entry                  id, entry_date (date, UNIQUE), name, body, created_at
-recording              id, entry_id, path, mime_type, duration_ms, size_bytes, created_at
-prompt_response        id, entry_id, prompt_text, response, created_at
+recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms, size_bytes, created_at
+prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
 task                   id, text, done_date (null = not done), created_at
 tag                    id, name (not UNIQUE: ciphertext can't be compared, the client dedupes)
@@ -161,9 +161,14 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, wrapp
   - `response` is NULL until answered
 - `entry.name` is NOT NULL: the client defaults it to the formatted date ("July 19, 2026") and always sends it encrypted
 - `entry.body` is the main text, independent of prompts
-- `recording` attaches directly to an entry
-  - No audio response to a single prompt: needs a schema change if ever wanted
-  - The table exists, no routes use it yet
+- `recording` is voice beside a text input
+  - `prompt_response_id` NULL: a recording of the entry's journal body
+  - `prompt_response_id` set: a voice answer to that prompt
+  - Composite FK `(prompt_response_id, entry_id)` to `prompt_response (id, entry_id)`
+    - The schema refuses a recording whose prompt belongs to another entry
+    - `ON DELETE CASCADE`: deleting a prompt deletes its recordings' rows
+  - Several recordings per target are allowed, listed by `created_at`
+  - `path` is a server-generated storage key (a uuid), never client input
 - Bucket list
   - `bucket_list_completion` is one row per time an item was done
   - Tags are many-to-many with items
@@ -196,28 +201,36 @@ Exists today
   - POST `/:id/completions`
   - DELETE `/bucket-list-completions/:id`
 - `tags`: GET, POST, DELETE
+- `recordings`
+  - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
+    - 400 when `prompt_response_id` is not a prompt of this entry
+  - GET `/entries/:id/recordings`: every row of the entry (body and prompts) by `created_at`, each with `prompt_response_id`; the client groups them
+  - GET `/recordings/:id/audio`: whole ciphertext bytes, no Range
+  - DELETE `/recordings/:id`: row, then file
+  - Deleting an entry or a prompt response also removes its recordings' files
 - `health`: GET
 - `auth`: `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
 - Free-text fields accept only ciphertext (`v1.` prefix), anything else is a 400
 - Markdown export (one entry, and "export everything") is built in the client from decrypted data
-
-Planned
-
-- `recordings` (feat/voice): POST upload (multipart, under an entry), GET audio (whole bytes, no Range), DELETE (row + file)
+  - Recordings are not in the export: it stays text
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
 ## Voice recording flow (feat/voice)
 
+0. A voice strip sits under the entry body editor and under each prompt's text input; the target is the body (no `prompt_response_id`) or that prompt
 1. Client: `MediaRecorder`, mime picked via `isTypeSupported` (iOS Safari records `audio/mp4`, not webm)
 2. Client: measures the duration, `encryptBytes` the whole blob, multipart upload
-3. Server: writes the bytes through `Storage`, inserts a `recording` row
+3. Server: writes the bytes through `Storage` (filesystem under `STORAGE_DIR`), inserts a `recording` row
+   - A failed insert deletes the file again
 4. Playback: fetch, `decryptBytes`, object URL, `<audio>`
 
 ## Client UI
 
 - Master-detail: sidebar lists entries, selecting one splits the space between the entry body and a `PromptsPanel`
+- Voice: a `VoiceNotes` strip (record button, that target's recordings with play/delete) under the body editor and under each prompt's response
+  - `EntryDetail` loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list have their own panels
 - Pages: `HomePage`, `NewEntryPage`, `EntryPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
@@ -264,7 +277,7 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
     - Wrong passphrase writes nothing
     - Rows already starting with `v1.` are skipped, so re-running is safe
 - `feat/voice`
-  - Recorder and player in `ui-common`, recordings list in `EntryDetail`
+  - Recorder and player in `ui-common`, a `VoiceNotes` strip under the entry body and under each prompt
   - `Storage` interface (filesystem, `STORAGE_DIR` setting)
   - Audio is fetched whole: no Range-request handler
   - Assumption: recordings are minutes long, not hours, so single-shot GCM, no chunking
@@ -295,10 +308,12 @@ Later, separate item
   - One call always sends `entry_date` + `name` + `body`
   - "New entry" defaults to today; `name` defaults to the formatted date
 - Schema is three flat relationships, not a polymorphic `entry_item`
-  - `entry.body`, `recording.entry_id`, `prompt_response`
+  - `entry.body`, `recording.entry_id`, `prompt_response`, plus `recording.prompt_response_id` for a prompt's voice
   - A prompt belongs to exactly one group
 - Snapshot, not reference: `prompt_response.prompt_text` is copied at attach time
-- No audio responses to individual prompts (no `recording_id` on `prompt_response`)
+- 2026-11-10: voice beside every text input
+  - A recording targets the entry body (`prompt_response_id` NULL) or one prompt, enforced by a composite FK
+  - Supersedes the earlier "no audio responses to individual prompts"
 - One entry per day: `entry_date` UNIQUE
   - Lets tasks and the bucket list link to a day implicitly
   - Supersedes the earlier "a day can have several entries"

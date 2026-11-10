@@ -1,0 +1,3 @@
+version = "recording-prompt-response#95d54a"
+isolatedTx = false
+parents = [ "encrypt-columns#666ff0" ]

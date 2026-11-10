@@ -2,9 +2,11 @@
 import { Clickable, Confirm, Icon, TextArea } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
 
+import VoiceNotes from "./VoiceNotes.vue";
+
 // One row -- a prompt's text plus its (editable, blur-to-save) response.
 // Owns no data, just emits intent -- PromptsPanel owns the actual mutations.
-defineProps<{ promptText: string; response: string }>();
+defineProps<{ id: string; promptText: string; response: string }>();
 
 const emit = defineEmits<{
   updateResponse: [value: string];
@@ -35,6 +37,7 @@ const emit = defineEmits<{
       @update:model-value="emit('updateResponse', $event)"
       @blur="emit('save')"
     />
+    <VoiceNotes :prompt-response-id="id" />
   </div>
 </template>
 

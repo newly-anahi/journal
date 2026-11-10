@@ -13,6 +13,7 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
+import { deleteStoredFiles, listRecordingKeysForEntry } from "./recordings.js";
 
 export const addPromptGroupSchema = z.object({
   group_id: z.uuid(),
@@ -140,8 +141,15 @@ export const updateEntry = async (
 };
 
 export const deleteEntry = async (id: string): Promise<void> => {
+  // The recording rows cascade away with the entry, so their file keys are
+  // read first. A crash between the delete and the file removal leaves
+  // orphan files nothing points at: harmless, so no cleanup job.
+  const keys = await listRecordingKeysForEntry(id);
+
   using client = await smartClient();
   await Delete(EntryTable).where(Op.eq(EntryTable.c.id, id)).execute(client);
+
+  await deleteStoredFiles(keys);
 };
 
 // One prompt_response row per non-archived prompt currently in the group,

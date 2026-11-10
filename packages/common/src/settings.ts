@@ -11,6 +11,11 @@ const settingsSchema = z.object({
   auth: z.object({
     sessionSecret: z.string().min(32),
   }),
+  storage: z.object({
+    // Where recording files live. A relative path resolves against the
+    // server's working directory.
+    dir: z.string().default("./uploads"),
+  }),
   db: z.object({
     host: z.string().default("localhost"),
     port: z.coerce.number().int().default(5432),
@@ -37,6 +42,9 @@ export const settings: Settings = settingsSchema.parse({
   },
   auth: {
     sessionSecret,
+  },
+  storage: {
+    dir: emptyToUndefined(process.env.STORAGE_DIR),
   },
   db: {
     host: emptyToUndefined(process.env.DB_HOST),

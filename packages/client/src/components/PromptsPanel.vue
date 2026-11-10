@@ -88,6 +88,7 @@ async function removePrompt(id: string) {
     <div class="response-list">
       <PromptResponseItem
         v-for="item in responses"
+        :id="item.id"
         :key="item.id"
         :prompt-text="item.prompt_text"
         :response="item.response"

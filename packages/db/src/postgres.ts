@@ -107,6 +107,8 @@ export namespace Recording {
         "duration_ms": number;
         "size_bytes": number;
         "created_at": Date;
+        /** The prompt this recording answers -- NULL for a recording of the entry's journal body. The composite key with entry_id means a recording can only answer a prompt of its own entry. */
+        "prompt_response_id": string | null;
     };
     
     export const spec = {
@@ -119,6 +121,7 @@ export namespace Recording {
             ["duration_ms", Number],
             ["size_bytes", Number],
             ["created_at", Date],
+            ["prompt_response_id", String],
         ] as const,
     };
 }
