@@ -69,11 +69,10 @@ const emit = defineEmits<{
 </template>
 
 <style scoped lang="scss">
+@use "@journal/ui-common/mixins" as m;
+
 .group-card {
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  padding: 1rem;
+  @include m.card;
 }
 .group-header {
   display: flex;

@@ -1,6 +1,9 @@
 // A reading nook at night: foxed parchment and iron-gall ink by day,
-// a lamp-lit room by night. Brass for anything actionable, a
-// banker's-lamp green held in reserve, oxblood for anything destructive.
+// a lamp-lit room by night. Brass for anything actionable, oxblood for
+// anything destructive.
+
+// "bg" (light and dark) is copied into client/index.html and
+// client/vite.config.ts; SCSS can't feed those, so change all three together.
 
 $light: (
   "bg": #ede1c4,
@@ -14,10 +17,7 @@ $light: (
   "accent-strong": #89672e,
   "accent-hover": #ba8f49,
   "accent-ink": #2b2013,
-  "secondary": #3f6650,
-  "secondary-hover": #517d63,
   "danger": #8c3a2f,
-  "danger-hover": #a3473b,
   "danger-ink": #fbf3e0,
 );
 
@@ -33,9 +33,6 @@ $dark: (
   "accent-strong": #e6ba5c,
   "accent-hover": #e6ba5c,
   "accent-ink": #241a0c,
-  "secondary": #5c9078,
-  "secondary-hover": #74a68d,
   "danger": #c1594c,
-  "danger-hover": #d16f61,
   "danger-ink": #251411,
 );

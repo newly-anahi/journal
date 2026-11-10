@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // Icon-only click target with a circular hover halo -- for actions where an
 // icon alone (no label) is the whole button, e.g. a trash icon. Distinct
-// from Clickable (no hover styling of its own, meant for custom-shaped
-// triggers) and Button (labeled, rectangular). Attrs (including click
-// listeners) fall through to the native button, same as Button/Clickable.
+// from Button (labeled, rectangular). Attrs (including click listeners)
+// fall through to the native button, same as Button.
 withDefaults(defineProps<{ variant?: "default" | "danger" }>(), {
   variant: "default",
 });

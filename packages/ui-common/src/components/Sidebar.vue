@@ -1,9 +1,5 @@
-<script setup lang="ts">
-withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
-</script>
-
 <template>
-  <aside class="sidebar" :style="{ '--sidebar-width': width }">
+  <aside class="sidebar">
     <div class="sidebar-content">
       <slot />
     </div>
@@ -18,7 +14,7 @@ withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
 
 .sidebar {
   flex-shrink: 0;
-  width: var(--sidebar-width);
+  width: 260px;
   height: 100%;
   box-sizing: border-box;
   display: flex;

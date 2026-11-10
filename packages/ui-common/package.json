@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./mixins": "./src/styles/_mixins.scss",
     "./responsive": "./src/styles/_responsive.scss",
     "./styles": {
       "types": "./src/styles/index.d.ts",

@@ -9,14 +9,12 @@ withDefaults(
     title?: string;
     message?: string;
     confirmLabel?: string;
-    cancelLabel?: string;
     variant?: "default" | "accent" | "danger";
   }>(),
   {
     title: "Are you sure?",
     message: "",
     confirmLabel: "Confirm",
-    cancelLabel: "Cancel",
     variant: "default",
   },
 );
@@ -55,7 +53,7 @@ function confirm() {
     <h2 class="confirm-title">{{ title }}</h2>
     <p v-if="message" class="confirm-message">{{ message }}</p>
     <div class="confirm-actions">
-      <Button @click="open = false">{{ cancelLabel }}</Button>
+      <Button @click="open = false">Cancel</Button>
       <Button :variant="variant" @click="confirm">{{ confirmLabel }}</Button>
     </div>
   </Modal>

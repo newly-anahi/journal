@@ -2,7 +2,7 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-// From ui-common's _palette.scss: light "bg" for the splash screen, dark "bg"
+// Copied from ui-common's _palette.scss and index.html's theme-color metas; change all three together. Light "bg" for the splash screen, dark "bg"
 // for the title bar (the manifest has one theme color, and the app is mostly
 // used at night).
 const LIGHT_BG = "#ede1c4";

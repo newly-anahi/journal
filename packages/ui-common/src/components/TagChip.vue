@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A small pill-shaped clickable label -- tag assignment, filtering, and
 // similar "chip" affordances. Attrs (click listeners) fall through to the
-// native button, same as Clickable/IconButton.
+// native button, same as IconButton.
 withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
   active: false,
   ghost: false,
@@ -44,7 +44,7 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
   &.active {
     background: var(--color-accent);
     border-color: var(--color-accent);
-    color: var(--color-surface);
+    color: var(--color-accent-ink);
   }
 }
 </style>

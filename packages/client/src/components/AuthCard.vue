@@ -12,6 +12,8 @@ defineProps<{ title: string }>();
 </template>
 
 <style scoped lang="scss">
+@use "@journal/ui-common/mixins" as m;
+
 .auth-page {
   flex: 1;
   display: flex;
@@ -27,10 +29,7 @@ defineProps<{ title: string }>();
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 1.5rem;
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  @include m.card(1.5rem);
 
   h1 {
     font-family: var(--font-serif);
