@@ -1,8 +1,10 @@
 node_modules/
 dist/
+/.claude/
 .yarn/
 *.log
 .env
 .DS_Store
 uploads/
 .vscode/
+/scripts/playground/

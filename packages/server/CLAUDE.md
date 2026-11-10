@@ -7,5 +7,3 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 - `src/db/<domain>.ts` — data access + zod validation schemas
 - `src/routers/<domain>.ts` — that domain's routes
 - `src/app.ts` — composes every router into one chained instance
-
-How to write within this layout: `.claude/rules/hono-routes.md`.
