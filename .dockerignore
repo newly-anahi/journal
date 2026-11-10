@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.env
+.env.*
+uploads
+.claude
+.git
+.yarn/cache
+scripts/playground
+*.log
+.DS_Store
+.vscode
+backups

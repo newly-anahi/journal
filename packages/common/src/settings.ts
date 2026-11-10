@@ -7,6 +7,9 @@ const DEV_SESSION_SECRET = "dev-only-session-secret-not-for-production";
 const settingsSchema = z.object({
   server: z.object({
     port: z.coerce.number().int().default(3000),
+    // Built client the server serves in production. A relative path resolves
+    // against the server's working directory (packages/server).
+    clientDir: z.string().default("../client/dist"),
   }),
   auth: z.object({
     sessionSecret: z.string().min(32),
@@ -39,6 +42,7 @@ const sessionSecret =
 export const settings: Settings = settingsSchema.parse({
   server: {
     port: emptyToUndefined(process.env.PORT),
+    clientDir: emptyToUndefined(process.env.CLIENT_DIR),
   },
   auth: {
     sessionSecret,

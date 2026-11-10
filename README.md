@@ -103,6 +103,70 @@ _Aside: everything reads through one typed `settings` object
 (`packages/common/src/settings.ts`) parsed once at startup — a bad value
 fails immediately with a clear error instead of surfacing later._
 
+## Deploy to a VPS
+
+One VPS, reachable only over Tailscale. Run on the VPS unless marked _local_.
+
+```sh
+# Docker + Tailscale
+curl -fsSL https://get.docker.com | sh
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --ssh            # log in, then reconnect over the tailnet
+
+# Firewall: nothing reachable except over Tailscale (SSH included)
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow in on tailscale0
+sudo ufw enable
+
+# Code + secrets
+git clone <repo-url> journal && cd journal
+echo "DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')" > .env.prod
+echo "SESSION_SECRET=$(openssl rand -base64 48)" >> .env.prod   # template: .env.prod.example
+
+# Start (db, migrations, app on 127.0.0.1:3000)
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+
+# HTTPS on the tailnet
+sudo tailscale serve --bg 3000     # https://<host>.<tailnet>.ts.net
+```
+
+- **HTTPS is required.** `crypto.subtle`, `getUserMedia`, service workers and the `Secure` session cookie all need a secure context. Plain `http://<ip>:3000` will not work. `tailscale serve` provides the certificate; enable HTTPS in the tailnet admin console first
+- **Docker bypasses ufw** for published ports. The compose file publishes only `127.0.0.1:3000`, and `db` publishes nothing
+- **The app refuses to start without `SESSION_SECRET`** (`docker compose -f docker-compose.prod.yml logs app`)
+
+First deploy, moving the local database:
+
+```sh
+# local
+yarn db:encrypt-existing           # skip if already done
+docker compose exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > journal.sql.gz
+tar -C uploads -cf audio.tar .     # if you have local recordings
+scp journal.sql.gz audio.tar <vps>:journal/
+
+# VPS, from the repo dir
+mkdir -p backups/first && mv journal.sql.gz backups/first/db.sql.gz && mv audio.tar backups/first/audio.tar
+bash scripts/restore.sh backups/first
+```
+
+Update:
+
+```sh
+git pull
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Backups (nightly, keeps the last 14):
+
+```sh
+(crontab -l 2>/dev/null; echo "0 3 * * * cd $HOME/journal && bash scripts/backup.sh >> backups.log 2>&1") | crontab -
+bash scripts/restore.sh backups/<timestamp>   # restore one
+```
+
+- Backups hold ciphertext apart from dates and ids, so they are safe to copy offsite
+- Offsite copy is a marked hook at the bottom of `scripts/backup.sh`, not wired to any target yet
+- Without `backups/` copied off the VPS, losing the VPS loses everything
+
 ## Known risk
 
 `vue-tsc` throwing compiler-internal errors in `.vue` files → TS 6 pairing issue:

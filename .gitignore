@@ -8,3 +8,7 @@ dist/
 uploads/
 .vscode/
 /scripts/playground/
+.env.*
+!.env.example
+!.env.prod.example
+/backups/
