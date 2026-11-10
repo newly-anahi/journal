@@ -21,11 +21,12 @@
     "db:encrypt-existing": "tsx scripts/encrypt-existing.ts",
     "typecheck": "yarn workspaces foreach -A run typecheck && tsc --noEmit",
     "build": "yarn workspace @journal/client build",
+    "test": "yarn workspaces foreach -A run test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "yarn format && yarn lint && yarn typecheck && yarn build"
+    "check": "yarn format && yarn lint && yarn typecheck && yarn test && yarn build"
   },
   "dependencies": {
     "@journal/common": "workspace:*",

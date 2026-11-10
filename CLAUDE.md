@@ -14,9 +14,9 @@ Journal — a personal journaling app, single user per instance (friends can run
 
 ## Commands
 
-`yarn dev`, `yarn typecheck`, `yarn lint`/`lint:fix`, `yarn format`/`format:check`, `yarn db:up`/`db:down`, `yarn build`
+`yarn dev`, `yarn typecheck`, `yarn test`, `yarn lint`/`lint:fix`, `yarn format`/`format:check`, `yarn db:up`/`db:down`, `yarn build`
 
-`yarn check` runs format + lint + typecheck + build in sequence. Use it after a change instead of chaining the individual commands. `build` is the only one of the four that actually invokes the Sass compiler, typecheck skips `<style>` blocks entirely.
+`yarn check` runs format + lint + typecheck + test + build in sequence. Use it after a change instead of chaining the individual commands. `build` is the only step that actually invokes the Sass compiler, typecheck skips `<style>` blocks entirely.
 
 ## Conventions
 
