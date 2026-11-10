@@ -12,7 +12,7 @@
 ## Facts to know
 
 - Two things share the name "piqued"
-  - The Rust `piqued` binary: codegen only, installed with its own curl script
+  - The Rust `piqued` binary: codegen only, installed with its own curl script. Needed only after you add a migration, not for setup
   - `@piqued/client` (npm): the runtime and the `piqued-migrate` bins
 - Free-text columns hold client-side ciphertext (`v1.<base64>`), never plaintext
   - A CHECK named `<table>_<column>_ciphertext` enforces it on every encrypted column
@@ -43,7 +43,7 @@
    - The script fails if piqued's output format changes
 5. Commit the generated files: Prettier and ESLint skip them
 
-`yarn setup` runs steps 1, 3 and 4 on a fresh machine.
+`yarn setup` runs steps 1 and 3 on a fresh machine: generated files are committed, so it runs no codegen.
 
 ## Dependencies
 
@@ -52,4 +52,4 @@
 ## Integration
 
 - `packages/server` — every query goes through `smartClient()` and the table builders
-- Root scripts — `setup`, `db:upgrade` and `db:encrypt-existing` call `upgrade`, `smartClient` and `closePool`
+- Root scripts — `db:upgrade` and `db:encrypt-existing` call `upgrade`, `smartClient` and `closePool`

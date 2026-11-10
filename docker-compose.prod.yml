@@ -1,7 +1,14 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   db:
     image: postgres:17
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: journal
       POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
@@ -17,20 +24,20 @@ services:
   app:
     build: .
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${APP_HOST_PORT:-3000}:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      NODE_ENV: production
       PORT: 3000
       DB_HOST: db
       DB_PORT: 5432
       DB_USER: journal
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
       DB_NAME: journal
-      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env.prod}
       STORAGE_DIR: /data/audio
     volumes:
       - audio:/data/audio

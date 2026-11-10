@@ -6,16 +6,30 @@ ENV CLIENT_DIR=/app/packages/client/dist
 RUN corepack enable
 
 WORKDIR /app
+
+# Manifests and patches first: the install layer is reused until a dependency changes.
+COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn/patches .yarn/patches
+COPY packages/common/package.json packages/common/
+COPY packages/db/package.json packages/db/
+COPY packages/ui-common/package.json packages/ui-common/
+COPY packages/server/package.json packages/server/
+COPY packages/client/package.json packages/client/
+
+# Yarn 4 installs devDependencies whatever NODE_ENV is; tsx (runs the server)
+# and the build tools (vite, vue-tsc) are devDependencies.
+RUN yarn install --immutable
+
 COPY . .
+RUN yarn build
 
-# The build needs devDependencies (vite, vue-tsc), and tsx runs the server.
-RUN NODE_ENV=development yarn install --immutable && yarn build
-
-# Audio volume mount point, owned by the unprivileged user.
-RUN mkdir -p /data/audio && chown -R node:node /data /app
+# Audio volume mount point, the only path the unprivileged user writes.
+RUN mkdir -p /data/audio && chown node:node /data/audio
 USER node
 
 EXPOSE 3000
 
-# Migrations run on every start. piqued skips ones already applied.
-CMD ["sh", "-c", "yarn db:upgrade && yarn workspace @journal/server start"]
+# Runs tsx directly, not through yarn: yarn's Corepack shim would download
+# Yarn at container start, as `node`, which has no cache. Migrations run on
+# every start; piqued skips ones already applied.
+CMD ["sh", "-c", "node_modules/.bin/tsx scripts/db-upgrade.ts && cd packages/server && ../../node_modules/.bin/tsx src/index.ts"]

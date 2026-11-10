@@ -13,22 +13,31 @@ ENV_FILE="${ENV_FILE:-.env.prod}"
 
 compose=(docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE")
 
-dest="$BACKUP_DIR/$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$dest"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+dest="$BACKUP_DIR/$stamp"
+partial="$dest.partial"
 
-# Written to a temp name and renamed, so a failed run never leaves a
-# plausible-looking partial file behind.
-"${compose[@]}" exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > "$dest/db.sql.gz.part"
-mv "$dest/db.sql.gz.part" "$dest/db.sql.gz"
+# Built in <timestamp>.partial and renamed only once both files verify, so a
+# failed run never leaves a plausible-looking backup behind (the EXIT trap
+# removes the partial dir; after the rename it has nothing left to remove).
+trap 'rm -rf "$partial"' EXIT
+mkdir -p "$partial"
 
-"${compose[@]}" exec -T app tar -C /data/audio -cf - . > "$dest/audio.tar.part"
-mv "$dest/audio.tar.part" "$dest/audio.tar"
+# pipefail makes a failed pg_dump fail the pipeline, not just gzip.
+"${compose[@]}" exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > "$partial/db.sql.gz"
+gzip -t "$partial/db.sql.gz"
+
+"${compose[@]}" exec -T app tar -C /data/audio -cf - . > "$partial/audio.tar"
+tar -tf "$partial/audio.tar" > /dev/null
+
+mv "$partial" "$dest"
 
 echo "Backup written to $dest"
 
-# Keep the newest KEEP backups (timestamped names sort oldest first).
+# Keep the newest KEEP completed backups (timestamped names sort oldest first;
+# *.partial dirs from a killed run don't match the pattern).
 # shellcheck disable=SC2012
-ls -1d "$BACKUP_DIR"/*/ | sort -r | tail -n "+$((KEEP + 1))" | while read -r old; do
+ls -1d "$BACKUP_DIR"/[0-9]*T*Z/ | sort -r | tail -n "+$((KEEP + 1))" | while read -r old; do
   rm -rf "$old"
 done
 

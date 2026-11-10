@@ -141,7 +141,7 @@ packages/db/
   - Generated methods from `tables.ts` for anything ordinary
   - Hand-written `.sql` files for the few queries worth optimizing
 - Migrations: `yarn db:new <name>`, `yarn db:upgrade` (always to latest head)
-- `packages/server` and the root scripts (`setup`, `db:upgrade`, `db:encrypt-existing`) consume `@journal/db`
+- `packages/server` and the root scripts (`db:upgrade`, `db:encrypt-existing`) consume `@journal/db`
 
 ## Data model
 
@@ -310,6 +310,7 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
     - Every `orderBy` on an encrypted text column (`tag.name`, `prompt_group.name`) becomes a client sort
     - `COMMENT ON COLUMN` updated for the encrypted columns
   - Existing local data is migrated by `scripts/encrypt-existing.ts`, run once
+    - `scripts/encrypt-existing.ts` and `db:encrypt-existing` get deleted once the first deploy is done
     - Owner runs setup in the app first
     - `yarn db:encrypt-existing` asks for the passphrase (hidden), unwraps the DEK, encrypts every plaintext row in one transaction
     - Wrong passphrase writes nothing

@@ -13,10 +13,8 @@ Personal journaling app — voice recordings, free-form entries, and question pr
 brew install volta && volta setup   # then open a new terminal
 brew install --cask docker          # then launch it once from Applications
 
-curl https://raw.githubusercontent.com/zwade/piqued/refs/heads/master/rust/piqued/scripts/install.sh | bash
-
 yarn install
-yarn setup
+yarn setup                          # Postgres up + migrations applied
 yarn dev                            # server :3000, client :5173 (proxies /api)
 ```
 
@@ -28,15 +26,12 @@ curl https://get.volta.sh | bash    # then open a new terminal
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker "$USER"     # then log out/in; RPM distros also need: sudo systemctl enable --now docker
 
-curl https://raw.githubusercontent.com/zwade/piqued/refs/heads/master/rust/piqued/scripts/install.sh | bash
-
 yarn install
 yarn setup
 yarn dev
 ```
 
-**Windows:** piqued has no native Windows build (its installer needs `uname`/`arch`,
-Unix-only) — use WSL (make Windows understand Linux) and follow the Linux block above inside it. Docker Desktop's
+**Windows:** use WSL (make Windows understand Linux) and follow the Linux block above inside it. Docker Desktop's
 Windows install can still run outside WSL if you want:
 
 ```powershell
@@ -55,20 +50,23 @@ _Asides, for when something doesn't work:_
   Installed ≠ running; Docker Desktop (or the Linux daemon) needs to actually
   be started once, and on Linux your user needs to be in the `docker` group
   (see above) or every `docker` command needs `sudo`.
-- **piqued** — pinned upstream at **0.7.12**. Writes to `/usr/local/bin`,
-  asks for your `sudo` password interactively — can't be scripted, has to be
-  run by hand, in a real terminal.
-- **`yarn setup`** (`scripts/setup.ts`) — collapses the sequence below into
-  one command, with a wait-for-Postgres poll in between (`docker compose up
--d` returns before Postgres actually accepts connections, so migrating
-  right after it can race). Doesn't install Docker or piqued itself — fails
-  fast with a pointer back up to this section if either's missing. Manual
-  equivalent, if you want to run it step by step:
-  ```sh
-  yarn db:up
-  yarn db:upgrade
-  piqued --config piqued.toml
-  ```
+- **`yarn setup`** — `docker compose up -d --wait` (returns once Postgres is
+  healthy) then `yarn db:upgrade`. Generated query files are committed, so
+  setup needs no codegen and no piqued binary.
+
+## After you add a migration
+
+```sh
+curl https://raw.githubusercontent.com/zwade/piqued/refs/heads/master/rust/piqued/scripts/install.sh | bash   # once
+yarn db:new <name>   # write both SQL files
+yarn db:upgrade
+yarn db:codegen      # regenerates packages/db/src/{postgres,tables}.ts, commit them
+```
+
+_Aside: the `piqued` binary is pinned upstream at **0.7.12**. It writes to
+`/usr/local/bin` and asks for your `sudo` password interactively, so it has to
+be run by hand in a real terminal. No native Windows build (its installer needs
+`uname`/`arch`): use WSL._
 
 ## Workspaces
 
@@ -89,9 +87,10 @@ Internal packages export TypeScript source directly (no build step) — Vite and
 - `yarn lint` / `yarn lint:fix` — ESLint across the repo
 - `yarn format` / `yarn format:check` — Prettier across the repo
 - `yarn build` — type-check + production build of the client
+- `yarn setup` — Postgres up, migrations applied
 - `yarn db:up` / `yarn db:down` — Postgres container
 - `yarn db:new <name>` / `yarn db:upgrade` — create / apply piqued migrations (see `packages/db/CLAUDE.md`)
-- `yarn kill` — frees the dev ports (3000, 5173) if a stale process survives an unclean `yarn dev` shutdown ("port already in use" on next run)
+- `yarn kill` — kills whatever listens on the dev ports (3000, 5173), for a stale process after an unclean `yarn dev` shutdown ("port already in use" on next run)
 
 ## Config
 
@@ -159,8 +158,19 @@ bash scripts/restore.sh backups/first
 Update:
 
 ```sh
+bash scripts/backup.sh
 git pull
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Postgres major upgrade (the data directory is not compatible across majors):
+
+```sh
+bash scripts/backup.sh
+# edit the `image: postgres:17` tag in docker-compose.prod.yml
+docker compose -f docker-compose.prod.yml --env-file .env.prod down -v   # -v deletes db-data AND audio: restore refills both
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+bash scripts/restore.sh backups/<timestamp from step 1>
 ```
 
 Backups (nightly, keeps the last 14):
