@@ -8,9 +8,11 @@ import {
 } from "@journal/db";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
+
 export const createPromptSchema = z.object({
   group_id: z.uuid(),
-  text: z.string().min(1),
+  text: ciphertext,
 });
 
 type CreatePrompt = z.infer<typeof createPromptSchema>;

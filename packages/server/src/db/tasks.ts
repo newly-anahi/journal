@@ -10,16 +10,18 @@ import {
 import { DateTime } from "luxon";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
+
 import { toDbDate } from "./entries.js";
 
 export const createTaskSchema = z.object({
-  text: z.string().min(1),
+  text: ciphertext,
 });
 
 type CreateTask = z.infer<typeof createTaskSchema>;
 
 export const updateTaskSchema = z.object({
-  text: z.string().min(1).optional(),
+  text: ciphertext.optional(),
   done: z.boolean().optional(),
   entry_date: z.iso.date().optional(),
 });

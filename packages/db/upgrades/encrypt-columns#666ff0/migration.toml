@@ -1,0 +1,3 @@
+version = "encrypt-columns#666ff0"
+isolatedTx = false
+parents = [ "app-user#25888b" ]

@@ -1,7 +1,11 @@
 import { hc } from "hono/client";
 import type { InferRequestType, InferResponseType } from "hono/client";
 
+import { decryptText, encryptText } from "@journal/common";
 import type { AppType } from "@journal/server";
+import { DateTime } from "luxon";
+
+import { getDek } from "./keyStore";
 
 // Raw typed RPC client — routes, params, and response bodies all come from
 // the server's inferred AppType (type-only import, so no server code is
@@ -30,7 +34,13 @@ type SetupBody = InferRequestType<typeof client.auth.setup.$post>["json"];
 
 export type Entry = InferResponseType<typeof client.entries.$get>[number];
 
-type CreateEntryBody = InferRequestType<typeof client.entries.$post>["json"];
+type CreateEntryBody = Omit<
+  InferRequestType<typeof client.entries.$post>["json"],
+  "name"
+> & {
+  /** Defaults to the formatted date: the server can't, it only sees ciphertext. */
+  name?: string;
+};
 
 const entryById = client.entries[":id"];
 type UpdateEntryBody = InferRequestType<typeof entryById.$put>["json"];
@@ -90,6 +100,102 @@ export type Tag = InferResponseType<typeof client.tags.$get>[number];
 type CreateTagBody = InferRequestType<typeof client.tags.$post>["json"];
 const tagById = client.tags[":id"];
 
+// ============= Encryption =============
+
+// Every free-text column is encrypted here on write and decrypted on read, so
+// everything past `api` handles plaintext. The DEK comes from IndexedDB once
+// and stays in memory; locking reloads the page, which drops it.
+let cachedDek: CryptoKey | undefined;
+
+const requireDek = async (): Promise<CryptoKey> => {
+  cachedDek ??= await getDek();
+  if (cachedDek === undefined) throw new Error("Journal is locked");
+  return cachedDek;
+};
+
+const encrypt = async (plaintext: string): Promise<string> => {
+  return encryptText(await requireDek(), plaintext);
+};
+
+const decrypt = async (value: string): Promise<string> => {
+  return decryptText(await requireDek(), value);
+};
+
+// null and undefined pass through: a nullable column is never encrypted as null.
+const encryptOptional = async (
+  plaintext: string | null | undefined,
+): Promise<string | null | undefined> => {
+  return plaintext == null ? plaintext : encrypt(plaintext);
+};
+
+const decryptNullable = async (
+  value: string | null,
+): Promise<string | null> => {
+  return value === null ? null : decrypt(value);
+};
+
+const decryptEntry = async (entry: Entry): Promise<Entry> => {
+  return {
+    ...entry,
+    name: await decrypt(entry.name),
+    body: await decryptNullable(entry.body),
+  };
+};
+
+const decryptPromptResponse = async (
+  response: PromptResponse,
+): Promise<PromptResponse> => {
+  return {
+    ...response,
+    prompt_text: await decrypt(response.prompt_text),
+    response: await decryptNullable(response.response),
+  };
+};
+
+const decryptPromptGroup = async (group: PromptGroup): Promise<PromptGroup> => {
+  return {
+    ...group,
+    name: await decrypt(group.name),
+    description: await decryptNullable(group.description),
+  };
+};
+
+const decryptPrompt = async (prompt: Prompt): Promise<Prompt> => {
+  return { ...prompt, text: await decrypt(prompt.text) };
+};
+
+const decryptTask = async (task: Task): Promise<Task> => {
+  return { ...task, text: await decrypt(task.text) };
+};
+
+const decryptTag = async (tag: Tag): Promise<Tag> => {
+  return { ...tag, name: await decrypt(tag.name) };
+};
+
+// The server can't order by an encrypted name, so tag lists sort here.
+const sortByName = <T extends { name: string }>(rows: T[]): T[] => {
+  return [...rows].sort((a, b) => a.name.localeCompare(b.name));
+};
+
+const decryptBucketListItem = async (
+  item: BucketListItem,
+): Promise<BucketListItem> => {
+  const tags = await Promise.all(item.tags.map(decryptTag));
+
+  return { ...item, text: await decrypt(item.text), tags: sortByName(tags) };
+};
+
+const decryptAll = async <T, R>(
+  rows: T[],
+  decryptRow: (row: T) => Promise<R>,
+): Promise<R[]> => {
+  return Promise.all(rows.map(decryptRow));
+};
+
+const defaultEntryName = (entryDate: string): string => {
+  return DateTime.fromISO(entryDate, { zone: "utc" }).toFormat("MMMM d, yyyy");
+};
+
 export const api = {
   auth: {
     status: async (): Promise<AuthStatus> => {
@@ -129,19 +235,33 @@ export const api = {
   entry: {
     list: async (): Promise<Entry[]> => {
       const res = await client.entries.$get();
-      return res.json();
+      return decryptAll(await res.json(), decryptEntry);
     },
 
     create: async (body: CreateEntryBody): Promise<Entry> => {
-      const res = await client.entries.$post({ json: body });
+      const name = body.name ?? defaultEntryName(body.entry_date);
+      const res = await client.entries.$post({
+        json: {
+          ...body,
+          name: await encrypt(name),
+          body: await encryptOptional(body.body),
+        },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptEntry(await res.json());
     },
 
     update: async (id: string, body: UpdateEntryBody): Promise<Entry> => {
-      const res = await entryById.$put({ param: { id }, json: body });
+      const res = await entryById.$put({
+        param: { id },
+        json: {
+          ...body,
+          name: await encrypt(body.name),
+          body: (await encryptOptional(body.body)) ?? null,
+        },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptEntry(await res.json());
     },
 
     remove: async (id: string): Promise<void> => {
@@ -155,24 +275,26 @@ export const api = {
     ): Promise<PromptResponse[]> => {
       const res = await entryPromptGroups.$post({ param: { id }, json: body });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptAll(await res.json(), decryptPromptResponse);
     },
-
-    // Not a typed RPC call -- just the download URL for a plain <a href>,
-    // the browser handles the save via the server's Content-Disposition header.
-    exportUrl: (id: string): string => `/api/entries/${id}/export`,
   },
 
   promptGroup: {
     list: async (): Promise<PromptGroup[]> => {
       const res = await client["prompt-groups"].$get();
-      return res.json();
+      const groups = await decryptAll(await res.json(), decryptPromptGroup);
+      return sortByName(groups);
     },
 
     create: async (body: CreatePromptGroupBody): Promise<PromptGroup> => {
-      const res = await client["prompt-groups"].$post({ json: body });
+      const res = await client["prompt-groups"].$post({
+        json: {
+          name: await encrypt(body.name),
+          description: await encryptOptional(body.description),
+        },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptPromptGroup(await res.json());
     },
 
     remove: async (id: string): Promise<void> => {
@@ -184,13 +306,15 @@ export const api = {
   prompt: {
     list: async (): Promise<Prompt[]> => {
       const res = await client.prompts.$get();
-      return res.json();
+      return decryptAll(await res.json(), decryptPrompt);
     },
 
     create: async (body: CreatePromptBody): Promise<Prompt> => {
-      const res = await client.prompts.$post({ json: body });
+      const res = await client.prompts.$post({
+        json: { ...body, text: await encrypt(body.text) },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptPrompt(await res.json());
     },
 
     remove: async (id: string): Promise<void> => {
@@ -202,7 +326,7 @@ export const api = {
   promptResponse: {
     listForEntry: async (entryId: string): Promise<PromptResponse[]> => {
       const res = await entryPromptResponses.$get({ param: { id: entryId } });
-      return res.json();
+      return decryptAll(await res.json(), decryptPromptResponse);
     },
 
     // A one-off prompt typed directly onto an entry -- POST /entries/:id/prompt-responses.
@@ -212,10 +336,10 @@ export const api = {
     ): Promise<PromptResponse> => {
       const res = await entryPromptResponses.$post({
         param: { id: entryId },
-        json: body,
+        json: { prompt_text: await encrypt(body.prompt_text) },
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptPromptResponse(await res.json());
     },
 
     update: async (
@@ -224,10 +348,10 @@ export const api = {
     ): Promise<PromptResponse> => {
       const res = await promptResponseById.$patch({
         param: { id },
-        json: body,
+        json: { response: (await encryptOptional(body.response)) ?? null },
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptPromptResponse(await res.json());
     },
 
     remove: async (id: string): Promise<void> => {
@@ -239,19 +363,27 @@ export const api = {
   task: {
     list: async (): Promise<Task[]> => {
       const res = await client.tasks.$get();
-      return res.json();
+      return decryptAll(await res.json(), decryptTask);
     },
 
     create: async (body: CreateTaskBody): Promise<Task> => {
-      const res = await client.tasks.$post({ json: body });
+      const res = await client.tasks.$post({
+        json: { text: await encrypt(body.text) },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptTask(await res.json());
     },
 
     update: async (id: string, body: UpdateTaskBody): Promise<Task> => {
-      const res = await taskById.$patch({ param: { id }, json: body });
+      const res = await taskById.$patch({
+        param: { id },
+        json: {
+          ...body,
+          text: (await encryptOptional(body.text)) ?? undefined,
+        },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptTask(await res.json());
     },
 
     remove: async (id: string): Promise<void> => {
@@ -263,13 +395,15 @@ export const api = {
   bucketList: {
     list: async (): Promise<BucketListItem[]> => {
       const res = await client["bucket-list"].$get();
-      return res.json();
+      return decryptAll(await res.json(), decryptBucketListItem);
     },
 
     create: async (body: CreateBucketListItemBody): Promise<BucketListItem> => {
-      const res = await client["bucket-list"].$post({ json: body });
+      const res = await client["bucket-list"].$post({
+        json: { ...body, text: await encrypt(body.text) },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptBucketListItem(await res.json());
     },
 
     update: async (
@@ -278,10 +412,13 @@ export const api = {
     ): Promise<BucketListItem> => {
       const res = await bucketListItemById.$patch({
         param: { id },
-        json: body,
+        json: {
+          ...body,
+          text: (await encryptOptional(body.text)) ?? undefined,
+        },
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptBucketListItem(await res.json());
     },
 
     remove: async (id: string): Promise<void> => {
@@ -310,13 +447,18 @@ export const api = {
   tag: {
     list: async (): Promise<Tag[]> => {
       const res = await client.tags.$get();
-      return res.json();
+      const tags = await decryptAll(await res.json(), decryptTag);
+      return sortByName(tags);
     },
 
+    // Does not dedupe: ciphertext can't be compared server-side, so callers
+    // check the decrypted list first (see useBucketList's createTag).
     create: async (body: CreateTagBody): Promise<Tag> => {
-      const res = await client.tags.$post({ json: body });
+      const res = await client.tags.$post({
+        json: { name: await encrypt(body.name) },
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.json();
+      return decryptTag(await res.json());
     },
 
     remove: async (id: string): Promise<void> => {

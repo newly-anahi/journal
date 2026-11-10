@@ -12,6 +12,8 @@ import {
 import { DateTime } from "luxon";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
+
 export const addPromptGroupSchema = z.object({
   group_id: z.uuid(),
 });
@@ -19,7 +21,7 @@ export const addPromptGroupSchema = z.object({
 type AddPromptGroup = z.infer<typeof addPromptGroupSchema>;
 
 export const addPromptResponseSchema = z.object({
-  prompt_text: z.string().min(1),
+  prompt_text: ciphertext,
 });
 
 type AddPromptResponse = z.infer<typeof addPromptResponseSchema>;
@@ -42,8 +44,8 @@ const toApiPromptResponse = (row: {
 
 export const createEntrySchema = z.object({
   entry_date: z.iso.date(),
-  name: z.string().optional(),
-  body: z.string().nullable().optional(),
+  name: ciphertext,
+  body: ciphertext.nullable().optional(),
 });
 
 type CreateEntry = z.infer<typeof createEntrySchema>;
@@ -52,8 +54,8 @@ type CreateEntry = z.infer<typeof createEntrySchema>;
 // per-field optionality to track.
 export const updateEntrySchema = z.object({
   entry_date: z.iso.date(),
-  name: z.string(),
-  body: z.string().nullable(),
+  name: ciphertext,
+  body: ciphertext.nullable(),
 });
 
 type UpdateEntry = z.infer<typeof updateEntrySchema>;
@@ -80,9 +82,6 @@ const toApiEntry = (row: {
 export const toDbDate = (isoDate: string): Date =>
   DateTime.fromISO(isoDate, { zone: "utc" }).toJSDate();
 
-const defaultName = (isoDate: string): string =>
-  DateTime.fromISO(isoDate, { zone: "utc" }).toFormat("MMMM d, yyyy");
-
 // Explicit ReturnType annotations below: Hono's c.json() type inference
 // doesn't reliably flow through a .map()'d array or a conditional/branching
 // return (undefined | value) the way it does for a single, unconditionally-
@@ -97,17 +96,6 @@ export const getAllEntries = async (): Promise<
     .orderBy(EntryTable.c.created_at, "desc")
     .many(client);
   return rows.map(toApiEntry);
-};
-
-export const getEntryById = async (
-  id: string,
-): Promise<ReturnType<typeof toApiEntry> | undefined> => {
-  using client = await smartClient();
-  const row = await Select(...EntryTable.star)
-    .from(EntryTable)
-    .where(Op.eq(EntryTable.c.id, id))
-    .opt(client);
-  return row ? toApiEntry(row) : undefined;
 };
 
 // One entry per day (entry_date has a UNIQUE constraint) -- creating on a
@@ -126,7 +114,7 @@ export const createEntry = async (
   const row = await Insert(EntryTable)
     .values({
       entry_date: toDbDate(input.entry_date),
-      name: input.name ?? defaultName(input.entry_date),
+      name: input.name,
       body: input.body ?? null,
     })
     .returning(...EntryTable.star)

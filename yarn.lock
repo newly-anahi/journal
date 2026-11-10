@@ -1924,6 +1924,7 @@ __metadata:
   resolution: "journal@workspace:."
   dependencies:
     "@eslint/js": "npm:^10.0.1"
+    "@journal/common": "workspace:*"
     "@journal/db": "workspace:*"
     "@types/node": "npm:^24.0.0"
     eslint: "npm:^10.7.0"

@@ -141,12 +141,12 @@ recording              id, entry_id, path, mime_type, duration_ms, size_bytes, c
 prompt_response        id, entry_id, prompt_text, response, created_at
 
 task                   id, text, done_date (null = not done), created_at
-tag                    id, name (UNIQUE today, dropped in feat/e2e-encryption)
+tag                    id, name (not UNIQUE: ciphertext can't be compared, the client dedupes)
 bucket_list_item       id, text, created_at
 bucket_list_tag        bucket_list_item_id, tag_id (composite PK)
 bucket_list_completion id, bucket_list_item_id, done_date
 
-app_user               planned (feat/auth): one row, id boolean PK CHECK (id), salt, auth_hash, wrapped_dek, created_at
+app_user               one row, id boolean PK CHECK (id), salt, auth_hash, wrapped_dek, created_at
 ```
 
 - One entry per day
@@ -159,7 +159,7 @@ app_user               planned (feat/auth): one row, id boolean PK CHECK (id), s
     - Editing or deleting a prompt never touches past responses
   - `addPromptToEntry` types a one-off prompt straight onto an entry, not from the bank
   - `response` is NULL until answered
-- `entry.name` is NOT NULL: the app defaults it to the formatted date ("July 19, 2026")
+- `entry.name` is NOT NULL: the client defaults it to the formatted date ("July 19, 2026") and always sends it encrypted
 - `entry.body` is the main text, independent of prompts
 - `recording` attaches directly to an entry
   - No audio response to a single prompt: needs a schema change if ever wanted
@@ -184,7 +184,6 @@ Exists today
   - POST create for a date (returns the existing entry if the date has one)
   - PUT full replace of `entry_date` + `name` + `body`
   - DELETE
-  - GET `/:id/export`: markdown download of one entry
   - POST `/:id/prompt-groups`: add a whole group (creates its `prompt_response` rows)
   - POST `/:id/prompt-responses`: add a one-off typed prompt
   - GET `/:id/prompt-responses`
@@ -198,13 +197,14 @@ Exists today
   - DELETE `/bucket-list-completions/:id`
 - `tags`: GET, POST, DELETE
 - `health`: GET
+- `auth`: `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
+  - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
+- Free-text fields accept only ciphertext (`v1.` prefix), anything else is a 400
+- Markdown export (one entry, and "export everything") is built in the client from decrypted data
 
 Planned
 
-- `auth` (feat/auth): `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
-  - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
 - `recordings` (feat/voice): POST upload (multipart, under an entry), GET audio (whole bytes, no Range), DELETE (row + file)
-- Markdown export moves to the client in feat/e2e-encryption (the server can't read the text)
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -260,7 +260,8 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
     - `COMMENT ON COLUMN` updated for the encrypted columns
   - Existing local data is migrated by `scripts/encrypt-existing.ts`, run once
     - Owner runs setup in the app first
-    - Script asks for the passphrase, unwraps the DEK, encrypts every plaintext row
+    - `yarn db:encrypt-existing` asks for the passphrase (hidden), unwraps the DEK, encrypts every plaintext row in one transaction
+    - Wrong passphrase writes nothing
     - Rows already starting with `v1.` are skipped, so re-running is safe
 - `feat/voice`
   - Recorder and player in `ui-common`, recordings list in `EntryDetail`

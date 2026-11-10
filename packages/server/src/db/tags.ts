@@ -9,8 +9,10 @@ import {
 } from "@journal/db";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
+
 export const createTagSchema = z.object({
-  name: z.string().min(1),
+  name: ciphertext,
 });
 
 type CreateTag = z.infer<typeof createTagSchema>;
@@ -21,7 +23,6 @@ export const listTags = async (): Promise<
   using client = await smartClient();
   return Select(...TagTable.star)
     .from(TagTable)
-    .orderBy(TagTable.c.name, "asc")
     .many(client);
 };
 

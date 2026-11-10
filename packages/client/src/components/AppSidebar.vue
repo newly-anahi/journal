@@ -8,14 +8,15 @@ import {
   ThemeToggle,
   usePersistedRef,
 } from "@journal/ui-common";
-import { CalendarDays, Lock, Plus, Type } from "lucide-vue-next";
+import { CalendarDays, Download, Lock, Plus, Type } from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Entry } from "../api";
 import { useAuth } from "../composables/useAuth";
 import { useEntries } from "../composables/useEntries";
+import { downloadEverythingMarkdown } from "../export";
 
 const { entries } = useEntries();
 const { lock } = useAuth();
@@ -41,6 +42,17 @@ const labelBy = usePersistedRef<"name" | "date">(
 
 function toggleLabelBy() {
   labelBy.value = labelBy.value === "name" ? "date" : "name";
+}
+
+const exportError = ref<string | null>(null);
+
+async function exportEverything() {
+  exportError.value = null;
+  try {
+    await downloadEverythingMarkdown();
+  } catch (e) {
+    exportError.value = e instanceof Error ? e.message : String(e);
+  }
 }
 
 // ISO -> name or Jan 2, 2020
@@ -72,6 +84,10 @@ function entryLabel(entry: Entry): string {
       <Button block @click="toggleLabelBy">
         <Icon :icon="labelBy === 'name' ? CalendarDays : Type" />
         {{ labelBy === "name" ? "Show dates" : "Show names" }}
+      </Button>
+      <Button block @click="exportEverything">
+        <Icon :icon="Download" />
+        {{ exportError ?? "Export everything" }}
       </Button>
       <ThemeToggle />
       <Button block @click="lock">

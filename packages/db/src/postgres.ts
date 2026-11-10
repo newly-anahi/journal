@@ -26,7 +26,9 @@ export namespace PromptGroup {
     
     export type t = {
         "id": string;
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. The client sorts by the decrypted name. */
         "name": string;
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
         "description": string | null;
     };
     
@@ -49,6 +51,7 @@ export namespace Prompt {
         "group_id": string;
         /** Ordering of this prompt within its group. */
         "position": number;
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
         "text": string;
         "archived": boolean;
         "created_at": Date;
@@ -74,10 +77,10 @@ export namespace Entry {
         "id": string;
         /** A civil/wall-clock date, not an instant -- the client sends its local date and it is stored literally, with no timezone conversion. */
         "entry_date": Date;
-        /** The main journaling text for this day, independent of any attached prompts. An entry with zero attached prompts is still fully journal-able via this field alone. */
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. The main journaling text for this day, independent of any attached prompts. */
         "body": string | null;
         "created_at": Date;
-        /** Short label for the entry, editable independently of body. Always set by the application -- defaults to a formatted date when not explicitly provided at creation. */
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. Short label for the entry, editable independently of body. The client always sends it, defaulting to a formatted date. */
         "name": string;
     };
     
@@ -126,9 +129,9 @@ export namespace PromptResponse {
     export type t = {
         "id": string;
         "entry_id": string;
-        /** A frozen snapshot of the prompt's wording at the time it was attached to this entry -- not a reference to the prompt row. Keeps past responses stable if a prompt's wording is edited later, and means deleting a prompt is never blocked by existing responses. */
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. A frozen snapshot of the prompt's wording at the time it was attached to this entry, copied as-is from prompt.text (one key encrypts everything, so the copy stays valid). */
         "prompt_text": string;
-        /** NULL until answered -- attaching a group's prompts to an entry does not require responding to them immediately. */
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. NULL until answered. */
         "response": string | null;
         "created_at": Date;
     };
@@ -150,6 +153,7 @@ export namespace Task {
     
     export type t = {
         "id": string;
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
         "text": string;
         /** NULL = not done, else the day it was done. */
         "done_date": Date | null;
@@ -172,6 +176,7 @@ export namespace BucketListItem {
     
     export type t = {
         "id": string;
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
         "text": string;
         "created_at": Date;
     };
@@ -191,6 +196,7 @@ export namespace Tag {
     
     export type t = {
         "id": string;
+        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. Not UNIQUE: each encryption uses a random IV, so equal names differ. The client dedupes by decrypted name. */
         "name": string;
     };
     

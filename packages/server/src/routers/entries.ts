@@ -10,12 +10,10 @@ import {
   createEntrySchema,
   deleteEntry,
   getAllEntries,
-  getEntryById,
   updateEntry,
   updateEntrySchema,
 } from "../db/entries.js";
 import { listPromptResponsesForEntry } from "../db/prompt-responses.js";
-import { entryMarkdownFilename, entryToMarkdown } from "../markdown.js";
 
 export const entriesRouter = new Hono()
   .get("/entries", async (c) => {
@@ -34,18 +32,6 @@ export const entriesRouter = new Hono()
   .delete("/entries/:id", async (c) => {
     await deleteEntry(c.req.param("id"));
     return c.body(null, 204);
-  })
-  .get("/entries/:id/export", async (c) => {
-    const entry = await getEntryById(c.req.param("id"));
-    if (!entry) return c.json({ error: "Not found" }, 404);
-    const responses = await listPromptResponsesForEntry(entry.id);
-    c.header(
-      "Content-Disposition",
-      `attachment; filename="${entryMarkdownFilename(entry)}"`,
-    );
-    return c.text(entryToMarkdown(entry, responses), 200, {
-      "Content-Type": "text/markdown; charset=utf-8",
-    });
   })
   .post(
     "/entries/:id/prompt-groups",

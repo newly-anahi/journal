@@ -9,9 +9,11 @@ import {
 } from "@journal/db";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
+
 export const createPromptGroupSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().nullable().optional(),
+  name: ciphertext,
+  description: ciphertext.nullable().optional(),
 });
 
 type CreatePromptGroup = z.infer<typeof createPromptGroupSchema>;
@@ -22,7 +24,6 @@ export const listPromptGroups = async (): Promise<
   using client = await smartClient();
   return Select(...PromptGroupTable.star)
     .from(PromptGroupTable)
-    .orderBy(PromptGroupTable.c.name, "asc")
     .many(client);
 };
 

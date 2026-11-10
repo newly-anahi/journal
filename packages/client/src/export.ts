@@ -1,0 +1,91 @@
+import { DateTime } from "luxon";
+
+import { api, type Entry, type PromptResponse } from "./api";
+
+// The server only holds ciphertext, so markdown is built here from decrypted
+// data and handed to the browser as a Blob download.
+
+const DISPLAY_DATE_FORMAT = "MMMM d, yyyy";
+
+const formatDate = (isoDate: string): string => {
+  return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(
+    DISPLAY_DATE_FORMAT,
+  );
+};
+
+const slugify = (text: string): string => {
+  const slug = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return slug === "" ? "entry" : slug;
+};
+
+const entrySections = (
+  entry: Entry,
+  responses: PromptResponse[],
+  headingLevel: number,
+): string[] => {
+  const heading = "#".repeat(headingLevel);
+  const sections = [
+    `${heading} ${entry.name}`,
+    `*${formatDate(entry.entry_date)}*`,
+  ];
+
+  if (entry.body) sections.push(entry.body);
+
+  if (responses.length > 0) {
+    sections.push(`${heading}# Prompts`);
+    for (const response of responses) {
+      sections.push(
+        `**${response.prompt_text}**\n\n${response.response ?? "_Not answered_"}`,
+      );
+    }
+  }
+
+  return sections;
+};
+
+const entryToMarkdown = (entry: Entry, responses: PromptResponse[]): string => {
+  return entrySections(entry, responses, 1).join("\n\n") + "\n";
+};
+
+const download = (filename: string, text: string): void => {
+  const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+  link.click();
+
+  URL.revokeObjectURL(url);
+};
+
+export const downloadEntryMarkdown = async (entry: Entry): Promise<void> => {
+  const responses = await api.promptResponse.listForEntry(entry.id);
+
+  download(
+    `${entry.entry_date}-${slugify(entry.name)}.md`,
+    entryToMarkdown(entry, responses),
+  );
+};
+
+/** One decrypted markdown file with every entry, oldest first: the user's backup. */
+export const downloadEverythingMarkdown = async (): Promise<void> => {
+  const entries = await api.entry.list();
+  const oldestFirst = entries.sort((a, b) =>
+    a.entry_date.localeCompare(b.entry_date),
+  );
+
+  const blocks = await Promise.all(
+    oldestFirst.map(async (entry) => {
+      const responses = await api.promptResponse.listForEntry(entry.id);
+      return entrySections(entry, responses, 1).join("\n\n");
+    }),
+  );
+
+  const today = DateTime.now().toISODate();
+  download(`journal-export-${today}.md`, blocks.join("\n\n---\n\n") + "\n");
+};

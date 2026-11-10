@@ -58,9 +58,16 @@ async function unlogCompletion(itemId: string, completionId: string) {
   }
 }
 
+// The server can't enforce unique names over ciphertext, so the loaded
+// (decrypted) list is checked here. Two devices creating the same new tag at
+// once can still both win; the duplicate is harmless.
 async function createTag(name: string) {
+  const existing = tags.value.find((tag) => tag.name === name);
+  if (existing) return existing;
+
   const tag = await api.tag.create({ name });
   tags.value.push(tag);
+  tags.value.sort((a, b) => a.name.localeCompare(b.name));
   return tag;
 }
 

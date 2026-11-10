@@ -1,0 +1,141 @@
+// One-time migration of the owner's plaintext rows to ciphertext. Run it after
+// setting up in the app (it needs the app_user row), once per database:
+//   yarn db:encrypt-existing            (DB_NAME picks the database)
+// Values already starting with `v1.` are skipped, so a rerun changes nothing.
+// Every update runs in one transaction: an error rolls the whole run back.
+import readline from "node:readline/promises";
+import { Writable } from "node:stream";
+
+import {
+  deriveKeys,
+  encryptText,
+  isCiphertext,
+  unwrapDek,
+  type Key,
+} from "@journal/common";
+import { settings } from "@journal/common/node";
+import { AppUserTable, Select, smartClient } from "@journal/db";
+
+type Client = Awaited<ReturnType<typeof smartClient>>;
+type EncryptedTable = { table: string; columns: string[] };
+type TableCount = { table: string; rows: number; values: number };
+type Row = Record<string, unknown> & { id: string };
+
+// Closed list of identifiers interpolated into SQL below; no input reaches them.
+const ENCRYPTED_TABLES: EncryptedTable[] = [
+  { table: "entry", columns: ["name", "body"] },
+  { table: "prompt_response", columns: ["prompt_text", "response"] },
+  { table: "prompt", columns: ["text"] },
+  { table: "prompt_group", columns: ["name", "description"] },
+  { table: "task", columns: ["text"] },
+  { table: "bucket_list_item", columns: ["text"] },
+  { table: "tag", columns: ["name"] },
+];
+
+// ============= Passphrase =============
+
+// Typed input is not echoed on a terminal; piped input has nothing to hide.
+const askPassphrase = async (): Promise<string> => {
+  const muted = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: muted,
+    terminal: process.stdin.isTTY,
+  });
+
+  process.stdout.write("Passphrase: ");
+  const passphrase = await rl.question("");
+  process.stdout.write("\n");
+  rl.close();
+
+  return passphrase;
+};
+
+const unlockDek = async (passphrase: string): Promise<Key> => {
+  using client = await smartClient();
+  const user = await Select(...AppUserTable.star)
+    .from(AppUserTable)
+    .opt(client);
+  if (!user) throw new Error("No app_user row: set up in the app first");
+
+  const keys = await deriveKeys(passphrase, user.salt);
+
+  try {
+    return await unwrapDek(user.wrapped_dek, keys.wrapKey);
+  } catch {
+    throw new Error("Wrong passphrase: nothing was written");
+  }
+};
+
+// ============= Encrypting =============
+
+const encryptTable = async (
+  client: Client,
+  dek: Key,
+  spec: EncryptedTable,
+): Promise<TableCount> => {
+  const columnList = spec.columns.join(", ");
+  const result = await client.query<Row>(
+    `SELECT id, ${columnList} FROM ${spec.table}`,
+  );
+
+  let values = 0;
+
+  for (const row of result.rows) {
+    const changes: Record<string, string> = {};
+
+    for (const column of spec.columns) {
+      const value = row[column];
+      if (typeof value !== "string" || isCiphertext(value)) continue;
+
+      changes[column] = await encryptText(dek, value);
+    }
+
+    const changed = Object.keys(changes);
+    if (changed.length === 0) continue;
+
+    const assignments = changed.map((column, i) => `${column} = $${i + 1}`);
+    const params = [...Object.values(changes), row.id];
+    await client.query(
+      `UPDATE ${spec.table} SET ${assignments.join(", ")} WHERE id = $${params.length}`,
+      params,
+    );
+
+    values += changed.length;
+  }
+
+  return { table: spec.table, rows: result.rows.length, values };
+};
+
+// ============= Run =============
+
+const main = async (): Promise<void> => {
+  console.log(`Database: ${settings.db.database}`);
+
+  const passphrase = await askPassphrase();
+  const dek = await unlockDek(passphrase);
+
+  using client = await smartClient();
+
+  const counts = await client.tx(async (tx) => {
+    const results: TableCount[] = [];
+
+    for (const spec of ENCRYPTED_TABLES) {
+      results.push(await encryptTable(tx, dek, spec));
+    }
+
+    return results;
+  });
+
+  for (const { table, rows, values } of counts) {
+    console.log(`${table}: ${rows} rows, ${values} values encrypted`);
+  }
+};
+
+try {
+  await main();
+  process.exit(0);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}

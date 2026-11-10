@@ -8,8 +8,10 @@ import {
 } from "@journal/db";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
+
 export const updatePromptResponseSchema = z.object({
-  response: z.string().nullable(),
+  response: ciphertext.nullable(),
 });
 
 type UpdatePromptResponse = z.infer<typeof updatePromptResponseSchema>;

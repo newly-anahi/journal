@@ -4,6 +4,7 @@ import { Download, Trash2 } from "lucide-vue-next";
 import { computed } from "vue";
 
 import { api, type Entry } from "../api";
+import { downloadEntryMarkdown } from "../export";
 
 const entry = defineModel<Entry>({ required: true });
 
@@ -34,6 +35,14 @@ async function save() {
   }
 }
 
+async function exportEntry() {
+  try {
+    await downloadEntryMarkdown(entry.value);
+  } catch (e) {
+    emit("error", e instanceof Error ? e.message : String(e));
+  }
+}
+
 async function remove() {
   try {
     await api.entry.remove(entry.value.id);
@@ -59,12 +68,7 @@ async function remove() {
         class="entry-date"
         @change="save"
       />
-      <Button
-        as="a"
-        :href="api.entry.exportUrl(entry.id)"
-        download
-        class="export-button"
-      >
+      <Button class="export-button" @click="exportEntry">
         <Icon :icon="Download" />
       </Button>
       <Confirm

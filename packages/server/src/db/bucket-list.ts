@@ -13,17 +13,19 @@ import {
 import { DateTime } from "luxon";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
+
 import { toDbDate } from "./entries.js";
 
 export const createBucketListItemSchema = z.object({
-  text: z.string().min(1),
+  text: ciphertext,
   tag_ids: z.array(z.uuid()).optional(),
 });
 
 type CreateBucketListItem = z.infer<typeof createBucketListItemSchema>;
 
 export const updateBucketListItemSchema = z.object({
-  text: z.string().min(1).optional(),
+  text: ciphertext.optional(),
   tag_ids: z.array(z.uuid()).optional(),
 });
 
@@ -82,7 +84,6 @@ export const listBucketListItems = async (): Promise<
     .many(client);
   const tagRows = await Select(...TagTable.star)
     .from(TagTable)
-    .orderBy(TagTable.c.name, "asc")
     .many(client);
 
   const tagsById = new Map(tagRows.map((tag) => [tag.id, tag]));
@@ -143,7 +144,6 @@ export const createBucketListItem = async (
     ? await Select(...TagTable.star)
         .from(TagTable)
         .where(Op.in_(TagTable.c.id, tagIds))
-        .orderBy(TagTable.c.name, "asc")
         .many(client)
     : [];
   return toApiItem(row, [], tags);
@@ -199,7 +199,6 @@ export const updateBucketListItem = async (
             tagLinkRows.map((link) => link.tag_id),
           ),
         )
-        .orderBy(TagTable.c.name, "asc")
         .many(client)
     : [];
   const completions = completionRows
