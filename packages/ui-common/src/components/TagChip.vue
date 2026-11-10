@@ -21,10 +21,10 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.25rem;
   font: inherit;
   font-size: 0.75rem;
-  padding: 0.1rem 0.5rem;
+  padding: 0.125rem 0.5rem;
   border-radius: 999px;
   border: 1px solid var(--color-border-soft);
   background: none;
@@ -33,7 +33,7 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
 
   @include r.phone {
     min-height: r.$touch-target;
-    padding: 0.1rem 0.75rem;
+    padding: 0.125rem 0.75rem;
   }
 
   &.ghost {

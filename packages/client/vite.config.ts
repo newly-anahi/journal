@@ -44,8 +44,7 @@ export default defineConfig({
     }),
   ],
   optimizeDeps: {
-    // CSS, not JS — the dep optimizer misidentifies it as an incompatible
-    // pre-bundle candidate otherwise.
+    // CSS, not JS: the dep optimizer would wrongly pre-bundle it.
     exclude: ["@journal/ui-common/styles"],
   },
   server: {

@@ -1,80 +1,51 @@
 <script setup lang="ts">
-import { Alert, Button, Icon, TextInput } from "@journal/ui-common";
-import { Plus } from "lucide-vue-next";
-import { computed, onMounted, ref } from "vue";
+import { AddRow, Alert } from "@journal/ui-common";
+import { computed, onMounted } from "vue";
 
-import { useEntries } from "../composables/useEntries";
+import type { Task } from "../api";
+import { useAction } from "../composables/useAction";
 import { useTasks } from "../composables/useTasks";
 import TaskItem from "./TaskItem.vue";
 
-// Always embedded in an entry's panel -- checking a task off backdates it to
-// entryDate instead of today, and the done list narrows to just this day.
-const props = defineProps<{ entryId: string; entryDate: string }>();
+// Checking a task off backdates it to entryDate; the done list shows only that day.
+const props = defineProps<{ entryDate: string }>();
 
 const { tasks, loaded, loadTasks, createTask, updateTask, removeTask } =
   useTasks();
-const { entries } = useEntries();
-const error = ref<string | null>(null);
-const newTaskText = ref("");
+const { error, attempt } = useAction();
 
 onMounted(() => {
-  if (!loaded.value) loadTasks().catch((e) => (error.value = String(e)));
+  if (!loaded.value) attempt(loadTasks);
 });
 
-const notDone = computed(() => tasks.value.filter((t) => !t.done_date));
+const notDone = computed(() => tasks.value.filter((t) => t.done_date === null));
 // Only this entry's day -- other days' done tasks belong to their own entry.
 const done = computed(() =>
   tasks.value.filter((t) => t.done_date === props.entryDate),
 );
 
-// The entry a done task's done_date implicitly links to, if that entry has
-// been loaded (see useEntries) -- entries are one-per-day, so this is never
-// ambiguous. No match (e.g. done today, no entry for today yet) -> no link.
-function linkedEntry(doneDate: string) {
-  return entries.value.find((e) => e.entry_date === doneDate);
+function toggle(task: Task, next: boolean) {
+  return attempt(() =>
+    updateTask(task.id, { done_date: next ? props.entryDate : null }),
+  );
 }
 
-async function toggle(id: string, next: boolean) {
-  try {
-    await updateTask(id, { done_date: next ? props.entryDate : null });
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+function saveText(task: Task, text: string) {
+  return attempt(() => updateTask(task.id, { text }));
 }
 
-async function saveText(id: string, text: string) {
-  const trimmed = text.trim();
-  if (!trimmed) return;
-  try {
-    await updateTask(id, { text: trimmed });
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+function addTask(text: string) {
+  return attempt(() => createTask(text));
 }
 
-async function addTask() {
-  const text = newTaskText.value.trim();
-  if (!text) return;
-  try {
-    await createTask(text);
-    newTaskText.value = "";
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
-}
-
-async function remove(id: string) {
-  try {
-    await removeTask(id);
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+function remove(task: Task) {
+  return attempt(() => removeTask(task.id));
 }
 </script>
 
 <template>
   <section class="tasks-panel">
-    <Alert v-if="error">{{ error }}</Alert>
+    <Alert v-if="error !== null">{{ error }}</Alert>
     <div class="task-list">
       <div v-if="done.length > 0" class="done-section">
         <TaskItem
@@ -82,9 +53,8 @@ async function remove(id: string) {
           :key="task.id"
           :task="task"
           done
-          :linked-entry="linkedEntry(task.done_date!)"
-          @toggle="toggle(task.id, false)"
-          @remove="remove(task.id)"
+          @toggle="toggle(task, false)"
+          @remove="remove(task)"
         />
       </div>
 
@@ -93,23 +63,12 @@ async function remove(id: string) {
         :key="task.id"
         :task="task"
         :done="false"
-        @toggle="toggle(task.id, true)"
-        @remove="remove(task.id)"
-        @update-text="task.text = $event"
-        @save-text="saveText(task.id, task.text)"
+        @toggle="toggle(task, true)"
+        @remove="remove(task)"
+        @save-text="saveText(task, $event)"
       />
 
-      <div class="new-task">
-        <TextInput
-          v-model="newTaskText"
-          placeholder="Add a task..."
-          @keyup.enter="addTask"
-        />
-        <Button @click="addTask">
-          <Icon :icon="Plus" :size="14" />
-          Add
-        </Button>
-      </div>
+      <AddRow class="new-task" placeholder="Add a task..." @add="addTask" />
     </div>
   </section>
 </template>
@@ -127,13 +86,7 @@ async function remove(id: string) {
   gap: 0.5rem;
 }
 .new-task {
-  display: flex;
-  gap: 0.5rem;
   margin-top: 0.5rem;
-
-  .text-input {
-    flex: 1;
-  }
 }
 .done-section {
   display: flex;

@@ -5,9 +5,7 @@ import { computed, ref } from "vue";
 
 import type { BucketListItem as Item, Tag } from "../api";
 
-// One row -- either the not-done list (editable tags, "+ tag" picker) or the
-// "Done today" section (read-only tags, undo instead of log). Owns no data,
-// just emits intent, the parent (BucketListPanel) owns the actual mutations.
+// One row, not-done (editable tags) or done today (read-only tags, undo). Emits intent, owns no data.
 const props = defineProps<{ item: Item; allTags: Tag[]; done: boolean }>();
 
 const emit = defineEmits<{
@@ -92,7 +90,7 @@ function pickTag(tagId: string) {
 .item {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 .item-main {
   display: flex;
@@ -110,7 +108,7 @@ function pickTag(tagId: string) {
 .item-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.25rem;
   padding-left: 2.25rem;
 }
 </style>

@@ -1,3 +1,4 @@
+export { default as AddRow } from "./components/AddRow.vue";
 export { default as Alert } from "./components/Alert.vue";
 export { default as AudioPlayer } from "./components/AudioPlayer.vue";
 export { default as AudioRecorder } from "./components/AudioRecorder.vue";

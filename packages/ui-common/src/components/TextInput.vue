@@ -21,7 +21,7 @@ const model = defineModel<string>({ required: true });
   font-family: var(--font-sans);
   font-size: 0.875rem;
   color: var(--color-text);
-  padding: 0.35rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-raised);

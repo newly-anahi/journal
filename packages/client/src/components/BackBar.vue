@@ -8,10 +8,12 @@ const router = useRouter();
 // Goes back when the list is the previous screen, so the system back gesture
 // doesn't land on the entry just left; a direct load has no history to use.
 function backToList() {
-  if (window.history.state?.back === "/") {
+  const listPath = router.resolve({ name: "entries" }).path;
+
+  if (window.history.state?.back === listPath) {
     router.back();
   } else {
-    router.push("/");
+    router.push({ name: "entries" });
   }
 }
 </script>

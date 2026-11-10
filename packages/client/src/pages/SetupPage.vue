@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 
 import AuthCard from "../components/AuthCard.vue";
 import { useAuth } from "../composables/useAuth";
+import { messageOf } from "../errors";
 
 const MIN_PASSPHRASE_LENGTH = 12;
 
@@ -35,9 +36,9 @@ async function submit() {
   submitting.value = true;
   try {
     await setup(passphrase.value);
-    await router.replace("/");
+    await router.replace({ name: "home" });
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = messageOf(e);
     submitting.value = false;
   }
 }
@@ -49,7 +50,7 @@ async function submit() {
       This passphrase encrypts your journal. If you lose it, your journal is
       unrecoverable: there is no reset.
     </p>
-    <Alert v-if="error">{{ error }}</Alert>
+    <Alert v-if="error !== null">{{ error }}</Alert>
     <TextInput
       v-model="passphrase"
       type="password"

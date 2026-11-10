@@ -1,20 +1,45 @@
 # packages/client -- Vite 8 + Vue 3.5, installable PWA
 
-Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/server` via `hc<AppType>`, wrapped by `src/api.ts`.
+Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/server` through `src/api.ts`.
 
-## Layout
+## Where things live
 
-- `src/api.ts` -- only file touching `hc`/`InferRequestType`/`InferResponseType`
-  - Encrypts every free-text field on write and decrypts on read: everything past `api` handles plaintext
-  - Any 401 outside `/api/auth/*` sends the user to `/login`
-- `src/keyStore.ts` -- the non-extractable DEK in IndexedDB; `composables/useAuth.ts` -- setup, login, lock
-- `src/export.ts` -- markdown export built from decrypted data (the server can't read it)
-- `src/router.ts` -- guard: not set up -> `/setup`, not signed in or no DEK on this device -> `/login`
-- `components/` -- one component per file; `composables/` -- one `use*` per feature (`useEntries`, `useTasks`, `useBucketList`, `useRecordings`)
+- `src/api.ts` -- the only file that talks to the server
+  - Encrypts free text on write, decrypts on read: everything past it handles plaintext
+  - A 401 outside the auth routes sends the user to `/login`
+- `src/keyStore.ts` -- the encryption key kept on this device
+- `src/router.ts` -- named routes and the guard (setup, login, status-load failure)
+- `src/errors.ts` -- turns a caught value into a message
+- `src/dates.ts` -- every date format the UI shows
+- `src/sort.ts` -- name sorting (the server can't order encrypted names)
+- `src/export.ts` -- markdown export built from decrypted data
+- `composables/` -- one `use*` per feature: entries, tasks, bucket list, recordings, auth
+  - `useAutosave` -- debounced, one-at-a-time saving of a draft
+  - `useAction` -- runs an action and keeps its failure in an `error` ref for an `Alert`
+- `components/` -- one component per file, a row component per list kind
+- `pages/` -- one per route
+
+## Flow
+
+1. The router guard loads auth status; a failed load shows a retry screen
+2. A signed-in, unlocked app loads the entries list
+3. `/` opens today's entry, creating it when the day has none
+4. An entry page shows the body editor and panel tabs (questions, tasks, bucket list)
+5. Editors type into local drafts and autosave; the shared list updates only after a save succeeds
+6. Panels stay mounted once opened, so a tab switch keeps state and recordings in progress
 
 ## Screens
 
-- Desktop: `AppSidebar` (entry list, new entry, export, lock) + routed page; `EntryDetail` splits 50/50, `EntryBodyEditor` left, panel tabs right (questions, task, bucket list); voice notes sit under the body and under each prompt answer
-- Phone (below 700px, `useIsPhone` + the `phone` SCSS mixin from ui-common): `/` is the list alone, every other route shows `BackBar`; `EntryDetail` puts the body in an "Entry" tab next to the panels
-- One component tree for both; layout differs by CSS, markup only where it must
-- PWA: `vite-plugin-pwa` precaches the app shell only, never `/api/*`; icons regenerate with `yarn workspace @journal/client generate-icons`
+- Desktop: sidebar plus the routed page; the entry splits body and panels
+- Phone: the entry list is its own screen, every other route is reached from it; the body becomes an "Entry" tab
+- PWA: precaches the app shell only, never `/api/*`
+
+## Dependencies
+
+- `@journal/common` -- the encryption contract
+- `@journal/ui-common` -- shared components, composables, SCSS tokens
+- `@journal/server` -- types only, for the typed API client
+
+## Integration
+
+- `packages/server` -- serves the built client and its `/api`

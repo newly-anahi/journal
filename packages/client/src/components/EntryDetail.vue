@@ -9,15 +9,12 @@ import EntryBodyEditor from "./EntryBodyEditor.vue";
 import PromptsPanel from "./PromptsPanel.vue";
 import TasksPanel from "./TasksPanel.vue";
 
-const entry = defineModel<Entry>({ required: true });
+const props = defineProps<{ entry: Entry }>();
 
-const emit = defineEmits<{
-  deleted: [];
-  error: [message: string];
-}>();
+const emit = defineEmits<{ deleted: [] }>();
 
 // Loaded once per entry: the body's strip and every prompt's strip read it.
-provideRecordings(toRef(() => entry.value.id));
+provideRecordings(toRef(() => props.entry.id));
 
 const isPhone = useIsPhone();
 
@@ -34,40 +31,32 @@ const tabs = computed(() =>
 
 const activeTab = ref(isPhone.value ? "entry" : "questions");
 
+// The tab survives a breakpoint flip, except "entry" only exists on a phone.
 watch(isPhone, (phone) => {
-  activeTab.value = phone ? "entry" : "questions";
+  if (!phone && activeTab.value === "entry") activeTab.value = "questions";
 });
-
-function onError(message: string) {
-  emit("error", message);
-}
 </script>
 
 <template>
   <div class="entry-detail">
     <EntryBodyEditor
       v-if="!isPhone"
-      v-model="entry"
+      :entry="entry"
       class="pane"
       @deleted="emit('deleted')"
-      @error="onError"
     />
     <Tabs v-model="activeTab" :tabs="tabs" class="pane">
       <template #entry>
-        <EntryBodyEditor
-          v-model="entry"
-          @deleted="emit('deleted')"
-          @error="onError"
-        />
+        <EntryBodyEditor :entry="entry" @deleted="emit('deleted')" />
       </template>
       <template #questions>
         <PromptsPanel :entry-id="entry.id" />
       </template>
       <template #task>
-        <TasksPanel :entry-id="entry.id" :entry-date="entry.entry_date" />
+        <TasksPanel :entry-date="entry.entry_date" />
       </template>
       <template #bucket-list>
-        <BucketListPanel :entry-id="entry.id" :entry-date="entry.entry_date" />
+        <BucketListPanel :entry-date="entry.entry_date" />
       </template>
     </Tabs>
   </div>

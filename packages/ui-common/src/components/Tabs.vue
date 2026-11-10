@@ -1,6 +1,16 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
+
 defineProps<{ tabs: Array<{ id: string; label: string }> }>();
 const active = defineModel<string>({ required: true });
+
+// A panel mounts the first time its tab is active and stays mounted (hidden)
+// after, so switching tabs keeps its state and any work in progress.
+const visited = ref<string[]>([active.value]);
+
+watch(active, (id) => {
+  if (!visited.value.includes(id)) visited.value.push(id);
+});
 </script>
 
 <template>
@@ -20,7 +30,15 @@ const active = defineModel<string>({ required: true });
       </button>
     </div>
     <div class="tab-content">
-      <slot :name="active" />
+      <template v-for="tab in tabs" :key="tab.id">
+        <div
+          v-if="visited.includes(tab.id)"
+          v-show="tab.id === active"
+          class="tab-panel"
+        >
+          <slot :name="tab.id" />
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -48,7 +66,7 @@ $flare: 1rem;
 
 .tab-list {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.25rem;
   flex-shrink: 0;
   padding: 1.5rem $flare 0;
   position: relative;
@@ -69,7 +87,7 @@ $flare: 1rem;
 
 .tab {
   position: relative;
-  padding: 0.6rem 1.3rem;
+  padding: 0.5rem 1.5rem;
   border: none;
   background: transparent;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
@@ -131,6 +149,10 @@ $flare: 1rem;
       var(--color-surface) calc(#{$flare} + 1px)
     );
   }
+}
+
+.tab-panel {
+  height: 100%;
 }
 
 .tab-content {

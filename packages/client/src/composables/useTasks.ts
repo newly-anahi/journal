@@ -1,10 +1,8 @@
 import { ref } from "vue";
 
-import { api, type Task } from "../api";
+import { api, type Task, type UpdateTaskBody } from "../api";
 
-// Module-level singleton (same pattern as useEntries) -- the standalone
-// Todos page and an entry's embedded Task tab both need the same reactive
-// task list, so a shared ref beats prop-drilling or duplicate fetches.
+// Module-level singleton: every entry's Task tab shares one list.
 const tasks = ref<Task[]>([]);
 const loaded = ref(false);
 
@@ -18,10 +16,7 @@ async function createTask(text: string) {
   tasks.value.push(created);
 }
 
-async function updateTask(
-  id: string,
-  body: Parameters<typeof api.task.update>[1],
-) {
+async function updateTask(id: string, body: UpdateTaskBody) {
   const updated = await api.task.update(id, body);
   const index = tasks.value.findIndex((t) => t.id === id);
   if (index !== -1) tasks.value[index] = updated;

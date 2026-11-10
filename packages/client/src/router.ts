@@ -1,35 +1,71 @@
 import { createRouter, createWebHistory } from "vue-router";
 
 import { useAuth } from "./composables/useAuth";
+import { messageOf } from "./errors";
+import EntriesPage from "./pages/EntriesPage.vue";
 import EntryPage from "./pages/EntryPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import LoginPage from "./pages/LoginPage.vue";
-import NewEntryPage from "./pages/NewEntryPage.vue";
+import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
+
+declare module "vue-router" {
+  interface RouteMeta {
+    // Reachable without being set up or signed in.
+    public?: boolean;
+    // The entry list: on a phone it is a screen of its own.
+    listScreen?: boolean;
+  }
+}
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", component: HomePage },
-    { path: "/entries/new", component: NewEntryPage },
-    { path: "/entries/:id", component: EntryPage },
-    { path: "/setup", component: SetupPage, meta: { public: true } },
-    { path: "/login", component: LoginPage, meta: { public: true } },
+    { path: "/", name: "home", component: HomePage },
+    {
+      path: "/entries",
+      name: "entries",
+      component: EntriesPage,
+      meta: { listScreen: true },
+    },
+    { path: "/entries/:id", name: "entry", component: EntryPage },
+    { path: "/prompts", name: "prompts", component: PromptsPage },
+    {
+      path: "/setup",
+      name: "setup",
+      component: SetupPage,
+      meta: { public: true },
+    },
+    {
+      path: "/login",
+      name: "login",
+      component: LoginPage,
+      meta: { public: true },
+    },
   ],
 });
 
 // The server enforces auth on every API call; this only decides which page to
 // show. Status loads on the first navigation, after that the auth actions
 // keep it current (a sign-in or lock ends in a router push or a page load).
+// A failed status load lets the navigation through: App shows the retry screen.
 router.beforeEach(async (to) => {
-  const { status, unlocked, loadStatus } = useAuth();
-  if (status.value === null) await loadStatus();
+  const { status, statusError, unlocked, loadStatus } = useAuth();
+
+  if (status.value === null) {
+    try {
+      await loadStatus();
+    } catch (e) {
+      statusError.value = messageOf(e);
+      return true;
+    }
+  }
 
   if (status.value?.setUp !== true) {
-    return to.path === "/setup" ? true : "/setup";
+    return to.name === "setup" ? true : { name: "setup" };
   }
   if (!unlocked.value) {
-    return to.path === "/login" ? true : "/login";
+    return to.name === "login" ? true : { name: "login" };
   }
-  return to.meta.public === true ? "/" : true;
+  return to.meta.public === true ? { name: "home" } : true;
 });

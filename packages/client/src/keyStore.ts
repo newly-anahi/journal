@@ -19,7 +19,7 @@ const openDb = (): Promise<IDBDatabase> => {
   });
 };
 
-const run = async <T>(
+const inTransaction = async <T>(
   mode: IDBTransactionMode,
   makeRequest: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> => {
@@ -39,16 +39,16 @@ const run = async <T>(
 };
 
 export const getDek = async (): Promise<Dek | undefined> => {
-  const value = await run("readonly", (store) => store.get(DEK_ID));
+  const value = await inTransaction("readonly", (store) => store.get(DEK_ID));
 
   // IndexedDB returns an untyped value: only `setDek` writes here, always a Dek.
   return value instanceof CryptoKey ? (value as Dek) : undefined;
 };
 
 export const setDek = async (dek: Dek): Promise<void> => {
-  await run("readwrite", (store) => store.put(dek, DEK_ID));
+  await inTransaction("readwrite", (store) => store.put(dek, DEK_ID));
 };
 
 export const clearDek = async (): Promise<void> => {
-  await run("readwrite", (store) => store.delete(DEK_ID));
+  await inTransaction("readwrite", (store) => store.delete(DEK_ID));
 };

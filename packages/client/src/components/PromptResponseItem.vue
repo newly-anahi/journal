@@ -1,18 +1,33 @@
 <script setup lang="ts">
-import { Clickable, Confirm, Icon, TextArea } from "@journal/ui-common";
+import { Confirm, Icon, IconButton, TextArea } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
+import { ref, watch } from "vue";
 
+import { useAutosave } from "../composables/useAutosave";
 import VoiceNotes from "./VoiceNotes.vue";
 
-// One row -- a prompt's text plus its (editable, blur-to-save) response.
-// Owns no data, just emits intent -- PromptsPanel owns the actual mutations.
-defineProps<{ id: string; promptText: string; response: string }>();
-
-const emit = defineEmits<{
-  updateResponse: [value: string];
-  save: [];
-  remove: [];
+// A prompt's text plus its response, typed into a local draft and autosaved.
+// `save` is the owner's action and resolves to whether it worked; the draft
+// never reads the saved text back. Emits intent, owns no other data.
+const props = defineProps<{
+  id: string;
+  promptText: string;
+  response: string | null;
+  save: (text: string) => Promise<boolean>;
 }>();
+
+const emit = defineEmits<{ remove: [] }>();
+
+const draft = ref(props.response ?? "");
+const autosave = useAutosave((text: string) => props.save(text));
+
+watch(draft, (text) => autosave.schedule(text));
+
+// A pending save would target a response that is about to be deleted.
+function remove() {
+  autosave.cancel();
+  emit("remove");
+}
 </script>
 
 <template>
@@ -25,17 +40,16 @@ const emit = defineEmits<{
         confirm-label="Remove"
         variant="danger"
       >
-        <Clickable class="response-delete" @click="emit('remove')">
+        <IconButton variant="danger" aria-label="Remove prompt" @click="remove">
           <Icon :icon="Trash2" :size="14" />
-        </Clickable>
+        </IconButton>
       </Confirm>
     </div>
     <TextArea
-      :model-value="response"
+      v-model="draft"
       placeholder="Your response..."
       class="response-input"
-      @update:model-value="emit('updateResponse', $event)"
-      @blur="emit('save')"
+      @blur="autosave.flush"
     />
     <VoiceNotes :prompt-response-id="id" />
   </div>
@@ -54,14 +68,6 @@ const emit = defineEmits<{
   font-size: 0.95rem;
   margin: 0;
   color: var(--color-text);
-}
-.response-delete {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-
-  &:hover {
-    color: var(--color-danger);
-  }
 }
 .response-input {
   min-height: 70px;

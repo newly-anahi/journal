@@ -2,38 +2,38 @@
 import { Alert, TextInput } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
+import type { BucketListCompletion, BucketListItem } from "../api";
+import { useAction } from "../composables/useAction";
 import { useBucketList } from "../composables/useBucketList";
 import BucketListItems from "./BucketListItems.vue";
 import TagItems from "./TagItems.vue";
 
-// Always embedded in an entry's panel -- logging a visit backdates it to
-// entryDate instead of today, same implicit-link rule as TasksPanel. Unlike
-// Task, an item stays after being logged (recurring, not one-way), so
-// "done" here means "done today," scoped to this entry -- other days'
-// completions don't affect which section an item is in.
-const props = defineProps<{ entryId: string; entryDate: string }>();
+// Logging a visit backdates it to entryDate. An item stays after being logged,
+// so "done" means done on entryDate.
+const props = defineProps<{ entryDate: string }>();
 
 const {
   items,
   tags,
   loaded,
-  load,
-  createItem,
-  updateItem,
-  removeItem,
+  loadBucketList,
+  createBucketListItem,
+  updateBucketListItem,
+  removeBucketListItem,
   logCompletion,
   unlogCompletion,
+  createTag,
 } = useBucketList();
-const error = ref<string | null>(null);
+const { error, attempt } = useAction();
 
 const search = ref("");
 const selectedTagIds = ref(new Set<string>());
 
 onMounted(() => {
-  if (!loaded.value) load().catch((e) => (error.value = String(e)));
+  if (!loaded.value) attempt(loadBucketList);
 });
 
-function matchesFilters(item: (typeof items.value)[number]) {
+function matchesFilters(item: BucketListItem): boolean {
   const matchesSearch = item.text
     .toLowerCase()
     .includes(search.value.trim().toLowerCase());
@@ -43,79 +43,61 @@ function matchesFilters(item: (typeof items.value)[number]) {
   return matchesSearch && matchesTags;
 }
 
-function completionToday(item: (typeof items.value)[number]) {
+function completionToday(
+  item: BucketListItem,
+): BucketListCompletion | undefined {
   return item.completions.find((c) => c.done_date === props.entryDate);
 }
 
 const filtered = computed(() => items.value.filter(matchesFilters));
 const notDone = computed(() =>
-  filtered.value.filter((item) => !completionToday(item)),
+  filtered.value.filter((item) => completionToday(item) === undefined),
 );
 const done = computed(() =>
-  filtered.value.filter((item) => completionToday(item)),
+  filtered.value.filter((item) => completionToday(item) !== undefined),
 );
 
-async function logToday(item: (typeof items.value)[number]) {
-  try {
-    await logCompletion(item.id, props.entryDate);
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+function logToday(item: BucketListItem) {
+  return attempt(() => logCompletion(item.id, props.entryDate));
 }
 
-async function unlogToday(item: (typeof items.value)[number]) {
+function unlogToday(item: BucketListItem) {
   const completion = completionToday(item);
-  if (!completion) return;
-  try {
-    await unlogCompletion(item.id, completion.id);
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+  if (completion === undefined) return;
+
+  return attempt(() => unlogCompletion(item.id, completion.id));
 }
 
-async function addTagToItem(item: (typeof items.value)[number], tagId: string) {
-  try {
-    await updateItem(item.id, {
-      tag_ids: [...item.tag_ids, tagId],
-    });
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+function addTagToItem(item: BucketListItem, tagId: string) {
+  return attempt(() =>
+    updateBucketListItem(item.id, { tag_ids: [...item.tag_ids, tagId] }),
+  );
 }
 
-async function removeTagFromItem(
-  item: (typeof items.value)[number],
-  tagId: string,
-) {
-  try {
-    await updateItem(item.id, {
+function removeTagFromItem(item: BucketListItem, tagId: string) {
+  return attempt(() =>
+    updateBucketListItem(item.id, {
       tag_ids: item.tag_ids.filter((id) => id !== tagId),
-    });
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+    }),
+  );
 }
 
-async function addItem(text: string) {
-  try {
-    await createItem(text, []);
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+function addItem(text: string) {
+  return attempt(() => createBucketListItem(text, []));
 }
 
-async function remove(id: string) {
-  try {
-    await removeItem(id);
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+function remove(id: string) {
+  return attempt(() => removeBucketListItem(id));
+}
+
+function createNewTag(name: string) {
+  return attempt(() => createTag(name));
 }
 </script>
 
 <template>
   <section class="bucket-list-panel">
-    <Alert v-if="error">{{ error }}</Alert>
+    <Alert v-if="error !== null">{{ error }}</Alert>
 
     <BucketListItems
       :items="done"
@@ -134,7 +116,7 @@ async function remove(id: string) {
     <TagItems
       v-model="selectedTagIds"
       :tags="tags"
-      @error="(message) => (error = message)"
+      @create-tag="createNewTag"
     />
 
     <BucketListItems
@@ -158,6 +140,6 @@ async function remove(id: string) {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 </style>

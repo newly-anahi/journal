@@ -1,24 +1,31 @@
 <script setup lang="ts">
-import { Clickable, Confirm, Icon, TextInput } from "@journal/ui-common";
-import { CalendarDays, Trash2 } from "lucide-vue-next";
-import { useRouter } from "vue-router";
+import { Confirm, Icon, IconButton, TextInput } from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
+import { ref } from "vue";
 
-import type { Entry, Task } from "../api";
+import type { Task } from "../api";
 
-// One row -- not-done (editable text, checkbox to mark done) or done
-// (crossed-out, checkbox to un-mark, badge linking to the day it was done).
-// Owns no data, just emits intent -- TasksPanel owns the actual mutations,
-// same split as BucketListItem/BucketListPanel.
-defineProps<{ task: Task; done: boolean; linkedEntry?: Entry }>();
+// One row, not-done (editable text) or done (crossed out). Emits intent, owns no data.
+// The text is edited in a draft; a blank draft reverts to the saved text on blur.
+const props = defineProps<{ task: Task; done: boolean }>();
 
 const emit = defineEmits<{
   toggle: [];
   remove: [];
-  updateText: [text: string];
-  saveText: [];
+  saveText: [text: string];
 }>();
 
-const router = useRouter();
+const draft = ref(props.task.text);
+
+function commitText() {
+  const text = draft.value.trim();
+  if (text === "") {
+    draft.value = props.task.text;
+  } else {
+    draft.value = text;
+    if (text !== props.task.text) emit("saveText", text);
+  }
+}
 </script>
 
 <template>
@@ -32,25 +39,15 @@ const router = useRouter();
       />
     </label>
     <span v-if="done" class="task-text done-text">{{ task.text }}</span>
-    <TextInput
-      v-else
-      :model-value="task.text"
-      class="task-text"
-      @update:model-value="emit('updateText', $event)"
-      @blur="emit('saveText')"
-    />
-    <Clickable
-      v-if="done && linkedEntry"
-      class="done-badge"
-      @click="router.push(`/entries/${linkedEntry.id}`)"
-    >
-      <Icon :icon="CalendarDays" :size="12" />
-      {{ task.done_date }}
-    </Clickable>
+    <TextInput v-else v-model="draft" class="task-text" @blur="commitText" />
     <Confirm title="Delete this task?" confirm-label="Delete" variant="danger">
-      <Clickable class="task-delete" @click="emit('remove')">
+      <IconButton
+        variant="danger"
+        aria-label="Delete task"
+        @click="emit('remove')"
+      >
         <Icon :icon="Trash2" :size="14" />
-      </Clickable>
+      </IconButton>
     </Confirm>
   </div>
 </template>
@@ -61,8 +58,8 @@ const router = useRouter();
 .task-item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.3rem 0;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
 }
 // The label is the touch target; the checkbox itself stays small.
 .task-check {
@@ -95,25 +92,5 @@ const router = useRouter();
   color: var(--color-text-muted);
   text-decoration: line-through;
   font-size: 0.9rem;
-}
-.task-delete {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-
-  &:hover {
-    color: var(--color-danger);
-  }
-}
-.done-badge {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-
-  &:hover {
-    color: var(--color-accent-strong);
-  }
 }
 </style>

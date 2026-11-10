@@ -3,17 +3,13 @@ import { TagChip, TextInput } from "@journal/ui-common";
 import { ref } from "vue";
 
 import type { Tag } from "../api";
-import { useBucketList } from "../composables/useBucketList";
 
-// Tag filter chips plus inline "+ tag" creation. v-model is the set of
-// selected (active-filter) tag ids -- mutated in place, same reactive-Set
-// pattern the standalone version used, see vue-components.md.
+// Tag filter chips plus inline "+ tag" creation. v-model: selected tag ids, mutated in place.
 defineProps<{ tags: Tag[] }>();
 const selected = defineModel<Set<string>>({ required: true });
 
-const emit = defineEmits<{ error: [message: string] }>();
+const emit = defineEmits<{ createTag: [name: string] }>();
 
-const { createTag } = useBucketList();
 const showNewTag = ref(false);
 const newTagName = ref("");
 
@@ -25,16 +21,14 @@ function toggle(tagId: string) {
   }
 }
 
-async function addTag() {
+// Clears before emitting, so a repeated Enter creates the tag once.
+function addTag() {
   const name = newTagName.value.trim();
-  if (!name) return;
-  try {
-    await createTag(name);
-    newTagName.value = "";
-    showNewTag.value = false;
-  } catch (e) {
-    emit("error", e instanceof Error ? e.message : String(e));
-  }
+  if (name === "") return;
+
+  newTagName.value = "";
+  showNewTag.value = false;
+  emit("createTag", name);
 }
 </script>
 
@@ -67,7 +61,7 @@ async function addTag() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.5rem;
 }
 .new-tag-input {
   width: 8rem;

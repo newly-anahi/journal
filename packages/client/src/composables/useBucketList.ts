@@ -1,15 +1,23 @@
 import { ref } from "vue";
 
-import { api, type BucketListItem, type Tag } from "../api";
+import {
+  api,
+  type BucketListItem,
+  type Tag,
+  type UpdateBucketListItemBody,
+} from "../api";
+import { sortByName } from "../sort";
 
-// Module-level singleton (same pattern as useEntries/useTasks) -- the
-// entry-embedded Bucket list tab is the only consumer today, but a shared
-// ref keeps room for a second one without duplicate fetches.
+// Module-level singleton: one shared list, no duplicate fetches.
 const items = ref<BucketListItem[]>([]);
 const tags = ref<Tag[]>([]);
 const loaded = ref(false);
 
-async function load() {
+// Tag creations still in flight, by name: a second request for the same name
+// joins the first instead of creating a duplicate.
+const creatingTags = new Map<string, Promise<Tag>>();
+
+async function loadBucketList() {
   [items.value, tags.value] = await Promise.all([
     api.bucketList.list(),
     api.tag.list(),
@@ -17,21 +25,21 @@ async function load() {
   loaded.value = true;
 }
 
-async function createItem(text: string, tagIds: string[]) {
+async function createBucketListItem(text: string, tagIds: string[]) {
   const created = await api.bucketList.create({ text, tag_ids: tagIds });
   items.value.push(created);
 }
 
-async function updateItem(
+async function updateBucketListItem(
   id: string,
-  body: Parameters<typeof api.bucketList.update>[1],
+  body: UpdateBucketListItemBody,
 ) {
   const updated = await api.bucketList.update(id, body);
   const index = items.value.findIndex((item) => item.id === id);
   if (index !== -1) items.value[index] = updated;
 }
 
-async function removeItem(id: string) {
+async function removeBucketListItem(id: string) {
   await api.bucketList.remove(id);
   items.value = items.value.filter((item) => item.id !== id);
 }
@@ -44,9 +52,7 @@ async function logCompletion(itemId: string, entryDate: string) {
   if (item) item.completions.unshift(completion);
 }
 
-// "Unlog" -- removes one specific completion (e.g. one logged by mistake),
-// not the whole item. The item stays, re-doable, same as before it was ever
-// completed.
+// Removes one completion, not the item.
 async function unlogCompletion(itemId: string, completionId: string) {
   await api.bucketList.removeCompletion(completionId);
   const item = items.value.find((i) => i.id === itemId);
@@ -55,17 +61,25 @@ async function unlogCompletion(itemId: string, completionId: string) {
   }
 }
 
+async function createNewTag(name: string): Promise<Tag> {
+  const tag = await api.tag.create({ name });
+  tags.value = sortByName([...tags.value, tag]);
+  return tag;
+}
+
 // The server can't enforce unique names over ciphertext, so the loaded
 // (decrypted) list is checked here. Two devices creating the same new tag at
 // once can still both win; the duplicate is harmless.
-async function createTag(name: string) {
+async function createTag(name: string): Promise<Tag> {
   const existing = tags.value.find((tag) => tag.name === name);
   if (existing) return existing;
 
-  const tag = await api.tag.create({ name });
-  tags.value.push(tag);
-  tags.value.sort((a, b) => a.name.localeCompare(b.name));
-  return tag;
+  const creating = creatingTags.get(name);
+  if (creating) return creating;
+
+  const created = createNewTag(name).finally(() => creatingTags.delete(name));
+  creatingTags.set(name, created);
+  return created;
 }
 
 export function useBucketList() {
@@ -73,10 +87,10 @@ export function useBucketList() {
     items,
     tags,
     loaded,
-    load,
-    createItem,
-    updateItem,
-    removeItem,
+    loadBucketList,
+    createBucketListItem,
+    updateBucketListItem,
+    removeBucketListItem,
     logCompletion,
     unlogCompletion,
     createTag,

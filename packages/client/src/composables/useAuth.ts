@@ -11,9 +11,10 @@ import { computed, ref } from "vue";
 import { api, type AuthStatus } from "../api";
 import { clearDek, getDek, setDek } from "../keyStore";
 
-// Module-level singleton (same pattern as useEntries) -- the router guard,
-// App.vue and the auth pages all read the same state.
+// Module-level singleton: every reader shares one auth state.
 const status = ref<AuthStatus | null>(null);
+// Why the first status load failed; the app shows a retry screen instead of a page.
+const statusError = ref<string | null>(null);
 const hasKey = ref(false);
 
 // Signed in on the server and holding the DEK on this device.
@@ -66,5 +67,5 @@ async function lock() {
 }
 
 export function useAuth() {
-  return { status, unlocked, loadStatus, login, setup, lock };
+  return { status, statusError, unlocked, loadStatus, login, setup, lock };
 }

@@ -1,55 +1,43 @@
 <script setup lang="ts">
-import { Alert, useIsPhone } from "@journal/ui-common";
-import { computed, ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { Alert, Button, useIsPhone } from "@journal/ui-common";
+import { computed } from "vue";
+import { useRouter } from "vue-router";
 
-import type { Entry } from "../api";
 import EntryDetail from "../components/EntryDetail.vue";
 import { useEntries } from "../composables/useEntries";
+import { useEntryIdParam } from "../composables/useEntryIdParam";
 
-const route = useRoute();
 const router = useRouter();
-const { entries, loaded } = useEntries();
+const { entries, loaded, loadError, loadEntries } = useEntries();
 const isPhone = useIsPhone();
-const error = ref<string | null>(null);
+const entryId = useEntryIdParam();
 
-const entryId = computed(() => {
-  const id = route.params.id;
-  return Array.isArray(id) ? id[0] : id;
-});
+const entry = computed(
+  () => entries.value.find((e) => e.id === entryId.value) ?? null,
+);
 
-// Writable computed so <EntryDetail v-model> can hand back an updated entry
-// (e.g. after a save) and have it land back in the shared list.
-const entry = computed<Entry | null>({
-  get: () => entries.value.find((e) => e.id === entryId.value) ?? null,
-  set: (updated) => {
-    if (!updated) return;
-    const index = entries.value.findIndex((e) => e.id === updated.id);
-    if (index !== -1) entries.value[index] = updated;
-  },
-});
-
+// The editor already removed the entry from the list.
 function handleDeleted() {
-  entries.value = entries.value.filter((e) => e.id !== entryId.value);
   // A phone returns to the list; the desktop opens the next entry beside it.
-  const next = isPhone.value ? undefined : entries.value[0];
-  router.push(next ? `/entries/${next.id}` : "/");
-}
-
-function handleError(message: string) {
-  error.value = message;
+  const next = isPhone.value ? undefined : entries.value.at(0);
+  router.push(
+    next ? { name: "entry", params: { id: next.id } } : { name: "entries" },
+  );
 }
 </script>
 
 <template>
   <div class="entry-page">
-    <Alert v-if="error">{{ error }}</Alert>
     <EntryDetail
       v-if="entry"
-      v-model="entry"
+      :key="entry.id"
+      :entry="entry"
       @deleted="handleDeleted"
-      @error="handleError"
     />
+    <div v-else-if="loadError !== null" class="empty-state">
+      <Alert>{{ loadError }}</Alert>
+      <Button @click="loadEntries">Try again</Button>
+    </div>
     <div v-else class="empty-state">
       <p>{{ loaded ? "Entry not found." : "Loading…" }}</p>
     </div>
@@ -66,6 +54,8 @@ function handleError(message: string) {
 .empty-state {
   flex: 1;
   display: flex;
+  flex-direction: column;
+  gap: 1rem;
   align-items: center;
   justify-content: center;
   color: var(--color-text-muted);

@@ -1,20 +1,36 @@
 <script setup lang="ts">
-import { watch } from "vue";
+import { Alert, Button } from "@journal/ui-common";
+import { DateTime } from "luxon";
+import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
 
+import { useAction } from "../composables/useAction";
 import { useEntries } from "../composables/useEntries";
 
 const router = useRouter();
-const { entries, loaded } = useEntries();
+const { loaded, loadError, loadEntries, findOrCreateEntry } = useEntries();
+const { error: openError, attempt } = useAction();
 
-// Mirrors the old "auto-select the newest entry" behavior, just as a
-// redirect instead of local selection state, now that viewing an entry is
-// route-driven (/entries/:id).
+const error = computed(() => loadError.value ?? openError.value);
+
+// "/" is "write today": once the list is known, open today's entry (client
+// local date), creating it when the day has none.
+function openToday() {
+  return attempt(async () => {
+    const entry = await findOrCreateEntry(DateTime.now().toISODate());
+    await router.replace({ name: "entry", params: { id: entry.id } });
+  });
+}
+
+// A failed list load retries the load; a successful one opens today.
+function retry() {
+  return loadError.value === null ? openToday() : loadEntries();
+}
+
 watch(
-  [entries, loaded],
-  () => {
-    const first = entries.value[0];
-    if (loaded.value && first) router.replace(`/entries/${first.id}`);
+  loaded,
+  (isLoaded) => {
+    if (isLoaded) openToday();
   },
   { immediate: true },
 );
@@ -22,7 +38,11 @@ watch(
 
 <template>
   <div class="empty-state">
-    <p>Create an entry to get started.</p>
+    <template v-if="error !== null">
+      <Alert>{{ error }}</Alert>
+      <Button @click="retry">Try again</Button>
+    </template>
+    <p v-else>Opening today…</p>
   </div>
 </template>
 
@@ -30,6 +50,8 @@ watch(
 .empty-state {
   flex: 1;
   display: flex;
+  flex-direction: column;
+  gap: 1rem;
   align-items: center;
   justify-content: center;
   color: var(--color-text-muted);

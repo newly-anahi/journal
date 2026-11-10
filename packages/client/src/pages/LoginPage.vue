@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 
 import AuthCard from "../components/AuthCard.vue";
 import { useAuth } from "../composables/useAuth";
+import { messageOf } from "../errors";
 
 const router = useRouter();
 const { login } = useAuth();
@@ -20,9 +21,9 @@ async function submit() {
   submitting.value = true;
   try {
     await login(passphrase.value);
-    await router.replace("/");
+    await router.replace({ name: "home" });
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = messageOf(e);
     submitting.value = false;
   }
 }
@@ -30,7 +31,7 @@ async function submit() {
 
 <template>
   <AuthCard title="Unlock your journal">
-    <Alert v-if="error">{{ error }}</Alert>
+    <Alert v-if="error !== null">{{ error }}</Alert>
     <TextInput
       v-model="passphrase"
       type="password"

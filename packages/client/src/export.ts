@@ -1,17 +1,13 @@
 import { DateTime } from "luxon";
 
 import { api, type Entry, type PromptResponse } from "./api";
+import { formatDisplayDate } from "./dates";
 
 // The server only holds ciphertext, so markdown is built here from decrypted
 // data and handed to the browser as a Blob download.
 
-const DISPLAY_DATE_FORMAT = "MMMM d, yyyy";
-
-const formatDate = (isoDate: string): string => {
-  return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(
-    DISPLAY_DATE_FORMAT,
-  );
-};
+// Safari can cancel a download whose object URL is revoked right after the click.
+const REVOKE_URL_DELAY_MS = 60_000;
 
 const slugify = (text: string): string => {
   const slug = text
@@ -30,10 +26,10 @@ const entrySections = (
   const heading = "#".repeat(headingLevel);
   const sections = [
     `${heading} ${entry.name}`,
-    `*${formatDate(entry.entry_date)}*`,
+    `*${formatDisplayDate(entry.entry_date)}*`,
   ];
 
-  if (entry.body) sections.push(entry.body);
+  if ((entry.body ?? "") !== "") sections.push(entry.body ?? "");
 
   if (responses.length > 0) {
     sections.push(`${heading}# Prompts`);
@@ -60,7 +56,7 @@ const download = (filename: string, text: string): void => {
   link.download = filename;
   link.click();
 
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
 };
 
 export const downloadEntryMarkdown = async (entry: Entry): Promise<void> => {

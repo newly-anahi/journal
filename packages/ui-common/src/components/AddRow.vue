@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import { Plus } from "lucide-vue-next";
+import { ref } from "vue";
+
+import Button from "./Button.vue";
+import Icon from "./Icon.vue";
+import TextInput from "./TextInput.vue";
+
+// A text input with an "Add" button. Emits the trimmed text and clears the
+// input at once, so a double click or a repeated Enter adds the text once.
+// Blank text emits nothing.
+defineProps<{ placeholder?: string }>();
+
+const emit = defineEmits<{ add: [text: string] }>();
+
+const text = ref("");
+
+function submit() {
+  const trimmed = text.value.trim();
+  if (trimmed === "") return;
+
+  text.value = "";
+  emit("add", trimmed);
+}
+</script>
+
+<template>
+  <div class="add-row">
+    <TextInput
+      v-model="text"
+      :placeholder="placeholder"
+      @keyup.enter="submit"
+    />
+    <Button @click="submit">
+      <Icon :icon="Plus" :size="14" />
+      Add
+    </Button>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.add-row {
+  display: flex;
+  gap: 0.5rem;
+
+  .text-input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+</style>

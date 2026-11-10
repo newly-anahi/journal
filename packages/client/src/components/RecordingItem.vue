@@ -1,19 +1,12 @@
 <script setup lang="ts">
-import {
-  AudioPlayer,
-  Clickable,
-  Confirm,
-  Icon,
-  IconButton,
-} from "@journal/ui-common";
+import { AudioPlayer, Confirm, Icon, IconButton } from "@journal/ui-common";
 import { Play, Trash2 } from "lucide-vue-next";
-import { DateTime } from "luxon";
 import { computed } from "vue";
 
 import type { Recording } from "../api";
+import { formatRecordingTime } from "../dates";
 
-// One row -- when it was recorded, how long, and a player once loaded.
-// Owns no data, just emits intent -- useRecordings owns the mutations.
+// When it was recorded, how long, a player once loaded. Emits intent, owns no data.
 const props = defineProps<{
   recording: Recording;
   playingUrl?: string;
@@ -22,9 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{ play: []; remove: [] }>();
 
 const label = computed(() => {
-  const when = DateTime.fromISO(props.recording.created_at).toFormat(
-    "MMM d, h:mm a",
-  );
+  const when = formatRecordingTime(props.recording.created_at);
   const totalSeconds = Math.round(props.recording.duration_ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = String(totalSeconds % 60).padStart(2, "0");
@@ -37,7 +28,11 @@ const label = computed(() => {
     <div class="recording-item-header">
       <p class="recording-label">{{ label }}</p>
       <div class="recording-actions">
-        <IconButton v-if="!playingUrl" aria-label="Play" @click="emit('play')">
+        <IconButton
+          v-if="playingUrl === undefined"
+          aria-label="Play"
+          @click="emit('play')"
+        >
           <Icon :icon="Play" :size="14" />
         </IconButton>
         <Confirm
@@ -46,17 +41,17 @@ const label = computed(() => {
           confirm-label="Delete"
           variant="danger"
         >
-          <Clickable
-            class="recording-delete"
+          <IconButton
+            variant="danger"
             aria-label="Delete"
             @click="emit('remove')"
           >
             <Icon :icon="Trash2" :size="14" />
-          </Clickable>
+          </IconButton>
         </Confirm>
       </div>
     </div>
-    <AudioPlayer v-if="playingUrl" :src="playingUrl" autoplay />
+    <AudioPlayer v-if="playingUrl !== undefined" :src="playingUrl" autoplay />
   </div>
 </template>
 
@@ -77,13 +72,6 @@ const label = computed(() => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-.recording-delete {
-  color: var(--color-text-muted);
-
-  &:hover {
-    color: var(--color-danger);
-  }
 }
 .recording-item {
   display: flex;

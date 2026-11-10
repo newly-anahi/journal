@@ -3,12 +3,12 @@ import {
   onScopeDispose,
   provide,
   ref,
-  watch,
   type InjectionKey,
   type Ref,
 } from "vue";
 
 import { api, type Recording } from "../api";
+import { messageOf } from "../errors";
 
 type Playing = { id: string; url: string };
 
@@ -17,11 +17,9 @@ export const targetKey = (promptResponseId: string | null | undefined) => {
   return promptResponseId ?? "body";
 };
 
-// One entry's recordings, body and prompts together: one list call per entry,
-// and each VoiceNotes strip filters its own. Unlike useEntries it is not a
-// singleton: its state is per entry. Owns the object URL of the clip being
-// played, so it is revoked when another clip replaces it, the entry changes,
-// or the owning component unmounts.
+// One entry's recordings, body and prompts together. Revokes the playing clip's
+// object URL when another clip replaces it or the owner unmounts.
+// State is per entry, so not a singleton.
 export function useRecordings(entryId: Ref<string>) {
   const recordings = ref<Recording[]>([]);
   const playing = ref<Playing | null>(null);
@@ -36,45 +34,39 @@ export function useRecordings(entryId: Ref<string>) {
   }
 
   function fail(e: unknown) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = messageOf(e);
   }
 
-  async function load() {
-    const forEntry = entryId.value;
+  async function loadRecordings() {
     error.value = null;
-    stopPlaying();
-    recordings.value = [];
 
     try {
-      const rows = await api.recording.list(forEntry);
-      // The user moved to another entry while this was loading.
-      if (entryId.value === forEntry) recordings.value = rows;
+      recordings.value = await api.recording.list(entryId.value);
     } catch (e) {
       fail(e);
     }
   }
 
   // promptResponseId undefined = a recording of the entry's journal body.
-  async function upload(
+  async function uploadRecording(
     blob: Blob,
     mimeType: string,
     durationMs: number,
     promptResponseId?: string,
   ) {
-    const forEntry = entryId.value;
     error.value = null;
     actionKey.value = targetKey(promptResponseId);
     busy.value = true;
 
     try {
       const created = await api.recording.upload(
-        forEntry,
+        entryId.value,
         blob,
         mimeType,
         durationMs,
         promptResponseId,
       );
-      if (entryId.value === forEntry) recordings.value.push(created);
+      recordings.value.push(created);
     } catch (e) {
       fail(e);
     } finally {
@@ -82,7 +74,7 @@ export function useRecordings(entryId: Ref<string>) {
     }
   }
 
-  async function play(recording: Recording) {
+  async function playRecording(recording: Recording) {
     error.value = null;
     actionKey.value = targetKey(recording.prompt_response_id);
 
@@ -95,7 +87,7 @@ export function useRecordings(entryId: Ref<string>) {
     }
   }
 
-  async function remove(recording: Recording) {
+  async function removeRecording(recording: Recording) {
     const id = recording.id;
     error.value = null;
     actionKey.value = targetKey(recording.prompt_response_id);
@@ -109,10 +101,19 @@ export function useRecordings(entryId: Ref<string>) {
     }
   }
 
-  watch(entryId, load, { immediate: true });
+  loadRecordings();
   onScopeDispose(stopPlaying);
 
-  return { recordings, playing, busy, error, actionKey, upload, play, remove };
+  return {
+    recordings,
+    playing,
+    busy,
+    error,
+    actionKey,
+    uploadRecording,
+    playRecording,
+    removeRecording,
+  };
 }
 
 export type EntryRecordings = ReturnType<typeof useRecordings>;

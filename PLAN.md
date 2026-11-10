@@ -264,11 +264,13 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 
 ## Client UI
 
-- Master-detail: sidebar lists entries, selecting one splits the space between the entry body and a `PromptsPanel`
+- Master-detail: sidebar lists entries (newest day first), selecting one splits the space between the entry body and a `PromptsPanel`
+- Daily flow: `/` opens today's entry on every device, creating it when missing; the sidebar's date picker opens or creates any other day (no duplicate per date)
+- Prompt bank has its own screen (`/prompts`); an entry's Questions tab has "Add group" to attach a whole group
 - Voice: a `VoiceNotes` strip (record button, that target's recordings with play/delete) under the body editor and under each prompt's response
-  - `EntryDetail` loads the entry's recordings once and provides them, each strip filters its own
+  - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list have their own panels
-- Pages: `HomePage`, `NewEntryPage`, `EntryPage`
+- Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
 - Server conventions: `packages/server/CLAUDE.md`
 
@@ -325,7 +327,7 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
 - `feat/pwa`
   - `vite-plugin-pwa`: manifest, icons, service worker caching the app shell only
   - Assumption: no offline writing
-  - Phone layout under ~700px: sidebar becomes its own screen (list, then detail), entry/prompts split stacks using `Tabs.vue`
+  - Phone layout under ~700px: sidebar becomes its own screen at `/entries` (list, then detail), entry/prompts split stacks using `Tabs.vue`
   - Check mic permission in standalone mode on iOS
   - Breakpoint is one SCSS mixin (`phone` in `ui-common`), 700px wide: a phone in landscape gets the desktop layout
 
@@ -372,6 +374,16 @@ Later, separate item
   - Keep `bucket_list_completion` as one row per time done
   - No `UNIQUE (group_id, position)`: the server assigns max + 1, single user
   - Dropped `prompt.archived` (no UI, deleting a prompt is already safe) and `recording.size_bytes` (nothing read it)
+
+## Noted, not built
+
+- No ciphertext type brand
+  - Every encrypted column is covered by `api.ts` today
+  - A brand would only matter once a column is added outside it
+- `GET /entries` returns every body, and the export makes one request per entry
+  - Fine at one user
+- A session that expires mid-edit loses the text typed since the last autosave
+  - Keeping it would mean plaintext drafts on the device
 
 ## Open questions
 

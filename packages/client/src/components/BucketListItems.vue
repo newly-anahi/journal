@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { Button, Icon, TextInput } from "@journal/ui-common";
-import { Plus } from "lucide-vue-next";
-import { ref } from "vue";
+import { AddRow } from "@journal/ui-common";
 
 import type { BucketListItem as Item, Tag } from "../api";
 import BucketListItem from "./BucketListItem.vue";
 
-// The done-today section (no add-input, just the rows) or the regular list
-// (rows plus an "add to the list" input) -- same item/done split as
-// BucketListItem itself, one component instead of two near-duplicates.
+// Done-today rows only, or the full list plus an "add to the list" input.
 defineProps<{ items: Item[]; allTags: Tag[]; done: boolean }>();
 
 const emit = defineEmits<{
@@ -18,15 +14,6 @@ const emit = defineEmits<{
   removeTag: [item: Item, tagId: string];
   addItem: [text: string];
 }>();
-
-const newItemText = ref("");
-
-function addItem() {
-  const text = newItemText.value.trim();
-  if (!text) return;
-  emit("addItem", text);
-  newItemText.value = "";
-}
 </script>
 
 <template>
@@ -56,17 +43,11 @@ function addItem() {
       @remove-tag="(tagId) => emit('removeTag', item, tagId)"
     />
 
-    <div class="new-item">
-      <TextInput
-        v-model="newItemText"
-        placeholder="Add to the list..."
-        @keyup.enter="addItem"
-      />
-      <Button @click="addItem">
-        <Icon :icon="Plus" :size="14" />
-        Add
-      </Button>
-    </div>
+    <AddRow
+      class="new-item"
+      placeholder="Add to the list..."
+      @add="emit('addItem', $event)"
+    />
   </div>
 </template>
 
@@ -74,21 +55,15 @@ function addItem() {
 .item-list {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 .new-item {
-  display: flex;
-  gap: 0.5rem;
   margin-top: 0.5rem;
-
-  .text-input {
-    flex: 1;
-  }
 }
 .done-section {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.5rem;
   margin-bottom: 0.75rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--color-border-soft);

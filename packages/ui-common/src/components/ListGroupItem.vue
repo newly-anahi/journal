@@ -13,7 +13,7 @@ defineProps<{ active?: boolean }>();
 @use "../styles/responsive" as r;
 
 .list-group-item {
-  padding: 0.5rem 0.6rem;
+  padding: 0.5rem 0.75rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--color-text-muted);

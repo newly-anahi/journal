@@ -75,11 +75,11 @@ function confirm() {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   color: var(--color-text-muted);
-  margin: 0 0 1.25rem;
+  margin: 0 0 1.5rem;
 }
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 </style>

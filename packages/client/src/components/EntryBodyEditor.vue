@@ -1,55 +1,69 @@
 <script setup lang="ts">
-import { Button, Confirm, Icon, TextArea, TextInput } from "@journal/ui-common";
+import {
+  Alert,
+  Button,
+  Confirm,
+  Icon,
+  TextArea,
+  TextInput,
+} from "@journal/ui-common";
 import { Download, Trash2 } from "lucide-vue-next";
-import { computed } from "vue";
+import { ref, watch } from "vue";
 
-import { api, type Entry } from "../api";
+import type { Entry, UpdateEntryBody } from "../api";
+import { useAction } from "../composables/useAction";
+import { useAutosave } from "../composables/useAutosave";
+import { useEntries } from "../composables/useEntries";
 import { downloadEntryMarkdown } from "../export";
 import VoiceNotes from "./VoiceNotes.vue";
 
-const entry = defineModel<Entry>({ required: true });
+const props = defineProps<{ entry: Entry }>();
 
-const emit = defineEmits<{
-  deleted: [];
-  error: [message: string];
-}>();
+const emit = defineEmits<{ deleted: [] }>();
 
-// entry.body is nullable in the DB (a fresh entry starts with body: null);
-// the textarea always deals in strings, so empty stands in for null here.
-const body = computed({
-  get: () => entry.value.body ?? "",
-  set: (value: string) => {
-    entry.value.body = value;
-  },
-});
+const { updateEntry, removeEntry } = useEntries();
+const { error, attempt } = useAction();
 
-// Full replace (PUT) — always sends every field, whichever one triggered the save.
-async function save() {
-  try {
-    entry.value = await api.entry.update(entry.value.id, {
-      entry_date: entry.value.entry_date,
-      name: entry.value.name,
-      body: entry.value.body,
-    });
-  } catch (e) {
-    emit("error", e instanceof Error ? e.message : String(e));
-  }
+// The editor types into its own draft; the shared list changes only after a
+// save succeeds. An entry's body is nullable in the DB (a fresh entry starts
+// with null), but the textarea deals in strings, so empty stands in for null.
+const name = ref(props.entry.name);
+const entryDate = ref(props.entry.entry_date);
+const body = ref(props.entry.body ?? "");
+
+function snapshot(): UpdateEntryBody {
+  return {
+    entry_date: entryDate.value,
+    name: name.value,
+    body: body.value,
+  };
 }
 
-async function exportEntry() {
-  try {
-    await downloadEntryMarkdown(entry.value);
-  } catch (e) {
-    emit("error", e instanceof Error ? e.message : String(e));
-  }
+// Full replace (PUT): sends every field, whichever one triggered the save.
+const autosave = useAutosave((value: UpdateEntryBody) => {
+  return attempt(() => updateEntry(props.entry.id, value));
+});
+
+// A cleared date input is "", not a date: nothing to save until one is picked.
+watch([name, entryDate, body], () => {
+  if (entryDate.value === "") return;
+  autosave.schedule(snapshot());
+});
+
+function exportEntry() {
+  return attempt(() =>
+    downloadEntryMarkdown({ ...props.entry, ...snapshot() }),
+  );
 }
 
 async function remove() {
-  try {
-    await api.entry.remove(entry.value.id);
+  autosave.cancel();
+
+  const removed = await attempt(() => removeEntry(props.entry.id));
+  if (removed) {
     emit("deleted");
-  } catch (e) {
-    emit("error", e instanceof Error ? e.message : String(e));
+  } else {
+    autosave.schedule(snapshot());
   }
 }
 </script>
@@ -58,16 +72,16 @@ async function remove() {
   <section class="body-editor">
     <header>
       <TextInput
-        v-model="entry.name"
+        v-model="name"
         variant="heading"
         class="entry-name"
-        @blur="save"
+        @blur="autosave.flush"
       />
       <TextInput
-        v-model="entry.entry_date"
+        v-model="entryDate"
         type="date"
         class="entry-date"
-        @change="save"
+        @change="autosave.flush"
       />
       <Button class="export-button" @click="exportEntry">
         <Icon :icon="Download" />
@@ -83,11 +97,14 @@ async function remove() {
         </Button>
       </Confirm>
     </header>
+    <div v-if="error !== null" class="save-error">
+      <Alert>{{ error }}</Alert>
+    </div>
     <TextArea
       v-model="body"
       placeholder="Tell me about your day..."
       class="entry-body"
-      @blur="save"
+      @blur="autosave.flush"
     />
     <VoiceNotes />
   </section>
@@ -132,6 +149,9 @@ header {
 .export-button,
 .delete-button {
   flex-shrink: 0;
+}
+.save-error {
+  margin-bottom: 1rem;
 }
 .entry-body {
   flex: 1;

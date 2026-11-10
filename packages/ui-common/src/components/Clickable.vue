@@ -17,7 +17,7 @@
 .clickable {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   padding: 0;
   border: none;
   background: none;

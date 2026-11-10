@@ -1,34 +1,41 @@
 <script setup lang="ts">
 import {
+  Alert,
   Button,
   Icon,
   ListGroup,
   ListGroupItem,
   Sidebar,
+  TextInput,
   ThemeToggle,
   usePersistedRef,
 } from "@journal/ui-common";
-import { CalendarDays, Download, Lock, Plus, Type } from "lucide-vue-next";
+import {
+  CalendarDays,
+  Download,
+  ListChecks,
+  Lock,
+  Plus,
+  Sun,
+  Type,
+} from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { computed, ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { ref } from "vue";
+import { useRouter } from "vue-router";
 
 import type { Entry } from "../api";
+import { useAction } from "../composables/useAction";
 import { useAuth } from "../composables/useAuth";
 import { useEntries } from "../composables/useEntries";
+import { useEntryIdParam } from "../composables/useEntryIdParam";
+import { formatSidebarDate } from "../dates";
 import { downloadEntriesMarkdown } from "../export";
 
-const { entries } = useEntries();
+const { entries, findOrCreateEntry } = useEntries();
 const { lock } = useAuth();
-const route = useRoute();
 const router = useRouter();
-
-// route.params.id is string | string[] in general (repeated-segment routes);
-// this app never has that, but the type doesn't know it.
-const activeId = computed(() => {
-  const id = route.params.id;
-  return Array.isArray(id) ? id[0] : id;
-});
+const { error, attempt } = useAction();
+const activeId = useEntryIdParam();
 
 function isLabelBy(value: string): value is "name" | "date" {
   return value === "name" || value === "date";
@@ -44,50 +51,77 @@ function toggleLabelBy() {
   labelBy.value = labelBy.value === "name" ? "date" : "name";
 }
 
-const exportError = ref<string | null>(null);
+const pickedDate = ref("");
 
-async function exportEntries() {
-  exportError.value = null;
-  try {
-    await downloadEntriesMarkdown();
-  } catch (e) {
-    exportError.value = e instanceof Error ? e.message : String(e);
-  }
+function openEntry(id: string) {
+  return router.push({ name: "entry", params: { id } });
 }
 
-// ISO -> name or Jan 2, 2020
+// Opens the day's entry, creating it when the day has none.
+function openDate(date: string) {
+  return attempt(async () => {
+    const entry = await findOrCreateEntry(date);
+    await openEntry(entry.id);
+  });
+}
+
+function openToday() {
+  return openDate(DateTime.now().toISODate());
+}
+
+// Backfill: picking a date opens that day, then the picker clears.
+async function openPickedDate() {
+  const date = pickedDate.value;
+  if (date === "") return;
+
+  await openDate(date);
+  pickedDate.value = "";
+}
+
+function exportEntries() {
+  return attempt(downloadEntriesMarkdown);
+}
+
 function entryLabel(entry: Entry): string {
-  if (labelBy.value === "name") return entry.name;
-  return DateTime.fromISO(entry.entry_date, { zone: "utc" }).toFormat(
-    "MMM d, yyyy",
-  );
+  return labelBy.value === "name"
+    ? entry.name
+    : formatSidebarDate(entry.entry_date);
 }
 </script>
 
 <template>
   <Sidebar>
-    <Button variant="accent" @click="router.push('/entries/new')">
-      <Icon :icon="Plus" />
-      New entry
+    <Button variant="accent" @click="openToday">
+      <Icon :icon="Sun" />
+      Today
     </Button>
+    <label class="backfill">
+      <span><Icon :icon="Plus" :size="14" /> Open another day</span>
+      <TextInput v-model="pickedDate" type="date" @change="openPickedDate" />
+    </label>
+    <Alert v-if="error !== null">{{ error }}</Alert>
     <ListGroup>
       <ListGroupItem
         v-for="entry in entries"
         :key="entry.id"
         :active="entry.id === activeId"
-        @click="router.push(`/entries/${entry.id}`)"
+        @click="openEntry(entry.id)"
       >
         {{ entryLabel(entry) }}
       </ListGroupItem>
     </ListGroup>
     <template #footer>
+      <Button block @click="router.push({ name: 'prompts' })">
+        <Icon :icon="ListChecks" />
+        Prompts
+      </Button>
       <Button block @click="toggleLabelBy">
         <Icon :icon="labelBy === 'name' ? CalendarDays : Type" />
         {{ labelBy === "name" ? "Show dates" : "Show names" }}
       </Button>
       <Button block @click="exportEntries">
         <Icon :icon="Download" />
-        {{ exportError ?? "Export entries (text)" }}
+        Export entries (text)
       </Button>
       <ThemeToggle />
       <Button block @click="lock">
@@ -97,3 +131,13 @@ function entryLabel(entry: Entry): string {
     </template>
   </Sidebar>
 </template>
+
+<style scoped lang="scss">
+.backfill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+</style>
