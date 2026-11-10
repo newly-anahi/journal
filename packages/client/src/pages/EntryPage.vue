@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Alert } from "@journal/ui-common";
+import { Alert, useIsPhone } from "@journal/ui-common";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -10,6 +10,7 @@ import { useEntries } from "../composables/useEntries";
 const route = useRoute();
 const router = useRouter();
 const { entries, loaded } = useEntries();
+const isPhone = useIsPhone();
 const error = ref<string | null>(null);
 
 const entryId = computed(() => {
@@ -30,7 +31,8 @@ const entry = computed<Entry | null>({
 
 function handleDeleted() {
   entries.value = entries.value.filter((e) => e.id !== entryId.value);
-  const next = entries.value[0];
+  // A phone returns to the list; the desktop opens the next entry beside it.
+  const next = isPhone.value ? undefined : entries.value[0];
   router.push(next ? `/entries/${next.id}` : "/");
 }
 

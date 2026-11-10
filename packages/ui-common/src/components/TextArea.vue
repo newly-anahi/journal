@@ -13,6 +13,8 @@ const model = defineModel<string>({ required: true });
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .text-area {
   width: 100%;
   box-sizing: border-box;
@@ -26,6 +28,11 @@ const model = defineModel<string>({ required: true });
   outline: none;
   resize: none;
   background: var(--color-surface-raised);
+
+  // 16px keeps iOS from zooming the page on focus.
+  @include r.phone {
+    font-size: 16px;
+  }
 
   &:focus {
     border-color: var(--color-accent);

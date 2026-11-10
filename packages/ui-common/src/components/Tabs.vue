@@ -26,6 +26,8 @@ const active = defineModel<string>({ required: true });
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 // Manila-folder tabs: rounded top corners, and a flared base where the tab
 // meets the content box below -- radial-gradient notches at the bottom
 // corners, cut from the active tab's own background color, curving the
@@ -56,6 +58,13 @@ $flare: 1rem;
   // doubled-up or broken border between them.
   z-index: 1;
   margin-bottom: -1px;
+
+  // Five tabs don't fit a phone: the strip scrolls sideways on its own.
+  @include r.phone {
+    padding-top: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
 .tab {
@@ -69,6 +78,13 @@ $flare: 1rem;
   font-family: var(--font-sans);
   font-size: 0.875rem;
   color: var(--color-text-muted);
+
+  @include r.phone {
+    flex-shrink: 0;
+    min-height: r.$touch-target;
+    padding: 0 1rem;
+    white-space: nowrap;
+  }
 
   &:hover {
     color: var(--color-text);

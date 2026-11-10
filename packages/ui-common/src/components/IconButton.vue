@@ -16,6 +16,8 @@ withDefaults(defineProps<{ variant?: "default" | "danger" }>(), {
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .icon-button {
   display: inline-flex;
   align-items: center;
@@ -29,6 +31,11 @@ withDefaults(defineProps<{ variant?: "default" | "danger" }>(), {
   background: none;
   color: var(--color-text-muted);
   cursor: pointer;
+
+  @include r.phone {
+    width: r.$touch-target;
+    height: r.$touch-target;
+  }
 
   &:hover {
     background: var(--color-surface-raised);

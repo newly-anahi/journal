@@ -15,6 +15,8 @@ const model = defineModel<string>({ required: true });
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .text-input {
   font-family: var(--font-sans);
   font-size: 0.875rem;
@@ -23,6 +25,12 @@ const model = defineModel<string>({ required: true });
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-raised);
+
+  // 16px keeps iOS from zooming the page on focus.
+  @include r.phone {
+    font-size: 16px;
+    min-height: r.$touch-target;
+  }
 
   &:focus {
     outline: none;

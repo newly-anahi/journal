@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./responsive": "./src/styles/_responsive.scss",
     "./styles": {
       "types": "./src/styles/index.d.ts",
       "default": "./src/styles/index.scss"

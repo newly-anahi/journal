@@ -10,12 +10,20 @@ defineProps<{ active?: boolean }>();
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .list-group-item {
   padding: 0.5rem 0.6rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--color-text-muted);
   font-size: 0.875rem;
+
+  @include r.phone {
+    display: flex;
+    align-items: center;
+    min-height: r.$touch-target;
+  }
 
   &:hover {
     background: var(--color-surface-raised);

@@ -167,6 +167,12 @@ bash scripts/restore.sh backups/<timestamp>   # restore one
 - Offsite copy is a marked hook at the bottom of `scripts/backup.sh`, not wired to any target yet
 - Without `backups/` copied off the VPS, losing the VPS loses everything
 
+## Install on your phone
+
+- iPhone: open the `ts.net` URL in Safari, Share, Add to Home Screen
+- Android: open the `ts.net` URL in Chrome, menu, Install app
+- Updates apply by themselves the next time the app opens online
+
 ## Known risk
 
 `vue-tsc` throwing compiler-internal errors in `.vue` files → TS 6 pairing issue:

@@ -15,6 +15,8 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .tag-chip {
   flex-shrink: 0;
   display: inline-flex;
@@ -28,6 +30,11 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
   background: none;
   color: var(--color-text-muted);
   cursor: pointer;
+
+  @include r.phone {
+    min-height: r.$touch-target;
+    padding: 0.1rem 0.75rem;
+  }
 
   &.ghost {
     border-style: dashed;

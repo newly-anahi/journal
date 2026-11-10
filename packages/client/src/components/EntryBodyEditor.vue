@@ -94,12 +94,18 @@ async function remove() {
 </template>
 
 <style scoped lang="scss">
+@use "@journal/ui-common/responsive" as r;
+
 .body-editor {
   display: flex;
   flex-direction: column;
   height: 100%;
   padding: 1.5rem;
   box-sizing: border-box;
+
+  @include r.phone {
+    padding: 1rem;
+  }
 }
 header {
   display: flex;
@@ -107,10 +113,18 @@ header {
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1rem;
+
+  @include r.phone {
+    flex-wrap: wrap;
+  }
 }
 .entry-name {
   flex: 1;
   min-width: 0;
+
+  @include r.phone {
+    flex-basis: 100%;
+  }
 }
 .entry-date {
   flex-shrink: 0;

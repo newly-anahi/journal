@@ -1,0 +1,10 @@
+// The one phone breakpoint. Keep in sync with PHONE_MEDIA_QUERY in
+// composables/useIsPhone.ts.
+$phone-max-width: 699px;
+$touch-target: 44px;
+
+@mixin phone {
+  @media (max-width: #{$phone-max-width}) {
+    @content;
+  }
+}

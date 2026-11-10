@@ -12,6 +12,8 @@
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .clickable {
   display: inline-flex;
   align-items: center;
@@ -22,5 +24,11 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+
+  @include r.phone {
+    min-width: r.$touch-target;
+    min-height: r.$touch-target;
+    justify-content: center;
+  }
 }
 </style>

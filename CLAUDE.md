@@ -26,5 +26,6 @@ Journal — a personal journaling app for Anahí and a few friends. Voice record
 
 ## Status (update as phases complete)
 
-- Phases 1-3 done: scaffold, DB core, entries CRUD end-to-end with a master-detail client UI
+- Phases 1-4 done (scaffold, DB core, entries, prompts), plus tasks, tags, bucket list
+- Built, awaiting the owner's hands-on check: auth, E2E encryption, voice, hosting, PWA (PLAN.md roadmap)
 - Data model, resolved decisions, rationale: PLAN.md

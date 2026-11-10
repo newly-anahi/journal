@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Tabs } from "@journal/ui-common";
-import { ref, toRef } from "vue";
+import { Tabs, useIsPhone } from "@journal/ui-common";
+import { computed, ref, toRef, watch } from "vue";
 
 import type { Entry } from "../api";
 import { provideRecordings } from "../composables/useRecordings";
@@ -19,23 +19,47 @@ const emit = defineEmits<{
 // Loaded once per entry: the body's strip and every prompt's strip read it.
 provideRecordings(toRef(() => entry.value.id));
 
-const activeTab = ref("questions");
-const tabs = [
+const isPhone = useIsPhone();
+
+const panelTabs = [
   { id: "questions", label: "Questions" },
   { id: "task", label: "Task" },
   { id: "bucket-list", label: "Bucket list" },
 ];
+
+// On a phone the body is one more tab instead of its own half of the screen.
+const tabs = computed(() =>
+  isPhone.value ? [{ id: "entry", label: "Entry" }, ...panelTabs] : panelTabs,
+);
+
+const activeTab = ref(isPhone.value ? "entry" : "questions");
+
+watch(isPhone, (phone) => {
+  activeTab.value = phone ? "entry" : "questions";
+});
+
+function onError(message: string) {
+  emit("error", message);
+}
 </script>
 
 <template>
   <div class="entry-detail">
     <EntryBodyEditor
+      v-if="!isPhone"
       v-model="entry"
       class="pane"
       @deleted="emit('deleted')"
-      @error="(message) => emit('error', message)"
+      @error="onError"
     />
     <Tabs v-model="activeTab" :tabs="tabs" class="pane">
+      <template #entry>
+        <EntryBodyEditor
+          v-model="entry"
+          @deleted="emit('deleted')"
+          @error="onError"
+        />
+      </template>
       <template #questions>
         <PromptsPanel :entry-id="entry.id" />
       </template>

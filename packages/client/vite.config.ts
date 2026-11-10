@@ -1,8 +1,48 @@
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
+
+// From ui-common's _palette.scss: light "bg" for the splash screen, dark "bg"
+// for the title bar (the manifest has one theme color, and the app is mostly
+// used at night).
+const LIGHT_BG = "#ede1c4";
+const DARK_BG = "#1b1714";
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["icon.svg", "apple-touch-icon-180x180.png"],
+      manifest: {
+        name: "Journal",
+        short_name: "Journal",
+        display: "standalone",
+        start_url: "/",
+        scope: "/",
+        theme_color: DARK_BG,
+        background_color: LIGHT_BG,
+        icons: [
+          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "maskable-icon-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      workbox: {
+        // The app shell only. No runtimeCaching: nothing else is ever stored
+        // or answered by the service worker, /api included.
+        navigateFallback: "index.html",
+        navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   optimizeDeps: {
     // CSS, not JS — the dep optimizer misidentifies it as an incompatible
     // pre-bundle candidate otherwise.

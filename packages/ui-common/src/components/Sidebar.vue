@@ -3,7 +3,7 @@ withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
 </script>
 
 <template>
-  <aside class="sidebar" :style="{ width }">
+  <aside class="sidebar" :style="{ '--sidebar-width': width }">
     <div class="sidebar-content">
       <slot />
     </div>
@@ -14,8 +14,11 @@ withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .sidebar {
   flex-shrink: 0;
+  width: var(--sidebar-width);
   height: 100%;
   box-sizing: border-box;
   display: flex;
@@ -24,11 +27,17 @@ withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
   border-right: 1px solid var(--color-border);
   font-family: var(--font-sans);
 
+  // On a phone the sidebar is a whole screen of its own.
+  @include r.phone {
+    width: 100%;
+    border-right: none;
+  }
+
   .sidebar-content {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 1rem;
+    padding: calc(1rem + env(safe-area-inset-top)) 1rem 1rem;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -36,7 +45,7 @@ withDefaults(defineProps<{ width?: string }>(), { width: "260px" });
 
   .sidebar-footer {
     flex-shrink: 0;
-    padding: 1rem;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-border);
     display: flex;
     flex-direction: column;

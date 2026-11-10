@@ -291,6 +291,7 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
   - Assumption: no offline writing
   - Phone layout under ~700px: sidebar becomes its own screen (list, then detail), entry/prompts split stacks using `Tabs.vue`
   - Check mic permission in standalone mode on iOS
+  - Breakpoint is one SCSS mixin (`phone` in `ui-common`), 700px wide: a phone in landscape gets the desktop layout
 
 Later, separate item
 

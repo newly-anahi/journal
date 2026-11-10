@@ -23,12 +23,14 @@ const router = useRouter();
 
 <template>
   <div class="task-item">
-    <input
-      type="checkbox"
-      class="task-checkbox"
-      :checked="done"
-      @change="emit('toggle')"
-    />
+    <label class="task-check">
+      <input
+        type="checkbox"
+        class="task-checkbox"
+        :checked="done"
+        @change="emit('toggle')"
+      />
+    </label>
     <span v-if="done" class="task-text done-text">{{ task.text }}</span>
     <TextInput
       v-else
@@ -54,17 +56,36 @@ const router = useRouter();
 </template>
 
 <style scoped lang="scss">
+@use "@journal/ui-common/responsive" as r;
+
 .task-item {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.3rem 0;
 }
-.task-checkbox {
+// The label is the touch target; the checkbox itself stays small.
+.task-check {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  @include r.phone {
+    width: r.$touch-target;
+    height: r.$touch-target;
+  }
+}
+.task-checkbox {
   width: 16px;
   height: 16px;
+  margin: 0;
   accent-color: var(--color-accent);
+
+  @include r.phone {
+    width: 22px;
+    height: 22px;
+  }
 }
 .task-text {
   flex: 1;

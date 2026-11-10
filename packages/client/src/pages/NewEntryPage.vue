@@ -177,12 +177,14 @@ function cancel() {
 
       <div v-for="group in promptGroups" :key="group.id" class="group-card">
         <div class="group-header">
-          <input
-            type="checkbox"
-            class="group-checkbox"
-            :checked="selectedGroupIds.has(group.id)"
-            @change="toggleGroup(group.id)"
-          />
+          <label class="group-check">
+            <input
+              type="checkbox"
+              class="group-checkbox"
+              :checked="selectedGroupIds.has(group.id)"
+              @change="toggleGroup(group.id)"
+            />
+          </label>
           <div class="group-title">
             <span class="group-name">{{ group.name }}</span>
             <span v-if="group.description" class="group-description">{{
@@ -243,6 +245,8 @@ function cancel() {
 </template>
 
 <style scoped lang="scss">
+@use "@journal/ui-common/responsive" as r;
+
 .new-entry-page {
   flex: 1;
   min-height: 0;
@@ -257,6 +261,11 @@ function cancel() {
     margin-right: auto;
     padding-left: 1.5rem;
     padding-right: 1.5rem;
+
+    @include r.phone {
+      padding-left: 1rem;
+      padding-right: 1rem;
+    }
   }
 
   > :first-child {
@@ -284,15 +293,28 @@ function cancel() {
   display: flex;
   gap: 0.6rem;
 }
+.page-header {
+  @include r.phone {
+    flex-wrap: wrap;
+  }
+}
 .entry-fields {
   display: flex;
   align-items: center;
   gap: 1rem;
   margin-bottom: 2rem;
+
+  @include r.phone {
+    flex-wrap: wrap;
+  }
 }
 .entry-name {
   flex: 1;
   min-width: 0;
+
+  @include r.phone {
+    flex-basis: 100%;
+  }
 }
 .entry-date {
   flex-shrink: 0;
@@ -319,11 +341,28 @@ function cancel() {
   align-items: center;
   gap: 0.75rem;
 }
-.group-checkbox {
+// The label is the touch target; the checkbox itself stays small.
+.group-check {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  @include r.phone {
+    width: r.$touch-target;
+    height: r.$touch-target;
+  }
+}
+.group-checkbox {
   width: 16px;
   height: 16px;
+  margin: 0;
   accent-color: var(--color-accent);
+
+  @include r.phone {
+    width: 22px;
+    height: 22px;
+  }
 }
 .group-title {
   flex: 1;
@@ -387,6 +426,11 @@ function cancel() {
   gap: 0.5rem;
   align-items: center;
   margin-top: 1.5rem;
+
+  @include r.phone {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
   > :first-child {
     flex: 1;

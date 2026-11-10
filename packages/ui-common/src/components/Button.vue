@@ -24,6 +24,8 @@ withDefaults(
 </template>
 
 <style scoped lang="scss">
+@use "../styles/responsive" as r;
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -36,6 +38,10 @@ withDefaults(
   font: inherit;
   font-family: var(--font-sans);
   cursor: pointer;
+
+  @include r.phone {
+    min-height: r.$touch-target;
+  }
 
   &:hover {
     border-color: var(--color-accent);
