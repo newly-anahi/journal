@@ -38,6 +38,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A compromised phone or browser while unlocked
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
+  - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
 
@@ -56,7 +57,7 @@ Ciphertext format
   - Every encrypted column has a `CHECK (... LIKE 'v1.%')`, so the database refuses plaintext too
 - No AAD
   - One DEK for everything
-  - `addPromptGroupToEntry` copies `prompt.text` into `prompt_response.prompt_text`
+  - `createPromptResponsesFromGroup` copies `prompt.text` into `prompt_response.prompt_text`
     - The copied ciphertext stays valid, so the server copies it unchanged
     - Binding ciphertext to a row would break that copy
 - Audio: the whole blob is one AES-GCM message (`encryptBytes`)
@@ -159,13 +160,14 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, wrapp
 
 - One entry per day
   - `entry_date` is UNIQUE
-  - `createEntry` on a date that has an entry returns the existing one (200, not 201)
+  - `createEntry` on a date that has an entry returns the existing one (always 200)
+  - Moving an entry onto a taken date is a 409
 - Prompts
   - Every `prompt` belongs to one `prompt_group`
   - Adding a group to an entry creates one `prompt_response` per prompt
   - `prompt_response.prompt_text` is a snapshot of the wording, not a `prompt_id` FK
     - Editing or deleting a prompt never touches past responses
-  - `addPromptToEntry` types a one-off prompt straight onto an entry, not from the bank
+  - `createPromptResponse` types a one-off prompt straight onto an entry, not from the bank
   - `response` is NULL until answered
 - `entry.name` is NOT NULL: the client defaults it to the formatted date ("July 19, 2026") and always sends it encrypted
 - `entry.body` is the main text, independent of prompts
@@ -194,36 +196,48 @@ Date/time typing
 
 ## API surface (all under /api, zod-validated)
 
+Rules
+
+- Entries are PUT (full replace); every other update is PATCH (partial)
+- Every `:id` is a uuid and every day a `YYYY-MM-DD` with year 1 or later: otherwise 400
+- Every error body is `{ error: string }`
+  - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
+- Request bodies are capped at 1 MB; a recording upload at 50 MB
+- Deletes are idempotent: a missing id is still 204
+- Free-text fields accept only ciphertext (`v1.` prefix), anything else is a 400
+- Responses carry no `created_at`, except a recording's
+
 Exists today
 
 - `entries`
-  - GET all (by `created_at` desc)
+  - GET all (by `created_at` desc), unpaginated: fine for one user
   - POST create for a date (returns the existing entry if the date has one)
-  - PUT full replace of `entry_date` + `name` + `body`
-  - DELETE
-  - POST `/:id/prompt-groups`: add a whole group (creates its `prompt_response` rows)
-  - POST `/:id/prompt-responses`: add a one-off typed prompt
-  - GET `/:id/prompt-responses`
-- `prompt-responses`: PATCH `response`, DELETE
+  - PUT full replace of `entry_date` + `name` + `body`; a date another entry has is a 409
+  - DELETE: also removes its prompt responses, recordings and their files
+- `prompt-responses`
+  - GET `/entries/:id/prompt-responses`
+  - POST `/entries/:id/prompt-responses`: add a one-off typed prompt
+  - POST `/entries/:id/prompt-groups`: add a whole group (creates its `prompt_response` rows)
+  - PATCH `/prompt-responses/:id` (`response`), DELETE (also removes its recordings' files)
 - `prompts`: GET, POST, DELETE
 - `prompt-groups`: GET, POST, DELETE
-- `tasks`: GET, POST, PATCH, DELETE
+- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done), DELETE
 - `bucket-list`
-  - GET, POST, PATCH, DELETE
-  - POST `/:id/completions`
+  - GET: each item has `completions` and `tag_ids`
+  - POST (`text`, optional `tag_ids`), DELETE
+  - PATCH `/:id`: `tag_ids` required, replaces the item's whole tag set
+  - POST `/:id/completions`: `done_date` required
   - DELETE `/bucket-list-completions/:id`
-- `tags`: GET, POST, DELETE
+- `tags`: GET, POST, DELETE (no UI for deleting a tag yet; the route stays)
 - `recordings`
   - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
-    - 400 when `prompt_response_id` is not a prompt of this entry
+    - 404 when the entry or `prompt_response_id` doesn't exist on it
   - GET `/entries/:id/recordings`: every row of the entry (body and prompts) by `created_at`, each with `prompt_response_id`; the client groups them
   - GET `/recordings/:id/audio`: whole ciphertext bytes, no Range
   - DELETE `/recordings/:id`: row, then file
-  - Deleting an entry or a prompt response also removes its recordings' files
 - `health`: GET
 - `auth`: `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
-- Free-text fields accept only ciphertext (`v1.` prefix), anything else is a 400
 - Markdown export (one entry, and "export everything") is built in the client from decrypted data
   - Recordings are not in the export: it stays text
 

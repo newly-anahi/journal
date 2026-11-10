@@ -39,7 +39,7 @@ function matchesFilters(item: (typeof items.value)[number]) {
     .includes(search.value.trim().toLowerCase());
   const matchesTags =
     selectedTagIds.value.size === 0 ||
-    item.tags.some((tag) => selectedTagIds.value.has(tag.id));
+    item.tag_ids.some((tagId) => selectedTagIds.value.has(tagId));
   return matchesSearch && matchesTags;
 }
 
@@ -76,7 +76,7 @@ async function unlogToday(item: (typeof items.value)[number]) {
 async function addTagToItem(item: (typeof items.value)[number], tagId: string) {
   try {
     await updateItem(item.id, {
-      tag_ids: [...item.tags.map((t) => t.id), tagId],
+      tag_ids: [...item.tag_ids, tagId],
     });
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -89,7 +89,7 @@ async function removeTagFromItem(
 ) {
   try {
     await updateItem(item.id, {
-      tag_ids: item.tags.filter((tag) => tag.id !== tagId).map((t) => t.id),
+      tag_ids: item.tag_ids.filter((id) => id !== tagId),
     });
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);

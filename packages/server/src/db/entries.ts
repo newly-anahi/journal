@@ -3,88 +3,42 @@ import {
   EntryTable,
   Insert,
   Op,
-  PromptResponseTable,
-  PromptTable,
+  RecordingTable,
   Select,
   smartClient,
   Update,
 } from "@journal/db";
-import { DateTime } from "luxon";
+import type { Entry } from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
-import { deleteStoredFiles, listRecordingKeysForEntry } from "./recordings.js";
-
-export const addPromptGroupSchema = z.object({
-  group_id: z.uuid(),
-});
-
-type AddPromptGroup = z.infer<typeof addPromptGroupSchema>;
-
-export const addPromptResponseSchema = z.object({
-  prompt_text: ciphertext,
-});
-
-type AddPromptResponse = z.infer<typeof addPromptResponseSchema>;
-
-// See toApiEntry below -- created_at needs an explicit ISO-string
-// conversion so the inferred client type matches what's actually sent.
-const toApiPromptResponse = (row: {
-  id: string;
-  entry_id: string;
-  prompt_text: string;
-  response: string | null;
-  created_at: DateTime;
-}) => ({
-  id: row.id,
-  entry_id: row.entry_id,
-  prompt_text: row.prompt_text,
-  response: row.response,
-  created_at: row.created_at.toISO(),
-});
+import { NotFound } from "../errors.js";
+import { calendarDate, calendarDateToDateTime } from "../validators.js";
+import { deleteStoredFiles } from "./recordings.js";
 
 export const createEntrySchema = z.object({
-  entry_date: z.iso.date(),
+  entry_date: calendarDate,
   name: ciphertext,
   body: ciphertext.nullable().optional(),
 });
 
-type CreateEntry = z.infer<typeof createEntrySchema>;
-
-// Full replace (PUT), not partial (PATCH) — all fields always required, no
-// per-field optionality to track.
+// Full replace (PUT), not partial (PATCH): every field is always sent.
 export const updateEntrySchema = z.object({
-  entry_date: z.iso.date(),
+  entry_date: calendarDate,
   name: ciphertext,
   body: ciphertext.nullable(),
 });
 
-type UpdateEntry = z.infer<typeof updateEntrySchema>;
-
-// entry_date comes back as a DateTime at UTC midnight of the stored calendar
-// day.
-// No explicit return type here -- let it flow structurally rather than naming
-// an "Entry" type that would just duplicate piqued's generated Entry.t.
-const toApiEntry = (row: {
-  id: string;
-  entry_date: DateTime;
-  name: string;
-  body: string | null;
-  created_at: DateTime;
-}) => ({
+// entry_date comes back as a DateTime at UTC midnight of the stored day.
+const toApiEntry = (row: Entry.t) => ({
   id: row.id,
   entry_date: row.entry_date.toISODate(),
   name: row.name,
   body: row.body,
-  created_at: row.created_at.toISO(),
 });
 
-// Explicit ReturnType annotations below: Hono's c.json() type inference
-// doesn't reliably flow through a .map()'d array or a conditional/branching
-// return (undefined | value) the way it does for a single, unconditionally-
-// returned inferred object (createEntry doesn't need one) -- derived from
-// toApiEntry, not a hand-duplicated shape.
-export const getAllEntries = async (): Promise<
+// Explicit return types: c.json() inference drops arrays and `undefined` unions.
+export const listEntries = async (): Promise<
   Array<ReturnType<typeof toApiEntry>>
 > => {
   using client = await smartClient();
@@ -95,103 +49,78 @@ export const getAllEntries = async (): Promise<
   return rows.map(toApiEntry);
 };
 
-// One entry per day (entry_date has a UNIQUE constraint) -- creating on a
-// date that already has one just hands back the existing entry instead of
-// erroring, friendlier than making the caller go find it themselves.
+// entry_date is UNIQUE: a date that already has an entry returns it instead of erroring.
 export const createEntry = async (
-  input: CreateEntry,
-): Promise<{ entry: ReturnType<typeof toApiEntry>; created: boolean }> => {
+  input: z.infer<typeof createEntrySchema>,
+): Promise<ReturnType<typeof toApiEntry>> => {
   using client = await smartClient();
-  const entryDate = DateTime.fromISO(input.entry_date, { zone: "utc" });
-  const existing = await Select(...EntryTable.star)
-    .from(EntryTable)
-    .where(Op.eq(EntryTable.c.entry_date, entryDate))
-    .opt(client);
-  if (existing) return { entry: toApiEntry(existing), created: false };
+  const entryDate = calendarDateToDateTime(input.entry_date);
 
-  const row = await Insert(EntryTable)
+  const inserted = await Insert(EntryTable)
     .values({
       entry_date: entryDate,
       name: input.name,
       body: input.body ?? null,
     })
+    .onConflictDoNothing([EntryTable.c.entry_date])
     .returning(...EntryTable.star)
+    .opt(client);
+  if (inserted !== undefined) return toApiEntry(inserted);
+
+  const existing = await Select(...EntryTable.star)
+    .from(EntryTable)
+    .where(Op.eq(EntryTable.c.entry_date, entryDate))
     .one(client);
-  return { entry: toApiEntry(row), created: true };
+  return toApiEntry(existing);
 };
 
+/** Moving the entry onto a date another entry has is a 409. */
 export const updateEntry = async (
   id: string,
-  input: UpdateEntry,
-): Promise<ReturnType<typeof toApiEntry> | undefined> => {
+  input: z.infer<typeof updateEntrySchema>,
+): Promise<ReturnType<typeof toApiEntry>> => {
   using client = await smartClient();
-  const entryDate = DateTime.fromISO(input.entry_date, { zone: "utc" });
   const row = await Update(EntryTable)
     .set({
-      entry_date: entryDate,
+      entry_date: calendarDateToDateTime(input.entry_date),
       name: input.name,
       body: input.body,
     })
     .where(Op.eq(EntryTable.c.id, id))
     .returning(...EntryTable.star)
     .opt(client);
-  return row ? toApiEntry(row) : undefined;
+  if (row === undefined) throw new NotFound();
+
+  return toApiEntry(row);
 };
 
+/**
+ * Deletes the entry with its prompt responses and recordings. A recording
+ * file that can't be removed stays on disk (and in backups) as an orphan of
+ * ciphertext no row points at; the delete still succeeds.
+ */
 export const deleteEntry = async (id: string): Promise<void> => {
-  // The recording rows cascade away with the entry, so their file keys are
-  // read first. A crash between the delete and the file removal leaves
-  // orphan files nothing points at: harmless, so no cleanup job.
-  const keys = await listRecordingKeysForEntry(id);
-
   using client = await smartClient();
-  await Delete(EntryTable).where(Op.eq(EntryTable.c.id, id)).execute(client);
+
+  // The recordings go first, in the same transaction, so their file keys come
+  // from the statement that deletes the rows.
+  const keys = await client.tx(async (tx) => {
+    // Locks the entry row: an upload that holds a share lock on it commits
+    // first, so its recording is deleted below; a later one gets a 404.
+    await Select(EntryTable.c.id)
+      .from(EntryTable)
+      .where(Op.eq(EntryTable.c.id, id))
+      .forUpdate()
+      .opt(tx);
+
+    const recordings = await Delete(RecordingTable)
+      .where(Op.eq(RecordingTable.c.entry_id, id))
+      .returning(RecordingTable.c.path)
+      .many(tx);
+    await Delete(EntryTable).where(Op.eq(EntryTable.c.id, id)).execute(tx);
+
+    return recordings.map((recording) => recording.path);
+  });
 
   await deleteStoredFiles(keys);
-};
-
-// One prompt_response row per prompt currently in the group,
-// snapshotting prompt_text at attach-time -- see PLAN.md's snapshot-not-
-// reference decision. No transaction wrapper: sequential inserts on one
-// smartClient session, consistent with the rest of this codebase (no
-// transaction helper exists) and the single-user/low-stakes context.
-export const addPromptGroupToEntry = async (
-  entryId: string,
-  input: AddPromptGroup,
-): Promise<Array<ReturnType<typeof toApiPromptResponse>>> => {
-  using client = await smartClient();
-  const prompts = await Select(...PromptTable.star)
-    .from(PromptTable)
-    .where(Op.eq(PromptTable.c.group_id, input.group_id))
-    .orderBy(PromptTable.c.position, "asc")
-    .many(client);
-
-  const created = [];
-  for (const prompt of prompts) {
-    const row = await Insert(PromptResponseTable)
-      .values({ entry_id: entryId, prompt_text: prompt.text, response: null })
-      .returning(...PromptResponseTable.star)
-      .one(client);
-    created.push(row);
-  }
-  return created.map(toApiPromptResponse);
-};
-
-// A one-off prompt typed directly onto this entry, independent of any
-// prompt/prompt_group -- same free-text prompt_response row, just not
-// sourced from the prompt bank.
-export const addPromptToEntry = async (
-  entryId: string,
-  input: AddPromptResponse,
-) => {
-  using client = await smartClient();
-  const row = await Insert(PromptResponseTable)
-    .values({
-      entry_id: entryId,
-      prompt_text: input.prompt_text,
-      response: null,
-    })
-    .returning(...PromptResponseTable.star)
-    .one(client);
-  return toApiPromptResponse(row);
 };

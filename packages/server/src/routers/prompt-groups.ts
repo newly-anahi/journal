@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 
 import {
@@ -7,6 +6,7 @@ import {
   deletePromptGroup,
   listPromptGroups,
 } from "../db/prompt-groups.js";
+import { idParamSchema, validate } from "../validators.js";
 
 export const promptGroupsRouter = new Hono()
   .get("/prompt-groups", async (c) => {
@@ -15,13 +15,13 @@ export const promptGroupsRouter = new Hono()
   })
   .post(
     "/prompt-groups",
-    zValidator("json", createPromptGroupSchema),
+    validate("json", createPromptGroupSchema),
     async (c) => {
       const group = await createPromptGroup(c.req.valid("json"));
       return c.json(group, 201);
     },
   )
-  .delete("/prompt-groups/:id", async (c) => {
-    await deletePromptGroup(c.req.param("id"));
+  .delete("/prompt-groups/:id", validate("param", idParamSchema), async (c) => {
+    await deletePromptGroup(c.req.valid("param").id);
     return c.body(null, 204);
   });

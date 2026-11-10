@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { DateTime } from "luxon";
 
+import { limitBody } from "./body-limit.js";
+import { handleError } from "./errors.js";
 import { requireSession } from "./session.js";
 import { authRouter } from "./routers/auth.js";
 import { bucketListRouter } from "./routers/bucket-list.js";
@@ -12,13 +14,13 @@ import { recordingsRouter } from "./routers/recordings.js";
 import { tagsRouter } from "./routers/tags.js";
 import { tasksRouter } from "./routers/tasks.js";
 
-// Routes must stay chained off one expression — AppType is inferred from the
-// chain, and that inference is what gives the client its typed RPC calls.
-// Each domain's routes live in their own routers/<domain>.ts (own chained
-// Hono instance, full absolute paths); .route() composition here keeps this
-// one expression, just chained hierarchically instead of flatly.
-const routes = new Hono()
+// Chain every route off one expression: AppType is inferred from it.
+// Each domain's routes live in routers/<domain>.ts (own chained Hono
+// instance, full absolute paths), composed here with .route().
+export const app = new Hono()
   .basePath("/api")
+  .onError(handleError)
+  .use(limitBody)
   .get("/health", (c) =>
     c.json({
       status: "ok" as const,
@@ -38,5 +40,4 @@ const routes = new Hono()
   .route("/", bucketListRouter)
   .route("/", tagsRouter);
 
-export const app = routes;
-export type AppType = typeof routes;
+export type AppType = typeof app;

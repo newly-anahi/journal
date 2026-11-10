@@ -6,6 +6,7 @@ import {
   Select,
   smartClient,
 } from "@journal/db";
+import type { PromptGroup } from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -15,18 +16,16 @@ export const createPromptGroupSchema = z.object({
   description: ciphertext.nullable().optional(),
 });
 
-type CreatePromptGroup = z.infer<typeof createPromptGroupSchema>;
-
-export const listPromptGroups = async (): Promise<
-  Array<{ id: string; name: string; description: string | null }>
-> => {
+export const listPromptGroups = async (): Promise<PromptGroup.t[]> => {
   using client = await smartClient();
   return Select(...PromptGroupTable.star)
     .from(PromptGroupTable)
     .many(client);
 };
 
-export const createPromptGroup = async (input: CreatePromptGroup) => {
+export const createPromptGroup = async (
+  input: z.infer<typeof createPromptGroupSchema>,
+): Promise<PromptGroup.t> => {
   using client = await smartClient();
   return Insert(PromptGroupTable)
     .values({ name: input.name, description: input.description ?? null })

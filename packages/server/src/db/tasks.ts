@@ -7,44 +7,37 @@ import {
   TaskTable,
   Update,
 } from "@journal/db";
-import { DateTime } from "luxon";
+import type { Task } from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
+import { NotFound } from "../errors.js";
+import { calendarDate, calendarDateToDateTime } from "../validators.js";
 
 export const createTaskSchema = z.object({
   text: ciphertext,
 });
 
-type CreateTask = z.infer<typeof createTaskSchema>;
+// Partial (PATCH): a field left out stays as it is. `done_date` is the day
+// the task was done, or null to mark it not done.
+export const updateTaskSchema = z
+  .object({
+    text: ciphertext.optional(),
+    done_date: calendarDate.nullable().optional(),
+  })
+  .refine(
+    (body) => body.text !== undefined || body.done_date !== undefined,
+    "Must send at least one of text, done_date",
+  );
 
-export const updateTaskSchema = z.object({
-  text: ciphertext.optional(),
-  done: z.boolean().optional(),
-  entry_date: z.iso.date().optional(),
-});
-
-type UpdateTask = z.infer<typeof updateTaskSchema>;
-
-// created_at needs an explicit ISO-string conversion so the inferred client
-// type matches what's actually sent over the wire, not the raw DateTime shape
-// (see entries.ts's toApiEntry for the same pattern). done_date is a plain
-// YYYY-MM-DD, not a full ISO instant, same treatment as entry.entry_date.
-const toApiTask = (row: {
-  id: string;
-  text: string;
-  done_date: DateTime | null;
-  created_at: DateTime;
-}) => ({
+// done_date is a plain YYYY-MM-DD, not a full ISO instant, like entry.entry_date.
+const toApiTask = (row: Task.t) => ({
   id: row.id,
   text: row.text,
-  done_date: row.done_date ? row.done_date.toISODate() : null,
-  created_at: row.created_at.toISO(),
+  done_date: row.done_date === null ? null : row.done_date.toISODate(),
 });
 
-// Not-done items first (created_at asc, oldest task first); done items below,
-// most recently completed first -- the "growing" crossed-off history reads
-// newest-on-top.
+// Not done first, oldest first; then done, newest first.
 export const listTasks = async (): Promise<
   Array<ReturnType<typeof toApiTask>>
 > => {
@@ -62,7 +55,9 @@ export const listTasks = async (): Promise<
   return [...notDone, ...done].map(toApiTask);
 };
 
-export const createTask = async (input: CreateTask) => {
+export const createTask = async (
+  input: z.infer<typeof createTaskSchema>,
+): Promise<ReturnType<typeof toApiTask>> => {
   using client = await smartClient();
   const row = await Insert(TaskTable)
     .values({ text: input.text, done_date: null })
@@ -71,36 +66,27 @@ export const createTask = async (input: CreateTask) => {
   return toApiTask(row);
 };
 
-// done: true with no entry_date means "done today" -- marked from the
-// standalone task page/tab, not backdated to some other entry's day. The
-// client normally sends the date; the fallback assumes UTC rather than the
-// process's zone, which the host can change.
-const today = (): DateTime => DateTime.now().setZone("utc").startOf("day");
-
-const toDoneDate = (entryDate: string | undefined): DateTime => {
-  return entryDate === undefined
-    ? today()
-    : DateTime.fromISO(entryDate, { zone: "utc" });
-};
-
 export const updateTask = async (
   id: string,
-  input: UpdateTask,
-): Promise<ReturnType<typeof toApiTask> | undefined> => {
+  input: z.infer<typeof updateTaskSchema>,
+): Promise<ReturnType<typeof toApiTask>> => {
   using client = await smartClient();
+  const doneDate =
+    input.done_date === null || input.done_date === undefined
+      ? input.done_date
+      : calendarDateToDateTime(input.done_date);
+
   const row = await Update(TaskTable)
     .set({
       ...(input.text !== undefined ? { text: input.text } : {}),
-      ...(input.done !== undefined
-        ? {
-            done_date: input.done ? toDoneDate(input.entry_date) : null,
-          }
-        : {}),
+      ...(doneDate !== undefined ? { done_date: doneDate } : {}),
     })
     .where(Op.eq(TaskTable.c.id, id))
     .returning(...TaskTable.star)
     .opt(client);
-  return row ? toApiTask(row) : undefined;
+  if (row === undefined) throw new NotFound();
+
+  return toApiTask(row);
 };
 
 export const deleteTask = async (id: string): Promise<void> => {

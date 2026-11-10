@@ -36,10 +36,7 @@ function linkedEntry(doneDate: string) {
 
 async function toggle(id: string, next: boolean) {
   try {
-    await updateTask(
-      id,
-      next ? { done: true, entry_date: props.entryDate } : { done: false },
-    );
+    await updateTask(id, { done_date: next ? props.entryDate : null });
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   }

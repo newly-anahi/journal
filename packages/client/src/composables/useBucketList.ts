@@ -18,10 +18,7 @@ async function load() {
 }
 
 async function createItem(text: string, tagIds: string[]) {
-  const created = await api.bucketList.create({
-    text,
-    tag_ids: tagIds.length ? tagIds : undefined,
-  });
+  const created = await api.bucketList.create({ text, tag_ids: tagIds });
   items.value.push(created);
 }
 
@@ -41,7 +38,7 @@ async function removeItem(id: string) {
 
 async function logCompletion(itemId: string, entryDate: string) {
   const completion = await api.bucketList.addCompletion(itemId, {
-    entry_date: entryDate,
+    done_date: entryDate,
   });
   const item = items.value.find((i) => i.id === itemId);
   if (item) item.completions.unshift(completion);

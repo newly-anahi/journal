@@ -1,4 +1,5 @@
 import { Delete, Insert, Op, Select, smartClient, TagTable } from "@journal/db";
+import type { Tag } from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -7,18 +8,16 @@ export const createTagSchema = z.object({
   name: ciphertext,
 });
 
-type CreateTag = z.infer<typeof createTagSchema>;
-
-export const listTags = async (): Promise<
-  Array<{ id: string; name: string }>
-> => {
+export const listTags = async (): Promise<Tag.t[]> => {
   using client = await smartClient();
   return Select(...TagTable.star)
     .from(TagTable)
     .many(client);
 };
 
-export const createTag = async (input: CreateTag) => {
+export const createTag = async (
+  input: z.infer<typeof createTagSchema>,
+): Promise<Tag.t> => {
   using client = await smartClient();
   return Insert(TagTable)
     .values({ name: input.name })

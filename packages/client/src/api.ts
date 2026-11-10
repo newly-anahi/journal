@@ -73,8 +73,10 @@ export type Prompt = InferResponseType<typeof client.prompts.$get>[number];
 type CreatePromptBody = InferRequestType<typeof client.prompts.$post>["json"];
 const promptById = client.prompts[":id"];
 
+// Status 200 named: the param validator adds a 400 body to the inferred union.
 export type PromptResponse = InferResponseType<
-  typeof entryPromptResponses.$get
+  typeof entryPromptResponses.$get,
+  200
 >[number];
 const promptResponseById = client["prompt-responses"][":id"];
 type UpdatePromptResponseBody = InferRequestType<
@@ -194,9 +196,7 @@ const sortByName = <T extends { name: string }>(rows: T[]): T[] => {
 const decryptBucketListItem = async (
   item: BucketListItem,
 ): Promise<BucketListItem> => {
-  const tags = await Promise.all(item.tags.map(decryptTag));
-
-  return { ...item, text: await decrypt(item.text), tags: sortByName(tags) };
+  return { ...item, text: await decrypt(item.text) };
 };
 
 const decryptAll = async <T, R>(
@@ -227,7 +227,9 @@ export const api = {
 
     setup: async (body: SetupBody): Promise<void> => {
       const res = await client.auth.setup.$post({ json: body });
-      if (res.status === 409) throw new Error("This journal is already set up");
+      // The 409 comes from the server's error handler, which has no typed body.
+      const status: number = res.status;
+      if (status === 409) throw new Error("This journal is already set up");
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
     },
 
@@ -340,6 +342,7 @@ export const api = {
   promptResponse: {
     listForEntry: async (entryId: string): Promise<PromptResponse[]> => {
       const res = await entryPromptResponses.$get({ param: { id: entryId } });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
       return decryptAll(await res.json(), decryptPromptResponse);
     },
 
@@ -481,10 +484,7 @@ export const api = {
     ): Promise<BucketListItem> => {
       const res = await bucketListItemById.$patch({
         param: { id },
-        json: {
-          ...body,
-          text: (await encryptOptional(body.text)) ?? undefined,
-        },
+        json: body,
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       return decryptBucketListItem(await res.json());

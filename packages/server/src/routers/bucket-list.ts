@@ -1,17 +1,17 @@
-import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 
 import {
+  createBucketListCompletion,
+  createBucketListCompletionSchema,
   createBucketListItem,
   createBucketListItemSchema,
-  createCompletion,
-  createCompletionSchema,
+  deleteBucketListCompletion,
   deleteBucketListItem,
-  deleteCompletion,
   listBucketListItems,
   updateBucketListItem,
   updateBucketListItemSchema,
 } from "../db/bucket-list.js";
+import { idParamSchema, validate } from "../validators.js";
 
 export const bucketListRouter = new Hono()
   .get("/bucket-list", async (c) => {
@@ -20,7 +20,7 @@ export const bucketListRouter = new Hono()
   })
   .post(
     "/bucket-list",
-    zValidator("json", createBucketListItemSchema),
+    validate("json", createBucketListItemSchema),
     async (c) => {
       const item = await createBucketListItem(c.req.valid("json"));
       return c.json(item, 201);
@@ -28,32 +28,37 @@ export const bucketListRouter = new Hono()
   )
   .patch(
     "/bucket-list/:id",
-    zValidator("json", updateBucketListItemSchema),
+    validate("param", idParamSchema),
+    validate("json", updateBucketListItemSchema),
     async (c) => {
       const item = await updateBucketListItem(
-        c.req.param("id"),
+        c.req.valid("param").id,
         c.req.valid("json"),
       );
-      if (!item) return c.json({ error: "Not found" }, 404);
       return c.json(item);
     },
   )
-  .delete("/bucket-list/:id", async (c) => {
-    await deleteBucketListItem(c.req.param("id"));
+  .delete("/bucket-list/:id", validate("param", idParamSchema), async (c) => {
+    await deleteBucketListItem(c.req.valid("param").id);
     return c.body(null, 204);
   })
   .post(
     "/bucket-list/:id/completions",
-    zValidator("json", createCompletionSchema),
+    validate("param", idParamSchema),
+    validate("json", createBucketListCompletionSchema),
     async (c) => {
-      const completion = await createCompletion(
-        c.req.param("id"),
+      const completion = await createBucketListCompletion(
+        c.req.valid("param").id,
         c.req.valid("json"),
       );
       return c.json(completion, 201);
     },
   )
-  .delete("/bucket-list-completions/:id", async (c) => {
-    await deleteCompletion(c.req.param("id"));
-    return c.body(null, 204);
-  });
+  .delete(
+    "/bucket-list-completions/:id",
+    validate("param", idParamSchema),
+    async (c) => {
+      await deleteBucketListCompletion(c.req.valid("param").id);
+      return c.body(null, 204);
+    },
+  );

@@ -19,9 +19,13 @@ const emit = defineEmits<{
 
 const showTagPicker = ref(false);
 
+// allTags is already sorted by name, so both lists keep that order.
+const assignedTags = computed(() => {
+  return props.allTags.filter((tag) => props.item.tag_ids.includes(tag.id));
+});
+
 const unassignedTags = computed(() => {
-  const assigned = new Set(props.item.tags.map((tag) => tag.id));
-  return props.allTags.filter((tag) => !assigned.has(tag.id));
+  return props.allTags.filter((tag) => !props.item.tag_ids.includes(tag.id));
 });
 
 function pickTag(tagId: string) {
@@ -54,12 +58,14 @@ function pickTag(tagId: string) {
     </div>
 
     <div v-if="done" class="item-tags">
-      <TagChip v-for="tag in item.tags" :key="tag.id">{{ tag.name }}</TagChip>
+      <TagChip v-for="tag in assignedTags" :key="tag.id">{{
+        tag.name
+      }}</TagChip>
     </div>
 
     <div v-else-if="allTags.length > 0" class="item-tags">
       <TagChip
-        v-for="tag in item.tags"
+        v-for="tag in assignedTags"
         :key="tag.id"
         @click="emit('removeTag', tag.id)"
       >

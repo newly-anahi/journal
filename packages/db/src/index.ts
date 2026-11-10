@@ -1,5 +1,19 @@
 export { closePool, smartClient, upgrade } from "./client.js";
 export * from "./tables.js";
 
+// Row types of the generated tables: `Entry.t` is a whole `entry` row.
+export type {
+  BucketListCompletion,
+  BucketListItem,
+  Entry,
+  Prompt,
+  PromptGroup,
+  PromptResponse,
+  Recording,
+  Tag,
+  Task,
+} from "./postgres.js";
+
 // Re-exported so consumers needn't depend on @piqued/client.
 export { Delete, Insert, Op, Select, Update } from "@piqued/client";
+export type { SmartClient } from "@piqued/client";

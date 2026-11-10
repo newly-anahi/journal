@@ -6,7 +6,7 @@
 
 - `src/client.ts` — the pg pool, `smartClient()` (`using client = await smartClient();`), `upgrade()`, `closePool()`
 - `src/postgres.ts`, `src/tables.ts` — piqued-generated per-table types and `TableBuilder`s. Never hand-edit, regenerate with `yarn db:codegen`
-- `src/index.ts` — the package's public surface: the above plus the query-builder primitives, so callers never import `@piqued/client`
+- `src/index.ts` — the package's public surface: the above plus the generated row types (`Entry.t`) and the query-builder primitives, so callers never import `@piqued/client`
 - `upgrades/` — migrations, a DAG: each `<name>#<hash>/` holds `upgrade.sql`, `downgrade.sql`, `migration.toml` (its parents)
 
 ## Facts to know

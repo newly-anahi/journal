@@ -2,21 +2,17 @@ import { randomUUID } from "node:crypto";
 
 import {
   Delete,
-  EntryTable,
   Insert,
   Op,
   RecordingTable,
   Select,
   smartClient,
 } from "@journal/db";
-import { DateTime } from "luxon";
+import type { Recording, SmartClient } from "@journal/db";
 import { z } from "zod";
 
+import { NotFound } from "../errors.js";
 import { storage } from "../storage.js";
-
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-
-export const idParamSchema = z.object({ id: z.uuid() });
 
 // Form fields arrive as strings, so `duration_ms` stays one here and
 // `createRecording` converts it. Nine digits fit the integer column.
@@ -34,17 +30,9 @@ export const uploadRecordingSchema = z.object({
   prompt_response_id: z.uuid().optional(),
 });
 
-type UploadRecording = z.infer<typeof uploadRecordingSchema>;
-
-// `path` is the storage key, which stays server-side.
-const toApiRecording = (row: {
-  id: string;
-  entry_id: string;
-  mime_type: string;
-  duration_ms: number;
-  created_at: DateTime;
-  prompt_response_id: string | null;
-}) => ({
+// `path` is the storage key, which stays server-side. JSON sends created_at
+// as a string, so convert it for the inferred client type to match.
+const toApiRecording = (row: Recording.t) => ({
   id: row.id,
   entry_id: row.entry_id,
   mime_type: row.mime_type,
@@ -65,115 +53,97 @@ export const listRecordingsForEntry = async (
   return rows.map(toApiRecording);
 };
 
-// Postgres' foreign_key_violation. Here it means the composite key found no
-// prompt_response with this id on this entry.
-const FOREIGN_KEY_VIOLATION = "23503";
+// FOR SHARE: uploads don't block each other, but a delete of the entry or
+// response (FOR UPDATE) waits for them, or makes them see the row gone.
+const lockParentsShared = async (
+  tx: SmartClient,
+  entryId: string,
+  promptResponseId: string | undefined,
+): Promise<void> => {
+  const entry = await tx.query("SELECT id FROM entry WHERE id = $1 FOR SHARE", [
+    entryId,
+  ]);
+  if (entry.rows.length === 0) throw new NotFound("No such entry");
+  if (promptResponseId === undefined) return;
 
-const isForeignKeyViolation = (error: unknown): boolean => {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === FOREIGN_KEY_VIOLATION
+  const response = await tx.query(
+    "SELECT id FROM prompt_response WHERE id = $1 FOR SHARE",
+    [promptResponseId],
   );
+  if (response.rows.length === 0) throw new NotFound("No such prompt response");
 };
 
-/**
- * Resolves to "entry-not-found" when the entry doesn't exist, and to
- * "prompt-response-not-found" when `prompt_response_id` isn't a prompt of this entry.
- */
+/** A missing entry, or a `prompt_response_id` that isn't a prompt of this entry, is a 404. */
 export const createRecording = async (
   entryId: string,
-  input: UploadRecording,
-): Promise<
-  | ReturnType<typeof toApiRecording>
-  | "entry-not-found"
-  | "prompt-response-not-found"
-> => {
+  input: z.infer<typeof uploadRecordingSchema>,
+): Promise<ReturnType<typeof toApiRecording>> => {
   using client = await smartClient();
-  const entry = await Select(EntryTable.c.id)
-    .from(EntryTable)
-    .where(Op.eq(EntryTable.c.id, entryId))
-    .opt(client);
-  if (!entry) return "entry-not-found";
 
   const key = randomUUID();
   const bytes = new Uint8Array(await input.audio.arrayBuffer());
   await storage.put(key, bytes);
 
   try {
-    const row = await Insert(RecordingTable)
-      .values({
-        entry_id: entryId,
-        prompt_response_id: input.prompt_response_id ?? null,
-        path: key,
-        mime_type: input.mime_type,
-        duration_ms: Number(input.duration_ms),
-      })
-      .returning(...RecordingTable.star)
-      .one(client);
+    const row = await client.tx(async (tx) => {
+      await lockParentsShared(tx, entryId, input.prompt_response_id);
+
+      return Insert(RecordingTable)
+        .values({
+          entry_id: entryId,
+          prompt_response_id: input.prompt_response_id ?? null,
+          path: key,
+          mime_type: input.mime_type,
+          duration_ms: Number(input.duration_ms),
+        })
+        .returning(...RecordingTable.star)
+        .one(tx);
+    });
     return toApiRecording(row);
   } catch (error) {
-    await storage.delete(key);
-    if (isForeignKeyViolation(error)) return "prompt-response-not-found";
+    await deleteStoredFiles([key]);
     throw error;
   }
 };
 
-/** Resolves to undefined when the row or its file is missing. */
-export const getRecordingAudio = async (
-  id: string,
-): Promise<Uint8Array | undefined> => {
+/** A missing row, or a row whose file is missing, is a 404. */
+export const getRecordingAudio = async (id: string): Promise<Uint8Array> => {
   using client = await smartClient();
   const row = await Select(RecordingTable.c.path)
     .from(RecordingTable)
     .where(Op.eq(RecordingTable.c.id, id))
     .opt(client);
-  if (!row) return undefined;
+  if (row === undefined) throw new NotFound();
 
-  return storage.get(row.path);
+  const bytes = await storage.get(row.path);
+  if (bytes === undefined) throw new NotFound();
+
+  return bytes;
 };
 
+/**
+ * Deletes the row, then its file. A file that can't be removed stays on disk
+ * (and in backups) as an orphan of ciphertext no row points at; the delete
+ * still succeeds.
+ */
 export const deleteRecording = async (id: string): Promise<void> => {
   using client = await smartClient();
-  const row = await Select(RecordingTable.c.path)
-    .from(RecordingTable)
+  const rows = await Delete(RecordingTable)
     .where(Op.eq(RecordingTable.c.id, id))
-    .opt(client);
-  if (!row) return;
-
-  // Row first, file second: a crash between them leaves an unreachable
-  // orphan file, never a row pointing at nothing.
-  await Delete(RecordingTable)
-    .where(Op.eq(RecordingTable.c.id, id))
-    .execute(client);
-  await storage.delete(row.path);
-};
-
-/** The storage keys of an entry's recordings, read before the entry's cascade removes the rows. */
-export const listRecordingKeysForEntry = async (
-  entryId: string,
-): Promise<string[]> => {
-  using client = await smartClient();
-  const rows = await Select(RecordingTable.c.path)
-    .from(RecordingTable)
-    .where(Op.eq(RecordingTable.c.entry_id, entryId))
+    .returning(RecordingTable.c.path)
     .many(client);
-  return rows.map((row) => row.path);
+
+  await deleteStoredFiles(rows.map((row) => row.path));
 };
 
-/** The storage keys of a prompt response's recordings, read before the response's cascade removes the rows. */
-export const listRecordingKeysForPromptResponse = async (
-  promptResponseId: string,
-): Promise<string[]> => {
-  using client = await smartClient();
-  const rows = await Select(RecordingTable.c.path)
-    .from(RecordingTable)
-    .where(Op.eq(RecordingTable.c.prompt_response_id, promptResponseId))
-    .many(client);
-  return rows.map((row) => row.path);
-};
-
+/** Removes each file, logging the ones that fail: the caller's delete never fails over a file. */
 export const deleteStoredFiles = async (keys: string[]): Promise<void> => {
-  await Promise.all(keys.map((key) => storage.delete(key)));
+  const removals = keys.map((key) => storage.delete(key));
+  const results = await Promise.allSettled(removals);
+
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      console.error(`Orphaned recording file ${keys.at(index)}`, result.reason);
+    }
+  });
 };

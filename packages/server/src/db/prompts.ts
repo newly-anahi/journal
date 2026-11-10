@@ -1,43 +1,30 @@
 import {
   Delete,
-  Insert,
   Op,
+  PromptGroupTable,
   PromptTable,
   Select,
   smartClient,
 } from "@journal/db";
-import { DateTime } from "luxon";
+import type { Prompt } from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
+import { NotFound } from "../errors.js";
 
 export const createPromptSchema = z.object({
   group_id: z.uuid(),
   text: ciphertext,
 });
 
-type CreatePrompt = z.infer<typeof createPromptSchema>;
-
-// See entries.ts's toApiEntry -- created_at needs an explicit ISO-string
-// conversion so the inferred client type matches what's actually sent over
-// the wire, not the raw DateTime.
-const toApiPrompt = (row: {
-  id: string;
-  group_id: string;
-  position: number;
-  text: string;
-  created_at: DateTime;
-}) => ({
+const toApiPrompt = (row: Prompt.t) => ({
   id: row.id,
   group_id: row.group_id,
   position: row.position,
   text: row.text,
-  created_at: row.created_at.toISO(),
 });
 
-// Unfiltered -- the client groups prompts by group_id itself. Dataset is
-// small enough (a personal prompt bank) that a per-group fetch isn't
-// worth the extra round trips.
+// Unfiltered: a personal prompt bank is small.
 export const listPrompts = async (): Promise<
   Array<ReturnType<typeof toApiPrompt>>
 > => {
@@ -50,22 +37,38 @@ export const listPrompts = async (): Promise<
   return rows.map(toApiPrompt);
 };
 
-export const createPrompt = async (input: CreatePrompt) => {
-  using client = await smartClient();
-  const existing = await Select(PromptTable.c.position)
-    .from(PromptTable)
-    .where(Op.eq(PromptTable.c.group_id, input.group_id))
-    .many(client);
-  const nextPosition = Math.max(0, ...existing.map((row) => row.position)) + 1;
+// Position and insert in one statement, so the max is read after the group lock.
+const INSERT_PROMPT_AT_END = `
+  INSERT INTO prompt (group_id, text, position)
+  SELECT $1::uuid, $2, COALESCE(MAX(position), 0) + 1
+  FROM prompt
+  WHERE group_id = $1
+  RETURNING *
+`;
 
-  const row = await Insert(PromptTable)
-    .values({
-      group_id: input.group_id,
-      text: input.text,
-      position: nextPosition,
-    })
-    .returning(...PromptTable.star)
-    .one(client);
+/** Appends the prompt to its group. A missing group is a 404. */
+export const createPrompt = async (
+  input: z.infer<typeof createPromptSchema>,
+): Promise<ReturnType<typeof toApiPrompt>> => {
+  using client = await smartClient();
+
+  const row = await client.tx(async (tx) => {
+    // Locks the group row: concurrent creates in one group run one at a time
+    const group = await Select(PromptGroupTable.c.id)
+      .from(PromptGroupTable)
+      .where(Op.eq(PromptGroupTable.c.id, input.group_id))
+      .forUpdate()
+      .opt(tx);
+    if (group === undefined) throw new NotFound("No such prompt group");
+
+    const inserted = await tx.query<Prompt.t>(INSERT_PROMPT_AT_END, [
+      input.group_id,
+      input.text,
+    ]);
+    return inserted.rows.at(0);
+  });
+  if (row === undefined) throw new Error("Prompt insert returned no row");
+
   return toApiPrompt(row);
 };
 

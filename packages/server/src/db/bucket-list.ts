@@ -7,69 +7,85 @@ import {
   Op,
   Select,
   smartClient,
-  TagTable,
-  Update,
 } from "@journal/db";
-import { DateTime } from "luxon";
+import type {
+  BucketListCompletion,
+  BucketListItem,
+  SmartClient,
+} from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
+import { NotFound } from "../errors.js";
+import { calendarDate, calendarDateToDateTime } from "../validators.js";
 
 export const createBucketListItemSchema = z.object({
   text: ciphertext,
   tag_ids: z.array(z.uuid()).optional(),
 });
 
-type CreateBucketListItem = z.infer<typeof createBucketListItemSchema>;
-
+// Partial (PATCH) over the item's own fields, of which only the tags can
+// change. `tag_ids` replaces the item's whole tag set.
 export const updateBucketListItemSchema = z.object({
-  text: ciphertext.optional(),
-  tag_ids: z.array(z.uuid()).optional(),
+  tag_ids: z.array(z.uuid()),
 });
 
-type UpdateBucketListItem = z.infer<typeof updateBucketListItemSchema>;
-
-export const createCompletionSchema = z.object({
-  entry_date: z.iso.date().optional(),
+export const createBucketListCompletionSchema = z.object({
+  done_date: calendarDate,
 });
 
-type CreateCompletion = z.infer<typeof createCompletionSchema>;
-
-// entry_date not given -- logged from the entry tab, always with an entry_date
-// in hand (see tasks.ts's identical today() -- no dedicated standalone page
-// exists for either domain, both only get marked done from inside an entry).
-// The client normally sends the date; the fallback assumes UTC rather than
-// the process's zone, which the host can change.
-const today = (): DateTime => DateTime.now().setZone("utc").startOf("day");
-
-const toApiCompletion = (row: {
-  id: string;
-  bucket_list_item_id: string;
-  done_date: DateTime;
-}) => ({
+const toApiBucketListCompletion = (row: BucketListCompletion.t) => ({
   id: row.id,
   done_date: row.done_date.toISODate(),
 });
 
-const toApiItem = (
-  row: { id: string; text: string; created_at: DateTime },
-  completions: Array<ReturnType<typeof toApiCompletion>>,
-  tags: Array<{ id: string; name: string }>,
+const toApiBucketListItem = (
+  row: BucketListItem.t,
+  completions: Array<ReturnType<typeof toApiBucketListCompletion>>,
+  tagIds: string[],
 ) => ({
   id: row.id,
   text: row.text,
-  created_at: row.created_at.toISO(),
   completions,
-  tags,
+  tag_ids: tagIds,
 });
 
-// Small/personal-scale data -- fetch each table unfiltered and assemble in
-// JS rather than joining. Zero-completion items first
-// (oldest created first, same "growing to-do" ordering as tasks), then
-// completed items sorted most-recently-done first -- still fully visible
-// and re-doable, just sorted to the bottom.
+const byDoneDateDescending = (
+  a: ReturnType<typeof toApiBucketListCompletion>,
+  b: ReturnType<typeof toApiBucketListCompletion>,
+): number => {
+  return b.done_date.localeCompare(a.done_date);
+};
+
+const latestDoneDate = (
+  item: ReturnType<typeof toApiBucketListItem>,
+): string => {
+  const latest = item.completions.at(0);
+  if (latest === undefined) throw new Error("Item has no completions");
+
+  return latest.done_date;
+};
+
+// One INSERT for every link: the builder inserts one row per statement.
+// A tag id that doesn't exist fails the foreign key, so the caller's
+// transaction rolls back.
+const INSERT_TAG_LINKS = `
+  INSERT INTO bucket_list_tag (bucket_list_item_id, tag_id)
+  SELECT $1::uuid, unnest($2::uuid[])
+`;
+
+const insertTagLinks = async (
+  client: SmartClient,
+  itemId: string,
+  tagIds: string[],
+): Promise<void> => {
+  await client.query(INSERT_TAG_LINKS, [itemId, tagIds]);
+};
+
+// Fetches each table whole and joins in JS: the data is small.
+// Items with no completions first, oldest first; then the rest, most recently done first.
 export const listBucketListItems = async (): Promise<
-  Array<ReturnType<typeof toApiItem>>
+  Array<ReturnType<typeof toApiBucketListItem>>
 > => {
   using client = await smartClient();
   const items = await Select(...BucketListItemTable.star)
@@ -82,129 +98,102 @@ export const listBucketListItems = async (): Promise<
   const tagLinkRows = await Select(...BucketListTagTable.star)
     .from(BucketListTagTable)
     .many(client);
-  const tagRows = await Select(...TagTable.star)
-    .from(TagTable)
-    .many(client);
 
-  const tagsById = new Map(tagRows.map((tag) => [tag.id, tag]));
-  const tagsByItem = new Map<string, Array<{ id: string; name: string }>>();
+  const tagIdsByItem = new Map<string, string[]>();
   for (const link of tagLinkRows) {
-    const tag = tagsById.get(link.tag_id);
-    if (!tag) continue;
-    const list = tagsByItem.get(link.bucket_list_item_id) ?? [];
-    list.push(tag);
-    tagsByItem.set(link.bucket_list_item_id, list);
+    const tagIds = tagIdsByItem.get(link.bucket_list_item_id) ?? [];
+    tagIds.push(link.tag_id);
+    tagIdsByItem.set(link.bucket_list_item_id, tagIds);
   }
 
   const completionsByItem = new Map<
     string,
-    Array<ReturnType<typeof toApiCompletion>>
+    Array<ReturnType<typeof toApiBucketListCompletion>>
   >();
   for (const row of completionRows) {
-    const list = completionsByItem.get(row.bucket_list_item_id) ?? [];
-    list.push(toApiCompletion(row));
-    completionsByItem.set(row.bucket_list_item_id, list);
+    const completions = completionsByItem.get(row.bucket_list_item_id) ?? [];
+    completions.push(toApiBucketListCompletion(row));
+    completionsByItem.set(row.bucket_list_item_id, completions);
   }
-  for (const list of completionsByItem.values()) {
-    list.sort((a, b) => (a.done_date < b.done_date ? 1 : -1));
+  for (const completions of completionsByItem.values()) {
+    completions.sort(byDoneDateDescending);
   }
 
   const assembled = items.map((item) =>
-    toApiItem(
+    toApiBucketListItem(
       item,
       completionsByItem.get(item.id) ?? [],
-      tagsByItem.get(item.id) ?? [],
+      tagIdsByItem.get(item.id) ?? [],
     ),
   );
   const notDone = assembled.filter((item) => item.completions.length === 0);
   const done = assembled
     .filter((item) => item.completions.length > 0)
-    .sort((a, b) =>
-      a.completions[0]!.done_date < b.completions[0]!.done_date ? 1 : -1,
-    );
+    .sort((a, b) => latestDoneDate(b).localeCompare(latestDoneDate(a)));
   return [...notDone, ...done];
 };
 
+/** Creates the item with its tags in one transaction. An unknown tag id is a 404 and creates nothing. */
 export const createBucketListItem = async (
-  input: CreateBucketListItem,
-): Promise<ReturnType<typeof toApiItem>> => {
+  input: z.infer<typeof createBucketListItemSchema>,
+): Promise<ReturnType<typeof toApiBucketListItem>> => {
   using client = await smartClient();
-  const row = await Insert(BucketListItemTable)
-    .values({ text: input.text })
-    .returning(...BucketListItemTable.star)
-    .one(client);
-
   const tagIds = input.tag_ids ?? [];
-  for (const tagId of tagIds) {
-    await Insert(BucketListTagTable)
-      .values({ bucket_list_item_id: row.id, tag_id: tagId })
-      .execute(client);
-  }
-  const tags = tagIds.length
-    ? await Select(...TagTable.star)
-        .from(TagTable)
-        .where(Op.in_(TagTable.c.id, tagIds))
-        .many(client)
-    : [];
-  return toApiItem(row, [], tags);
+
+  const row = await client.tx(async (tx) => {
+    const inserted = await Insert(BucketListItemTable)
+      .values({ text: input.text })
+      .returning(...BucketListItemTable.star)
+      .one(tx);
+    await insertTagLinks(tx, inserted.id, tagIds);
+
+    return inserted;
+  });
+  return toApiBucketListItem(row, [], tagIds);
 };
 
+/** Replaces the item's whole tag set in one transaction. An unknown tag id is a 404 and leaves the old tags. */
 export const updateBucketListItem = async (
   id: string,
-  input: UpdateBucketListItem,
-): Promise<ReturnType<typeof toApiItem> | undefined> => {
+  input: z.infer<typeof updateBucketListItemSchema>,
+): Promise<ReturnType<typeof toApiBucketListItem>> => {
   using client = await smartClient();
-  // Only tag_ids may be given (no text change) -- an empty SET clause is
-  // invalid SQL, so skip the UPDATE entirely and just fetch the row.
-  const row =
-    input.text !== undefined
-      ? await Update(BucketListItemTable)
-          .set({ text: input.text })
-          .where(Op.eq(BucketListItemTable.c.id, id))
-          .returning(...BucketListItemTable.star)
-          .opt(client)
-      : await Select(...BucketListItemTable.star)
-          .from(BucketListItemTable)
-          .where(Op.eq(BucketListItemTable.c.id, id))
-          .opt(client);
-  if (!row) return undefined;
 
-  // Full-replace, not incremental -- the client always sends the complete
-  // desired tag set, same as entries' PUT semantics.
-  if (input.tag_ids !== undefined) {
+  const { row, completionRows, tagIds } = await client.tx(async (tx) => {
+    // Locks the item row: concurrent PATCHes of one item run one at a time
+    const found = await Select(...BucketListItemTable.star)
+      .from(BucketListItemTable)
+      .where(Op.eq(BucketListItemTable.c.id, id))
+      .forUpdate()
+      .opt(tx);
+    if (found === undefined) throw new NotFound();
+
     await Delete(BucketListTagTable)
       .where(Op.eq(BucketListTagTable.c.bucket_list_item_id, id))
-      .execute(client);
-    for (const tagId of input.tag_ids) {
-      await Insert(BucketListTagTable)
-        .values({ bucket_list_item_id: id, tag_id: tagId })
-        .execute(client);
-    }
-  }
+      .execute(tx);
+    await insertTagLinks(tx, id, input.tag_ids);
 
-  const completionRows = await Select(...BucketListCompletionTable.star)
-    .from(BucketListCompletionTable)
-    .where(Op.eq(BucketListCompletionTable.c.bucket_list_item_id, id))
-    .many(client);
-  const tagLinkRows = await Select(...BucketListTagTable.star)
-    .from(BucketListTagTable)
-    .where(Op.eq(BucketListTagTable.c.bucket_list_item_id, id))
-    .many(client);
-  const tags = tagLinkRows.length
-    ? await Select(...TagTable.star)
-        .from(TagTable)
-        .where(
-          Op.in_(
-            TagTable.c.id,
-            tagLinkRows.map((link) => link.tag_id),
-          ),
-        )
-        .many(client)
-    : [];
+    const completions = await Select(...BucketListCompletionTable.star)
+      .from(BucketListCompletionTable)
+      .where(Op.eq(BucketListCompletionTable.c.bucket_list_item_id, id))
+      .many(tx);
+
+    const links = await Select(...BucketListTagTable.star)
+      .from(BucketListTagTable)
+      .where(Op.eq(BucketListTagTable.c.bucket_list_item_id, id))
+      .many(tx);
+
+    return {
+      row: found,
+      completionRows: completions,
+      tagIds: links.map((link) => link.tag_id),
+    };
+  });
+
   const completions = completionRows
-    .map(toApiCompletion)
-    .sort((a, b) => (a.done_date < b.done_date ? 1 : -1));
-  return toApiItem(row, completions, tags);
+    .map(toApiBucketListCompletion)
+    .sort(byDoneDateDescending);
+  return toApiBucketListItem(row, completions, tagIds);
 };
 
 export const deleteBucketListItem = async (id: string): Promise<void> => {
@@ -214,27 +203,23 @@ export const deleteBucketListItem = async (id: string): Promise<void> => {
     .execute(client);
 };
 
-// entry_date given -- logged from that entry's Task tab, backdated to the
-// entry's day instead of today (see the implicit-link rule in tasks.ts).
-export const createCompletion = async (
+/** Logs the item as done on `done_date`. A missing item is a 404. */
+export const createBucketListCompletion = async (
   itemId: string,
-  input: CreateCompletion,
-): Promise<ReturnType<typeof toApiCompletion>> => {
+  input: z.infer<typeof createBucketListCompletionSchema>,
+): Promise<ReturnType<typeof toApiBucketListCompletion>> => {
   using client = await smartClient();
   const row = await Insert(BucketListCompletionTable)
     .values({
       bucket_list_item_id: itemId,
-      done_date:
-        input.entry_date === undefined
-          ? today()
-          : DateTime.fromISO(input.entry_date, { zone: "utc" }),
+      done_date: calendarDateToDateTime(input.done_date),
     })
     .returning(...BucketListCompletionTable.star)
     .one(client);
-  return toApiCompletion(row);
+  return toApiBucketListCompletion(row);
 };
 
-export const deleteCompletion = async (id: string): Promise<void> => {
+export const deleteBucketListCompletion = async (id: string): Promise<void> => {
   using client = await smartClient();
   await Delete(BucketListCompletionTable)
     .where(Op.eq(BucketListCompletionTable.c.id, id))

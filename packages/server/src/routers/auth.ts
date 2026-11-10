@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 
 import {
@@ -10,6 +9,7 @@ import {
   verifyLogin,
 } from "../db/auth.js";
 import { endSession, isSignedIn, startSession } from "../session.js";
+import { validate } from "../validators.js";
 
 export const authRouter = new Hono()
   .get("/auth/status", async (c) => {
@@ -19,15 +19,13 @@ export const authRouter = new Hono()
   })
   .get("/auth/salt", async (c) => {
     const salt = await getSalt();
-    if (salt === undefined) return c.json({ error: "Not set up" }, 404);
     return c.json({ salt });
   })
-  .post("/auth/setup", zValidator("json", setupSchema), async (c) => {
-    const created = await createUser(c.req.valid("json"));
-    if (!created) return c.json({ error: "Already set up" }, 409);
+  .post("/auth/setup", validate("json", setupSchema), async (c) => {
+    await createUser(c.req.valid("json"));
     return c.body(null, 204);
   })
-  .post("/auth/login", zValidator("json", loginSchema), async (c) => {
+  .post("/auth/login", validate("json", loginSchema), async (c) => {
     const wrappedDek = await verifyLogin(c.req.valid("json"));
     if (wrappedDek === undefined) {
       return c.json({ error: "Wrong passphrase" }, 401);
