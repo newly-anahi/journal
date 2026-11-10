@@ -16,7 +16,7 @@ import { useRoute, useRouter } from "vue-router";
 import type { Entry } from "../api";
 import { useAuth } from "../composables/useAuth";
 import { useEntries } from "../composables/useEntries";
-import { downloadEverythingMarkdown } from "../export";
+import { downloadEntriesMarkdown } from "../export";
 
 const { entries } = useEntries();
 const { lock } = useAuth();
@@ -46,10 +46,10 @@ function toggleLabelBy() {
 
 const exportError = ref<string | null>(null);
 
-async function exportEverything() {
+async function exportEntries() {
   exportError.value = null;
   try {
-    await downloadEverythingMarkdown();
+    await downloadEntriesMarkdown();
   } catch (e) {
     exportError.value = e instanceof Error ? e.message : String(e);
   }
@@ -85,9 +85,9 @@ function entryLabel(entry: Entry): string {
         <Icon :icon="labelBy === 'name' ? CalendarDays : Type" />
         {{ labelBy === "name" ? "Show dates" : "Show names" }}
       </Button>
-      <Button block @click="exportEverything">
+      <Button block @click="exportEntries">
         <Icon :icon="Download" />
-        {{ exportError ?? "Export everything" }}
+        {{ exportError ?? "Export entries (text)" }}
       </Button>
       <ThemeToggle />
       <Button block @click="lock">

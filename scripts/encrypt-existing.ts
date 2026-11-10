@@ -1,7 +1,7 @@
 // One-time migration of the owner's plaintext rows to ciphertext. Run it after
 // setting up in the app (it needs the app_user row), once per database:
 //   yarn db:encrypt-existing            (DB_NAME picks the database)
-// Values already starting with `v1.` are skipped, so a rerun changes nothing.
+// Values already shaped like ciphertext (`isCiphertext`) are skipped, so a rerun changes nothing.
 // Every update runs in one transaction: an error rolls the whole run back.
 // It ends by validating each column's `<table>_<column>_ciphertext` CHECK,
 // which the migration adds NOT VALID, so afterwards every row is proven ciphertext.

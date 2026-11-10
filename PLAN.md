@@ -31,13 +31,22 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Dates, row ids, `done_date`, `position`
   - Recording mime types and durations
   - Which days have entries, and how many prompts, tasks and items exist
+- Single user per instance
+  - Friends run their own instance
+- Passphrase strength is the only barrier against offline guessing
+  - Applies to anyone holding the DB or a backup: each guess costs 600k PBKDF2 iterations
 - Lost passphrase = data gone for good
   - The passphrase is the only way to unwrap the DEK
   - No recovery path
+- No passphrase change
+  - If it leaks, start a new journal and import from an export
 - Not covered
   - A compromised phone or browser while unlocked
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
+  - The export file is plaintext wherever it is saved
+  - Postgres keeps pre-migration plaintext in dead tuples and WAL, and in any dump taken before `yarn db:encrypt-existing`
+    - Only a dump taken after it ever leaves the machine
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -53,8 +62,9 @@ Ciphertext format
 
 - `"v1." + base64(iv(12) || ciphertext+tag)`, stored in the existing `text` columns
   - No column type changes
-  - A value without the `v1.` prefix is an error in the client (no plaintext fallback)
-  - Every encrypted column has a `CHECK (... LIKE 'v1.%')`, so the database refuses plaintext too
+  - Shape: `v1.` + standard base64 decoding to at least 28 bytes (12-byte IV + 16-byte tag)
+  - A value without that shape is an error in the client (no plaintext fallback)
+  - Every encrypted column has a `CHECK (... ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$')`, so the database refuses plaintext too
 - No AAD
   - One DEK for everything
   - `createPromptResponsesFromGroup` copies `prompt.text` into `prompt_response.prompt_text`
@@ -152,7 +162,7 @@ bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, wrapped_dek, created_at
 ```
 
-- Every encrypted column carries `CHECK (col LIKE 'v1.%')` (`col IS NULL OR ...` when nullable), named `<table>_<column>_ciphertext`
+- Every encrypted column carries `CHECK (col ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$')` (`col IS NULL OR ...` when nullable), named `<table>_<column>_ciphertext`
   - The migration adds them `NOT VALID` so a database with old plaintext still migrates
   - `yarn db:encrypt-existing` encrypts the old rows, then validates them
 - Every referencing column is indexed
@@ -204,7 +214,7 @@ Rules
   - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
 - Request bodies are capped at 1 MB; a recording upload at 50 MB
 - Deletes are idempotent: a missing id is still 204
-- Free-text fields accept only ciphertext (`v1.` prefix), anything else is a 400
+- Free-text fields accept only ciphertext (`v1.` + base64 of at least 28 bytes), anything else is a 400
 - Responses carry no `created_at`, except a recording's
 
 Exists today
@@ -238,8 +248,8 @@ Exists today
 - `health`: GET
 - `auth`: `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
-- Markdown export (one entry, and "export everything") is built in the client from decrypted data
-  - Recordings are not in the export: it stays text
+- Markdown export (one entry, and "Export entries (text)") is built in the client from decrypted data
+  - Recordings, tasks, the bucket list, tags and prompt groups are not in the export: it stays entry text
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -294,14 +304,14 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
   - `packages/client/src/api.ts` encrypts on write and decrypts on read, so components and composables stay untouched
   - Server-side text logic that moves
     - Migration drops `tag.name UNIQUE`; the client dedupes tags
-    - Markdown export moves to the client, plus an "export everything" decrypted backup
+    - Markdown export moves to the client, plus an "Export entries (text)" decrypted file
     - Every `orderBy` on an encrypted text column (`tag.name`, `prompt_group.name`) becomes a client sort
     - `COMMENT ON COLUMN` updated for the encrypted columns
   - Existing local data is migrated by `scripts/encrypt-existing.ts`, run once
     - Owner runs setup in the app first
     - `yarn db:encrypt-existing` asks for the passphrase (hidden), unwraps the DEK, encrypts every plaintext row in one transaction
     - Wrong passphrase writes nothing
-    - Rows already starting with `v1.` are skipped, so re-running is safe
+    - Rows already shaped like ciphertext are skipped, so re-running is safe
 - `feat/voice`
   - Recorder and player in `ui-common`, a `VoiceNotes` strip under the entry body and under each prompt
   - `Storage` interface (filesystem, `STORAGE_DIR` setting)

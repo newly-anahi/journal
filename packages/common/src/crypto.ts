@@ -2,8 +2,8 @@
 // the server verifies and a `wrapKey` that never leaves the device, which
 // wraps the random data-encryption key (DEK).
 
-// The count isn't stored per user, so raising it needs a scripted re-wrap of
-// the DEK (like encrypt-existing), or every existing passphrase stops working.
+// The count isn't stored per user, and no passphrase change or re-wrap exists:
+// raising the count (or changing the passphrase) has no supported path today.
 const PBKDF2_ITERATIONS = 600_000;
 const SALT_BYTES = 16;
 const KEY_BITS = 256;
@@ -11,6 +11,9 @@ const KEY_BYTES = KEY_BITS / 8;
 const AES_KW_OVERHEAD_BYTES = 8;
 const BASE64_CHUNK_BYTES = 0x8000;
 const IV_BYTES = 12;
+const GCM_TAG_BYTES = 16;
+const MIN_CIPHERTEXT_BYTES = IV_BYTES + GCM_TAG_BYTES;
+const BASE64_BITS_PER_CHAR = 6;
 const CIPHERTEXT_PREFIX = "v1.";
 const AUTH_INFO = "journal/auth-key/v1";
 const WRAP_INFO = "journal/wrap-key/v1";
@@ -18,6 +21,15 @@ const WRAP_INFO = "journal/wrap-key/v1";
 const subtle = globalThis.crypto.subtle;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+
+// Unpadded base64 characters needed to carry the minimum ciphertext.
+const MIN_CIPHERTEXT_CHARS = Math.ceil(
+  (MIN_CIPHERTEXT_BYTES * 8) / BASE64_BITS_PER_CHAR,
+);
+// The server's SQL CHECKs repeat this shape as a Postgres regex.
+const CIPHERTEXT_PATTERN = new RegExp(
+  `^${CIPHERTEXT_PREFIX.replace(".", "\\.")}[A-Za-z0-9+/]{${MIN_CIPHERTEXT_CHARS},}={0,2}$`,
+);
 
 const base64Length = (bytes: number): number => {
   return Math.ceil(bytes / 3) * 4;
@@ -212,9 +224,13 @@ export const decryptBytes = async (
   return new Uint8Array(decrypted);
 };
 
-/** True when `value` has the `v1.` prefix {@link encryptText} writes. */
+/**
+ * True when `value` has the shape {@link encryptText} writes: the `v1.` prefix,
+ * then standard base64 long enough to hold an IV and a GCM tag. It can't tell
+ * real ciphertext from a forgery, only plaintext from ciphertext.
+ */
 export const isCiphertext = (value: string): boolean => {
-  return value.startsWith(CIPHERTEXT_PREFIX);
+  return CIPHERTEXT_PATTERN.test(value);
 };
 
 /** Returns `"v1." + base64(iv || ciphertext+tag)`. */
@@ -226,7 +242,7 @@ export const encryptText = async (
   return CIPHERTEXT_PREFIX + toBase64(encrypted);
 };
 
-/** A value without the `v1.` prefix throws: there is no plaintext fallback. */
+/** A value that isn't ciphertext-shaped throws: there is no plaintext fallback. */
 export const decryptText = async (dek: Dek, value: string): Promise<string> => {
   if (!isCiphertext(value)) {
     throw new Error("Value is not ciphertext");

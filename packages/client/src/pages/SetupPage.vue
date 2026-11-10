@@ -63,6 +63,10 @@ async function submit() {
       autocomplete="new-password"
       @keyup.enter="submit"
     />
+    <p class="warning">
+      Use a long phrase of several random words: it's the only thing protecting
+      the diary if someone copies the database.
+    </p>
     <Button variant="accent" :disabled="submitting" @click="submit">
       {{ submitting ? "Setting up..." : "Create journal" }}
     </Button>

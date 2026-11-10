@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Journal — a personal journaling app for Anahí and a few friends. Voice recordings, free-form entries, and question prompts organized by day. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
+Journal — a personal journaling app, single user per instance (friends can run their own). Voice recordings, free-form entries, and question prompts organized by day. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
 
 ## Stack
 

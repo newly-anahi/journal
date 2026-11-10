@@ -72,8 +72,12 @@ export const downloadEntryMarkdown = async (entry: Entry): Promise<void> => {
   );
 };
 
-/** One decrypted markdown file with every entry, oldest first: the user's backup. */
-export const downloadEverythingMarkdown = async (): Promise<void> => {
+/**
+ * One decrypted markdown file with every entry's text and prompt answers,
+ * oldest first. Leaves out recordings, tasks, the bucket list, tags and prompt
+ * groups, so it is not a full backup.
+ */
+export const downloadEntriesMarkdown = async (): Promise<void> => {
   const entries = await api.entry.list();
   const oldestFirst = entries.sort((a, b) =>
     a.entry_date.localeCompare(b.entry_date),

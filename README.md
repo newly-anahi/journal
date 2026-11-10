@@ -139,7 +139,7 @@ First deploy, moving the local database:
 
 ```sh
 # local
-yarn db:encrypt-existing           # skip if already done
+yarn db:encrypt-existing           # always first: the dump must come after it
 docker compose exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > journal.sql.gz
 tar -C uploads -cf audio.tar .     # if you have local recordings
 scp journal.sql.gz audio.tar <vps>:journal/
@@ -147,7 +147,14 @@ scp journal.sql.gz audio.tar <vps>:journal/
 # VPS, from the repo dir
 mkdir -p backups/first && mv journal.sql.gz backups/first/db.sql.gz && mv audio.tar backups/first/audio.tar
 bash scripts/restore.sh backups/first
+
+# then, before anyone else can reach the host: open the https URL and run setup
 ```
+
+- **Dump after `yarn db:encrypt-existing`, never before.** Postgres keeps old plaintext in dead tuples and WAL, so a dump taken earlier carries it
+- **Never copy the Docker volume**, only a post-encryption dump: the volume holds that old plaintext
+- **Delete local dumps taken before encryption** (`rm journal.sql.gz` and any older `*.sql.gz`)
+- **Run setup right after the first deploy.** Whoever calls setup first owns the instance
 
 Update:
 

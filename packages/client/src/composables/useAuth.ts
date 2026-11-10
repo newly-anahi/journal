@@ -53,11 +53,16 @@ async function setup(passphrase: string) {
   await signIn(keys);
 }
 
-// A full page load afterwards drops every decrypted value held in memory.
+// The page load always happens, even offline: it drops every decrypted value
+// held in memory, so a failed logout must not skip it.
 async function lock() {
   await clearDek();
-  await api.auth.logout();
-  window.location.assign("/login");
+
+  try {
+    await api.auth.logout();
+  } finally {
+    window.location.assign("/login");
+  }
 }
 
 export function useAuth() {

@@ -32,32 +32,33 @@ CREATE INDEX bucket_list_tag_tag_id_idx ON bucket_list_tag (tag_id);
 
 -- ============= Ciphertext checks =============
 
+-- The shape `isCiphertext` checks: `v1.` + base64 of at least 28 bytes (12-byte IV + 16-byte tag).
 -- NOT VALID: a database that still holds plaintext rows can migrate. New and
 -- updated rows are checked at once. `yarn db:encrypt-existing` validates them.
 -- Until then, any UPDATE of a plaintext row fails, even one touching another column.
 ALTER TABLE entry
-    ADD CONSTRAINT entry_name_ciphertext CHECK (name LIKE 'v1.%') NOT VALID,
-    ADD CONSTRAINT entry_body_ciphertext CHECK (body IS NULL OR body LIKE 'v1.%') NOT VALID;
+    ADD CONSTRAINT entry_name_ciphertext CHECK (name ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID,
+    ADD CONSTRAINT entry_body_ciphertext CHECK (body IS NULL OR body ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID;
 
 ALTER TABLE prompt_response
-    ADD CONSTRAINT prompt_response_prompt_text_ciphertext CHECK (prompt_text LIKE 'v1.%') NOT VALID,
-    ADD CONSTRAINT prompt_response_response_ciphertext CHECK (response IS NULL OR response LIKE 'v1.%') NOT VALID;
+    ADD CONSTRAINT prompt_response_prompt_text_ciphertext CHECK (prompt_text ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID,
+    ADD CONSTRAINT prompt_response_response_ciphertext CHECK (response IS NULL OR response ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID;
 
 ALTER TABLE prompt
-    ADD CONSTRAINT prompt_text_ciphertext CHECK (text LIKE 'v1.%') NOT VALID;
+    ADD CONSTRAINT prompt_text_ciphertext CHECK (text ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID;
 
 ALTER TABLE prompt_group
-    ADD CONSTRAINT prompt_group_name_ciphertext CHECK (name LIKE 'v1.%') NOT VALID,
-    ADD CONSTRAINT prompt_group_description_ciphertext CHECK (description IS NULL OR description LIKE 'v1.%') NOT VALID;
+    ADD CONSTRAINT prompt_group_name_ciphertext CHECK (name ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID,
+    ADD CONSTRAINT prompt_group_description_ciphertext CHECK (description IS NULL OR description ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID;
 
 ALTER TABLE task
-    ADD CONSTRAINT task_text_ciphertext CHECK (text LIKE 'v1.%') NOT VALID;
+    ADD CONSTRAINT task_text_ciphertext CHECK (text ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID;
 
 ALTER TABLE bucket_list_item
-    ADD CONSTRAINT bucket_list_item_text_ciphertext CHECK (text LIKE 'v1.%') NOT VALID;
+    ADD CONSTRAINT bucket_list_item_text_ciphertext CHECK (text ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID;
 
 ALTER TABLE tag
-    ADD CONSTRAINT tag_name_ciphertext CHECK (name LIKE 'v1.%') NOT VALID;
+    ADD CONSTRAINT tag_name_ciphertext CHECK (name ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$') NOT VALID;
 
 -- ============= Dropped columns, duration check =============
 
