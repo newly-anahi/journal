@@ -1,110 +1,319 @@
-# Journal — Project Plan
+# Journal -- Project Plan
 
-A journaling app for me and a few friends: voice recordings, free-form entries, and question prompts (individual or preset groups), organized by day. Under the hood it's really a date-organized notes app — nothing in the schema enforces journal semantics (e.g. one-entry-per-day); "journal" is just how it's used.
+A personal journaling app for one person (the owner): voice recordings, free-form entries, prompts, tasks and a bucket list, organized by day.
 
-**Local-only, never deployed.** Each person clones the repo and runs it on their own machine. No accounts, no login, no multi-tenant data, no TLS/credential storage — one journal per install, OS filesystem permissions are the security boundary.
+- Single user
+- Hosted on a VPS, reachable only over Tailscale
+- End-to-end encrypted: the server never sees plaintext of any free-text column
+- Used on the phone as a PWA
+- Under the hood it is a date-organized notes app, one entry per day
 
 ## Stack
 
-| Layer           | Choice                                      | Notes                                                                                                                 |
-| --------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Package manager | Yarn 4 via Corepack                         | Pinned via `packageManager` field, `nodeLinker: node-modules`. No global installs.                                    |
-| Frontend        | Vite + Vue 3 (Composition API) + TypeScript | vue-router; Pinia only if state outgrows composables.                                                                 |
-| Server          | Hono on Node (`@hono/node-server`)          | Typed RPC via `hono/client` — route types flow to Vue with zero codegen. Validation with zod (`@hono/zod-validator`). |
-| Database        | Postgres + piqued                           | Typed SQL, own workspace (`packages/db` — see below). Docker Compose for local dev.                                   |
-| Auth            | None                                        | Local-only, single-user per install.                                                                                  |
-| Audio           | Local filesystem                            | Behind a small `Storage` interface in case that changes; no cloud storage planned.                                    |
+| Layer           | Choice                                       | Notes                                                                                   |
+| --------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Package manager | Yarn 4 via Corepack                          | Pinned via `packageManager` field, `nodeLinker: node-modules`. No global installs.      |
+| Frontend        | Vite + Vue 3 (Composition API) + TypeScript  | vue-router; Pinia only if state outgrows composables.                                   |
+| Server          | Hono on Node (`@hono/node-server`)           | Typed RPC via `hono/client`, zero codegen. Validation with zod (`@hono/zod-validator`). |
+| Database        | Postgres + piqued                            | Typed SQL, own workspace (`packages/db`). Docker Compose.                               |
+| Auth            | One user                                     | Passphrase-derived auth key + signed session cookie. See Key design.                    |
+| Audio           | Client-encrypted blobs on the VPS filesystem | Behind a small `Storage` interface.                                                     |
+| Hosting         | VPS + Docker Compose + Tailscale serve       | No public ports. `tailscale serve` gives HTTPS on the tailnet.                          |
+| Phone           | PWA                                          | Native only if the PWA falls short.                                                     |
+
+## Threat model
+
+- What E2E stops
+  - The VPS host
+  - Anyone holding the database or its backups
+  - Both see ciphertext only for every free-text column
+- What still leaks (plaintext by design)
+  - Dates, row ids, `done_date`, `position`, `archived` flags
+  - Recording mime types, durations and sizes
+  - Which days have entries, and how many prompts, tasks and items exist
+- Lost passphrase = data gone for good
+  - The passphrase is the only way to unwrap the DEK
+  - No recovery path
+- Not covered
+  - A compromised phone or browser while unlocked
+  - A malicious server that serves altered client code (the client JS comes from the same host)
+  - No login rate limit: Tailscale is the outer wall
+
+## Key design
+
+One passphrase does auth and encryption. The server only ever sees derived values.
+
+1. Client: `PBKDF2-SHA256(passphrase, salt, 600k)` gives master bits (WebCrypto, no dep)
+2. Client: HKDF splits the master bits into `authKey` (sent to the server) and `wrapKey` (never leaves the client)
+3. Server: stores `scrypt(authKey)` (`node:crypto`), the salt, and `wrapped_dek`
+4. Client: `wrapKey` unwraps the DEK (random AES-256-GCM key), imports it as non-extractable, keeps it in IndexedDB
+
+Ciphertext format
+
+- `"v1." + base64(iv(12) || ciphertext+tag)`, stored in the existing `text` columns
+  - No column type changes
+  - A value without the `v1.` prefix is an error in the client (no plaintext fallback)
+- No AAD
+  - One DEK for everything
+  - `addPromptGroupToEntry` copies `prompt.text` into `prompt_response.prompt_text`
+    - The copied ciphertext stays valid, so the server copies it unchanged
+    - Binding ciphertext to a row would break that copy
+- Audio: the whole blob is one AES-GCM message (`encryptBytes`)
+
+Encrypted columns
+
+- `entry.name`, `entry.body`
+- `prompt_response.prompt_text`, `prompt_response.response`
+- `prompt.text`
+- `prompt_group.name`, `prompt_group.description`
+- `task.text`
+- `bucket_list_item.text`
+- `tag.name`
+- Recording audio bytes on disk
+
+Plaintext columns
+
+- All ids and `created_at`
+- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`
+- `prompt.position`, `prompt.archived`
+- `recording.mime_type`, `duration_ms`, `size_bytes`, `path`
+
+## Hosting
+
+- One VPS, Docker Compose: `db` (no published port) and `app` (bound to 127.0.0.1), volumes `db-data` and `audio`
+- Firewall allows only `tailscale0`, SSH included
+- `tailscale serve` terminates HTTPS at `https://<host>.<tailnet>.ts.net`
+  - HTTPS is required: `crypto.subtle`, `getUserMedia` and service workers need a secure context
+- The server serves the built client (`serveStatic` + SPA fallback) in prod
+- Deploy: `ssh`, `git pull`, `docker compose -f docker-compose.prod.yml up -d --build`
+- Backups: nightly `pg_dump` + audio tarball to offsite storage
+  - Safe to store offsite: it is ciphertext apart from dates and ids
+  - Restore tested once
+- First deploy restores a dump of the migrated local DB
 
 ## Workspaces
 
 ```
 packages/
-  common/       @journal/common    — shared types, zod schemas, constants (no deps). Two entry points: `.` (browser-safe — client/ui-common import this) and `./node` (settings, anything touching `process`/fs — only server/db import this)
-  db/           @journal/db        — piqued connection + queries + migrations (depends: common)
-  ui-common/    @journal/ui-common — shared Vue components, composables (depends: common)
-  server/       @journal/server    — Hono API (depends: common, db)
-  client/       @journal/client    — Vite + Vue app (depends: common, ui-common, server for AppType)
+  common/       @journal/common    -- shared types, zod schemas, constants, crypto (no deps). Two entry points: `.` (browser-safe) and `./node` (settings, anything touching `process`/fs; only server/db import it)
+  db/           @journal/db        -- piqued connection + queries + migrations (depends: common)
+  ui-common/    @journal/ui-common -- shared Vue components, composables (depends: common)
+  server/       @journal/server    -- Hono API (depends: common, db)
+  client/       @journal/client    -- Vite + Vue app (depends: common, ui-common, server for AppType)
 ```
 
-Root: `package.json` (workspaces, `packageManager: yarn@4.x`, `volta.node` pin), `.yarnrc.yml`, `tsconfig.base.json` (project references), ESLint + Prettier, `docker-compose.yml` (Postgres). Everything is project-scoped (Node via Volta, Yarn via Corepack, Postgres in Docker); the one exception is the piqued binary (Rust, its own install script) — pin the version in the README and only invoke it through yarn scripts.
-
-**Why `common` has two entry points:** importing anything from a module runs that module's entire top-level code, not just the binding you asked for. `common`'s default entry (`.`) is a single barrel (`src/index.ts`) that the browser bundle (client) also imports from — so anything with an eager, `process`/fs-touching top-level side effect in that file's module graph breaks the client build, even if the client never actually uses that export. (This is exactly how `settings` broke `yarn dev` with `process is not defined` the first time — it was re-exported from the shared barrel.) The fix: node-only code lives behind a separate `./node` entry (`src/node.ts`) that only `server`/`db` ever import; client/ui-common never do, so it's never reachable from their bundle.
+- Root: `package.json` (workspaces, `volta.node` pin), `.yarnrc.yml`, `tsconfig.base.json` (project references), ESLint + Prettier, `docker-compose.yml`
+- Everything is project-scoped: Node via Volta, Yarn via Corepack, Postgres in Docker
+  - Exception: the piqued binary (Rust, own installer), pinned in the README, invoked only through yarn scripts
+- Why `common` has two entry points
+  - Importing a module runs its whole top-level code
+  - A `process`/fs-touching side effect in the browser-reachable barrel breaks the client build (`settings` did this once: `process is not defined`)
+  - Node-only code sits behind `./node`, which client/ui-common never import
 
 ### `packages/db`
 
 ```
 packages/db/
-  upgrades/       piqued's DAG-based schema migrations ("leaves")
+  upgrades/       piqued's DAG-based schema migrations
   src/
-    client.ts     pg.Pool (via `@journal/common/node`'s settings), smartClient(), column-order cache bootstrap, upgrade()
-    postgres.ts   piqued-generated — raw per-table types/specs (fixed filename, not configurable)
-    tables.ts     piqued-generated — TableBuilder per table (the `[emit].tableFile` from piqued.toml)
-    queries/      .sql PREPARE statements + piqued-generated .ts, 1:1 (none yet)
+    client.ts     pg.Pool, smartClient(), column-order cache bootstrap, upgrade()
+    postgres.ts   piqued-generated raw per-table types/specs
+    tables.ts     piqued-generated TableBuilder per table
+    queries/      .sql PREPARE statements + piqued-generated .ts (none yet)
 ```
 
-`piqued.toml` lives at the **repo root**, not inside `packages/db` (its `[workspace].root` points down at `./packages/db/src`). Full piqued reference — config, migration mechanics, query-file pragma syntax, footguns hit while setting this up — lives in `packages/db/CLAUDE.md`.
-
-- `SmartClient` is piqued's own class (`@piqued/client`), not ours — `client.ts` just wires up a `pg.Pool` and exposes `smartClient()`. Usage pattern (matches prior piqued work): `using client = await smartClient();` at the call site — not the `withSmartClient(fn)` callback form, which is rarely used.
-- Two ways to query, used deliberately: piqued-generated methods (from the whole-schema `tables.ts`) for anything ordinary (most of the app), hand-written `.sql` query files for the minority being optimized (complex joins/aggregates) — piqued still generates the typed wrapper either way.
-- Migrations are piqued's own DAG upgrade system (`PiquedUpgradeControl`, not a hand-rolled runner). New ones are added via `yarn db:new <name>` (root script); applied via `yarn db:upgrade` (always goes to latest head).
-- `packages/server` is the only consumer of `@journal/db`.
+- `piqued.toml` lives at the repo root; piqued reference lives in `packages/db/CLAUDE.md`
+- Call sites use `using client = await smartClient();`
+- Two ways to query
+  - Generated methods from `tables.ts` for anything ordinary
+  - Hand-written `.sql` files for the few queries worth optimizing
+- Migrations: `yarn db:new <name>`, `yarn db:upgrade` (always to latest head)
+- `packages/server` is the only consumer of `@journal/db`
 
 ## Data model
 
 ```
-prompt_group      id, name, description
-prompt            id, group_id, position, text, archived, created_at
+prompt_group           id, name, description
+prompt                 id, group_id, position, text, archived, created_at
 
-entry             id, entry_date (date), name, body, created_at
-recording         id, entry_id, path, mime_type, duration_ms, size_bytes, created_at
-prompt_response   id, entry_id, prompt_text, response, created_at
+entry                  id, entry_date (date, UNIQUE), name, body, created_at
+recording              id, entry_id, path, mime_type, duration_ms, size_bytes, created_at
+prompt_response        id, entry_id, prompt_text, response, created_at
+
+task                   id, text, done_date (null = not done), created_at
+tag                    id, name (UNIQUE today, dropped in feat/e2e-encryption)
+bucket_list_item       id, text, created_at
+bucket_list_tag        bucket_list_item_id, tag_id (composite PK)
+bucket_list_completion id, bucket_list_item_id, done_date
+
+app_user               planned (feat/auth): one row, id boolean PK CHECK (id), salt, auth_hash, wrapped_dek, created_at
 ```
 
-Every `prompt` belongs to exactly one `prompt_group` — there are no standalone prompts, and entries only ever gain prompts by adding a whole group (never picking one individually). Adding a group to an entry creates one `prompt_response` row per prompt in that group, **snapshotting the prompt's wording into `prompt_text`** rather than storing a `prompt_id` FK — `response = NULL` until answered, then filled in independently and asynchronously. Snapshotting (not referencing) means editing a prompt's wording later never changes past responses, and a `prompt` can always be deleted regardless of how many responses exist — there's no FK for it to violate. `entry.name` is NOT NULL — the app always supplies one, defaulting to the formatted date (e.g. "July 19, 2026") when the user doesn't set one explicitly at creation; editable afterward like `body`. `entry.body` is the main journaling text, independent of any attached prompts — an entry with zero prompts attached is still fully journal-able via `body` alone. `recording` attaches directly to an entry via `entry_id` — no item-wrapper table; there's currently no path for an audio _response_ to a specific prompt (would need a future schema change if ever wanted). Single-user per install, so nothing is owner-scoped (no `users`/`sessions`/`invites`). `entry_date` is a label, not a constraint — a day can have zero, one, or several entries.
+- One entry per day
+  - `entry_date` is UNIQUE
+  - `createEntry` on a date that has an entry returns the existing one (200, not 201)
+- Prompts
+  - Every `prompt` belongs to one `prompt_group`
+  - Adding a group to an entry creates one `prompt_response` per prompt
+  - `prompt_response.prompt_text` is a snapshot of the wording, not a `prompt_id` FK
+    - Editing or deleting a prompt never touches past responses
+  - `addPromptToEntry` types a one-off prompt straight onto an entry, not from the bank
+  - `response` is NULL until answered
+- `entry.name` is NOT NULL: the app defaults it to the formatted date ("July 19, 2026")
+- `entry.body` is the main text, independent of prompts
+- `recording` attaches directly to an entry
+  - No audio response to a single prompt: needs a schema change if ever wanted
+  - The table exists, no routes use it yet
+- Bucket list
+  - `bucket_list_completion` is one row per time an item was done
+  - Tags are many-to-many with items
+- Single user, so nothing is owner-scoped
 
-**Date/time typing** — pick deliberately per column:
+Date/time typing
 
-- _Instant_ ("this moment happened"): `created_at` etc., server-assigned `now()`, `timestamptz`.
-- _Civil/wall-clock value_ ("the day/time as experienced"): `entry_date` — client sends its local date, stored literally, no timezone math, reads back the same everywhere. Same rule for any future local time-of-day field.
+- Instant ("this moment happened"): `created_at`, server `now()`, `timestamptz`
+- Civil date ("the day as experienced"): `entry_date`, `done_date`
+  - Client sends its local date, stored literally, no timezone math
 
 ## API surface (all under /api, zod-validated)
 
-- `entries`: GET all (ordered by `created_at`, no date/month filtering — the client shows a flat, chronological sidebar over the full list, no grouping); POST create for a date (`name` optional, defaults to the formatted date); PUT full replace of `entry_date` + `name` + `body`; POST add a prompt group (creates its `prompt_response` rows); DELETE
-- `prompt-responses`: PATCH `response` by `id`
-- `prompts`: CRUD; `prompt-groups`: CRUD + membership
-- `recordings`: POST upload (multipart, attaches directly to an entry), GET stream (Range support), DELETE
+Exists today
 
-Client consumes `hono/client` with the server's exported `AppType` — end-to-end types from SQL (piqued) → API (hono) → Vue.
+- `entries`
+  - GET all (by `created_at` desc)
+  - POST create for a date (returns the existing entry if the date has one)
+  - PUT full replace of `entry_date` + `name` + `body`
+  - DELETE
+  - GET `/:id/export`: markdown download of one entry
+  - POST `/:id/prompt-groups`: add a whole group (creates its `prompt_response` rows)
+  - POST `/:id/prompt-responses`: add a one-off typed prompt
+  - GET `/:id/prompt-responses`
+- `prompt-responses`: PATCH `response`, DELETE
+- `prompts`: GET, POST, DELETE
+- `prompt-groups`: GET, POST, DELETE
+- `tasks`: GET, POST, PATCH, DELETE
+- `bucket-list`
+  - GET, POST, PATCH, DELETE
+  - POST `/:id/completions`
+  - DELETE `/bucket-list-completions/:id`
+- `tags`: GET, POST, DELETE
+- `health`: GET
 
-## Voice recording flow
+Planned
 
-Browser `MediaRecorder` (webm/opus) → multipart upload → server writes file via `Storage` interface, inserts a `recording` row with `entry_id` set directly. Playback via `<audio>` against a streaming endpoint (manual Range-request handler, ~30 lines).
+- `auth` (feat/auth): `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
+  - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
+- `recordings` (feat/voice): POST upload (multipart, under an entry), GET audio (whole bytes, no Range), DELETE (row + file)
+- Markdown export moves to the client in feat/e2e-encryption (the server can't read the text)
+
+The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
+
+## Voice recording flow (feat/voice)
+
+1. Client: `MediaRecorder`, mime picked via `isTypeSupported` (iOS Safari records `audio/mp4`, not webm)
+2. Client: measures the duration, `encryptBytes` the whole blob, multipart upload
+3. Server: writes the bytes through `Storage`, inserts a `recording` row
+4. Playback: fetch, `decryptBytes`, object URL, `<audio>`
 
 ## Client UI
 
-Master-detail, not the originally-planned calendar/date-picker: sidebar lists all entries (flat, `created_at` order) with a "+ New entry" button; selecting one splits the remaining space 50/50 — entry body left, a `PromptsPanel` placeholder right (reserved for Phase 4). Details (component breakdown, `api.ts` pattern) live in `packages/client/CLAUDE.md`; server-side Hono conventions live in `packages/server/CLAUDE.md`.
+- Master-detail: sidebar lists entries, selecting one splits the space between the entry body and a `PromptsPanel`
+- Tasks and bucket list have their own panels
+- Pages: `HomePage`, `NewEntryPage`, `EntryPage`
+- Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
+- Server conventions: `packages/server/CLAUDE.md`
 
 ## Phases
 
-1. **Scaffold** (done) — workspaces, tsconfigs, ESLint/Prettier, Docker Compose Postgres, hello-world Hono + Vite/Vue, typed RPC proven end-to-end.
-2. **DB core** (done) — `packages/db` scaffolded, initial schema via piqued upgrades, verified end-to-end. (`settings` in `packages/common` landed ahead of this phase.)
-3. **Journal core** (done) — entries CRUD (create/list/rename/move date/edit body/delete), master-detail UI (see Client UI above). "Free-text items"/calendar-navigation from the original plan didn't survive the schema simplification — superseded by `entry.body` + the sidebar list.
-4. **Questions** — prompt bank CRUD, preset groups, "add group to entry" flow (fills in the `PromptsPanel` placeholder).
-5. **Voice** — record/upload/playback, recording UI in ui-common.
-6. **Polish** — error handling, packaging/docs so a friend can clone and run it locally.
+Done
+
+1. Scaffold: workspaces, tsconfigs, ESLint/Prettier, Docker Postgres, typed RPC end to end
+2. DB core: `packages/db`, initial schema via piqued upgrades
+3. Journal core: entries CRUD, master-detail UI
+4. Questions: prompt bank, preset groups, add group to entry, one-off prompts (plus tasks, tags and bucket list)
+
+Roadmap, one branch per phase, linear stack (each branch needs the one below)
+
+`chore/untrack-claude` > `docs/hosted-plan` > `feat/auth` > `feat/e2e-encryption` > `feat/voice` > `feat/hosting` > `feat/pwa`
+
+- `chore/untrack-claude` (done)
+  - `.claude` untracked, playground excluded from typecheck
+- `docs/hosted-plan` (this doc)
+  - Rewrites PLAN.md for the hosted, E2E direction
+- `feat/auth`: one user, a passphrase, a session cookie
+  - Migration `app_user`: the schema refuses a second user
+  - Routes: `GET /auth/salt`, `POST /auth/setup` (only while no user exists), `POST /auth/login` (signed cookie + `wrapped_dek`), `POST /auth/logout`
+  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, with expiry
+  - Middleware on `/api/*` except `/api/auth/*` and `/api/health`
+  - `SESSION_SECRET` added to `settings` (required in prod)
+  - Client: `LoginPage`, `SetupPage`, router guard, "Lock" action (clears cookie + IndexedDB key)
+  - Assumptions
+    - No login rate limit: Tailscale is the outer wall
+    - Signed cookie, not a session table: log out everywhere by rotating `SESSION_SECRET`
+- `feat/e2e-encryption`
+  - Crypto module in `@journal/common` (browser-safe entry): `deriveKeys`, `wrapDek`/`unwrapDek`, `encryptText`/`decryptText`, `encryptBytes`/`decryptBytes`
+  - `packages/client/src/api.ts` encrypts on write and decrypts on read, so components and composables stay untouched
+  - Server-side text logic that moves
+    - Migration drops `tag.name UNIQUE`; the client dedupes tags
+    - Markdown export moves to the client, plus an "export everything" decrypted backup
+    - Every `orderBy` on an encrypted text column (`tag.name`, `prompt_group.name`) becomes a client sort
+    - `COMMENT ON COLUMN` updated for the encrypted columns
+  - Existing local data is migrated by `scripts/encrypt-existing.ts`, run once
+    - Owner runs setup in the app first
+    - Script asks for the passphrase, unwraps the DEK, encrypts every plaintext row
+    - Rows already starting with `v1.` are skipped, so re-running is safe
+- `feat/voice`
+  - Recorder and player in `ui-common`, recordings list in `EntryDetail`
+  - `Storage` interface (filesystem, `STORAGE_DIR` setting)
+  - Audio is fetched whole: no Range-request handler
+  - Assumption: recordings are minutes long, not hours, so single-shot GCM, no chunking
+- `feat/hosting`
+  - See Hosting: `serveStatic`, Dockerfile (Node 24, start = `yarn db:upgrade` then the server), `docker-compose.prod.yml`
+  - README runbook, commands first
+  - Nightly backups, restore tested once
+  - First deploy from a dump of the migrated local DB
+- `feat/pwa`
+  - `vite-plugin-pwa`: manifest, icons, service worker caching the app shell only
+  - Assumption: no offline writing
+  - Phone layout under ~700px: sidebar becomes its own screen (list, then detail), entry/prompts split stacks using `Tabs.vue`
+  - Check mic permission in standalone mode on iOS
+
+Later, separate item
+
+- Style sweep of existing code: not part of this roadmap
 
 ## Decisions log
 
-- Timezone: client sends its local date (see Date/time typing above).
-- Past entries are freely editable.
-- No hand-duplicated request/response types in `common` — validation schemas (zod) live server-side, colocated with the domain logic that uses them; output shapes come from structural inference on both ends (piqued's generated types server-side, `hono/client`'s `InferResponseType` client-side). `common` stays empty until something is genuinely shared hand-written code (constants, enums), not just physically reachable from both sides. See `packages/server/CLAUDE.md` / `packages/client/CLAUDE.md`.
-- Entries: full-replace PUT (not partial PATCH) for edits — one call always sends `entry_date` + `name` + `body` together, no per-field optionality to track. "New entry" defaults to today; `entry.name` defaults to the formatted date when not given explicitly.
-- Schema simplified from an earlier polymorphic `entry_item` (`kind: 'text' | 'audio' | 'question'` + CHECK constraints) to three flat, purpose-specific relationships: `entry.body` (main journaling), `recording.entry_id` (direct attach), `prompt_response` (entry + a frozen prompt snapshot, nullable `response`). Renamed `question`/`question_group` → `prompt`/`prompt_group` to match. A prompt belongs to exactly one group (no standalone prompts, no many-to-many); entries only ever gain prompts by adding a whole group at once.
-- Snapshot, not reference: `prompt_response` stores `prompt_text` (copied at attach-time) instead of a `prompt_id` FK. Editing a prompt's wording later doesn't retroactively change past responses, and a `prompt` can always be deleted — nothing FK-references it, so there's no "can't delete, it's in use" case to design around.
-- Audio _responses_ to individual prompts: not supported by the current schema at all (no `recording_id` on `prompt_response`) — would need a future migration if ever wanted. Standalone audio (`recording` attached directly to an entry) is still planned for Phase 5.
-- Packaging: single setup script, not a multi-step README.
-- Config: a single typed `settings` object in `packages/common` — one zod schema describing the whole config shape, parsed from `process.env` once at import time. This is the only way app config gets read (no ad-hoc `process.env` accessors elsewhere). Chosen over both the imperative `Env`/`Settings` accessor-function style from prior work (scattered call sites, no single source of truth for what's configurable, errors surface late) and the YAML-backed `Settings` layer (no per-environment config needed for a local-only single instance). Zod's `.transform()`/coercion covers what `marshal()` was for, so there's one validation idiom in the codebase (zod) instead of two.
+- Timezone: client sends its local date (see Date/time typing)
+- Past entries are freely editable
+- No hand-duplicated request/response types in `common`
+  - Zod validation schemas live server-side, next to the domain logic
+  - Output shapes come from structural inference on both ends (piqued types server-side, `InferResponseType` client-side)
+  - `common` holds only genuinely shared hand-written code (constants, enums, crypto)
+- Entries use full-replace PUT, not PATCH
+  - One call always sends `entry_date` + `name` + `body`
+  - "New entry" defaults to today; `name` defaults to the formatted date
+- Schema is three flat relationships, not a polymorphic `entry_item`
+  - `entry.body`, `recording.entry_id`, `prompt_response`
+  - A prompt belongs to exactly one group
+- Snapshot, not reference: `prompt_response.prompt_text` is copied at attach time
+- No audio responses to individual prompts (no `recording_id` on `prompt_response`)
+- One entry per day: `entry_date` UNIQUE
+  - Lets tasks and the bucket list link to a day implicitly
+  - Supersedes the earlier "a day can have several entries"
+- Config: one typed `settings` object in `packages/common`
+  - One zod schema, parsed from `process.env` once at import time
+  - The only way app config is read
+  - Zod coercion covers value conversion, so zod is the single validation idiom
+- 2026-11-09: E2E encrypt every free-text column
+  - The server never sees plaintext, backups and the host included
+- 2026-11-09: VPS + Tailscale, no public ports
+- 2026-11-09: PWA first, native only if it falls short
+- 2026-11-09: key remembered per device as a non-exportable `CryptoKey` in IndexedDB
+- 2026-11-09: existing local data is real
+  - A one-time script migrates it, nothing is wiped
+- 2026-11-09: implementation is done by Sonnet subagents
 
 ## Open questions
 
-- Exact shape of the setup script — proposal: `scripts/setup.mjs`, hand-rolled like `scripts/dev.mjs`. Steps: `corepack enable` → `yarn install` → `docker compose up -d` → wait for Postgres healthcheck → run piqued's `upgrade()`. Friend runs it once, then just `yarn dev`. Confirm once `packages/db` exists to script against.
+- Offsite target for nightly backups: not picked
