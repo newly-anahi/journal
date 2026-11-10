@@ -3,19 +3,19 @@ import {
   BucketListItemTable,
   BucketListTagTable,
   Delete,
+  fromCivilDate,
   Insert,
   Op,
   Select,
   smartClient,
   TagTable,
+  toCivilDate,
   Update,
 } from "@journal/db";
 import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
-
-import { toDbDate } from "./entries.js";
 
 export const createBucketListItemSchema = z.object({
   text: ciphertext,
@@ -48,7 +48,7 @@ const toApiCompletion = (row: {
   done_date: Date;
 }) => ({
   id: row.id,
-  done_date: DateTime.fromJSDate(row.done_date, { zone: "utc" }).toISODate()!,
+  done_date: toCivilDate(row.done_date),
 });
 
 const toApiItem = (
@@ -64,7 +64,7 @@ const toApiItem = (
 });
 
 // Small/personal-scale data -- fetch each table unfiltered and assemble in
-// JS rather than joining (see piqued-orm.md). Zero-completion items first
+// JS rather than joining. Zero-completion items first
 // (oldest created first, same "growing to-do" ordering as tasks), then
 // completed items sorted most-recently-done first -- still fully visible
 // and re-doable, just sorted to the bottom.
@@ -207,15 +207,8 @@ export const updateBucketListItem = async (
   return toApiItem(row, completions, tags);
 };
 
-// Delete completions and tag links first -- neither has ON DELETE CASCADE.
 export const deleteBucketListItem = async (id: string): Promise<void> => {
   using client = await smartClient();
-  await Delete(BucketListCompletionTable)
-    .where(Op.eq(BucketListCompletionTable.c.bucket_list_item_id, id))
-    .execute(client);
-  await Delete(BucketListTagTable)
-    .where(Op.eq(BucketListTagTable.c.bucket_list_item_id, id))
-    .execute(client);
   await Delete(BucketListItemTable)
     .where(Op.eq(BucketListItemTable.c.id, id))
     .execute(client);
@@ -231,7 +224,7 @@ export const createCompletion = async (
   const row = await Insert(BucketListCompletionTable)
     .values({
       bucket_list_item_id: itemId,
-      done_date: toDbDate(input.entry_date ?? today()),
+      done_date: fromCivilDate(input.entry_date ?? today()),
     })
     .returning(...BucketListCompletionTable.star)
     .one(client);

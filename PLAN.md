@@ -28,8 +28,8 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Anyone holding the database or its backups
   - Both see ciphertext only for every free-text column
 - What still leaks (plaintext by design)
-  - Dates, row ids, `done_date`, `position`, `archived` flags
-  - Recording mime types, durations and sizes
+  - Dates, row ids, `done_date`, `position`
+  - Recording mime types and durations
   - Which days have entries, and how many prompts, tasks and items exist
 - Lost passphrase = data gone for good
   - The passphrase is the only way to unwrap the DEK
@@ -53,6 +53,7 @@ Ciphertext format
 - `"v1." + base64(iv(12) || ciphertext+tag)`, stored in the existing `text` columns
   - No column type changes
   - A value without the `v1.` prefix is an error in the client (no plaintext fallback)
+  - Every encrypted column has a `CHECK (... LIKE 'v1.%')`, so the database refuses plaintext too
 - No AAD
   - One DEK for everything
   - `addPromptGroupToEntry` copies `prompt.text` into `prompt_response.prompt_text`
@@ -75,8 +76,8 @@ Plaintext columns
 
 - All ids and `created_at`
 - `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`
-- `prompt.position`, `prompt.archived`
-- `recording.mime_type`, `duration_ms`, `size_bytes`, `path`
+- `prompt.position`
+- `recording.mime_type`, `duration_ms`, `path`
 
 ## Hosting
 
@@ -116,7 +117,8 @@ packages/
 packages/db/
   upgrades/       piqued's DAG-based schema migrations
   src/
-    client.ts     pg.Pool, smartClient(), column-order cache bootstrap, upgrade()
+    client.ts     pg.Pool, smartClient(), lazy column-order cache, upgrade(), closePool()
+    civil-date.ts toCivilDate / fromCivilDate
     postgres.ts   piqued-generated raw per-table types/specs
     tables.ts     piqued-generated TableBuilder per table
     queries/      .sql PREPARE statements + piqued-generated .ts (none yet)
@@ -128,26 +130,32 @@ packages/db/
   - Generated methods from `tables.ts` for anything ordinary
   - Hand-written `.sql` files for the few queries worth optimizing
 - Migrations: `yarn db:new <name>`, `yarn db:upgrade` (always to latest head)
-- `packages/server` is the only consumer of `@journal/db`
+- `packages/server` and the root scripts (`setup`, `db:upgrade`, `db:encrypt-existing`) consume `@journal/db`
 
 ## Data model
 
 ```
 prompt_group           id, name, description
-prompt                 id, group_id, position, text, archived, created_at
+prompt                 id, group_id (ON DELETE CASCADE), position, text, created_at
 
 entry                  id, entry_date (date, UNIQUE), name, body, created_at
-recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms, size_bytes, created_at
+recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), created_at
 prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
 task                   id, text, done_date (null = not done), created_at
 tag                    id, name (not UNIQUE: ciphertext can't be compared, the client dedupes)
 bucket_list_item       id, text, created_at
-bucket_list_tag        bucket_list_item_id, tag_id (composite PK)
-bucket_list_completion id, bucket_list_item_id, done_date
+bucket_list_tag        bucket_list_item_id, tag_id (composite PK, both FKs ON DELETE CASCADE)
+bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
 
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, wrapped_dek, created_at
 ```
+
+- Every encrypted column carries `CHECK (col LIKE 'v1.%')` (`col IS NULL OR ...` when nullable), named `<table>_<column>_ciphertext`
+  - The migration adds them `NOT VALID` so a database with old plaintext still migrates
+  - `yarn db:encrypt-existing` encrypts the old rows, then validates them
+- Every referencing column is indexed
+- Deleting a parent cascades to its children: a prompt group takes its prompts, a tag or bucket list item takes its links, an item takes its completions
 
 - One entry per day
   - `entry_date` is UNIQUE
@@ -179,6 +187,8 @@ Date/time typing
 - Instant ("this moment happened"): `created_at`, server `now()`, `timestamptz`
 - Civil date ("the day as experienced"): `entry_date`, `done_date`
   - Client sends its local date, stored literally, no timezone math
+  - `@journal/db` reads a `date` column as a `Date` at UTC midnight and writes a `Date` by its UTC day (pg settings in `client.ts`), so the process timezone doesn't matter
+  - `toCivilDate` / `fromCivilDate` convert to and from `YYYY-MM-DD`
 
 ## API surface (all under /api, zod-validated)
 
@@ -330,6 +340,12 @@ Later, separate item
 - 2026-11-09: existing local data is real
   - A one-time script migrates it, nothing is wiped
 - 2026-11-09: implementation is done by Sonnet subagents
+- 2026-11-10: data-model review
+  - Keep the composite recording FK: the schema refuses a link to another entry's prompt response
+  - Keep tags as a table
+  - Keep `bucket_list_completion` as one row per time done
+  - No `UNIQUE (group_id, position)`: the server assigns max + 1, single user
+  - Dropped `prompt.archived` (no UI, deleting a prompt is already safe) and `recording.size_bytes` (nothing read it)
 
 ## Open questions
 

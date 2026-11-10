@@ -1,18 +1,18 @@
 import {
   Delete,
+  fromCivilDate,
   Insert,
   Op,
   Select,
   smartClient,
   TaskTable,
+  toCivilDate,
   Update,
 } from "@journal/db";
 import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
-
-import { toDbDate } from "./entries.js";
 
 export const createTaskSchema = z.object({
   text: ciphertext,
@@ -30,8 +30,7 @@ type UpdateTask = z.infer<typeof updateTaskSchema>;
 
 // created_at needs an explicit ISO-string conversion so the inferred client
 // type matches what's actually sent over the wire, not the raw pg Date shape
-// (see entries.ts's toApiEntry for the same pattern). done_date is a date
-// column (see piqued-sql.md's date-vs-timestamp rule) -- format as a plain
+// (see entries.ts's toApiEntry for the same pattern). done_date is a plain
 // YYYY-MM-DD, not a full ISO instant, same treatment as entry.entry_date.
 const toApiTask = (row: {
   id: string;
@@ -41,9 +40,7 @@ const toApiTask = (row: {
 }) => ({
   id: row.id,
   text: row.text,
-  done_date: row.done_date
-    ? DateTime.fromJSDate(row.done_date, { zone: "utc" }).toISODate()
-    : null,
+  done_date: row.done_date ? toCivilDate(row.done_date) : null,
   created_at: row.created_at.toISOString(),
 });
 
@@ -91,7 +88,7 @@ export const updateTask = async (
       ...(input.done !== undefined
         ? {
             done_date: input.done
-              ? toDbDate(input.entry_date ?? today())
+              ? fromCivilDate(input.entry_date ?? today())
               : null,
           }
         : {}),

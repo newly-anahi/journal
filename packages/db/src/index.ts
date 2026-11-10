@@ -1,18 +1,6 @@
-export { smartClient, upgrade } from "./client.js";
-export {
-  AppUserTable,
-  BucketListCompletionTable,
-  BucketListItemTable,
-  BucketListTagTable,
-  EntryTable,
-  PromptGroupTable,
-  PromptResponseTable,
-  PromptTable,
-  RecordingTable,
-  TagTable,
-  TaskTable,
-} from "./tables.js";
+export { closePool, smartClient, upgrade } from "./client.js";
+export { fromCivilDate, toCivilDate } from "./civil-date.js";
+export * from "./tables.js";
 
-// Query-builder primitives, re-exported so packages/server only ever needs to
-// depend on @journal/db, not reach past it to @piqued/client directly.
+// Re-exported so consumers needn't depend on @piqued/client.
 export { Delete, Insert, Op, Select, Update } from "@piqued/client";

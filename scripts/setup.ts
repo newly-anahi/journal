@@ -6,6 +6,8 @@
 // README's Prerequisites section instead of trying to paper over them.
 import { execSync } from "node:child_process";
 
+import { closePool, upgrade } from "@journal/db";
+
 function run(cmd: string) {
   console.log(`\n> ${cmd}`);
   execSync(cmd, { stdio: "inherit" });
@@ -55,15 +57,9 @@ while (!postgresReady()) {
 }
 console.log("Postgres is up.");
 
-// Dynamic import, not a static one at the top of the file -- @journal/db's
-// client.ts does `await buildColumnOrderCache(tables, pool)` as a top-level
-// side effect at module load, which needs Postgres reachable *at import
-// time*. A static import would race the wait-loop above instead of coming
-// after it.
-const { upgrade } = await import("@journal/db");
-
 console.log("\nApplying schema migrations...");
 await upgrade(undefined, { allowDowngrade: false });
+await closePool();
 
 console.log("\nGenerating typed queries (piqued codegen)...");
 try {

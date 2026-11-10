@@ -1,11 +1,3 @@
-// pg's `date` (de)serialization uses the Node process's *local* time (both
-// directions -- see packages/db/CLAUDE.md's Date/time section for the
-// specifics), not UTC. Forcing the process to run in UTC makes "local" and
-// "UTC" the same thing, so treating every DB date as UTC (Luxon, elsewhere in
-// this codebase) is actually correct instead of a locale-dependent bug. Must
-// be set before anything touches a Date.
-process.env.TZ = "UTC";
-
 import { settings } from "@journal/common/node";
 import {
   buildColumnOrderCache,
@@ -14,7 +6,20 @@ import {
 } from "@piqued/client";
 import pg from "pg";
 
+import { fromCivilDate } from "./civil-date.js";
 import * as tables from "./postgres.js";
+
+const DATE_TYPE_OID = 1082;
+
+const upgradesDir = new URL("../upgrades", import.meta.url).pathname;
+
+type UpgradeOptions = { allowDowngrade?: boolean };
+
+// pg reads a `date` column in the process's local time and writes a Date
+// parameter's local parts. Both are pinned to UTC so a calendar day
+// round-trips in any process timezone.
+pg.types.setTypeParser(DATE_TYPE_OID, fromCivilDate);
+pg.defaults.parseInputDatesAsUTC = true;
 
 const pool = new pg.Pool({
   host: settings.db.host,
@@ -24,18 +29,35 @@ const pool = new pg.Pool({
   database: settings.db.database,
 });
 
-await buildColumnOrderCache(tables, pool);
+// Memoised so the first query builds it, not the import.
+let columnOrderCache: Promise<void> | undefined;
+
+const ensureColumnOrderCache = async (): Promise<void> => {
+  columnOrderCache ??= buildColumnOrderCache(tables, pool).catch(
+    (error: unknown) => {
+      columnOrderCache = undefined;
+      throw error;
+    },
+  );
+
+  await columnOrderCache;
+};
 
 export const smartClient = async (): Promise<SmartClient> => {
+  await ensureColumnOrderCache();
+
   const client = await pool.connect();
   return new SmartClient(client);
 };
 
-const upgradesDir = new URL("../upgrades", import.meta.url).pathname;
+/** Closes every pooled connection, so a script's process can exit. */
+export const closePool = async (): Promise<void> => {
+  await pool.end();
+};
 
 export const upgrade = async (
   version?: string,
-  options: { allowDowngrade?: boolean } = {},
+  options: UpgradeOptions = {},
 ) => {
   using client = await smartClient();
   const upgradeControl = await PiquedUpgradeControl.fromDir(upgradesDir);

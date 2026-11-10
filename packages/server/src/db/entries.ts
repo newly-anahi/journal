@@ -1,15 +1,16 @@
 import {
   Delete,
   EntryTable,
+  fromCivilDate,
   Insert,
   Op,
   PromptResponseTable,
   PromptTable,
   Select,
   smartClient,
+  toCivilDate,
   Update,
 } from "@journal/db";
-import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -61,9 +62,8 @@ export const updateEntrySchema = z.object({
 
 type UpdateEntry = z.infer<typeof updateEntrySchema>;
 
-// entry_date comes back from pg as a JS Date anchored at UTC midnight for the
-// stored calendar date (see PLAN.md's Date/time typing convention) -- treat it
-// as UTC, never local time, or display can shift a day in non-UTC timezones.
+// entry_date comes back from pg as a JS Date at UTC midnight of the stored
+// calendar day.
 // No explicit return type here -- let it flow structurally rather than naming
 // an "Entry" type that would just duplicate piqued's generated Entry.t.
 const toApiEntry = (row: {
@@ -74,14 +74,11 @@ const toApiEntry = (row: {
   created_at: Date;
 }) => ({
   id: row.id,
-  entry_date: DateTime.fromJSDate(row.entry_date, { zone: "utc" }).toISODate()!,
+  entry_date: toCivilDate(row.entry_date),
   name: row.name,
   body: row.body,
   created_at: row.created_at.toISOString(),
 });
-
-export const toDbDate = (isoDate: string): Date =>
-  DateTime.fromISO(isoDate, { zone: "utc" }).toJSDate();
 
 // Explicit ReturnType annotations below: Hono's c.json() type inference
 // doesn't reliably flow through a .map()'d array or a conditional/branching
@@ -108,13 +105,13 @@ export const createEntry = async (
   using client = await smartClient();
   const existing = await Select(...EntryTable.star)
     .from(EntryTable)
-    .where(Op.eq(EntryTable.c.entry_date, toDbDate(input.entry_date)))
+    .where(Op.eq(EntryTable.c.entry_date, fromCivilDate(input.entry_date)))
     .opt(client);
   if (existing) return { entry: toApiEntry(existing), created: false };
 
   const row = await Insert(EntryTable)
     .values({
-      entry_date: toDbDate(input.entry_date),
+      entry_date: fromCivilDate(input.entry_date),
       name: input.name,
       body: input.body ?? null,
     })
@@ -130,7 +127,7 @@ export const updateEntry = async (
   using client = await smartClient();
   const row = await Update(EntryTable)
     .set({
-      entry_date: toDbDate(input.entry_date),
+      entry_date: fromCivilDate(input.entry_date),
       name: input.name,
       body: input.body,
     })
@@ -152,7 +149,7 @@ export const deleteEntry = async (id: string): Promise<void> => {
   await deleteStoredFiles(keys);
 };
 
-// One prompt_response row per non-archived prompt currently in the group,
+// One prompt_response row per prompt currently in the group,
 // snapshotting prompt_text at attach-time -- see PLAN.md's snapshot-not-
 // reference decision. No transaction wrapper: sequential inserts on one
 // smartClient session, consistent with the rest of this codebase (no
@@ -164,12 +161,7 @@ export const addPromptGroupToEntry = async (
   using client = await smartClient();
   const prompts = await Select(...PromptTable.star)
     .from(PromptTable)
-    .where(
-      Op.and(
-        Op.eq(PromptTable.c.group_id, input.group_id),
-        Op.eq(PromptTable.c.archived, false),
-      ),
-    )
+    .where(Op.eq(PromptTable.c.group_id, input.group_id))
     .orderBy(PromptTable.c.position, "asc")
     .many(client);
 

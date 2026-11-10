@@ -35,14 +35,12 @@ export const uploadRecordingSchema = z.object({
 
 type UploadRecording = z.infer<typeof uploadRecordingSchema>;
 
-// `path` is the storage key, which stays server-side. pg returns a bigint
-// column as a string at runtime, so `size_bytes` is converted explicitly.
+// `path` is the storage key, which stays server-side.
 const toApiRecording = (row: {
   id: string;
   entry_id: string;
   mime_type: string;
   duration_ms: number;
-  size_bytes: number;
   created_at: Date;
   prompt_response_id: string | null;
 }) => ({
@@ -50,7 +48,6 @@ const toApiRecording = (row: {
   entry_id: row.entry_id,
   mime_type: row.mime_type,
   duration_ms: row.duration_ms,
-  size_bytes: Number(row.size_bytes),
   created_at: row.created_at.toISOString(),
   prompt_response_id: row.prompt_response_id,
 });
@@ -111,7 +108,6 @@ export const createRecording = async (
         path: key,
         mime_type: input.mime_type,
         duration_ms: Number(input.duration_ms),
-        size_bytes: bytes.length,
       })
       .returning(...RecordingTable.star)
       .one(client);

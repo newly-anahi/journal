@@ -26,9 +26,9 @@ export namespace PromptGroup {
     
     export type t = {
         "id": string;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. The client sorts by the decrypted name. */
+        /** Client-side ciphertext, never readable by the server. */
         "name": string;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
+        /** Client-side ciphertext, never readable by the server. */
         "description": string | null;
     };
     
@@ -47,13 +47,11 @@ export namespace Prompt {
     
     export type t = {
         "id": string;
-        /** Every prompt belongs to exactly one group -- there are no standalone prompts. Entries only ever gain prompts by adding a whole group. */
         "group_id": string;
         /** Ordering of this prompt within its group. */
         "position": number;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
+        /** Client-side ciphertext, never readable by the server. */
         "text": string;
-        "archived": boolean;
         "created_at": Date;
     };
     
@@ -64,7 +62,6 @@ export namespace Prompt {
             ["group_id", String],
             ["position", Number],
             ["text", String],
-            ["archived", Boolean],
             ["created_at", Date],
         ] as const,
     };
@@ -77,10 +74,10 @@ export namespace Entry {
         "id": string;
         /** A civil/wall-clock date, not an instant -- the client sends its local date and it is stored literally, with no timezone conversion. */
         "entry_date": Date;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. The main journaling text for this day, independent of any attached prompts. */
+        /** Client-side ciphertext, never readable by the server. The free-form journal text for this day, independent of attached prompts. */
         "body": string | null;
         "created_at": Date;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. Short label for the entry, editable independently of body. The client always sends it, defaulting to a formatted date. */
+        /** Client-side ciphertext, never readable by the server. Short label for the entry, editable independently of body. */
         "name": string;
     };
     
@@ -105,9 +102,8 @@ export namespace Recording {
         "path": string;
         "mime_type": string;
         "duration_ms": number;
-        "size_bytes": number;
         "created_at": Date;
-        /** The prompt this recording answers -- NULL for a recording of the entry's journal body. The composite key with entry_id means a recording can only answer a prompt of its own entry. */
+        /** The prompt this recording answers -- NULL for a recording of the entry body. */
         "prompt_response_id": string | null;
     };
     
@@ -119,7 +115,6 @@ export namespace Recording {
             ["path", String],
             ["mime_type", String],
             ["duration_ms", Number],
-            ["size_bytes", Number],
             ["created_at", Date],
             ["prompt_response_id", String],
         ] as const,
@@ -132,9 +127,9 @@ export namespace PromptResponse {
     export type t = {
         "id": string;
         "entry_id": string;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. A frozen snapshot of the prompt's wording at the time it was attached to this entry, copied as-is from prompt.text (one key encrypts everything, so the copy stays valid). */
+        /** Client-side ciphertext, never readable by the server. A copy of the prompt's wording when it was attached -- not a reference to the prompt row. */
         "prompt_text": string;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. NULL until answered. */
+        /** Client-side ciphertext, never readable by the server. The answer to prompt_text. */
         "response": string | null;
         "created_at": Date;
     };
@@ -156,7 +151,7 @@ export namespace Task {
     
     export type t = {
         "id": string;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
+        /** Client-side ciphertext, never readable by the server. */
         "text": string;
         /** NULL = not done, else the day it was done. */
         "done_date": Date | null;
@@ -179,7 +174,7 @@ export namespace BucketListItem {
     
     export type t = {
         "id": string;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. */
+        /** Client-side ciphertext, never readable by the server. */
         "text": string;
         "created_at": Date;
     };
@@ -199,7 +194,7 @@ export namespace Tag {
     
     export type t = {
         "id": string;
-        /** Holds client-side ciphertext (v1.<base64>), never readable by the server. Not UNIQUE: each encryption uses a random IV, so equal names differ. The client dedupes by decrypted name. */
+        /** Client-side ciphertext, never readable by the server. Not UNIQUE: each encryption uses a random IV, so equal names differ. */
         "name": string;
     };
     
@@ -235,7 +230,7 @@ export namespace BucketListCompletion {
     export type t = {
         "id": string;
         "bucket_list_item_id": string;
-        /** One row per time the item was done. Day, not a moment -- see piqued-sql.md. */
+        /** The day it was done -- a calendar date, not an instant. */
         "done_date": Date;
     };
     
@@ -254,7 +249,7 @@ export namespace AppUser {
     
     export type t = {
         "id": boolean;
-        /** The client's PBKDF2 salt, handed back at login so any device can re-derive its keys. */
+        /** The client's PBKDF2 salt for deriving its keys from the passphrase. */
         "salt": string;
         /** scrypt of the client-derived auth key -- the server never holds the passphrase or the auth key itself. */
         "auth_hash": string;

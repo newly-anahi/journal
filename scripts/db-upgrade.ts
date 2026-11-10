@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 
-import { upgrade } from "@journal/db";
+import { closePool, upgrade } from "@journal/db";
 
 const {
   values: { version, allowDowngrade },
@@ -17,5 +17,8 @@ const {
   },
 });
 
-await upgrade(version, { allowDowngrade });
-process.exit(0);
+try {
+  await upgrade(version, { allowDowngrade });
+} finally {
+  await closePool();
+}

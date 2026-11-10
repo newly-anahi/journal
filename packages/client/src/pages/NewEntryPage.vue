@@ -57,7 +57,6 @@ loadPromptBank();
 const groupedPrompts = computed<Record<string, Prompt[]>>(() => {
   const map: Record<string, Prompt[]> = {};
   for (const prompt of prompts.value) {
-    if (prompt.archived) continue;
     (map[prompt.group_id] ??= []).push(prompt);
   }
   for (const list of Object.values(map)) {

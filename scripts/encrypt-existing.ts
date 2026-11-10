@@ -3,6 +3,8 @@
 //   yarn db:encrypt-existing            (DB_NAME picks the database)
 // Values already starting with `v1.` are skipped, so a rerun changes nothing.
 // Every update runs in one transaction: an error rolls the whole run back.
+// It ends by validating each column's `<table>_<column>_ciphertext` CHECK,
+// which the migration adds NOT VALID, so afterwards every row is proven ciphertext.
 import readline from "node:readline/promises";
 import { Writable } from "node:stream";
 
@@ -14,7 +16,7 @@ import {
   type Key,
 } from "@journal/common";
 import { settings } from "@journal/common/node";
-import { AppUserTable, Select, smartClient } from "@journal/db";
+import { AppUserTable, closePool, Select, smartClient } from "@journal/db";
 
 type Client = Awaited<ReturnType<typeof smartClient>>;
 type EncryptedTable = { table: string; columns: string[] };
@@ -107,6 +109,16 @@ const encryptTable = async (
   return { table: spec.table, rows: result.rows.length, values };
 };
 
+const validateChecks = async (client: Client): Promise<void> => {
+  for (const spec of ENCRYPTED_TABLES) {
+    for (const column of spec.columns) {
+      await client.query(
+        `ALTER TABLE ${spec.table} VALIDATE CONSTRAINT ${spec.table}_${column}_ciphertext`,
+      );
+    }
+  }
+};
+
 // ============= Run =============
 
 const main = async (): Promise<void> => {
@@ -124,6 +136,8 @@ const main = async (): Promise<void> => {
       results.push(await encryptTable(tx, dek, spec));
     }
 
+    await validateChecks(tx);
+
     return results;
   });
 
@@ -134,8 +148,9 @@ const main = async (): Promise<void> => {
 
 try {
   await main();
-  process.exit(0);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+  process.exitCode = 1;
+} finally {
+  await closePool();
 }

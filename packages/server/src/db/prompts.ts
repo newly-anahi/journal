@@ -25,14 +25,12 @@ const toApiPrompt = (row: {
   group_id: string;
   position: number;
   text: string;
-  archived: boolean;
   created_at: Date;
 }) => ({
   id: row.id,
   group_id: row.group_id,
   position: row.position,
   text: row.text,
-  archived: row.archived,
   created_at: row.created_at.toISOString(),
 });
 

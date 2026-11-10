@@ -1,54 +1,49 @@
-# packages/db — piqued
+# packages/db — piqued query layer
 
-`@journal/db`: piqued connection + query layer. Depends on `common` (`settings` via `@journal/common/node`). Only consumer: `packages/server`.
+`@journal/db`: the Postgres connection, typed query builders, and schema migrations.
 
-Two things share the name "piqued":
+## Layout
 
-- **`piqued`** the Rust binary — `.sql` → `.ts` codegen, language server. Installed via curl script, not npm
-- **`@piqued/client`** (npm) — the runtime: `SmartClient`/`PiquedUpgradeControl`, `piqued-migrate`/`pqm` bins. No Rust binary needed except for codegen
+- `src/client.ts` — the pg pool, `smartClient()` (`using client = await smartClient();`), `upgrade()`, `closePool()`
+- `src/civil-date.ts` — `toCivilDate` / `fromCivilDate`, the only place a `date` column converts to and from a string
+- `src/postgres.ts`, `src/tables.ts` — piqued-generated per-table types and `TableBuilder`s. Never hand-edit, regenerate
+- `src/index.ts` — the package's public surface: the above plus the query-builder primitives, so callers never import `@piqued/client`
+- `upgrades/` — migrations, a DAG: each `<name>#<hash>/` holds `upgrade.sql`, `downgrade.sql`, `migration.toml` (its parents)
 
-## Setup, fresh machine
+## Facts to know
 
-Order matters, codegen needs the schema already live:
+- Two things share the name "piqued"
+  - The Rust `piqued` binary: codegen only, installed with its own curl script
+  - `@piqued/client` (npm): the runtime and the `piqued-migrate` bins
+- Free-text columns hold client-side ciphertext (`v1.<base64>`), never plaintext
+  - A CHECK named `<table>_<column>_ciphertext` enforces it on every encrypted column
+  - The migration adds them `NOT VALID`: a database holding old plaintext still migrates, new writes are checked at once
+  - `yarn db:encrypt-existing` encrypts the old rows and validates the CHECKs
+  - So the server can't sort or search these columns
+- A `date` column reads back as a `Date` at UTC midnight, and a `Date` parameter writes its UTC calendar day
+  - Set once in `client.ts`, so the process timezone doesn't matter
+  - Convert with the civil-date helpers, never `toISOString` or luxon zones at call sites
+- Deleting a parent row cascades to its children (prompts, tag links, completions, recordings, prompt responses): callers don't delete children first
+- An applied migration is history: never edit one, add a new one
+- Codegen reads the URI in the root `piqued.toml`, which is hard-coded to the local `journal` database
+  - `DB_NAME` doesn't affect it
+  - To generate from a scratch database, point it there temporarily, then put it back
 
-1. Install the piqued binary (interactive `sudo`, can't script headlessly): `curl https://raw.githubusercontent.com/zwade/piqued/refs/heads/master/rust/piqued/scripts/install.sh | bash` — always latest release, no version pin, observed version in root README
-2. `yarn install`
-3. `yarn db:up` (Postgres via Docker)
-4. `yarn db:upgrade` (applies pending migrations to latest head)
-5. `piqued --config piqued.toml` (repo root) — generates `packages/db/src/{postgres,tables}.ts`. Must run after step 4
-6. Both generated files are committed, excluded from Prettier/ESLint (codegen owns their formatting)
+## Flow
 
-## Migrations — DAG, not sequential numbering
+1. `yarn db:up` starts Postgres in Docker
+2. `yarn db:new <name>` creates a migration, then write both its SQL files
+3. `yarn db:upgrade` applies pending migrations (`DB_NAME` picks the database)
+4. `piqued --config piqued.toml` regenerates `postgres.ts` and `tables.ts` from the live schema. Run it after step 3
+5. Commit the generated files: Prettier and ESLint skip them
 
-`packages/db/upgrades/<name>#<hash>/` (`upgrade.sql`, `downgrade.sql`, `migration.toml` with `parents: [...]`). `root#000000` is the common ancestor. Full workflow: `piqued-upgrade` / `piqued-downgrade` skills.
+`yarn setup` runs steps 1, 3 and 4 on a fresh machine.
 
-## `piqued.toml` (repo root, not inside this package)
+## Dependencies
 
-```toml
-[postgres]
-uri = "postgres://journal:journal@localhost:5432/journal"
+- `@journal/common` — `settings` (DB host, port, credentials) via the Node-only entry
 
-[workspace]
-root = "./packages/db/src"
+## Integration
 
-[emit]
-moduleType = "ESM"
-tableFile = "tables.ts"
-```
-
-- `uri` must be `localhost` (host-mapped Docker port), not a Docker-network hostname
-- `root` is relative to repo root, not this package
-- `tableFile` names the `TableBuilder` file; the raw per-table file is always `postgres.ts`
-
-## Two ways to query
-
-- Query-builder off a table's `TableBuilder`, for anything ordinary: `.claude/rules/piqued-orm.md`
-- Hand-written `.sql` with pragma comments, for queries being actively optimized: `.claude/rules/piqued-sql.md`
-
-## Runtime (`src/client.ts`, exported via `src/index.ts`)
-
-- `pg.Pool` from `settings.db.*`; `smartClient()` → `using client = await smartClient();`
-- `upgrade(version?, { allowDowngrade? })`, see Migrations above
-- `src/index.ts` re-exports `smartClient`/`upgrade`, per-table `TableBuilder`s, and query-builder primitives, so `packages/server` never reaches past `@journal/db`
-
-Importing this package connects to Postgres immediately (`buildColumnOrderCache` at module load) — workaround: `.claude/rules/piqued-orm.md`.
+- `packages/server` — every query goes through `smartClient()` and the table builders
+- Root scripts — `setup`, `db:upgrade` and `db:encrypt-existing` call `upgrade`, `smartClient` and `closePool`

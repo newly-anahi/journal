@@ -3,7 +3,6 @@ import {
   Insert,
   Op,
   PromptGroupTable,
-  PromptTable,
   Select,
   smartClient,
 } from "@journal/db";
@@ -35,15 +34,8 @@ export const createPromptGroup = async (input: CreatePromptGroup) => {
     .one(client);
 };
 
-// Deletes the group's prompts first -- prompt.group_id has no ON DELETE
-// CASCADE, and prompt_response never references prompt/prompt_group at all
-// (see PLAN.md's snapshot-not-reference decision), so this is safe to do
-// unconditionally rather than requiring the group to be emptied first.
 export const deletePromptGroup = async (id: string): Promise<void> => {
   using client = await smartClient();
-  await Delete(PromptTable)
-    .where(Op.eq(PromptTable.c.group_id, id))
-    .execute(client);
   await Delete(PromptGroupTable)
     .where(Op.eq(PromptGroupTable.c.id, id))
     .execute(client);
