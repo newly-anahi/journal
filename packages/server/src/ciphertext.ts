@@ -1,3 +1,4 @@
+import { isCiphertext } from "@journal/common";
 import { z } from "zod";
 
 /**
@@ -6,4 +7,4 @@ import { z } from "zod";
  */
 export const ciphertext = z
   .string()
-  .startsWith("v1.", "Must be client-side ciphertext");
+  .refine(isCiphertext, "Must be client-side ciphertext");

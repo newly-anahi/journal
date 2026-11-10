@@ -1907,7 +1907,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@journal/ui-common@workspace:packages/ui-common"
   dependencies:
-    "@journal/common": "workspace:*"
     lucide-vue-next: "npm:^1.0.0"
     sass: "npm:1.100.0"
     typescript: "npm:^6.0.3"

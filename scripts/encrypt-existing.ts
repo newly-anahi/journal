@@ -13,7 +13,7 @@ import {
   encryptText,
   isCiphertext,
   unwrapDek,
-  type Key,
+  type Dek,
 } from "@journal/common";
 import { settings } from "@journal/common/node";
 import { AppUserTable, closePool, Select, smartClient } from "@journal/db";
@@ -53,7 +53,7 @@ const askPassphrase = async (): Promise<string> => {
   return passphrase;
 };
 
-const unlockDek = async (passphrase: string): Promise<Key> => {
+const unlockDek = async (passphrase: string): Promise<Dek> => {
   using client = await smartClient();
   const user = await Select(...AppUserTable.star)
     .from(AppUserTable)
@@ -73,7 +73,7 @@ const unlockDek = async (passphrase: string): Promise<Key> => {
 
 const encryptTable = async (
   client: Client,
-  dek: Key,
+  dek: Dek,
   spec: EncryptedTable,
 ): Promise<TableCount> => {
   const columnList = spec.columns.join(", ");

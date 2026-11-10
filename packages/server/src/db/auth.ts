@@ -1,7 +1,13 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
-import { fromBase64, toBase64 } from "@journal/common";
+import {
+  AUTH_KEY_BASE64_LENGTH,
+  SALT_BASE64_LENGTH,
+  WRAPPED_DEK_BASE64_LENGTH,
+  fromBase64,
+  toBase64,
+} from "@journal/common";
 import { AppUserTable, Insert, Select, smartClient } from "@journal/db";
 import { z } from "zod";
 
@@ -11,18 +17,16 @@ const PG_UNIQUE_VIOLATION = "23505";
 
 const scryptAsync = promisify(scrypt);
 
-// Base64 lengths pin the byte sizes the client produces: 16-byte salt,
-// 32-byte auth key, 40-byte AES-KW-wrapped 32-byte DEK.
 export const setupSchema = z.object({
-  salt: z.base64().length(24),
-  authKey: z.base64().length(44),
-  wrappedDek: z.base64().length(56),
+  salt: z.base64().length(SALT_BASE64_LENGTH),
+  authKey: z.base64().length(AUTH_KEY_BASE64_LENGTH),
+  wrappedDek: z.base64().length(WRAPPED_DEK_BASE64_LENGTH),
 });
 
 type Setup = z.infer<typeof setupSchema>;
 
 export const loginSchema = z.object({
-  authKey: z.base64().length(44),
+  authKey: z.base64().length(AUTH_KEY_BASE64_LENGTH),
 });
 
 type Login = z.infer<typeof loginSchema>;

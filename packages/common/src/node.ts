@@ -1,4 +1,2 @@
-// Node-only exports — anything here may read `process.env`, touch the filesystem,
-// or otherwise assume a Node runtime. Only import this from server-side packages
-// (server, db); never from client/ui-common, which get bundled for the browser.
+// Node-only: may read `process.env` or the filesystem. Never import from browser code.
 export * from "./settings";

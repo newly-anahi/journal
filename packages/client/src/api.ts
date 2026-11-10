@@ -6,6 +6,7 @@ import {
   decryptText,
   encryptBytes,
   encryptText,
+  type Dek,
 } from "@journal/common";
 import type { AppType } from "@journal/server";
 import { DateTime } from "luxon";
@@ -118,9 +119,9 @@ const tagById = client.tags[":id"];
 // Every free-text column is encrypted here on write and decrypted on read, so
 // everything past `api` handles plaintext. The DEK comes from IndexedDB once
 // and stays in memory; locking reloads the page, which drops it.
-let cachedDek: CryptoKey | undefined;
+let cachedDek: Dek | undefined;
 
-const requireDek = async (): Promise<CryptoKey> => {
+const requireDek = async (): Promise<Dek> => {
   cachedDek ??= await getDek();
   if (cachedDek === undefined) throw new Error("Journal is locked");
   return cachedDek;

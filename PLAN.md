@@ -96,9 +96,9 @@ Plaintext columns
 
 ```
 packages/
-  common/       @journal/common    -- shared types, zod schemas, constants, crypto (no deps). Two entry points: `.` (browser-safe) and `./node` (settings, anything touching `process`/fs; only server/db import it)
+  common/       @journal/common    -- crypto contract (browser-safe) + env settings (Node-only). Two entry points: `.` (browser-safe) and `./node` (settings, anything touching `process`/fs; only server/db import it)
   db/           @journal/db        -- piqued connection + queries + migrations (depends: common)
-  ui-common/    @journal/ui-common -- shared Vue components, composables (depends: common)
+  ui-common/    @journal/ui-common -- shared Vue components, composables
   server/       @journal/server    -- Hono API (depends: common, db)
   client/       @journal/client    -- Vite + Vue app (depends: common, ui-common, server for AppType)
 ```
@@ -316,7 +316,7 @@ Later, separate item
 - No hand-duplicated request/response types in `common`
   - Zod validation schemas live server-side, next to the domain logic
   - Output shapes come from structural inference on both ends (piqued types server-side, `InferResponseType` client-side)
-  - `common` holds only genuinely shared hand-written code (constants, enums, crypto)
+  - `common` holds only genuinely shared hand-written code (crypto, settings)
 - Entries use full-replace PUT, not PATCH
   - One call always sends `entry_date` + `name` + `body`
   - "New entry" defaults to today; `name` defaults to the formatted date

@@ -5,7 +5,7 @@ Journal — a personal journaling app for Anahí and a few friends. Voice record
 ## Stack
 
 - Yarn 4 workspaces, node-modules linker. No build step, packages export TS source directly
-- `packages/common` — shared zod schemas/types, no internal deps
+- `packages/common` — crypto contract (browser-safe) + env settings (Node-only, `./node`), no internal deps
 - `packages/db` — piqued query layer over Postgres 17 (Docker): `packages/db/CLAUDE.md`. Never hand-edit the live DB, change it with a migration
 - `packages/ui-common` — shared Vue components
 - `packages/server` — Hono RPC backend: `packages/server/CLAUDE.md`

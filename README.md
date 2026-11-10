@@ -74,7 +74,7 @@ _Asides, for when something doesn't work:_
 
 | Package              | Purpose                                                              |
 | -------------------- | -------------------------------------------------------------------- |
-| `@journal/common`    | Shared zod schemas + types. Depends on nothing internal.             |
+| `@journal/common`    | Crypto contract (browser-safe) + env settings (Node-only, `./node`). |
 | `@journal/db`        | Piqued connection, queries, migrations. See `packages/db/CLAUDE.md`. |
 | `@journal/ui-common` | Shared Vue components/composables.                                   |
 | `@journal/client`    | Vite + Vue 3 app. Consumes the server's `AppType` for typed RPC.     |

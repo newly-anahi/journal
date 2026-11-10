@@ -13,7 +13,7 @@ const clientRoot = path.relative(process.cwd(), settings.server.clientDir);
 // Wraps `app` rather than extending it, so AppType's chain stays untouched.
 const server = new Hono().route("/", app);
 
-if (process.env.NODE_ENV === "production") {
+if (settings.server.production) {
   // An unknown API path answers JSON, never the SPA's index.html.
   server.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 

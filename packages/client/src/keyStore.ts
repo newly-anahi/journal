@@ -2,6 +2,8 @@
 // A non-extractable CryptoKey survives structured clone, so the key bytes are
 // never readable by page script.
 
+import type { Dek } from "@journal/common";
+
 const DB_NAME = "journal-keys";
 const STORE_NAME = "keys";
 const DEK_ID = "dek";
@@ -36,12 +38,14 @@ const run = async <T>(
   }
 };
 
-export const getDek = async (): Promise<CryptoKey | undefined> => {
+export const getDek = async (): Promise<Dek | undefined> => {
   const value = await run("readonly", (store) => store.get(DEK_ID));
-  return value instanceof CryptoKey ? value : undefined;
+
+  // IndexedDB returns an untyped value: only `setDek` writes here, always a Dek.
+  return value instanceof CryptoKey ? (value as Dek) : undefined;
 };
 
-export const setDek = async (dek: CryptoKey): Promise<void> => {
+export const setDek = async (dek: Dek): Promise<void> => {
   await run("readwrite", (store) => store.put(dek, DEK_ID));
 };
 
