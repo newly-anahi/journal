@@ -26,7 +26,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - Every error body is `{ error: string }`
   - A db function reports a missing row or a clash by throwing `NotFound` / `Conflict`; a route never branches on it
   - `handleError` also maps Postgres errors: foreign key (23503) to 404, unique (23505) to 409, malformed value (22P02, 22007, 22008) to 400; anything else is a logged 500
-  - Every route validates through `validate(...)`, so a failure is a 400 `{ error }`; every `:id` uses `idParamSchema`, every day uses `calendarDate`
+  - Every route that takes input validates through `validate(...)`, so a failure is a 400 `{ error }`; every `:id` uses `idParamSchema`, every day uses `calendarDate`
 - Deletes are idempotent: a missing id is still 204
 - Dates cross the wire as strings (`.toISODate()` for a day, `.toISO()` for an instant) and become `DateTime` right after validation
 - Recording files are removed after the database delete, best effort: a failure leaves an orphan ciphertext file, never a failed request

@@ -10,16 +10,16 @@ A personal journaling app for one person (the owner): voice recordings, free-for
 
 ## Stack
 
-| Layer           | Choice                                       | Notes                                                                                   |
-| --------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Package manager | Yarn 4 via Corepack                          | Pinned via `packageManager` field, `nodeLinker: node-modules`. No global installs.      |
-| Frontend        | Vite + Vue 3 (Composition API) + TypeScript  | vue-router; Pinia only if state outgrows composables.                                   |
-| Server          | Hono on Node (`@hono/node-server`)           | Typed RPC via `hono/client`, zero codegen. Validation with zod (`@hono/zod-validator`). |
-| Database        | Postgres + piqued                            | Typed SQL, own workspace (`packages/db`). Docker Compose.                               |
-| Auth            | One user                                     | Passphrase-derived auth key + signed session cookie. See Key design.                    |
-| Audio           | Client-encrypted blobs on the VPS filesystem | Behind a small `Storage` interface.                                                     |
-| Hosting         | VPS + Docker Compose + Tailscale serve       | No public ports. `tailscale serve` gives HTTPS on the tailnet.                          |
-| Phone           | PWA                                          | Native only if the PWA falls short.                                                     |
+| Layer           | Choice                                       | Notes                                                                                                             |
+| --------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Package manager | Yarn 4                                       | Pinned by `packageManager` and the `volta` field (Corepack only in the Docker image), `nodeLinker: node-modules`. |
+| Frontend        | Vite + Vue 3 (Composition API) + TypeScript  | vue-router; Pinia only if state outgrows composables.                                                             |
+| Server          | Hono on Node (`@hono/node-server`)           | Typed RPC via `hono/client`, zero codegen. Validation with zod (`@hono/zod-validator`).                           |
+| Database        | Postgres + piqued                            | Typed SQL, own workspace (`packages/db`). Docker Compose.                                                         |
+| Auth            | One user                                     | Passphrase-derived auth key + signed session cookie. See Key design.                                              |
+| Audio           | Client-encrypted blobs on the VPS filesystem | Behind a small `Storage` interface.                                                                               |
+| Hosting         | VPS + Docker Compose + Tailscale serve       | No public ports. `tailscale serve` gives HTTPS on the tailnet.                                                    |
+| Phone           | PWA                                          | Native only if the PWA falls short.                                                                               |
 
 ## Threat model
 
@@ -55,7 +55,7 @@ One passphrase does auth and encryption. The server only ever sees derived value
 
 1. Client: `PBKDF2-SHA256(passphrase, salt, 600k)` gives master bits (WebCrypto, no dep)
 2. Client: HKDF splits the master bits into `authKey` (sent to the server) and `wrapKey` (never leaves the client)
-3. Server: stores `scrypt(authKey)` (`node:crypto`), the salt, and `wrapped_dek`
+3. Server: stores `scrypt(authKey)` (`node:crypto`), its `auth_hash_salt`, the PBKDF2 salt, and `wrapped_dek`
 4. Client: `wrapKey` unwraps the DEK (random AES-256-GCM key), imports it as non-extractable, keeps it in IndexedDB
 
 Ciphertext format
@@ -98,9 +98,9 @@ Plaintext columns
   - HTTPS is required: `crypto.subtle`, `getUserMedia` and service workers need a secure context
 - The server serves the built client (`serveStatic` + SPA fallback) in prod
 - Deploy: `ssh`, `git pull`, `docker compose -f docker-compose.prod.yml up -d --build`
-- Backups: nightly `pg_dump` + audio tarball to offsite storage
+- Backups: nightly `pg_dump` + audio tarball to `backups/` on the VPS
+  - The offsite copy is an unwired hook at the bottom of `scripts/backup.sh`
   - Safe to store offsite: it is ciphertext apart from dates and ids
-  - Restore tested once
 - First deploy restores a dump of the migrated local DB
 
 ## Workspaces
@@ -115,7 +115,7 @@ packages/
 ```
 
 - Root: `package.json` (workspaces, `volta.node` pin), `.yarnrc.yml`, `tsconfig.base.json` (project references), ESLint + Prettier, `docker-compose.yml`
-- Everything is project-scoped: Node via Volta, Yarn via Corepack, Postgres in Docker
+- Everything is project-scoped: Node and Yarn via Volta (`packageManager` pins Yarn; Corepack only in the Docker image), Postgres in Docker
   - Exception: the piqued binary (Rust, own installer), pinned in the README, invoked only through yarn scripts
 - Why `common` has two entry points
   - Importing a module runs its whole top-level code
@@ -129,10 +129,9 @@ packages/db/
   upgrades/       piqued's DAG-based schema migrations
   src/
     client.ts     pg.Pool, smartClient(), upgrade(), closePool()
-    civil-date.ts toCivilDate / fromCivilDate
+    index.ts      public exports: closePool, smartClient, upgrade, tables, row types
     postgres.ts   piqued-generated raw per-table types/specs
     tables.ts     piqued-generated TableBuilder per table
-    queries/      .sql PREPARE statements + piqued-generated .ts (none yet)
 ```
 
 - `piqued.toml` lives at the repo root; piqued reference lives in `packages/db/CLAUDE.md`
@@ -140,7 +139,7 @@ packages/db/
 - Two ways to query
   - Generated methods from `tables.ts` for anything ordinary
   - Hand-written `.sql` files for the few queries worth optimizing
-- Migrations: `yarn db:new <name>`, `yarn db:upgrade` (always to latest head)
+- Migrations: `yarn db:new <name>`, `yarn db:upgrade` (latest head; `--version <v>` targets one, `-d` allows a downgrade)
 - `packages/server` and the root scripts (`db:upgrade`, `db:encrypt-existing`) consume `@journal/db`
 
 ## Data model
@@ -159,7 +158,7 @@ bucket_list_item       id, text, created_at
 bucket_list_tag        bucket_list_item_id, tag_id (composite PK, both FKs ON DELETE CASCADE)
 bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
 
-app_user               one row, id boolean PK CHECK (id), salt, auth_hash, wrapped_dek, created_at
+app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_hash_salt, wrapped_dek, created_at
 ```
 
 - Every encrypted column carries `CHECK (col ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$')` (`col IS NULL OR ...` when nullable), named `<table>_<column>_ciphertext`
@@ -186,7 +185,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, wrapp
   - `prompt_response_id` set: a voice answer to that prompt
   - Composite FK `(prompt_response_id, entry_id)` to `prompt_response (id, entry_id)`
     - The schema refuses a recording whose prompt belongs to another entry
-    - `ON DELETE CASCADE`: deleting a prompt deletes its recordings' rows
+    - `ON DELETE CASCADE`: deleting a `prompt_response` deletes its recordings' rows
   - Several recordings per target are allowed, listed by `created_at`
   - `path` is a server-generated storage key (a uuid), never client input
 - Bucket list
@@ -246,7 +245,7 @@ Exists today
   - GET `/recordings/:id/audio`: whole ciphertext bytes, no Range
   - DELETE `/recordings/:id`: row, then file
 - `health`: GET
-- `auth`: `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
+- `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
 - Markdown export (one entry, and "Export entries (text)") is built in the client from decrypted data
   - Recordings, tasks, the bucket list, tags and prompt groups are not in the export: it stays entry text
@@ -264,12 +263,12 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 
 ## Client UI
 
-- Master-detail: sidebar lists entries (newest day first), selecting one splits the space between the entry body and a `PromptsPanel`
+- Master-detail: sidebar lists entries (newest day first), selecting one splits the space between the entry body and a right pane of `Tabs`: Questions (`PromptsPanel`), Task, Bucket list
 - Daily flow: `/` opens today's entry on every device, creating it when missing; the sidebar's date picker opens or creates any other day (no duplicate per date)
 - Prompt bank has its own screen (`/prompts`); an entry's Questions tab has "Add group" to attach a whole group
 - Voice: a `VoiceNotes` strip (record button, that target's recordings with play/delete) under the body editor and under each prompt's response
   - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
-- Tasks and bucket list have their own panels
+- Tasks and bucket list are tabs of that right pane
 - Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
 - Server conventions: `packages/server/CLAUDE.md`
@@ -321,9 +320,9 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
   - Audio is fetched whole: no Range-request handler
   - Assumption: recordings are minutes long, not hours, so single-shot GCM, no chunking
 - `feat/hosting`
-  - See Hosting: `serveStatic`, Dockerfile (Node 24, start = `yarn db:upgrade` then the server), `docker-compose.prod.yml`
+  - See Hosting: `serveStatic`, Dockerfile (Node 24, start = `tsx` runs `scripts/db-upgrade.ts` then the server, no yarn), `docker-compose.prod.yml`
   - README runbook, commands first
-  - Nightly backups, restore tested once
+  - Nightly backups to `backups/` on the VPS
   - First deploy from a dump of the migrated local DB
 - `feat/pwa`
   - `vite-plugin-pwa`: manifest, icons, service worker caching the app shell only
@@ -346,7 +345,7 @@ Later, separate item
   - `common` holds only genuinely shared hand-written code (crypto, settings)
 - Entries use full-replace PUT, not PATCH
   - One call always sends `entry_date` + `name` + `body`
-  - "New entry" defaults to today; `name` defaults to the formatted date
+  - Opening a day (`/`, Today, the date picker) creates the entry with `name` = the formatted date
 - Schema is three flat relationships, not a polymorphic `entry_item`
   - `entry.body`, `recording.entry_id`, `prompt_response`, plus `recording.prompt_response_id` for a prompt's voice
   - A prompt belongs to exactly one group

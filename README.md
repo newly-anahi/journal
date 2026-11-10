@@ -140,7 +140,7 @@ First deploy, moving the local database:
 # local
 yarn db:encrypt-existing           # always first: the dump must come after it
 docker compose exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > journal.sql.gz
-tar -C uploads -cf audio.tar .     # if you have local recordings
+tar -C packages/server/uploads -cf audio.tar .     # if you have local recordings
 scp journal.sql.gz audio.tar <vps>:journal/
 
 # VPS, from the repo dir
@@ -195,5 +195,5 @@ bash scripts/restore.sh backups/<timestamp>   # restore one
 `vue-tsc` throwing compiler-internal errors in `.vue` files → TS 6 pairing issue:
 
 ```sh
-yarn add -D -W typescript@^5.9.3   # then re-run: yarn install
+yarn add -D typescript@^5.9.3   # from the repo root; then re-run: yarn install
 ```

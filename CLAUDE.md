@@ -22,7 +22,6 @@ Journal — a personal journaling app, single user per instance (friends can run
 
 - Git: Graphite (`gt`) stacked-PR workflow, `gt create` not raw `git checkout -b`
 - Every workspace declares its own deps, no relying on hoisting
-- Config/settings conventions: `.claude/rules/settings-import.md`
 
 ## Status (update as phases complete)
 
