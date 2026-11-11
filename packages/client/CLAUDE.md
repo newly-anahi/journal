@@ -23,7 +23,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 
 1. The router guard loads auth status; a failed load shows a retry screen
 2. A signed-in, unlocked app loads the entries list
-3. `/` opens today's entry, creating it when the day has none
+3. `/` goes to today's day screen, and so do the sidebar's Today and date picker
+   - A day with an entry opens it
+   - A day without one shows `StartDay`: pick question groups (last choice remembered), then Start creates the entry and attaches the groups
 4. An entry page shows the body editor and panel tabs (questions, tasks, bucket list)
 5. Editors type into local drafts and autosave; the shared list updates only after a save succeeds
 6. Panels stay mounted once opened, so a tab switch keeps state and recordings in progress
@@ -31,6 +33,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 ## Screens
 
 - Desktop: sidebar plus the routed page; the entry splits body and panels
+- Start a day: a day without an entry shows its date and the prompt groups as toggle chips; more groups can be added later from the entry's Prompts tab
 - Phone: the entry list is its own screen, every other route is reached from it; the body becomes an "Entry" tab
 - PWA: precaches the app shell only, never `/api/*`
 

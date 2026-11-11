@@ -1,10 +1,11 @@
+import { DateTime } from "luxon";
 import { createRouter, createWebHistory } from "vue-router";
 
 import { useAuth } from "./composables/useAuth";
 import { messageOf } from "./errors";
+import DayPage from "./pages/DayPage.vue";
 import EntriesPage from "./pages/EntriesPage.vue";
 import EntryPage from "./pages/EntryPage.vue";
-import HomePage from "./pages/HomePage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
@@ -21,7 +22,16 @@ declare module "vue-router" {
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", name: "home", component: HomePage },
+    {
+      // "/" is "write today": the client's local date, read per navigation.
+      path: "/",
+      name: "home",
+      redirect: () => ({
+        name: "day",
+        params: { date: DateTime.now().toISODate() },
+      }),
+    },
+    { path: "/day/:date", name: "day", component: DayPage },
     {
       path: "/entries",
       name: "entries",

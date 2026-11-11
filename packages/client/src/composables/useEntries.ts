@@ -34,11 +34,13 @@ function upsertEntry(entry: Entry) {
   entries.value = sortByDateDesc([...others, entry]);
 }
 
-/** The entry for a `YYYY-MM-DD` date, created when the day has none. */
-async function findOrCreateEntry(date: string): Promise<Entry> {
-  const existing = entries.value.find((e) => e.entry_date === date);
-  if (existing) return existing;
+/** The listed entry for a `YYYY-MM-DD` date, `undefined` when the day has none. */
+function findEntry(date: string): Entry | undefined {
+  return entries.value.find((e) => e.entry_date === date);
+}
 
+/** Creates the entry for a `YYYY-MM-DD` date and lists it. */
+async function createEntry(date: string): Promise<Entry> {
   // The server returns the existing entry for a taken date, so a stale list
   // or a double call still ends with the one entry.
   const entry = await api.entry.create({ entry_date: date });
@@ -64,7 +66,8 @@ export function useEntries() {
     loadError,
     loadEntries,
     upsertEntry,
-    findOrCreateEntry,
+    findEntry,
+    createEntry,
     updateEntry,
     removeEntry,
   };

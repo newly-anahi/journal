@@ -31,7 +31,7 @@ import { useEntryIdParam } from "../composables/useEntryIdParam";
 import { formatSidebarDate } from "../dates";
 import { downloadEntriesMarkdown } from "../export";
 
-const { entries, findOrCreateEntry } = useEntries();
+const { entries } = useEntries();
 const { lock } = useAuth();
 const router = useRouter();
 const { error, attempt } = useAction();
@@ -57,12 +57,10 @@ function openEntry(id: string) {
   return router.push({ name: "entry", params: { id } });
 }
 
-// Opens the day's entry, creating it when the day has none.
+// A day without an entry lands on the start-day screen, which opens the
+// entry itself when one exists.
 function openDate(date: string) {
-  return attempt(async () => {
-    const entry = await findOrCreateEntry(date);
-    await openEntry(entry.id);
-  });
+  return router.push({ name: "day", params: { date } });
 }
 
 function openToday() {

@@ -359,7 +359,7 @@ Next: laptop hosting, then a phone journal mode, then the Android app
   - Nightly backup via a `launchd` plist in `scripts/` (runs missed jobs after sleep), install command in the README
 - `feat/start-day`: starting a day asks which question groups it gets, on laptop and phone
   - `StartDay` component: date heading, prompt groups as toggle chips, "Start"
-    - Start calls `useEntries.findOrCreateEntry(date)`, then `api.entry.addPromptGroup` per chosen group
+    - Start reloads the list (another device may have started the day), creates the entry with `useEntries.createEntry(date)`, then calls `api.entry.addPromptGroup` per chosen group
     - Last choice remembered with `usePersistedRef` and preselected
     - Zero groups allowed (journal-only day)
   - Laptop: `HomePage` (`/`) and the sidebar's Today/date picker show `StartDay` when the day has no entry, instead of auto-creating
