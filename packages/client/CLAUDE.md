@@ -16,6 +16,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `composables/` -- one `use*` per feature: entries, tasks, bucket list, recordings, auth
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useAction` -- runs an action and keeps its failure in an `error` ref for an `Alert`
+- `layouts/` -- `PhoneLayout`: date header, routed tab, bottom bar for the phone's `/journal` mode
 - `components/` -- one component per file, a row component per list kind
 - `pages/` -- one per route
 
@@ -29,6 +30,18 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 4. An entry page shows the body editor and panel tabs (questions, tasks, bucket list)
 5. Editors type into local drafts and autosave; the shared list updates only after a save succeeds
 6. Panels stay mounted once opened, so a tab switch keeps state and recordings in progress
+
+## Phone journal mode (`/journal`)
+
+- The journal-only screens the Android app loads; the full app at `/` is unchanged
+- Routes (all `meta.phone`, rendered in `PhoneLayout` instead of the sidebar layout)
+  - `/journal` -> today's Journal tab
+  - `/journal/:date/entry`, `questions/:index?`, `todos`, `bucket`: children of `PhoneDayPage`
+  - `/journal/calendar`: not day-scoped
+- `PhoneDayPage`: a day with no entry shows `StartDay` on any tab; otherwise `PhoneDayEntry` (keyed by entry id) provides the recordings once for every tab
+- Journal tab: `EntryBodyEditor` with `body-only` (name, date, export, delete stay on the laptop)
+- Questions, Todos, Bucket list, Calendar are placeholders until their branches land
+- Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
 
 ## Screens
 

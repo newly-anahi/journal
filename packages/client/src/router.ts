@@ -7,6 +7,9 @@ import DayPage from "./pages/DayPage.vue";
 import EntriesPage from "./pages/EntriesPage.vue";
 import EntryPage from "./pages/EntryPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
+import PhoneComingSoon from "./pages/PhoneComingSoon.vue";
+import PhoneDayPage from "./pages/PhoneDayPage.vue";
+import PhoneJournalPage from "./pages/PhoneJournalPage.vue";
 import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
 
@@ -16,6 +19,8 @@ declare module "vue-router" {
     public?: boolean;
     // The entry list: on a phone it is a screen of its own.
     listScreen?: boolean;
+    // Phone journal mode: rendered in PhoneLayout instead of the sidebar layout.
+    phone?: boolean;
   }
 }
 
@@ -32,6 +37,38 @@ export const router = createRouter({
       }),
     },
     { path: "/day/:date", name: "day", component: DayPage },
+    {
+      // The phone app's journal-only mode (Capacitor loads "/journal").
+      path: "/journal",
+      name: "phone-home",
+      redirect: () => ({
+        name: "phone-entry",
+        params: { date: DateTime.now().toISODate() },
+      }),
+    },
+    {
+      path: "/journal/calendar",
+      name: "phone-calendar",
+      component: PhoneComingSoon,
+      meta: { phone: true },
+    },
+    {
+      // Parent of the day-scoped tabs; it shows StartDay for a day with no entry.
+      path: "/journal/:date",
+      component: PhoneDayPage,
+      meta: { phone: true },
+      children: [
+        { path: "", redirect: { name: "phone-entry" } },
+        { path: "entry", name: "phone-entry", component: PhoneJournalPage },
+        {
+          path: "questions/:index?",
+          name: "phone-questions",
+          component: PhoneComingSoon,
+        },
+        { path: "todos", name: "phone-todos", component: PhoneComingSoon },
+        { path: "bucket", name: "phone-bucket", component: PhoneComingSoon },
+      ],
+    },
     {
       path: "/entries",
       name: "entries",
@@ -75,7 +112,11 @@ router.beforeEach(async (to) => {
     return to.name === "setup" ? true : { name: "setup" };
   }
   if (!unlocked.value) {
-    return to.name === "login" ? true : { name: "login" };
+    if (to.name === "login") return true;
+
+    // A phone-mode page returns there after login.
+    const query = to.meta.phone === true ? { redirect: to.fullPath } : {};
+    return { name: "login", query };
   }
   return to.meta.public === true ? { name: "home" } : true;
 });

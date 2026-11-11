@@ -7,6 +7,7 @@ import AppSidebar from "./components/AppSidebar.vue";
 import BackBar from "./components/BackBar.vue";
 import { useAuth } from "./composables/useAuth";
 import { useEntries } from "./composables/useEntries";
+import PhoneLayout from "./layouts/PhoneLayout.vue";
 
 const { unlocked, statusError } = useAuth();
 const { loadEntries } = useEntries();
@@ -16,6 +17,7 @@ const router = useRouter();
 
 // Phone: "/entries" is the list, every other signed-in route a screen reached from it.
 // Desktop: the sidebar always shows; "/entries" has an empty main area.
+const isPhoneMode = computed(() => route.meta.phone === true);
 const isListScreen = computed(() => route.meta.listScreen === true);
 const showList = computed(
   () => unlocked.value && (!isPhone.value || isListScreen.value),
@@ -52,6 +54,7 @@ watch(
     <Alert>{{ statusError }}</Alert>
     <Button @click="retryStatus">Try again</Button>
   </div>
+  <PhoneLayout v-else-if="isPhoneMode" />
   <div v-else class="app-shell">
     <AppSidebar v-if="showList" />
     <main v-if="showMain" class="main-area">

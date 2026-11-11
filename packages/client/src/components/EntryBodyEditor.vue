@@ -17,7 +17,9 @@ import { useEntries } from "../composables/useEntries";
 import { downloadEntryMarkdown } from "../export";
 import VoiceNotes from "./VoiceNotes.vue";
 
-const props = defineProps<{ entry: Entry }>();
+// `bodyOnly` hides name, date, export and delete: the phone edits the body alone.
+// The hidden fields keep the entry's values, so the full-replace save is unchanged.
+const props = defineProps<{ entry: Entry; bodyOnly?: boolean }>();
 
 const emit = defineEmits<{ deleted: [] }>();
 
@@ -70,7 +72,7 @@ async function remove() {
 
 <template>
   <section class="body-editor">
-    <header>
+    <header v-if="!bodyOnly">
       <TextInput
         v-model="name"
         variant="heading"
