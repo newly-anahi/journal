@@ -1,3 +1,8 @@
+# Both compose files live in the repo root, so without a name the prod stack
+# takes the dev project name and reuses the dev `db-data` volume (the real
+# local journal).
+name: journal-prod
+
 x-logging: &logging
   driver: json-file
   options:

@@ -102,6 +102,76 @@ _Aside: everything reads through one typed `settings` object
 (`packages/common/src/settings.ts`) parsed once at startup — a bad value
 fails immediately with a clear error instead of surfacing later._
 
+## Host on this Mac
+
+Prod stack on your own Mac, reached over Tailscale. Run from the repo root.
+
+```sh
+# Tailscale: install the app (Mac App Store or tailscale.com), sign in, then in the
+# admin console enable MagicDNS and HTTPS certificates
+
+# Secrets
+cp .env.prod.example .env.prod     # fill DB_PASSWORD and SESSION_SECRET (`openssl rand -base64 48`)
+
+# Start (db, migrations, app on 127.0.0.1:3000)
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+
+# HTTPS on the tailnet
+tailscale serve --bg 3000          # https://<mac>.<tailnet>.ts.net
+# if `tailscale` is not found:
+/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 3000
+```
+
+_Aside: the compose file is named `journal-prod`, so this stack never touches the dev `db-data` volume._
+
+Docker Desktop at login: Settings > General > "Start Docker Desktop when you sign in".
+
+_Aside: `restart: unless-stopped` then brings the stack back after a reboot._
+
+Keep the Mac awake: System Settings > Battery (or Energy) > "Prevent automatic sleeping when the display is off", on the power adapter.
+
+- **The server is down while the Mac sleeps, is shut down, or has its lid closed.** The lid sleeps the Mac unless it is on power with an external display
+
+First run, moving the local dev journal into the prod stack (same Mac):
+
+```sh
+yarn db:encrypt-existing           # always first: the dump must come after it
+mkdir -p backups/first
+docker compose exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > backups/first/db.sql.gz
+tar -C packages/server/uploads -cf backups/first/audio.tar .     # if you have local recordings
+bash scripts/restore.sh backups/first
+
+# then, before anyone else can reach the Mac: open the https URL and run setup
+```
+
+_Aside: plain `docker compose` here is the dev project and the `-f docker-compose.prod.yml` calls inside `restore.sh` are the prod project, so one machine holds both._
+
+- **Dump after `yarn db:encrypt-existing`, never before**, and **never copy the Docker volume** (see "Deploy to a VPS")
+- **Delete `backups/first` once restored**, it is a dump of the real journal
+
+Nightly backups (launchd, keeps the last 14):
+
+```sh
+mkdir -p backups ~/Library/LaunchAgents    # launchd will not create the log dir
+sed "s|__REPO__|$PWD|g" scripts/com.journal.backup.plist > ~/Library/LaunchAgents/com.journal.backup.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.journal.backup.plist
+launchctl kickstart gui/$(id -u)/com.journal.backup    # run once now
+tail backups/backup.log                                 # last run
+ls backups                                              # one dir per backup
+bash scripts/restore.sh backups/<timestamp>             # restore one
+```
+
+_Aside: launchd runs a 03:00 job missed while the Mac slept right after it wakes, which cron does not. Remove it with `launchctl bootout gui/$(id -u)/com.journal.backup`._
+
+Moving to a VPS later:
+
+```sh
+bash scripts/backup.sh             # here
+# then restore that backup dir on the VPS, see "Deploy to a VPS"
+```
+
+- The `ts.net` URL changes, so reinstall the phone app from the new URL
+
 ## Deploy to a VPS
 
 One VPS, reachable only over Tailscale. Run on the VPS unless marked _local_.

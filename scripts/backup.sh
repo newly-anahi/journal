@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Backs up the prod stack: pg_dump + audio tarball into BACKUP_DIR/<timestamp>/.
-# Run from the repo root on the VPS (cron). Everything stored is ciphertext
+# Run from the repo root, nightly (launchd on the Mac, cron on a VPS). Everything stored is ciphertext
 # apart from dates and ids.
 #   KEEP=14 BACKUP_DIR=./backups ENV_FILE=.env.prod bash scripts/backup.sh
 set -euo pipefail

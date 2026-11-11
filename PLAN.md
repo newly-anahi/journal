@@ -110,6 +110,8 @@ Plaintext columns
   - Both compose files live in the repo root, so without it the prod stack takes the dev project name and reuses the dev `db-data` volume (the real local journal)
   - Every command (up, backup.sh, restore.sh) then targets the prod project, on the laptop and on a VPS alike
 - Docker Desktop starts at login; `restart: unless-stopped` brings the stack back
+- Nightly backup: `scripts/com.journal.backup.plist` (launchd agent, 03:00, log in `backups/backup.log`); the README renders `__REPO__` into it with `sed`
+  - launchd runs a job missed during sleep after wake, which cron does not
 - Assumption: the server is down while the laptop sleeps, is closed or is off
   - The phone can't open the app or write then (no offline writing)
   - macOS sleeps with the lid closed unless on power with an external display
