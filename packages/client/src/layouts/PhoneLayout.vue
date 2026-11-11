@@ -11,11 +11,12 @@ import {
   Star,
 } from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { useAuth } from "../composables/useAuth";
 import { useDateParam } from "../composables/useDateParam";
+import { useShownDate } from "../composables/useShownDate";
 import { formatDisplayDate } from "../dates";
 
 // The phone app's frame: a date header, the routed tab, a bottom bar.
@@ -34,7 +35,7 @@ const tabs = [
 
 // The calendar has no day in its path, so the last day shown keeps the day
 // tabs pointing at it.
-const shownDate = ref(DateTime.now().toISODate());
+const { shownDate } = useShownDate();
 watch(
   routeDate,
   (date) => {

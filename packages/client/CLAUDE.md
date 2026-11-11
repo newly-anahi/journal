@@ -12,6 +12,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/errors.ts` -- turns a caught value into a message
 - `src/dates.ts` -- every date format the UI shows
 - `src/sort.ts` -- name sorting (the server can't order encrypted names)
+- `src/calendarMonth.ts`, `src/entrySearch.ts` -- pure month-grid and search logic for the phone Calendar, unit-tested
 - `src/export.ts` -- markdown export built from decrypted data
 - `composables/` -- one `use*` per feature: entries, tasks, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
@@ -54,7 +55,13 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Bucket list (`PhoneBucketPage`): reuses `useBucketList` and `BucketListItem`. Done this day = a completion on the route date; every other item is open, with "Done N times before" counting the completions on other days. No tags on the phone
   - Writes go through `useAction().attemptOnce(key, ...)`, which ignores a second tap on the same row while the first saves (a double tick would log two completions)
   - Touch targets: ui-common's `r.phone` mixin also matches inside `.phone-layout`, so the 44px sizes apply at any window width
-- Calendar is a placeholder until its branch lands
+- Calendar (`PhoneCalendarPage`, `/journal/calendar`): a Calendar / List toggle (two `TagChip`s, local state, no new component), over the same `useEntries` list
+  - Calendar: `CalendarMonth`, a luxon month grid from `calendarMonth.ts`, weeks start Monday (ISO), 4-6 rows, 44px cells
+    - Dot = a day with an entry; outline = today; filled = the day the header last showed (`useShownDate`, written by `PhoneLayout`); days of the neighbouring months are muted but tappable
+    - The month is the route query `?month=YYYY-MM` (invalid or missing = this month); prev/next/Today push a new query, so back and reload keep it
+    - A tapped day opens `phone-entry`, which shows `StartDay` when the day has no entry
+  - List: `EntrySearchList`, newest day first (the list's own order): day, the name when it isn't the default date, the body's first line
+    - Search: `entrySearch.ts` filters decrypted names and bodies, case- and accent-insensitive. Prompt answers aren't loaded globally, so they aren't searched (a hint says so)
 - Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
 
 ## Screens

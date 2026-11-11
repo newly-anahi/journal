@@ -8,7 +8,7 @@ import EntriesPage from "./pages/EntriesPage.vue";
 import EntryPage from "./pages/EntryPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import PhoneBucketPage from "./pages/PhoneBucketPage.vue";
-import PhoneComingSoon from "./pages/PhoneComingSoon.vue";
+import PhoneCalendarPage from "./pages/PhoneCalendarPage.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
 import PhoneJournalPage from "./pages/PhoneJournalPage.vue";
 import PhoneQuestionsPage from "./pages/PhoneQuestionsPage.vue";
@@ -54,7 +54,7 @@ export const router = createRouter({
     {
       path: "/journal/calendar",
       name: "phone-calendar",
-      component: PhoneComingSoon,
+      component: PhoneCalendarPage,
       meta: { phone: true },
     },
     {
