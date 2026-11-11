@@ -7,10 +7,12 @@ import DayPage from "./pages/DayPage.vue";
 import EntriesPage from "./pages/EntriesPage.vue";
 import EntryPage from "./pages/EntryPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
+import PhoneBucketPage from "./pages/PhoneBucketPage.vue";
 import PhoneComingSoon from "./pages/PhoneComingSoon.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
 import PhoneJournalPage from "./pages/PhoneJournalPage.vue";
 import PhoneQuestionsPage from "./pages/PhoneQuestionsPage.vue";
+import PhoneTodosPage from "./pages/PhoneTodosPage.vue";
 import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
 
@@ -22,6 +24,8 @@ declare module "vue-router" {
     listScreen?: boolean;
     // Phone journal mode: rendered in PhoneLayout instead of the sidebar layout.
     phone?: boolean;
+    // A phone day tab that reads the day's entry: a day without one shows StartDay instead.
+    needsEntry?: boolean;
   }
 }
 
@@ -60,14 +64,20 @@ export const router = createRouter({
       meta: { phone: true },
       children: [
         { path: "", redirect: { name: "phone-entry" } },
-        { path: "entry", name: "phone-entry", component: PhoneJournalPage },
+        {
+          path: "entry",
+          name: "phone-entry",
+          component: PhoneJournalPage,
+          meta: { needsEntry: true },
+        },
         {
           path: "questions/:index?",
           name: "phone-questions",
           component: PhoneQuestionsPage,
+          meta: { needsEntry: true },
         },
-        { path: "todos", name: "phone-todos", component: PhoneComingSoon },
-        { path: "bucket", name: "phone-bucket", component: PhoneComingSoon },
+        { path: "todos", name: "phone-todos", component: PhoneTodosPage },
+        { path: "bucket", name: "phone-bucket", component: PhoneBucketPage },
       ],
     },
     {

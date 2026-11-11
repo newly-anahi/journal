@@ -41,7 +41,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `/journal` -> today's Journal tab
   - `/journal/:date/entry`, `questions/:index?`, `todos`, `bucket`: children of `PhoneDayPage`
   - `/journal/calendar`: not day-scoped
-- `PhoneDayPage`: a day with no entry shows `StartDay` on any tab; otherwise `PhoneDayEntry` (keyed by entry id) provides the recordings once for every tab
+- `PhoneDayPage`: `StartDay` gates only the tabs whose route has `meta.needsEntry` (Journal, Questions); a day with no entry shows it there, otherwise `PhoneDayEntry` (keyed by entry id) provides the recordings once for every tab
 - Journal tab: `EntryBodyEditor` with `body-only` (name, date, export, delete stay on the laptop)
 - Questions tab: `PhoneQuestionsPage` reads the day's responses from `PhoneDayEntry` (`usePromptResponses`, provided once per entry like the recordings)
   - Responses present: `QuestionPager`, a native scroll-snap row, one slide per prompt (prompt text, `PromptAnswer`, that prompt's `VoiceNotes`)
@@ -49,7 +49,12 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
     - Each slide scrolls on its own, so the keyboard (`interactive-widget=resizes-content`) shrinks the layout and the answer box stays reachable
     - The dots mark answered prompts and follow the saved answer, so they lag typing by the autosave delay
   - No responses: "Add questions" opens a `GroupPicker` and attaches the chosen groups to the entry
-- Todos, Bucket list, Calendar are placeholders until their branches land
+- Todos and Bucket list render on any day, entry or not: they link to a day by date only, and `PhoneDayPage` renders them without `PhoneDayEntry`
+  - Todos (`PhoneTodosPage`): reuses `useTasks` and `TaskItem`. Open = no `done_date`; Done this day = `done_date` is the route date. A task done on another day shows on neither list
+  - Bucket list (`PhoneBucketPage`): reuses `useBucketList` and `BucketListItem`. Done this day = a completion on the route date; every other item is open, with "Done N times before" counting the completions on other days. No tags on the phone
+  - Writes go through `useAction().attemptOnce(key, ...)`, which ignores a second tap on the same row while the first saves (a double tick would log two completions)
+  - Touch targets: ui-common's `r.phone` mixin also matches inside `.phone-layout`, so the 44px sizes apply at any window width
+- Calendar is a placeholder until its branch lands
 - Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
 
 ## Screens

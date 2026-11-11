@@ -19,5 +19,23 @@ export function useAction() {
     }
   }
 
-  return { error, attempt };
+  // Keys of the actions still running, so a second tap on the same row waits.
+  const running = new Set<string>();
+
+  /** Like `attempt`, but does nothing (resolves `false`) while an action with the same key is still running. */
+  async function attemptOnce(
+    key: string,
+    action: () => Promise<unknown>,
+  ): Promise<boolean> {
+    if (running.has(key)) return false;
+
+    running.add(key);
+    try {
+      return await attempt(action);
+    } finally {
+      running.delete(key);
+    }
+  }
+
+  return { error, attempt, attemptOnce };
 }

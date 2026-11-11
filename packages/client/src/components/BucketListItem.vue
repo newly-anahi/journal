@@ -6,7 +6,13 @@ import { computed, ref } from "vue";
 import type { BucketListItem as Item, Tag } from "../api";
 
 // One row, not-done (editable tags) or done today (read-only tags, undo). Emits intent, owns no data.
-const props = defineProps<{ item: Item; allTags: Tag[]; done: boolean }>();
+// previousCount, when above zero, notes the completions on other days.
+const props = defineProps<{
+  item: Item;
+  allTags: Tag[];
+  done: boolean;
+  previousCount?: number;
+}>();
 
 const emit = defineEmits<{
   toggle: [];
@@ -41,9 +47,13 @@ function pickTag(tagId: string) {
       >
         <Icon :icon="done ? Undo2 : Check" :size="15" />
       </IconButton>
-      <span class="item-text" :class="{ 'done-text': done }">{{
-        item.text
-      }}</span>
+      <span class="item-text" :class="{ 'done-text': done }">
+        {{ item.text }}
+        <small v-if="previousCount !== undefined && previousCount > 0">
+          Done {{ previousCount }} {{ previousCount === 1 ? "time" : "times" }}
+          before
+        </small>
+      </span>
       <Confirm
         title="Delete this item?"
         confirm-label="Delete"
@@ -55,13 +65,13 @@ function pickTag(tagId: string) {
       </Confirm>
     </div>
 
-    <div v-if="done" class="item-tags">
+    <div v-if="done && assignedTags.length > 0" class="item-tags">
       <TagChip v-for="tag in assignedTags" :key="tag.id">{{
         tag.name
       }}</TagChip>
     </div>
 
-    <div v-else-if="allTags.length > 0" class="item-tags">
+    <div v-else-if="!done && allTags.length > 0" class="item-tags">
       <TagChip
         v-for="tag in assignedTags"
         :key="tag.id"
@@ -102,6 +112,12 @@ function pickTag(tagId: string) {
   min-width: 0;
 
   &.done-text {
+    color: var(--color-text-muted);
+  }
+
+  small {
+    display: block;
+    font-size: 0.75rem;
     color: var(--color-text-muted);
   }
 }

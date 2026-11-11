@@ -3,8 +3,14 @@
 $phone-max-width: 699px;
 $touch-target: 44px;
 
+// Also matches anywhere inside `.phone-layout` (the client's PhoneLayout),
+// which is phone-sized at any window width.
 @mixin phone {
   @media (max-width: #{$phone-max-width}) {
+    @content;
+  }
+
+  .phone-layout & {
     @content;
   }
 }

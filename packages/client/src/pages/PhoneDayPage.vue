@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { Alert, Button } from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 
 import PhoneDayEntry from "../components/PhoneDayEntry.vue";
 import StartDay from "../components/StartDay.vue";
 import { useDateParam } from "../composables/useDateParam";
 import { useEntries } from "../composables/useEntries";
 
-// Parent of the day-scoped tabs: a day without an entry shows StartDay on
-// whichever tab is open, a day with one shows the tab.
+// Parent of the day-scoped tabs. Journal and Questions need the day's entry: a
+// day without one shows StartDay there. Todos and Bucket list link to the day
+// by date only, so they show with or without an entry.
 const { loaded, loadError, loadEntries, findEntry } = useEntries();
 const date = useDateParam();
+const route = useRoute();
+const needsEntry = computed(() => route.meta.needsEntry === true);
 const showStart = ref(false);
 const entry = computed(() => findEntry(date.value));
 
@@ -18,9 +22,10 @@ const entry = computed(() => findEntry(date.value));
 // StartDay lists the entry before it has attached its groups, and it must stay
 // mounted until it has.
 watch(
-  [loaded, date],
+  [loaded, date, needsEntry],
   () => {
-    showStart.value = loaded.value && findEntry(date.value) === undefined;
+    showStart.value =
+      needsEntry.value && loaded.value && findEntry(date.value) === undefined;
   },
   { immediate: true },
 );
@@ -28,7 +33,8 @@ watch(
 
 <template>
   <div class="phone-day">
-    <div v-if="loadError !== null" class="empty-state">
+    <RouterView v-if="!needsEntry" />
+    <div v-else-if="loadError !== null" class="empty-state">
       <Alert>{{ loadError }}</Alert>
       <Button @click="loadEntries">Try again</Button>
     </div>
