@@ -401,12 +401,15 @@ Next: laptop hosting, then a phone journal mode, then the Android app
     - Same origin as the server, so the session cookie, WebCrypto and the IndexedDB key work as in the browser: no token auth, no CORS
     - Client changes reach the phone on reload; only shell changes need a new APK
     - Cost: the app needs the server reachable to open, like the PWA's writes already do
-  - `RECORD_AUDIO` permission in the manifest; the web view grants the mic request
-  - App icon and name from the existing PWA assets
+  - `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` in the manifest; Capacitor's web chrome client asks for the runtime permission on the page's first mic request and grants it
+  - Hardware back: Capacitor core has no back handling, so a small `MainActivity` callback walks the web view history and exits at the first page
+  - App icon and name from the existing PWA assets (`@capacitor/assets` from copies of the SVG)
+  - `JOURNAL_URL` env var is read at `cap sync`; sync fails if unset, no URL is committed
+  - `server.errorPath` shows a local "is Tailscale on?" page when the server is unreachable
   - The owner builds and sideloads the APK with Android Studio (no Play Store)
   - Assumptions
     - Tailscale is on on the phone
-    - One instance URL baked in at build time; changing hosts (laptop -> VPS) means editing `server.url` and rebuilding
+    - One instance URL baked in at build time; changing hosts (laptop -> VPS) means re-running sync with the new `JOURNAL_URL` and rebuilding
   - Not now: iOS (Xcode, 7-day free provisioning or a $99/yr account)
 
 Later, separate item

@@ -10,6 +10,8 @@ export default tseslint.config(
       "**/dist/**",
       "**/node_modules/**",
       ".yarn/**",
+      // Capacitor-generated native project
+      "packages/android/android/**",
       // gitignored scratch scripts
       "scripts/playground/**",
       // piqued-generated
@@ -36,7 +38,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ["packages/server/**", "packages/db/**", "scripts/**", "*.mjs"],
+    files: [
+      "packages/server/**",
+      "packages/db/**",
+      "packages/android/**",
+      "scripts/**",
+      "*.mjs",
+    ],
     languageOptions: {
       globals: globals.node,
     },

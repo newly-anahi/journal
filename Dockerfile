@@ -15,6 +15,7 @@ COPY packages/db/package.json packages/db/
 COPY packages/ui-common/package.json packages/ui-common/
 COPY packages/server/package.json packages/server/
 COPY packages/client/package.json packages/client/
+COPY packages/android/package.json packages/android/
 
 # Yarn 4 installs devDependencies whatever NODE_ENV is; tsx (runs the server)
 # and the build tools (vite, vue-tsc) are devDependencies.

@@ -7,3 +7,6 @@ yarn.lock
 packages/db/src/postgres.ts
 packages/db/src/tables.ts
 packages/db/src/queries/**/*.ts
+
+# Capacitor-generated native project
+packages/android/android
