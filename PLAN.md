@@ -103,6 +103,19 @@ Plaintext columns
   - Safe to store offsite: it is ciphertext apart from dates and ids
 - First deploy restores a dump of the migrated local DB
 
+### Laptop (now), VPS later
+
+- Same prod stack on the owner's Mac, reached the same way: `tailscale serve --bg 3000` from the macOS Tailscale app
+- `docker-compose.prod.yml` gets a top-level `name: journal-prod`
+  - Both compose files live in the repo root, so without it the prod stack takes the dev project name and reuses the dev `db-data` volume (the real local journal)
+  - Every command (up, backup.sh, restore.sh) then targets the prod project, on the laptop and on a VPS alike
+- Docker Desktop starts at login; `restart: unless-stopped` brings the stack back
+- Assumption: the server is down while the laptop sleeps, is closed or is off
+  - The phone can't open the app or write then (no offline writing)
+  - macOS sleeps with the lid closed unless on power with an external display
+- The laptop holds the only copy until the offsite hook is wired: backups matter more here
+- Moving to a VPS later: backup on the laptop, restore on the VPS (the existing runbook); the ts.net URL changes, so the Android app's `server.url` and the PWA install move with it
+
 ## Workspaces
 
 ```
@@ -269,6 +282,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Voice: a `VoiceNotes` strip (record button, that target's recordings with play/delete) under the body editor and under each prompt's response
   - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list are tabs of that right pane
+- The phone app's journal mode lives under `/journal` (see the roadmap)
 - Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
 - Server conventions: `packages/server/CLAUDE.md`
@@ -331,9 +345,71 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
   - Check mic permission in standalone mode on iOS
   - Breakpoint is one SCSS mixin (`phone` in `ui-common`), 700px wide: a phone in landscape gets the desktop layout
 
+Done since: the `review/*` sweep (db, datetime, common, server, auth, client, ui-common, ops, tests, docs)
+
+Next: laptop hosting, then a phone journal mode, then the Android app
+
+`review/docs` > `docs/native-plan` > `feat/laptop-hosting` > `feat/start-day` > `feat/phone-shell` > `feat/phone-questions` > `feat/phone-lists` > `feat/phone-calendar` > `feat/android`
+
+- `feat/laptop-hosting`
+  - `name: journal-prod` in `docker-compose.prod.yml` (see Laptop hosting)
+  - README: a "Host on this Mac" section, commands first: Tailscale app, `.env.prod`, compose up, `tailscale serve`, Docker at login, the sleep caveat, the first-run migration of the local dev journal into the prod stack (same steps as the VPS first deploy, both on one machine)
+  - Nightly backup via a `launchd` plist in `scripts/` (runs missed jobs after sleep), install command in the README
+- `feat/start-day`: starting a day asks which question groups it gets, on laptop and phone
+  - `StartDay` component: date heading, prompt groups as toggle chips, "Start"
+    - Start calls `useEntries.findOrCreateEntry(date)`, then `api.entry.addPromptGroup` per chosen group
+    - Last choice remembered with `usePersistedRef` and preselected
+    - Zero groups allowed (journal-only day)
+  - Laptop: `HomePage` (`/`) and the sidebar's Today/date picker show `StartDay` when the day has no entry, instead of auto-creating
+  - Reuses the group list/attach calls `PromptsPanel`'s Add group picker already uses
+- `feat/phone-shell`: routes and layout for the phone's journal mode, same client
+  - Routes under `/journal`
+    - `/journal` -> today
+    - `/journal/:date/entry`, `/journal/:date/questions/:index?`, `/journal/:date/todos`, `/journal/:date/bucket`, `/journal/calendar`
+    - A day with no entry shows `StartDay` on any day-scoped tab
+  - `PhoneLayout` replaces `App.vue`'s sidebar and tabs for `/journal/*` (route meta flag, like `listScreen`)
+    - Date header: tap opens the calendar, prev/next day arrows
+    - Bottom bar: Journal, Questions, Todos, Bucket list, Calendar; lucide icons, 44px targets, safe-area padding
+  - Journal tab: `EntryBodyEditor` body + its `VoiceNotes` strip, autosave as today
+    - Name and date editing stay on the laptop
+  - Same auth guard, setup and Lock as the full app; phone layout only, no desktop variant
+- `feat/phone-questions`: the Questions tab
+  - One prompt response per screen in a horizontal CSS scroll-snap pager (no gesture library)
+    - Prev/next buttons and an "n / total" indicator
+    - `:index` in the route keeps position on reload and back
+  - Each screen: prompt text, answer box (`PromptResponseItem`'s draft + autosave), that prompt's `VoiceNotes` strip
+  - Unanswered prompts marked in the indicator
+  - Empty state when the day has no questions: "Add questions" opens the `StartDay` group picker on the existing entry
+- `feat/phone-lists`: Todos and Bucket list tabs
+  - Todos: open tasks with a tick that sets `done_date` to the selected day, a "done this day" section, `AddRow`, an `IconButton` delete
+  - Bucket list: items with "done this day" ticks (completions) and `AddRow`
+    - Tag filtering and management stay on the laptop
+  - Reuses `useTasks`, `useBucketList`, `TaskItem`, `BucketListItem` where props fit, otherwise thin phone variants
+- `feat/phone-calendar`: the Calendar tab, also the entry list and search
+  - Month grid (luxon, no calendar library)
+    - Days with an entry get a dot, from `useEntries().entries`
+    - Tap a day opens its Journal tab, or `StartDay` when it has no entry
+    - Month prev/next, today highlighted
+  - A List toggle on the same screen: entries newest day first
+  - Search is client-side over the decrypted entry names and bodies already in `useEntries`
+    - The server can't search ciphertext
+    - Assumption: prompt answers are not searched (not loaded globally)
+- `feat/android`: a Capacitor shell, new workspace `packages/android`
+  - `server.url` = the instance's ts.net URL + `/journal`: the app loads the live journal mode
+    - Same origin as the server, so the session cookie, WebCrypto and the IndexedDB key work as in the browser: no token auth, no CORS
+    - Client changes reach the phone on reload; only shell changes need a new APK
+    - Cost: the app needs the server reachable to open, like the PWA's writes already do
+  - `RECORD_AUDIO` permission in the manifest; the web view grants the mic request
+  - App icon and name from the existing PWA assets
+  - The owner builds and sideloads the APK with Android Studio (no Play Store)
+  - Assumptions
+    - Tailscale is on on the phone
+    - One instance URL baked in at build time; changing hosts (laptop -> VPS) means editing `server.url` and rebuilding
+  - Not now: iOS (Xcode, 7-day free provisioning or a $99/yr account)
+
 Later, separate item
 
-- Style sweep of existing code: not part of this roadmap
+- DB-backed server tests (`.claude/todo/domain-server.md`)
 
 ## Decisions log
 
@@ -375,6 +451,24 @@ Later, separate item
   - No `UNIQUE (group_id, position)`: the server assigns max + 1, single user
   - Dropped `prompt.archived` (no UI, deleting a prompt is already safe) and `recording.size_bytes` (nothing read it)
 
+- 2026-11-10: a native app with reduced functionality
+  - Journaling and creating an entry only; configuration stays in the browser app on the laptop
+  - Android first
+  - Capacitor shell loading the server's journal mode (`server.url`), not a bundled client
+    - Rejected: a bundled client calling the server cross-origin -- needs token auth and CORS for no gain while offline writing is out
+    - Rejected: a Swift/Kotlin or React Native rewrite -- would redo the crypto contract and the encrypt/decrypt layer
+- 2026-11-10: host on the owner's laptop now, move to a VPS later
+  - Accepted: no journaling from the phone while the laptop sleeps
+- 2026-11-10: phone journal mode shape
+  - Bottom bar: Journal, Questions, Todos, Bucket list, Calendar
+    - The calendar screen also holds the entry list and search
+  - Questions: one per screen, swipe or prev/next
+  - Each question and the journal body have their own voice button
+  - Starting a day asks which question groups it gets, last choice preselected
+    - Restores what the review's client reshape removed: `/` auto-created today with no groups
+  - Calendar marks days with an entry
+  - Search is client-side over entry names and bodies
+
 ## Noted, not built
 
 - No ciphertext type brand
@@ -388,3 +482,7 @@ Later, separate item
 ## Open questions
 
 - Offsite target for nightly backups: not picked
+- Google Calendar: later
+  - Read-only "show my events on a day" keeps E2E intact
+  - Pushing diary content to Google would break it
+- A daily "time to journal" reminder needs a native notification plugin (later)
