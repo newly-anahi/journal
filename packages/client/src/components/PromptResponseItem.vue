@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { Confirm, Icon, IconButton, TextArea } from "@journal/ui-common";
+import { Confirm, Icon, IconButton } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
-import { ref, watch } from "vue";
+import { useTemplateRef } from "vue";
 
-import { useAutosave } from "../composables/useAutosave";
+import PromptAnswer from "./PromptAnswer.vue";
 import VoiceNotes from "./VoiceNotes.vue";
 
-// A prompt's text plus its response, typed into a local draft and autosaved.
-// `save` is the owner's action and resolves to whether it worked; the draft
-// never reads the saved text back. Emits intent, owns no other data.
-const props = defineProps<{
+// A prompt's text plus its response and recordings, with a delete control
+// (laptop only). `save` is the owner's action; emits intent, owns no other data.
+defineProps<{
   id: string;
   promptText: string;
   response: string | null;
@@ -18,14 +17,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{ remove: [] }>();
 
-const draft = ref(props.response ?? "");
-const autosave = useAutosave((text: string) => props.save(text));
-
-watch(draft, (text) => autosave.schedule(text));
+const answer = useTemplateRef("answer");
 
 // A pending save would target a response that is about to be deleted.
 function remove() {
-  autosave.cancel();
+  answer.value?.cancel();
   emit("remove");
 }
 </script>
@@ -45,12 +41,7 @@ function remove() {
         </IconButton>
       </Confirm>
     </div>
-    <TextArea
-      v-model="draft"
-      placeholder="Your response..."
-      class="response-input"
-      @blur="autosave.flush"
-    />
+    <PromptAnswer ref="answer" :response="response" :save="save" />
     <VoiceNotes :prompt-response-id="id" />
   </div>
 </template>
@@ -68,8 +59,5 @@ function remove() {
   font-size: 0.95rem;
   margin: 0;
   color: var(--color-text);
-}
-.response-input {
-  min-height: 70px;
 }
 </style>

@@ -10,6 +10,7 @@ import LoginPage from "./pages/LoginPage.vue";
 import PhoneComingSoon from "./pages/PhoneComingSoon.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
 import PhoneJournalPage from "./pages/PhoneJournalPage.vue";
+import PhoneQuestionsPage from "./pages/PhoneQuestionsPage.vue";
 import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
 
@@ -63,7 +64,7 @@ export const router = createRouter({
         {
           path: "questions/:index?",
           name: "phone-questions",
-          component: PhoneComingSoon,
+          component: PhoneQuestionsPage,
         },
         { path: "todos", name: "phone-todos", component: PhoneComingSoon },
         { path: "bucket", name: "phone-bucket", component: PhoneComingSoon },

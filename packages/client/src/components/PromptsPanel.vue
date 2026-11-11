@@ -1,51 +1,29 @@
 <script setup lang="ts">
 import { AddRow, Alert, Button, Icon } from "@journal/ui-common";
 import { Plus } from "lucide-vue-next";
-import { ref } from "vue";
+import { ref, toRef } from "vue";
 
-import { api, type PromptGroup, type PromptResponse } from "../api";
-import { useAction } from "../composables/useAction";
+import { api, type PromptGroup } from "../api";
+import { usePromptResponses } from "../composables/usePromptResponses";
 import PromptResponseItem from "./PromptResponseItem.vue";
 
 const props = defineProps<{ entryId: string }>();
 
-const { error, attempt } = useAction();
-const responses = ref<PromptResponse[]>([]);
+// EntryDetail is keyed by entry id and Tabs keeps this panel mounted, so it
+// loads once per entry.
+const {
+  responses,
+  error,
+  attempt,
+  saveResponse,
+  addPrompt,
+  addGroups,
+  removePrompt,
+} = usePromptResponses(toRef(() => props.entryId));
 const groups = ref<PromptGroup[]>([]);
 const pickingGroup = ref(false);
 const attaching = ref(false);
 
-// EntryDetail is keyed by entry id and Tabs keeps this panel mounted, so it
-// loads once per entry.
-attempt(async () => {
-  responses.value = await api.promptResponse.listForEntry(props.entryId);
-});
-
-// Clearing a response back to blank reverts it to "unanswered" (null),
-// rather than persisting an empty-string answer. The item keeps its own
-// draft, so the saved text only updates the list, never the textarea.
-async function saveResponse(id: string, text: string): Promise<boolean> {
-  return attempt(async () => {
-    const saved = await api.promptResponse.update(id, {
-      response: text.trim() === "" ? null : text,
-    });
-    const index = responses.value.findIndex((item) => item.id === id);
-    if (index !== -1) responses.value[index] = saved;
-  });
-}
-
-// A one-off prompt typed onto this entry, not from the prompt bank.
-function addPrompt(text: string) {
-  return attempt(async () => {
-    const created = await api.promptResponse.create(props.entryId, {
-      prompt_text: text,
-    });
-    responses.value.push(created);
-  });
-}
-
-// Attaches a copy of every prompt in the group. Attaching a group again adds
-// its prompts again: the panel doesn't track which groups are already here.
 async function togglePicker() {
   pickingGroup.value = !pickingGroup.value;
   if (!pickingGroup.value) return;
@@ -59,21 +37,8 @@ async function addGroup(groupId: string) {
   if (attaching.value) return;
 
   attaching.value = true;
-  await attempt(async () => {
-    const created = await api.entry.addPromptGroup(props.entryId, {
-      group_id: groupId,
-    });
-    responses.value.push(...created);
-    pickingGroup.value = false;
-  });
+  if (await addGroups([groupId])) pickingGroup.value = false;
   attaching.value = false;
-}
-
-function removePrompt(id: string) {
-  return attempt(async () => {
-    await api.promptResponse.remove(id);
-    responses.value = responses.value.filter((item) => item.id !== id);
-  });
 }
 </script>
 

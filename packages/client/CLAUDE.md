@@ -14,10 +14,13 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/sort.ts` -- name sorting (the server can't order encrypted names)
 - `src/export.ts` -- markdown export built from decrypted data
 - `composables/` -- one `use*` per feature: entries, tasks, bucket list, recordings, auth
+  - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useAction` -- runs an action and keeps its failure in an `error` ref for an `Alert`
 - `layouts/` -- `PhoneLayout`: date header, routed tab, bottom bar for the phone's `/journal` mode
 - `components/` -- one component per file, a row component per list kind
+  - `PromptAnswer` -- an answer box with its draft and autosave, inside `PromptResponseItem` (laptop, with delete) and `QuestionPager` (phone)
+  - `GroupPicker` -- prompt groups as toggle chips, used by `StartDay` and the phone empty state
 - `pages/` -- one per route
 
 ## Flow
@@ -40,7 +43,13 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `/journal/calendar`: not day-scoped
 - `PhoneDayPage`: a day with no entry shows `StartDay` on any tab; otherwise `PhoneDayEntry` (keyed by entry id) provides the recordings once for every tab
 - Journal tab: `EntryBodyEditor` with `body-only` (name, date, export, delete stay on the laptop)
-- Questions, Todos, Bucket list, Calendar are placeholders until their branches land
+- Questions tab: `PhoneQuestionsPage` reads the day's responses from `PhoneDayEntry` (`usePromptResponses`, provided once per entry like the recordings)
+  - Responses present: `QuestionPager`, a native scroll-snap row, one slide per prompt (prompt text, `PromptAnswer`, that prompt's `VoiceNotes`)
+    - `:index` is 1-based in the URL; `questionPager.ts` maps it to a clamped 0-based slide. A settled scroll replaces the route, a route change scrolls without animation
+    - Each slide scrolls on its own, so the keyboard (`interactive-widget=resizes-content`) shrinks the layout and the answer box stays reachable
+    - The dots mark answered prompts and follow the saved answer, so they lag typing by the autosave delay
+  - No responses: "Add questions" opens a `GroupPicker` and attaches the chosen groups to the entry
+- Todos, Bucket list, Calendar are placeholders until their branches land
 - Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
 
 ## Screens

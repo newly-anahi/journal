@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Alert, Button, TagChip, usePersistedRef } from "@journal/ui-common";
+import { Alert, Button, usePersistedRef } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import { api, type Entry, type PromptGroup } from "../api";
@@ -12,6 +12,7 @@ import {
   encodeSelection,
   keepExistingGroups,
 } from "../startDaySelection";
+import GroupPicker from "./GroupPicker.vue";
 
 const props = defineProps<{ date: string }>();
 const emit = defineEmits<{ started: [entry: Entry] }>();
@@ -88,20 +89,12 @@ async function start() {
   <section class="start-day">
     <h1>{{ formatDisplayDate(date) }}</h1>
     <p class="note">Which questions for this day?</p>
-    <div v-if="groupsLoaded" class="group-chips">
-      <TagChip
-        v-for="group in groups"
-        :key="group.id"
-        :active="selectedIds.includes(group.id)"
-        :aria-pressed="selectedIds.includes(group.id)"
-        @click="toggleGroup(group.id)"
-      >
-        {{ group.name }}
-      </TagChip>
-      <p v-if="groups.length === 0" class="note">
-        No groups yet. Create one on the Prompts screen.
-      </p>
-    </div>
+    <GroupPicker
+      v-if="groupsLoaded"
+      :groups="groups"
+      :selected-ids="selectedIds"
+      @toggle="toggleGroup"
+    />
     <Alert v-if="error !== null">{{ error }}</Alert>
     <Button
       variant="accent"
@@ -129,12 +122,6 @@ async function start() {
     margin: 0;
     color: var(--color-text);
   }
-}
-.group-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
 }
 .note {
   margin: 0;
