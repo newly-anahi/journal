@@ -85,7 +85,7 @@ function lockJournal() {
 
 <template>
   <div class="phone-layout">
-    <!-- Hidden, not removed, under the quiet screen: editors keep unsaved text. -->
+    <!-- Hidden, not removed, under the quiet screen: an add box may hold unsaved text. -->
     <header v-show="!quiet" class="top-bar">
       <template v-if="isDayTab">
         <IconButton aria-label="Previous day" @click="goToDay(-1)">

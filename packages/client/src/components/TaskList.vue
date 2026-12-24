@@ -117,7 +117,6 @@ function remove(task: Task) {
           :note="row.note"
           @toggle="toggle(row.task, section.done)"
           @remove="remove(row.task)"
-          @save-text="update(row.task, { text: $event })"
           @pick-day="pickingId = row.task.id"
         />
       </section>

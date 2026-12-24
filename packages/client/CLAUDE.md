@@ -71,7 +71,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Boot (status failed to load): `ConnectionHelp` replaces the error and retry button, `App.vue` retries the status once reachable
   - Phone, mid-use: `ConnectionHelp` is a banner in `PhoneLayout`, which never reloads or navigates, so typed text stays
   - Checked again on "Try again", and when the page becomes visible
-- Once reachable, every unsaved entry, answer and week note is saved, its editor open or not
+- Once reachable, every unsaved entry, answer, week note and task text is saved, its editor open or not
   - Drafts are in memory only: a page reload or Lock loses any the server doesn't have yet
 - A voice note whose upload failed stays in its entry with "Try again" and a delete, in memory only like a draft
   - Never sent again by itself: the server may have saved it, and a repeat would make a second recording
@@ -126,7 +126,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - Todos and Bucket list render on any day, entry or not: they link to a day by date only, and `PhoneDayPage` renders them without `PhoneDayEntry`
   - Todos (`PhoneTodosPage`): `HabitList` on top, then `TaskList`
   - Bucket list (`PhoneBucketPage`): reuses `useBucketList` and `BucketListItem`. Done this day = a completion on the route date; every other item is open, with "Done N times before" counting the completions on other days. No tags on the phone
-  - Writes go through `useAction().attemptOnce(key, ...)`, which ignores a second tap with the same key while the first saves (a double tick would log two completions)
+  - Writes other than typed text go through `useAction().attemptOnce(key, ...)`, which ignores a second tap with the same key while the first saves (a double tick would log two completions)
   - Touch targets: ui-common's `r.phone` mixin also matches inside `.phone-layout`, so the 44px sizes apply at any window width
 - Calendar (`PhoneCalendarPage`, `/journal/calendar`): a Calendar / List / Week toggle (three `TagChip`s), over the same `useEntries` list
   - The view is the route query `?view=` (missing = calendar); a toggle replaces the route
@@ -147,7 +147,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - An open is `PhoneLayout` mounting, or the page becoming visible while it is mounted
 - `localStorage` `quiet-return` holds three days, per phone: last opened, quiet screen on, step done
 - `QuietScreen` covers the layout until "Show everything" or "Write", or the next day's open
-  - The layout is hidden with `v-show`, never unmounted: an editor may hold text that failed to save
+  - The layout is hidden with `v-show`, never unmounted: an add box may hold text that failed to save
   - `ConnectionHelp` still shows; an open dialog is hidden by CSS
 - The step: the first habit with a minimum not ticked today, else one line in today's entry
   - "Done" shows the done state for the rest of the day, without offering another habit
@@ -164,7 +164,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - Carrying over is display only: nothing rewrites `planned_date`
 - Writes to one task
   - `useTasks` sends them in order, so a late response can't put old fields back
-  - `TaskList` keys `attemptOnce` by the whole write: a text save on blur never blocks a tick or a day pick
+  - `TaskItem` keeps edited text as a draft from blur until the server has it, its error under its own row
+  - `TaskList` keys `attemptOnce` by the whole write: a repeated tap is ignored, a different change to the task isn't
   - `TaskDayDialog` has its own `useAction`, so its error shows in the dialog and leaves the list's error up
 
 ## Habits

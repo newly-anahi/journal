@@ -1,6 +1,7 @@
 import { ref } from "vue";
 
 import { api, type Task, type UpdateTaskBody } from "../api";
+import { createDrafts } from "../drafts";
 import { createKeyedQueue } from "../keyedQueue";
 
 // Module-level singleton: every entry's Task tab shares one list.
@@ -27,9 +28,15 @@ function updateTask(id: string, body: UpdateTaskBody) {
   });
 }
 
+/** Each task's edited text until the server has it, by task id. */
+export const taskTextDrafts = createDrafts<string>((id, text) =>
+  updateTask(id, { text }),
+);
+
 function removeTask(id: string) {
   return inOrder(id, async () => {
     await api.task.remove(id);
+    taskTextDrafts.discard(id);
     tasks.value = tasks.value.filter((t) => t.id !== id);
   });
 }

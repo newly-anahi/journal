@@ -1,23 +1,37 @@
 <script setup lang="ts">
-import { Confirm, Icon, IconButton, TextInput } from "@journal/ui-common";
+import {
+  Alert,
+  Confirm,
+  Icon,
+  IconButton,
+  TextInput,
+} from "@journal/ui-common";
 import { CalendarClock, Trash2 } from "lucide-vue-next";
 import { ref, watch } from "vue";
 
 import type { Task } from "../api";
+import { useDraft } from "../composables/useDraft";
+import { taskTextDrafts } from "../composables/useTasks";
 
-// One row, not-done (editable text) or done (crossed out). Emits intent, owns no data.
-// The text is edited in a draft; a blank draft reverts to the saved text on blur.
+// One row, not-done (editable text) or done (crossed out). Saves its own text,
+// on blur; emits every other change. A blank text reverts on blur.
 // `note` is a short muted line about the task's day. Only an open task has a day to pick.
 const props = defineProps<{ task: Task; done: boolean; note?: string }>();
 
 const emit = defineEmits<{
   toggle: [];
   remove: [];
-  saveText: [text: string];
   pickDay: [];
 }>();
 
-const draft = ref(props.task.text);
+const { error, schedule, flush } = useDraft(taskTextDrafts, props.task.id);
+
+// The text as last committed here, saved or not.
+function committedText() {
+  return taskTextDrafts.get(props.task.id) ?? props.task.text;
+}
+
+const draft = ref(committedText());
 
 // A save can land after this row is mounted. An edited draft is left alone.
 watch(
@@ -28,13 +42,12 @@ watch(
 );
 
 function commitText() {
+  const committed = committedText();
   const text = draft.value.trim();
-  if (text === "") {
-    draft.value = props.task.text;
-  } else {
-    draft.value = text;
-    if (text !== props.task.text) emit("saveText", text);
-  }
+  draft.value = text === "" ? committed : text;
+
+  if (draft.value !== committed) schedule(draft.value);
+  flush();
 }
 </script>
 
@@ -52,6 +65,7 @@ function commitText() {
       <span v-if="done" class="done-text">{{ task.text }}</span>
       <TextInput v-else v-model="draft" @blur="commitText" />
       <span v-if="note !== undefined" class="task-note">{{ note }}</span>
+      <Alert v-if="error !== null" class="task-error">{{ error }}</Alert>
     </div>
     <IconButton
       v-if="!done"
@@ -117,6 +131,9 @@ function commitText() {
   padding-left: 0.5rem;
   font-size: 0.8125rem;
   color: var(--color-text-muted);
+}
+.task-error {
+  margin-top: 0.25rem;
 }
 .done-text {
   color: var(--color-text-muted);
