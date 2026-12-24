@@ -176,67 +176,11 @@ curl https://<machine-name>.<tailnet>.ts.net/api/health    # prints {"status":"o
 - `serve status` prints the https URL (`https://<machine-name>.<tailnet>.ts.net`) and a line `|-- / proxy http://127.0.0.1:3000`
 - Use that exact URL everywhere below
 
-### 6. First login: pick one path
-
-**Fresh start** (no journal to move):
+### 6. First login
 
 - Open the https URL in the browser on the Mac
 - Run setup and choose your passphrase
   - Do this before anyone else can reach the Mac. Whoever runs setup first owns the instance
-
-**Moving your existing journal** (the local dev one, same Mac):
-
-1. Start the dev database and bring it to the current schema
-   - Docker Desktop must be running
-
-   ```sh
-   yarn db:up
-   yarn db:upgrade
-   ```
-
-2. Set your real passphrase in dev
-   - This creates the account the encryption needs
-
-   ```sh
-   yarn dev
-   ```
-
-   - Open http://localhost:5173, set up your passphrase, then Ctrl+C
-
-3. Encrypt what is already stored
-
-   ```sh
-   yarn db:encrypt-existing
-   ```
-
-   - It asks for that passphrase
-   - Safe to rerun
-   - Must come before the dump, never after
-
-4. Stop `yarn dev` (port 3000) and start prod: do steps 2 to 5 above if you have not yet
-5. Dump dev, restore into prod
-
-   ```sh
-   mkdir -p backups/first packages/server/uploads
-   docker compose exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > backups/first/db.sql.gz
-   tar -C packages/server/uploads -cf backups/first/audio.tar .
-   bash scripts/restore.sh backups/first
-   ```
-
-   - The `tar` line is not optional: `restore.sh` exits if `audio.tar` is missing. With no recordings it makes an empty tar
-   - Plain `docker compose` (no `-f`) is the dev project. `restore.sh` uses the prod project, so one machine holds both
-   - Check: `ls -l backups/first` lists `db.sql.gz` and `audio.tar`
-
-6. Open the https URL and **log in** with your passphrase
-   - Do not run setup: the account came over in the dump
-7. Delete the dumps, they hold your real journal
-
-   ```sh
-   rm -rf backups/first
-   ```
-
-   - Also delete any older dumps made before you ran `yarn db:encrypt-existing`, they hold plaintext
-   - Never copy the Docker volume, see "Deploy to a VPS"
 
 ### Switching back to dev
 
@@ -328,28 +272,21 @@ sudo tailscale serve --bg 3000     # https://<host>.<tailnet>.ts.net
 - **Docker bypasses ufw** for published ports. The compose file publishes only `127.0.0.1:3000`, and `db` publishes nothing
 - **The app refuses to start without `SESSION_SECRET`** (`docker compose -f docker-compose.prod.yml logs app`)
 
-First deploy, moving the local database:
+Restoring a backup on the VPS (moving an existing instance):
 
 ```sh
-# local (Docker running, dev DB up: yarn db:up && yarn db:upgrade)
-yarn dev                           # open http://localhost:5173, set up your real passphrase, then Ctrl+C
-yarn db:encrypt-existing           # always first: the dump must come after it
-mkdir -p packages/server/uploads
-docker compose exec -T db pg_dump -U journal --clean --if-exists --no-owner journal | gzip > journal.sql.gz
-tar -C packages/server/uploads -cf audio.tar .     # not optional: restore.sh exits without it (empty tar if no recordings)
-scp journal.sql.gz audio.tar <vps>:journal/
+# old host
+bash scripts/backup.sh
+scp -r backups/<dir> <vps>:journal/backups/
 
 # VPS, from the repo dir
-mkdir -p backups/first && mv journal.sql.gz backups/first/db.sql.gz && mv audio.tar backups/first/audio.tar
-bash scripts/restore.sh backups/first
+bash scripts/restore.sh backups/<dir>
 
 # then, before anyone else can reach the host: open the https URL and LOG IN with your passphrase
 ```
 
-- **Do not run setup after a restore.** The account came over in the dump, so log in
-- **Dump after `yarn db:encrypt-existing`, never before.** Postgres keeps old plaintext in dead tuples and WAL, so a dump taken earlier carries it
-- **Never copy the Docker volume**, only a post-encryption dump: the volume holds that old plaintext
-- **Delete local dumps taken before encryption** (`rm journal.sql.gz` and any older `*.sql.gz`)
+- **Do not run setup after a restore.** The account came over in the backup, so log in
+- **Never copy the Docker volume.** `backup.sh` and `restore.sh` are the supported move path
 - **Fresh deploy with no journal to move: run setup right after the first deploy.** Whoever calls setup first owns the instance
 
 Update:

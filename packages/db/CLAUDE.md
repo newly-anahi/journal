@@ -16,8 +16,7 @@
   - `@piqued/client` (npm): the runtime and the `piqued-migrate` bins
 - Free-text columns hold client-side ciphertext (`v1.<base64>`), never plaintext
   - A CHECK named `<table>_<column>_ciphertext` enforces it on every encrypted column
-  - The migration adds them `NOT VALID`: a database holding old plaintext still migrates, new writes are checked at once
-  - `yarn db:encrypt-existing` encrypts the old rows and validates the CHECKs
+  - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
   - So the server can't sort or search these columns
 - Every `date`, `timestamp` and `timestamptz` value is a luxon `DateTime` in zone `utc`, on read and write
   - A `date` is a civil day: UTC midnight, `.toISODate()` gives the day back. The process timezone never matters
@@ -52,4 +51,4 @@
 ## Integration
 
 - `packages/server` — every query goes through `smartClient()` and the table builders
-- Root scripts — `db:upgrade` and `db:encrypt-existing` call `upgrade`, `smartClient` and `closePool`
+- Root scripts — `db:upgrade` calls `upgrade` and `closePool`

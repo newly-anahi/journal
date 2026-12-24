@@ -18,7 +18,6 @@
     "db:new": "tsx scripts/db-new.ts",
     "db:codegen": "tsx scripts/db-codegen.ts",
     "db:upgrade": "tsx scripts/db-upgrade.ts",
-    "db:encrypt-existing": "tsx scripts/encrypt-existing.ts",
     "typecheck": "yarn workspaces foreach -A run typecheck && tsc --noEmit",
     "build": "yarn workspace @journal/client build",
     "test": "yarn workspaces foreach -A run test",

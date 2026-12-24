@@ -45,8 +45,6 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
   - The export file is plaintext wherever it is saved
-  - Postgres keeps pre-migration plaintext in dead tuples and WAL, and in any dump taken before `yarn db:encrypt-existing`
-    - Only a dump taken after it ever leaves the machine
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -155,7 +153,7 @@ packages/db/
   - Generated methods from `tables.ts` for anything ordinary
   - Hand-written `.sql` files for the few queries worth optimizing
 - Migrations: `yarn db:new <name>`, `yarn db:upgrade` (latest head; `--version <v>` targets one, `-d` allows a downgrade)
-- `packages/server` and the root scripts (`db:upgrade`, `db:encrypt-existing`) consume `@journal/db`
+- `packages/server` and the root scripts (`db:upgrade`) consume `@journal/db`
 
 ## Data model
 
@@ -177,8 +175,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 ```
 
 - Every encrypted column carries `CHECK (col ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$')` (`col IS NULL OR ...` when nullable), named `<table>_<column>_ciphertext`
-  - The migration adds them `NOT VALID` so a database with old plaintext still migrates
-  - `yarn db:encrypt-existing` encrypts the old rows, then validates them
+  - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
 - Every referencing column is indexed
 - Deleting a parent cascades to its children: a prompt group takes its prompts, a tag or bucket list item takes its links, an item takes its completions
 
@@ -324,12 +321,7 @@ Roadmap, one branch per phase, linear stack (each branch needs the one below)
     - Markdown export moves to the client, plus an "Export entries (text)" decrypted file
     - Every `orderBy` on an encrypted text column (`tag.name`, `prompt_group.name`) becomes a client sort
     - `COMMENT ON COLUMN` updated for the encrypted columns
-  - Existing local data is migrated by `scripts/encrypt-existing.ts`, run once
-    - `scripts/encrypt-existing.ts` and `db:encrypt-existing` get deleted once the first deploy is done
-    - Owner runs setup in the app first
-    - `yarn db:encrypt-existing` asks for the passphrase (hidden), unwraps the DEK, encrypts every plaintext row in one transaction
-    - Wrong passphrase writes nothing
-    - Rows already shaped like ciphertext are skipped, so re-running is safe
+  - Existing local data was migrated once by an `encrypt-existing` script, deleted on 2026-11-14 after the first deploy
 - `feat/voice`
   - Recorder and player in `ui-common`, a `VoiceNotes` strip under the entry body and under each prompt
   - `Storage` interface (filesystem, `STORAGE_DIR` setting)
