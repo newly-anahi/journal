@@ -1,6 +1,6 @@
 # packages/android -- Capacitor Android shell
 
-A WebView that loads the live server's phone mode (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project and one native plugin.
+A WebView that loads the live server's phone mode (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, one native plugin of our own and Capacitor's local notifications.
 
 ## Where things live
 
@@ -14,6 +14,7 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
   - `AndroidManifest.xml` also lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
   - `MainActivity.java` -- adds the back-button handler (Capacitor core has none), registers `JournalShellPlugin`
   - `JournalShellPlugin.java` -- switches Tailscale on and opens it, saves files
+  - `res/drawable/ic_stat_journal.xml` -- the notification's status bar icon, set as `smallIcon` in the config
   - Excluded from prettier and eslint
 
 ## Flow
@@ -41,10 +42,20 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
   - `saveFile` removes them from the call before "Save as", since Capacitor puts the call's data in saved instance state
   - App killed behind "Save as": the empty document is deleted and a toast says to try again
 
+## Daily reminder
+
+- Scheduled by `@capacitor/local-notifications`, called from `packages/client/src/shell.ts`
+- The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
+- The plugin sets the next day's alarm when one fires, and sets alarms again after a reboot
+- Exact only when the phone already allows exact alarms, otherwise it can be late
+  - The app never asks: the plugin's own ask opens a settings screen
+- A force stop drops the alarm until the app is next opened
+
 ## Dependencies
 
 - `@capacitor/core`, `@capacitor/android` -- the native runtime and bridge
 - `@capacitor/cli` -- `cap sync`
+- `@capacitor/local-notifications` -- the daily reminder, listed here so `cap sync` builds its native part
 - `@capacitor/assets` -- launcher icon generation
 
 ## Integration

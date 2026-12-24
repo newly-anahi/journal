@@ -1288,6 +1288,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@capacitor/local-notifications@npm:^8.3.2":
+  version: 8.3.2
+  resolution: "@capacitor/local-notifications@npm:8.3.2"
+  peerDependencies:
+    "@capacitor/core": ">=8.0.0"
+  checksum: 10c0/4bbca27d2fe7c56667fc0072823c0e0a86b970d5852144b8eafe46a30d2b33924b59355be30352683ed4a1a9bb3d355ffcf12c830f0c1326530a847d88b79ead
+  languageName: node
+  linkType: hard
+
 "@emnapi/core@npm:1.11.1":
   version: 1.11.1
   resolution: "@emnapi/core@npm:1.11.1"
@@ -2076,6 +2085,7 @@ __metadata:
     "@capacitor/assets": "npm:^4.0.0"
     "@capacitor/cli": "npm:^8.6.0"
     "@capacitor/core": "npm:^8.6.0"
+    "@capacitor/local-notifications": "npm:^8.3.2"
     "@types/node": "npm:^24.0.0"
     typescript: "npm:^6.0.3"
   languageName: unknown
@@ -2086,6 +2096,7 @@ __metadata:
   resolution: "@journal/client@workspace:packages/client"
   dependencies:
     "@capacitor/core": "npm:^8.6.0"
+    "@capacitor/local-notifications": "npm:^8.3.2"
     "@journal/common": "workspace:*"
     "@journal/server": "workspace:*"
     "@journal/ui-common": "workspace:*"

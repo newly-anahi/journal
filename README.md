@@ -376,6 +376,8 @@ JOURNAL_URL=https://<new-host>.<tailnet>.ts.net/journal yarn workspace @journal/
 - Client changes reach the phone on reload. Only shell changes (icon, permissions, URL, native code) need a rebuild
 - Launcher icons come from `packages/android/assets` (copies of the PWA icon). Regenerate with `yarn workspace @journal/android icons`
 - The first time you record, Android asks for microphone access
+- Daily reminder: bell in the header, "Remind me every day", 11pm unless changed. Some phones' battery savers delay or block it. Needs a new APK on an app installed earlier
+  - It can arrive up to about an hour late. For the exact minute, turn on "Alarms & reminders" for Journal in Android settings, then open the app once
 
 ## Install on your phone
 

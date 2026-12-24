@@ -412,6 +412,8 @@ Next, in branch order
   - "Turn on Tailscale" in the Android app, and recovery without losing typed text
 - `feat/download-recording`: built, awaiting the owner's check on laptop and phone
   - A download button on every voice note, saved through "Save as" in the Android app
+- `feat/reminder`: built, awaiting the owner's check on the phone
+  - A daily "Time to journal" notification in the Android app, 11pm unless changed
 
 Later, separate item
 

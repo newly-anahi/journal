@@ -8,7 +8,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Encrypts free text on write, decrypts on read: everything past it handles plaintext
   - A 401 outside the auth routes sends the user to `/login`
 - `src/keyStore.ts` -- the encryption key kept on this device
-- `src/shell.ts` -- the only file that talks to the Android shell
+- `src/shell.ts` -- the only file that talks to the Android shell and its plugins
 - `src/connection.ts` -- whether the server is reachable, set by `api.ts`
 - `src/router.ts` -- named routes and the guard (setup, login, status-load failure)
 - `src/errors.ts` -- turns a caught value into a message
@@ -22,11 +22,13 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useConnection` -- turns Tailscale on and checks for the server again
+  - `useReminder` -- the daily reminder's switch and time, see Daily reminder
   - `useAction` -- runs an action and keeps its failure in an `error` ref for an `Alert`
 - `layouts/` -- `PhoneLayout`: date header, routed tab, bottom bar for the phone's `/journal` mode
 - `components/` -- one component per file, a row component per list kind
   - `PromptAnswer` -- an answer box with its draft and autosave, inside `PromptResponseItem` (laptop, with delete) and `QuestionPager` (phone)
   - `ConnectionHelp` -- "Can't reach your journal" and its buttons
+  - `ReminderDialog` -- the reminder's switch and time, opened by the bell in `PhoneLayout`
   - `GroupPicker` -- prompt groups as toggle chips, used by `StartDay` and the phone empty state
 - `pages/` -- one per route
 
@@ -52,6 +54,15 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - A draft whose editor was closed while unreachable (a tab or day switch) is lost
 - Entries, tasks and the bucket list that failed to load keep their own "Try again"
 - The Tailscale buttons show only inside the Android app
+
+## Daily reminder
+
+- A notification the phone schedules itself, so it fires with the server unreachable
+- `useReminder` keeps the switch and time in `localStorage`: per phone, the server never knows
+  - A change reschedules or cancels, one at a time, so the last change wins
+  - Notifications denied: the switch goes back off
+- `main.ts`, in the shell only, on every page load: schedules again (a force stop drops alarms) and makes a tap open today
+- An APK without the notifications plugin hides the bell (`reminderAvailable`)
 
 ## Phone journal mode (`/journal`)
 

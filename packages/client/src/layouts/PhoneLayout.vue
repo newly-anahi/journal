@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Icon, IconButton } from "@journal/ui-common";
 import {
+  Bell,
+  BellOff,
   BookOpen,
   CalendarDays,
   ChevronLeft,
@@ -11,15 +13,18 @@ import {
   Star,
 } from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import ConnectionHelp from "../components/ConnectionHelp.vue";
+import ReminderDialog from "../components/ReminderDialog.vue";
 import { useAuth } from "../composables/useAuth";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
+import { useReminder } from "../composables/useReminder";
 import { useShownDate } from "../composables/useShownDate";
 import { formatDisplayDate } from "../dates";
+import { reminderAvailable } from "../shell";
 
 // The phone app's frame: a date header, the routed tab, a bottom bar.
 const route = useRoute();
@@ -27,6 +32,8 @@ const router = useRouter();
 const { lock } = useAuth();
 const routeDate = useDateParam();
 const { unreachable } = useConnection();
+const { enabled: reminderOn } = useReminder();
+const reminderOpen = ref(false);
 
 const tabs = [
   { name: "phone-entry", label: "Journal", icon: BookOpen },
@@ -90,10 +97,19 @@ function lockJournal() {
         </IconButton>
       </template>
       <h1 v-else class="title">Calendar</h1>
+      <IconButton
+        v-if="reminderAvailable"
+        aria-label="Reminder"
+        class="reminder-button"
+        @click="reminderOpen = true"
+      >
+        <Icon :icon="reminderOn ? Bell : BellOff" :size="20" />
+      </IconButton>
       <IconButton aria-label="Lock" class="lock-button" @click="lockJournal">
         <Icon :icon="Lock" :size="20" />
       </IconButton>
     </header>
+    <ReminderDialog v-if="reminderAvailable" v-model="reminderOpen" />
     <!-- A banner only: a reload or a navigation would lose unsaved text. -->
     <ConnectionHelp v-if="unreachable" class="connection-banner" />
     <main class="content">
@@ -159,7 +175,7 @@ function lockJournal() {
   align-items: center;
   justify-content: center;
 }
-.lock-button {
+.reminder-button {
   margin-left: 0.25rem;
 }
 .connection-banner {

@@ -23,6 +23,10 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
   },
+  plugins: {
+    // res/drawable: white on transparent, Android ignores a status icon's colors.
+    LocalNotifications: { smallIcon: "ic_stat_journal" },
+  },
 };
 
 export default config;

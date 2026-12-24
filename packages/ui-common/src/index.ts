@@ -8,6 +8,7 @@ export { default as Icon } from "./components/Icon.vue";
 export { default as IconButton } from "./components/IconButton.vue";
 export { default as ListGroup } from "./components/ListGroup.vue";
 export { default as ListGroupItem } from "./components/ListGroupItem.vue";
+export { default as Modal } from "./components/Modal.vue";
 export { default as Sidebar } from "./components/Sidebar.vue";
 export { default as Tabs } from "./components/Tabs.vue";
 export { default as TagChip } from "./components/TagChip.vue";
