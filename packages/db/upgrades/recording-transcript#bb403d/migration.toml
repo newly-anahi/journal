@@ -1,0 +1,3 @@
+version = "recording-transcript#bb403d"
+isolatedTx = false
+parents = [ "habit-minimum#100fc8" ]

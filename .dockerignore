@@ -13,3 +13,4 @@ scripts/playground
 .DS_Store
 .vscode
 backups
+packages/client/public/models

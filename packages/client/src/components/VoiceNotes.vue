@@ -18,6 +18,10 @@ const {
   playRecording,
   downloadRecording,
   removeRecording,
+  transcription,
+  transcribeRecording,
+  cancelTranscription,
+  removeTranscript,
 } = injectRecordings();
 
 // `busy` and `error` are shared by every strip, so each shows them only when
@@ -48,9 +52,16 @@ function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
       :key="recording.id"
       :recording="recording"
       :playing-url="playing?.id === recording.id ? playing?.url : undefined"
+      :transcription="
+        transcription?.recordingId === recording.id ? transcription : undefined
+      "
+      :transcribe-disabled="transcription !== null"
       @play="playRecording(recording)"
       @download="downloadRecording(recording)"
       @remove="removeRecording(recording)"
+      @transcribe="transcribeRecording(recording)"
+      @cancel="cancelTranscription()"
+      @remove-text="removeTranscript(recording)"
     />
   </div>
 </template>

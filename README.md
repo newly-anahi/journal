@@ -88,6 +88,7 @@ Internal packages export TypeScript source directly (no build step) — Vite and
 - `yarn lint` / `yarn lint:fix` — ESLint across the repo
 - `yarn format` / `yarn format:check` — Prettier across the repo
 - `yarn build` — type-check + production build of the client
+- `yarn model:fetch`: download the speech model (see "Speech to text")
 - `yarn setup` — Postgres up, migrations applied
 - `yarn db:up` / `yarn db:down` — Postgres container
 - `yarn db:new <name>` / `yarn db:upgrade` — create / apply piqued migrations (see `packages/db/CLAUDE.md`)
@@ -102,6 +103,15 @@ cp .env.example .env   # defaults already work; edit only if you need to change 
 _Aside: everything reads through one typed `settings` object
 (`packages/common/src/settings.ts`) parsed once at startup — a bad value
 fails immediately with a clear error instead of surfacing later._
+
+## Speech to text
+
+```sh
+yarn model:fetch    # once, for local use
+```
+
+- Docker image: fetches the model itself, the build needs internet
+- Phone: downloads 77 MB of model (plus a 14 MB engine) on first use
 
 ## Host on this Mac
 
@@ -201,6 +211,9 @@ Keep the Mac awake: System Settings > Battery (or Energy) > "Prevent automatic s
 
 ### Troubleshooting
 
+- **The build takes Docker down, and the journal with it**: Docker Desktop ran out of memory
+  - Restart Docker Desktop, the journal starts again by itself. Then build again
+  - Docker Desktop has been running for weeks? Restart it before you build
 - Browser says "Server not found" or cannot resolve the `ts.net` name, but `curl` works
   - The browser's own secure DNS bypasses Tailscale
   - Firefox: Settings, search "DNS", set DNS over HTTPS to Off (or add `ts.net` as an exception)

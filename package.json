@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "tsx scripts/dev.ts",
+    "model:fetch": "tsx scripts/fetch-model.ts",
     "setup": "docker compose up -d --wait && yarn db:upgrade",
     "kill": "lsof -ti:3000,5173 | xargs kill || true",
     "db:up": "docker compose up -d --wait",
@@ -47,5 +48,13 @@
   "volta": {
     "node": "24.18.0",
     "yarn": "4.17.1"
+  },
+  "dependenciesMeta": {
+    "onnxruntime-node": {
+      "built": false
+    },
+    "sharp": {
+      "built": false
+    }
   }
 }

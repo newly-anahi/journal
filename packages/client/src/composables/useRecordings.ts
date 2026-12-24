@@ -11,8 +11,22 @@ import { api, type Recording } from "../api";
 import { download } from "../download";
 import { messageOf } from "../errors";
 import { recordingFilename } from "../recordingFile";
+import { transcribe } from "../transcriber";
 
 type Playing = { id: string; url: string };
+
+/** `percent` is how much of the speech model has downloaded, null when not downloading. */
+export type Transcription = { recordingId: string; percent: number | null };
+
+// One at a time for the whole app: each run takes around 1 GB of memory.
+const transcription = ref<Transcription | null>(null);
+let transcriptionAbort: AbortController | undefined;
+
+const cancelTranscription = (): void => {
+  transcriptionAbort?.abort();
+  transcriptionAbort = undefined;
+  transcription.value = null;
+};
 
 /** Identifies one target (the body, or a prompt) so a strip shows only its own status. */
 export const targetKey = (promptResponseId: string | null | undefined) => {
@@ -32,6 +46,8 @@ export function useRecordings(entryId: Ref<string>) {
 
   // A second tap mustn't start a second save.
   let downloading = false;
+  // The last one started here, for leaving the entry.
+  let ownAbort: AbortController | undefined;
 
   function stopPlaying() {
     if (playing.value) URL.revokeObjectURL(playing.value.url);
@@ -109,10 +125,67 @@ export function useRecordings(entryId: Ref<string>) {
     }
   }
 
+  function replaceRecording(updated: Recording) {
+    recordings.value = recordings.value.map((r) =>
+      r.id === updated.id ? updated : r,
+    );
+  }
+
+  async function transcribeRecording(recording: Recording) {
+    if (transcription.value !== null) return;
+
+    const recordingId = recording.id;
+    const controller = new AbortController();
+    const { signal } = controller;
+    transcriptionAbort = controller;
+    ownAbort = controller;
+    transcription.value = { recordingId, percent: null };
+    error.value = null;
+
+    try {
+      const blob = await api.recording.audio(recordingId, recording.mime_type);
+      signal.throwIfAborted();
+
+      const heard = await transcribe(blob, {
+        signal,
+        onProgress: (percent) => {
+          if (!signal.aborted) transcription.value = { recordingId, percent };
+        },
+      });
+      signal.throwIfAborted();
+
+      const text = heard.trim();
+      if (text === "") throw new Error("No speech found");
+
+      const updated = await api.recording.setTranscript(recordingId, text);
+      replaceRecording(updated);
+    } catch (e) {
+      if (!signal.aborted) {
+        actionKey.value = targetKey(recording.prompt_response_id);
+        fail(e);
+      }
+    } finally {
+      if (transcriptionAbort === controller) cancelTranscription();
+    }
+  }
+
+  async function removeTranscript(recording: Recording) {
+    error.value = null;
+    actionKey.value = targetKey(recording.prompt_response_id);
+
+    try {
+      const updated = await api.recording.setTranscript(recording.id, null);
+      replaceRecording(updated);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   async function removeRecording(recording: Recording) {
     const id = recording.id;
     error.value = null;
     actionKey.value = targetKey(recording.prompt_response_id);
+    if (transcription.value?.recordingId === id) cancelTranscription();
 
     try {
       await api.recording.remove(id);
@@ -124,7 +197,12 @@ export function useRecordings(entryId: Ref<string>) {
   }
 
   loadRecordings();
-  onScopeDispose(stopPlaying);
+  onScopeDispose(() => {
+    stopPlaying();
+    if (ownAbort !== undefined && ownAbort === transcriptionAbort) {
+      cancelTranscription();
+    }
+  });
 
   return {
     recordings,
@@ -136,6 +214,10 @@ export function useRecordings(entryId: Ref<string>) {
     playRecording,
     downloadRecording,
     removeRecording,
+    transcription,
+    transcribeRecording,
+    cancelTranscription,
+    removeTranscript,
   };
 }
 

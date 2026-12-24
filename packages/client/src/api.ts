@@ -269,6 +269,13 @@ const decryptBucketListItem = async (
   return { ...item, text: await decrypt(item.text) };
 };
 
+const decryptRecording = async (recording: Recording): Promise<Recording> => {
+  return {
+    ...recording,
+    transcript: await decryptNullable(recording.transcript),
+  };
+};
+
 const decryptAll = async <T, R>(
   rows: T[],
   decryptRow: (row: T) => Promise<R>,
@@ -468,7 +475,8 @@ export const api = {
   recording: {
     list: async (entryId: string): Promise<Recording[]> => {
       const res = await ok(entryRecordings.$get({ param: { id: entryId } }));
-      return res.json();
+      const rows = await res.json();
+      return decryptAll(rows, decryptRecording);
     },
 
     upload: async (
@@ -511,6 +519,23 @@ export const api = {
       const encrypted = new Uint8Array(await res.arrayBuffer());
       const decrypted = await decryptBytes(dek, encrypted);
       return new Blob([decrypted], { type: mimeType });
+    },
+
+    // null removes the text.
+    setTranscript: async (
+      id: string,
+      transcript: string | null,
+    ): Promise<Recording> => {
+      const encrypted = transcript === null ? null : await encrypt(transcript);
+
+      const res = await ok(
+        recordingById.$patch({
+          param: { id },
+          json: { transcript: encrypted },
+        }),
+      );
+      const row = await res.json();
+      return decryptRecording(row);
     },
 
     remove: async (id: string): Promise<void> => {

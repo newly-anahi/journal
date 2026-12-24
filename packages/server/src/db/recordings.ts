@@ -7,10 +7,12 @@ import {
   RecordingTable,
   Select,
   smartClient,
+  Update,
 } from "@journal/db";
 import type { Recording, SmartClient } from "@journal/db";
 import { z } from "zod";
 
+import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
 import { storage } from "../storage.js";
 
@@ -30,6 +32,11 @@ export const uploadRecordingSchema = z.object({
   prompt_response_id: z.uuid().optional(),
 });
 
+// The text of what was said, or null to remove it.
+export const updateRecordingSchema = z.object({
+  transcript: ciphertext.nullable(),
+});
+
 // `path` is the storage key, which stays server-side. JSON sends created_at
 // as a string, so convert it for the inferred client type to match.
 const toApiRecording = (row: Recording.t) => ({
@@ -39,6 +46,7 @@ const toApiRecording = (row: Recording.t) => ({
   duration_ms: row.duration_ms,
   created_at: row.created_at.toISO(),
   prompt_response_id: row.prompt_response_id,
+  transcript: row.transcript,
 });
 
 export const listRecordingsForEntry = async (
@@ -95,6 +103,7 @@ export const createRecording = async (
           path: key,
           mime_type: input.mime_type,
           duration_ms: Number(input.duration_ms),
+          transcript: null,
         })
         .returning(...RecordingTable.star)
         .one(tx);
@@ -104,6 +113,21 @@ export const createRecording = async (
     await deleteStoredFiles([key]);
     throw error;
   }
+};
+
+export const updateRecording = async (
+  id: string,
+  input: z.infer<typeof updateRecordingSchema>,
+): Promise<ReturnType<typeof toApiRecording>> => {
+  using client = await smartClient();
+  const row = await Update(RecordingTable)
+    .set({ transcript: input.transcript })
+    .where(Op.eq(RecordingTable.c.id, id))
+    .returning(...RecordingTable.star)
+    .opt(client);
+  if (row === undefined) throw new NotFound();
+
+  return toApiRecording(row);
 };
 
 /** A missing row, or a row whose file is missing, is a 404. */

@@ -107,6 +107,8 @@ export namespace Recording {
         "created_at": DateTime;
         /** The prompt this recording answers -- NULL for a recording of the entry body. */
         "prompt_response_id": string | null;
+        /** What was said, NULL = not transcribed. Client-side ciphertext. */
+        "transcript": string | null;
     };
     
     export const spec = {
@@ -119,6 +121,7 @@ export namespace Recording {
             ["duration_ms", Number],
             ["created_at", Date],
             ["prompt_response_id", String],
+            ["transcript", String],
         ] as const,
     };
 }

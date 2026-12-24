@@ -12,6 +12,8 @@ export default tseslint.config(
       ".yarn/**",
       // Capacitor-generated native project
       "packages/android/android/**",
+      // downloaded speech model
+      "packages/client/public/models/**",
       // gitignored scratch scripts
       "scripts/playground/**",
       // piqued-generated

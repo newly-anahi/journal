@@ -36,12 +36,17 @@ withDefaults(defineProps<{ variant?: "default" | "danger" }>(), {
     height: r.$touch-target;
   }
 
-  &:hover {
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &:hover:not(:disabled) {
     background: var(--color-surface-raised);
     color: var(--color-accent-strong);
   }
 
-  &.danger:hover {
+  &.danger:hover:not(:disabled) {
     background: var(--color-danger);
     color: var(--color-danger-ink);
   }

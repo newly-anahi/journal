@@ -36,6 +36,8 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Which day each task is planned for, never what the task is
   - Which days have a mood, never which mood: every mood ciphertext has the same length, so length says nothing
   - Which weeks have a note and about how long it is, never its text
+  - Which voice notes have a transcript and about how long it is, never its text
+- Transcribing sends nothing out: the device runs the model, and the journal's own server serves the model and the engine
 - Single user per instance
   - Friends run their own instance
 - Passphrase strength is the only barrier against offline guessing
@@ -89,6 +91,7 @@ Encrypted columns
 - `habit.text`, `habit.minimum`
 - `mood.value`
 - `week_note.text`
+- `recording.transcript`
 - Recording audio bytes on disk
 
 Plaintext columns
@@ -106,6 +109,8 @@ Plaintext columns
 - `tailscale serve` terminates HTTPS at `https://<host>.<tailnet>.ts.net`
   - HTTPS is required: `crypto.subtle`, `getUserMedia` and service workers need a secure context
 - The server serves the built client (`serveStatic` + SPA fallback) in prod
+  - A missing file under `/models/` or `/assets/` is a 404, never `index.html`
+- The image build downloads the speech model (needs internet), in a layer of its own
 - Deploy: `ssh`, `git pull`, `docker compose -f docker-compose.prod.yml up -d --build`
 - Backups: nightly `pg_dump` + audio tarball to `backups/` on the VPS
   - The offsite copy is an unwired hook at the bottom of `scripts/backup.sh`
@@ -175,7 +180,7 @@ prompt                 id, group_id (ON DELETE CASCADE), position, text, created
 entry                  id, entry_date (date, UNIQUE), name, body, created_at
 mood                   mood_date (date, PK), value
 week_note              week_start (date, PK, a Monday), text
-recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), created_at
+recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
 prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
 task                   id, text, done_date (null = not done), planned_date (null = any time), created_at
@@ -215,6 +220,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
     - The schema refuses a recording whose prompt belongs to another entry
     - `ON DELETE CASCADE`: deleting a `prompt_response` deletes its recordings' rows
   - Several recordings per target are allowed, listed by `created_at`
+  - `transcript` is the text of what was said, made on the device on request; search and export leave it out
   - `path` is a server-generated storage key (a uuid), never client input
 - Bucket list
   - `bucket_list_completion` is one row per time an item was done
@@ -296,6 +302,7 @@ Exists today
     - 404 when the entry or `prompt_response_id` doesn't exist on it
   - GET `/entries/:id/recordings`: every row of the entry (body and prompts) by `created_at`, each with `prompt_response_id`; the client groups them
   - GET `/recordings/:id/audio`: whole ciphertext bytes, no Range
+  - PATCH `/recordings/:id` (`transcript`: ciphertext, or null to remove it): returns the row, 404 when missing
   - DELETE `/recordings/:id`: row, then file
 - `health`: GET
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
@@ -313,13 +320,14 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 3. Server: writes the bytes through `Storage` (filesystem under `STORAGE_DIR`), inserts a `recording` row
    - A failed insert deletes the file again
 4. Playback: fetch, `decryptBytes`, object URL, `<audio>`
+5. Transcribe (on request): fetch, `decryptBytes`, Whisper in a web worker, encrypt the text, PATCH
 
 ## Client UI
 
 - Master-detail: sidebar lists entries (newest day first), selecting one splits the space between the entry body and a right pane of `Tabs`: Questions (`PromptsPanel`), Task, Bucket list
 - Daily flow: `/` opens today's entry on every device, creating it when missing; the sidebar's date picker opens or creates any other day (no duplicate per date)
 - Prompt bank has its own screen (`/prompts`); an entry's Questions tab has "Add group" to attach a whole group
-- Voice: a `VoiceNotes` strip (record button, that target's recordings with play/download/delete) under the body editor and under each prompt's response
+- Voice: a `VoiceNotes` strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the body editor and under each prompt's response
   - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list are tabs of that right pane
 - A day's tasks, the same on the laptop's Task tab and the phone's Todos: For this day, Anytime, Later, Done this day
@@ -479,6 +487,8 @@ Next, in branch order
   - An optional smallest version per habit, such as "one page", that still counts as done
 - `feat/quiet-return`: built, awaiting the owner's check on laptop and phone
   - After time away, the phone opens on one small step instead of everything that waited
+- `feat/transcribe`: built, awaiting the owner's speed check on the phone
+  - A "Transcribe" button on a voice note, English only, run on the device
 
 Later, separate item
 
@@ -547,6 +557,11 @@ Later, separate item
   - Shown at the top of Todos, "1 of 2 this week"
   - No streaks: a missed day resets nothing
 - 2026-12-24: voice notes are transcribed on the device (English), with the model served by the journal's own server
+  - Whisper base.en, 8-bit, on WebAssembly through `@huggingface/transformers`; no WebGPU
+  - One thread: more needs cross-origin isolation headers
+  - Trial: 45 s of speech took 8 s on one Mac core, every word right
+  - Fallback if the phone is too slow: whisper-tiny.en, about twice the speed
+  - Transcripts are not in search or export
 - 2026-12-24: a daily reminder is a notification scheduled on the phone, so it fires with the server unreachable
 - 2026-12-24: also planned: a day per task with display-only rollover, a mood per day, a weekly look-back, on this day
 - 2026-12-24: Tailscale is switched on from the app through Tailscale's own Android intents

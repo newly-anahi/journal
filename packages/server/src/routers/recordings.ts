@@ -6,6 +6,8 @@ import {
   deleteRecording,
   getRecordingAudio,
   listRecordingsForEntry,
+  updateRecording,
+  updateRecordingSchema,
   uploadRecordingSchema,
 } from "../db/recordings.js";
 import { idParamSchema, validate } from "../validators.js";
@@ -40,6 +42,18 @@ export const recordingsRouter = new Hono()
       "Content-Type": "application/octet-stream",
     });
   })
+  .patch(
+    "/recordings/:id",
+    validate("param", idParamSchema),
+    validate("json", updateRecordingSchema),
+    async (c) => {
+      const recording = await updateRecording(
+        c.req.valid("param").id,
+        c.req.valid("json"),
+      );
+      return c.json(recording);
+    },
+  )
   .delete("/recordings/:id", validate("param", idParamSchema), async (c) => {
     await deleteRecording(c.req.valid("param").id);
     return c.body(null, 204);

@@ -8,6 +8,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Encrypts free text on write, decrypts on read: everything past it handles plaintext
   - A 401 outside the auth routes sends the user to `/login`
 - `src/keyStore.ts` -- the encryption key kept on this device
+- `src/transcriber.ts`, `src/transcriber.worker.ts` -- speech to text on the device, see Transcribing
+- `src/speechModel.ts` -- which model, shared with `scripts/fetch-model.ts`
 - `src/shell.ts` -- the only file that talks to the Android shell and its plugins
 - `src/connection.ts` -- whether the server is reachable, set by `api.ts`
 - `src/router.ts` -- named routes and the guard (setup, login, status-load failure)
@@ -71,6 +73,19 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - Entries, tasks, habits and the bucket list that failed to load keep their own "Try again"
 - An unsaved week note stays as a draft in memory, see Week
 - The Tailscale buttons show only inside the Android app
+
+## Transcribing
+
+- `transcribe(blob)` decodes the audio on the main thread, then starts a worker that runs Whisper
+- A new worker per run, ended after it: the engine holds around 1 GB
+- Nothing comes from outside: the model from `/models/`, the engine's two files from the build
+  - The library keeps both in the Cache API (`transformers-cache`), so the download happens once
+- `vite.config.ts` swaps the library's WebGPU engine for the plain WASM one
+- The worker chunk, the engine and the model are never precached
+- `useRecordings`: one run at a time for the whole app; leaving the entry, deleting the note or "Cancel" aborts and saves nothing
+  - A save already sent still lands
+  - On the phone, the Todos, Bucket list and Calendar tabs leave the entry
+- Whisper can hear a word in silence ("you"), so a silent note may get a text rather than "No speech found"
 
 ## Reminders
 
@@ -182,7 +197,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - Desktop: sidebar plus the routed page; the entry splits body and panels
 - Start a day: a day without an entry shows its date and the prompt groups as toggle chips; more groups can be added later from the entry's Prompts tab
 - Phone: the entry list is its own screen, every other route is reached from it; the body becomes an "Entry" tab
-- PWA: precaches the app shell only, never `/api/*`
+- PWA: precaches the app shell only, never `/api/*`, never the speech files
 
 ## Dependencies
 

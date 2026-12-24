@@ -21,6 +21,11 @@ COPY packages/android/package.json packages/android/
 # and the build tools (vite, vue-tsc) are devDependencies.
 RUN yarn install --immutable
 
+# The speech model (needs internet), before the source: a code change doesn't download it again.
+COPY scripts/fetch-model.ts scripts/
+COPY packages/client/src/speechModel.ts packages/client/src/
+RUN yarn model:fetch
+
 COPY . .
 RUN yarn build
 

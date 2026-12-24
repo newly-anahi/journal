@@ -8,5 +8,8 @@ packages/db/src/postgres.ts
 packages/db/src/tables.ts
 packages/db/src/queries/**/*.ts
 
+# downloaded speech model
+packages/client/public/models
+
 # Capacitor-generated native project
 packages/android/android

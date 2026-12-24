@@ -1,5 +1,5 @@
 import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vite";
+import { defaultClientConditions, defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // Copied from ui-common's _palette.scss and index.html's theme-color metas; change all three together. Light "bg" for the splash screen, dark "bg"
@@ -39,10 +39,23 @@ export default defineConfig({
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
+        // Speech is large and most visits never transcribe: keep its files out of the precache.
+        globIgnores: [
+          "**/transcriber.worker-*.js",
+          "**/ort-wasm-*",
+          "models/**",
+        ],
         cleanupOutdatedCaches: true,
       },
     }),
   ],
+  resolve: {
+    // transformers asks for the WebGPU engine: give it the plain WASM one, the only one we serve.
+    alias: { "onnxruntime-web/webgpu": "onnxruntime-web/wasm" },
+    // Leaves the engine's files out of its JavaScript: the worker passes their URLs in.
+    conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions],
+  },
+  worker: { format: "es" },
   optimizeDeps: {
     // CSS, not JS: the dep optimizer would wrongly pre-bundle it.
     exclude: ["@journal/ui-common/styles"],

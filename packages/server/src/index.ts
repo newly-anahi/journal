@@ -22,6 +22,10 @@ if (settings.server.production) {
 
   server.use(serveStatic({ root: clientRoot }));
 
+  // A missing model or built file is a 404: a 200 with index.html would be cached as that file.
+  server.get("/models/*", (c) => c.notFound());
+  server.get("/assets/*", (c) => c.notFound());
+
   // Client-side routes have no file: every other GET gets index.html.
   server.get(
     "*",
