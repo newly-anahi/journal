@@ -84,6 +84,9 @@ function block(habit: Habit) {
           @click="dialog = { habit: row.habit }"
         >
           {{ row.habit.text }}
+          <span v-if="row.habit.minimum !== null" class="habit-minimum">
+            {{ row.habit.minimum }}
+          </span>
         </button>
         <span
           class="habit-count"
@@ -188,6 +191,11 @@ function block(habit: Habit) {
   @include r.phone {
     min-height: r.$touch-target;
   }
+}
+.habit-minimum {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
 }
 .habit-count {
   font-size: 0.8125rem;

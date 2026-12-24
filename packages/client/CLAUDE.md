@@ -137,6 +137,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 
 - `HabitList` sits at the top of `PhoneTodosPage` and of the laptop's `TasksPanel`; a tick marks that screen's day
 - A tick shows once the server saved it
+- A habit's optional minimum shows under its name. Doing the minimum is a normal tick
 - The count and the seven dots cover the Monday-to-Sunday week of that day
 - "Block time" only links out: nothing on the calendar comes back
 

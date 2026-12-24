@@ -25,13 +25,19 @@ const { createHabit, updateHabit, removeHabit } = useHabits();
 const { error, attemptOnce } = useAction();
 
 const name = ref(props.habit?.text ?? "");
+const minimum = ref(props.habit?.minimum ?? "");
 const timesPerWeek = ref(props.habit?.times_per_week ?? 7);
 
 async function save() {
   const text = name.value.trim();
   if (text === "") return;
 
-  const body = { text, times_per_week: timesPerWeek.value };
+  const smallest = minimum.value.trim();
+  const body = {
+    text,
+    minimum: smallest === "" ? null : smallest,
+    times_per_week: timesPerWeek.value,
+  };
   const id = props.habit?.id;
 
   const saved = await attemptOnce(id ?? "new", () =>
@@ -55,7 +61,13 @@ async function remove(id: string) {
         aria-label="Habit name"
         @keyup.enter="save"
       />
-      <span class="days-label">Days per week</span>
+      <span class="field-label">Smallest version that counts (optional)</span>
+      <TextInput
+        v-model="minimum"
+        aria-label="Smallest version that counts (optional)"
+        @keyup.enter="save"
+      />
+      <span class="field-label">Days per week</span>
       <div class="days" role="group" aria-label="Days per week">
         <TagChip
           v-for="days in DAY_CHOICES"
@@ -103,7 +115,7 @@ async function remove(id: string) {
   min-height: r.$touch-target;
   font-size: 16px;
 }
-.days-label {
+.field-label {
   font-size: 0.875rem;
   color: var(--color-text-muted);
 }

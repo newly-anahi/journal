@@ -17,6 +17,7 @@ const TODAY = "2026-12-24";
 const habit = (id: string, doneDates: string[]): Habit => ({
   id,
   text: id,
+  minimum: null,
   times_per_week: 2,
   done_dates: doneDates,
 });

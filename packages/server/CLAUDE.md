@@ -22,6 +22,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - Entries: PUT, full replace, every field required
   - Everything else: PATCH, partial, a field left out stays
   - A bucket-list item's `tag_ids` is the one list field: it replaces the whole set
+  - A habit's `minimum`: PATCH with null clears it
   - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it, both repeatable
   - A day's mood: PUT `/moods/:date` creates or replaces it, DELETE clears it, both repeatable
   - A week's note: PUT `/week-notes/:week_start` creates or replaces it; no DELETE, an emptied note is an encrypted empty string

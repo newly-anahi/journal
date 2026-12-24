@@ -243,7 +243,11 @@ const decryptTask = async (task: Task): Promise<Task> => {
 };
 
 const decryptHabit = async (habit: Habit): Promise<Habit> => {
-  return { ...habit, text: await decrypt(habit.text) };
+  return {
+    ...habit,
+    text: await decrypt(habit.text),
+    minimum: await decryptNullable(habit.minimum),
+  };
 };
 
 const decryptMood = async (row: MoodRow): Promise<Mood> => {
@@ -556,19 +560,23 @@ export const api = {
 
     create: async (body: CreateHabitBody): Promise<Habit> => {
       const text = await encrypt(body.text);
+      const minimum = await encryptOptional(body.minimum);
 
-      const res = await ok(client.habits.$post({ json: { ...body, text } }));
+      const res = await ok(
+        client.habits.$post({ json: { ...body, text, minimum } }),
+      );
       const row = await res.json();
       return decryptHabit(row);
     },
 
     update: async (id: string, body: UpdateHabitBody): Promise<Habit> => {
       const text = await encryptOptional(body.text);
+      const minimum = await encryptOptional(body.minimum);
 
       const res = await ok(
         habitById.$patch({
           param: { id },
-          json: { ...body, text: text ?? undefined },
+          json: { ...body, text: text ?? undefined, minimum },
         }),
       );
       const row = await res.json();

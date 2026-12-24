@@ -19,18 +19,23 @@ const timesPerWeek = z.number().int().min(1).max(7);
 
 export const createHabitSchema = z.object({
   text: ciphertext,
+  minimum: ciphertext.nullable().optional(),
   times_per_week: timesPerWeek,
 });
 
-// Partial (PATCH): a field left out stays as it is.
+// Partial (PATCH): a field left out stays as it is, a null minimum clears it.
 export const updateHabitSchema = z
   .object({
     text: ciphertext.optional(),
+    minimum: ciphertext.nullable().optional(),
     times_per_week: timesPerWeek.optional(),
   })
   .refine(
-    (body) => body.text !== undefined || body.times_per_week !== undefined,
-    "Must send at least one of text, times_per_week",
+    (body) =>
+      body.text !== undefined ||
+      body.minimum !== undefined ||
+      body.times_per_week !== undefined,
+    "Must send at least one of text, minimum, times_per_week",
   );
 
 export const habitDayParamSchema = z.object({
@@ -44,6 +49,7 @@ const toApiHabit = (row: Habit.t, completions: HabitCompletion.t[]) => {
   return {
     id: row.id,
     text: row.text,
+    minimum: row.minimum,
     times_per_week: row.times_per_week,
     done_dates: doneDates.sort(),
   };
@@ -79,7 +85,11 @@ export const createHabit = async (
 ): Promise<ReturnType<typeof toApiHabit>> => {
   using client = await smartClient();
   const row = await Insert(HabitTable)
-    .values({ text: input.text, times_per_week: input.times_per_week })
+    .values({
+      text: input.text,
+      minimum: input.minimum ?? null,
+      times_per_week: input.times_per_week,
+    })
     .returning(...HabitTable.star)
     .one(client);
 
@@ -94,6 +104,7 @@ export const updateHabit = async (
   const row = await Update(HabitTable)
     .set({
       ...(input.text !== undefined ? { text: input.text } : {}),
+      ...(input.minimum !== undefined ? { minimum: input.minimum } : {}),
       ...(input.times_per_week !== undefined
         ? { times_per_week: input.times_per_week }
         : {}),

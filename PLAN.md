@@ -32,6 +32,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Recording mime types and durations
   - Which days have entries, and how many prompts, tasks and items exist
   - How often each habit is meant to happen and which days it was ticked, never which habit it is
+  - Which habits have a minimum, never its text
   - Which day each task is planned for, never what the task is
   - Which days have a mood, never which mood: every mood ciphertext has the same length, so length says nothing
   - Which weeks have a note and about how long it is, never its text
@@ -85,7 +86,7 @@ Encrypted columns
 - `task.text`
 - `bucket_list_item.text`
 - `tag.name`
-- `habit.text`
+- `habit.text`, `habit.minimum`
 - `mood.value`
 - `week_note.text`
 - Recording audio bytes on disk
@@ -182,7 +183,7 @@ tag                    id, name (not UNIQUE: ciphertext can't be compared, the c
 bucket_list_item       id, text, created_at
 bucket_list_tag        bucket_list_item_id, tag_id (composite PK, both FKs ON DELETE CASCADE)
 bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
-habit                  id, text, times_per_week (1 to 7), created_at
+habit                  id, text, minimum (null = none), times_per_week (1 to 7), created_at
 habit_completion       habit_id (ON DELETE CASCADE), done_date (composite PK)
 
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_hash_salt, wrapped_dek, created_at
@@ -221,6 +222,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Habits
   - `times_per_week` days, Monday to Sunday: daily is 7
   - `habit_completion` is one row per day done: a day counts once however often it is tapped
+  - `minimum` is optional: the smallest version that still counts. Doing it is a full tick, nothing records which version was done
   - No streaks: a missed day resets nothing
 - Tasks
   - `planned_date` is the day picked for a task. Nothing rewrites it on its own
@@ -279,7 +281,7 @@ Exists today
   - DELETE `/bucket-list-completions/:id`
 - `habits`
   - GET: oldest first, each with `done_dates` ascending
-  - POST (`text`, `times_per_week`), PATCH `/:id` (either or both), DELETE (also removes its completions)
+  - POST (`text`, `times_per_week`, optional `minimum`), PATCH `/:id` (any of the three, a null `minimum` clears it), DELETE (also removes its completions)
   - PUT and DELETE `/habits/:id/completions/:date`: both 204 and idempotent; PUT on a missing habit is a 404
 - `moods`
   - GET: every row, `{ mood_date, value }`
@@ -323,6 +325,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - A day's tasks, the same on the laptop's Task tab and the phone's Todos: For this day, Anytime, Later, Done this day
   - A button on each open task picks its day: today, tomorrow, no day, or a date
 - Habits sit at the top of the Task tab and of the phone's Todos: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
+  - A habit's minimum, when set, shows under its name
 - Mood: five faces above the entry text and on the start-a-day screen; the phone Calendar tints each day with its mood
 - Week: a third view of the phone Calendar, with the week's days, habits, tasks done, last week's note and a box for what to change next week
 - On this day: a line on the phone's Journal tab linking to a month ago and to the same day in earlier years
@@ -451,7 +454,7 @@ Next: laptop hosting, then a phone journal mode, then the Android app
 
 Next, in branch order
 
-`feat/tailscale-button` > `feat/download-recording` > `feat/reminder` > `feat/habits` > `feat/task-days` > `feat/mood` > `feat/look-back` > `feat/many-reminders` > `feat/transcribe`
+`feat/tailscale-button` > `feat/download-recording` > `feat/reminder` > `feat/habits` > `feat/task-days` > `feat/mood` > `feat/look-back` > `feat/many-reminders` > `feat/habit-minimum` > `feat/transcribe`
 
 - `feat/tailscale-button`: built, awaiting the owner's check on the phone
   - "Turn on Tailscale" in the Android app, and recovery without losing typed text
@@ -471,6 +474,8 @@ Next, in branch order
 - `feat/many-reminders`: built, awaiting the owner's check on the phone
   - A list of reminders in the Android app, each with its own time, text and days
   - Needs no new APK after `feat/reminder`'s
+- `feat/habit-minimum`: built, awaiting the owner's check on laptop and phone
+  - An optional smallest version per habit, such as "one page", that still counts as done
 
 Later, separate item
 
@@ -552,6 +557,9 @@ Later, separate item
   - The notification's title is the whole step, so it can be acted on without opening the app
   - Days are picked per reminder
   - Nothing mentions a missed day
+- 2026-12-24: a habit can have a minimum, and doing it is a full tick
+  - A tired day still counts
+  - No second kind of tick, no partial state
 
 ## Noted, not built
 

@@ -1,0 +1,3 @@
+version = "habit-minimum#100fc8"
+isolatedTx = false
+parents = [ "week-note#c24561" ]

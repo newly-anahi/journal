@@ -288,6 +288,8 @@ export namespace Habit {
         /** Days per week the habit is meant to happen, 7 for daily. */
         "times_per_week": number;
         "created_at": DateTime;
+        /** Smallest version that still counts as done, NULL = none. Client-side ciphertext. */
+        "minimum": string | null;
     };
     
     export const spec = {
@@ -297,6 +299,7 @@ export namespace Habit {
             ["text", String],
             ["times_per_week", Number],
             ["created_at", Date],
+            ["minimum", String],
         ] as const,
     };
 }
