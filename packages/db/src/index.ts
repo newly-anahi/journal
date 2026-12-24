@@ -6,6 +6,8 @@ export type {
   BucketListCompletion,
   BucketListItem,
   Entry,
+  Habit,
+  HabitCompletion,
   Prompt,
   PromptGroup,
   PromptResponse,

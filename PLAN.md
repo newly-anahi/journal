@@ -1,6 +1,6 @@
 # Journal -- Project Plan
 
-A personal journaling app for one person (the owner): voice recordings, free-form entries, prompts, tasks and a bucket list, organized by day.
+A personal journaling app for one person (the owner): voice recordings, free-form entries, prompts, tasks, habits and a bucket list, organized by day.
 
 - Single user
 - Hosted on a VPS, reachable only over Tailscale
@@ -31,6 +31,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Dates, row ids, `done_date`, `position`
   - Recording mime types and durations
   - Which days have entries, and how many prompts, tasks and items exist
+  - How often each habit is meant to happen and which days it was ticked, never which habit it is
 - Single user per instance
   - Friends run their own instance
 - Passphrase strength is the only barrier against offline guessing
@@ -45,6 +46,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
   - The export file and a downloaded voice note are plaintext wherever they are saved
+  - "Block time" hands a habit's name to the calendar (Google Calendar on the laptop, the phone's calendar app)
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -79,12 +81,14 @@ Encrypted columns
 - `task.text`
 - `bucket_list_item.text`
 - `tag.name`
+- `habit.text`
 - Recording audio bytes on disk
 
 Plaintext columns
 
 - All ids and `created_at`
-- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`
+- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`
+- `habit.times_per_week`
 - `prompt.position`
 - `recording.mime_type`, `duration_ms`, `path`
 
@@ -170,14 +174,17 @@ tag                    id, name (not UNIQUE: ciphertext can't be compared, the c
 bucket_list_item       id, text, created_at
 bucket_list_tag        bucket_list_item_id, tag_id (composite PK, both FKs ON DELETE CASCADE)
 bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
+habit                  id, text, times_per_week (1 to 7), created_at
+habit_completion       habit_id (ON DELETE CASCADE), done_date (composite PK)
 
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_hash_salt, wrapped_dek, created_at
 ```
 
 - Every encrypted column carries `CHECK (col ~ '^v1\.[A-Za-z0-9+/]{38,}={0,2}$')` (`col IS NULL OR ...` when nullable), named `<table>_<column>_ciphertext`
   - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
+  - `habit_text_ciphertext` is valid from the start: the table never held plaintext
 - Every referencing column is indexed
-- Deleting a parent cascades to its children: a prompt group takes its prompts, a tag or bucket list item takes its links, an item takes its completions
+- Deleting a parent cascades to its children: a prompt group takes its prompts, a tag or bucket list item takes its links, an item takes its completions, a habit takes its completions
 
 - One entry per day
   - `entry_date` is UNIQUE
@@ -203,6 +210,10 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Bucket list
   - `bucket_list_completion` is one row per time an item was done
   - Tags are many-to-many with items
+- Habits
+  - `times_per_week` days, Monday to Sunday: daily is 7
+  - `habit_completion` is one row per day done: a day counts once however often it is tapped
+  - No streaks: a missed day resets nothing
 - Single user, so nothing is owner-scoped
 
 Date/time typing
@@ -249,6 +260,10 @@ Exists today
   - PATCH `/:id`: `tag_ids` required, replaces the item's whole tag set
   - POST `/:id/completions`: `done_date` required
   - DELETE `/bucket-list-completions/:id`
+- `habits`
+  - GET: oldest first, each with `done_dates` ascending
+  - POST (`text`, `times_per_week`), PATCH `/:id` (either or both), DELETE (also removes its completions)
+  - PUT and DELETE `/habits/:id/completions/:date`: both 204 and idempotent; PUT on a missing habit is a 404
 - `tags`: GET, POST, DELETE (no UI for deleting a tag yet; the route stays)
 - `recordings`
   - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
@@ -281,6 +296,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Voice: a `VoiceNotes` strip (record button, that target's recordings with play/download/delete) under the body editor and under each prompt's response
   - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list are tabs of that right pane
+- Habits sit at the top of the Task tab and of the phone's Todos: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
 - The phone app's journal mode lives under `/journal` (see the roadmap)
 - Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
@@ -414,6 +430,9 @@ Next, in branch order
   - A download button on every voice note, saved through "Save as" in the Android app
 - `feat/reminder`: built, awaiting the owner's check on the phone
   - A daily "Time to journal" notification in the Android app, 11pm unless changed
+- `feat/habits`: built, awaiting the owner's check on laptop and phone
+  - Habits with a weekly target at the top of Todos, with a "Block time" link to the calendar
+  - "Block time" in the Android app needs a new APK
 
 Later, separate item
 

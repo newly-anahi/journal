@@ -6,6 +6,7 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.provider.CalendarContract;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.widget.Toast;
@@ -24,7 +25,8 @@ import java.net.URL;
 /**
  * Switches Tailscale on for the web app (plugin methods) and for the local
  * error page, which has no bridge and uses journal-shell:// links.
- * Also saves the web app's files, since its WebView can't download them.
+ * Also saves the web app's files, since its WebView can't download them,
+ * and opens a new event in the calendar app.
  */
 @CapacitorPlugin(name = "JournalShell")
 public class JournalShellPlugin extends Plugin {
@@ -53,6 +55,29 @@ public class JournalShellPlugin extends Plugin {
     @PluginMethod
     public void openTailscale(PluginCall call) {
         openTailscaleApp();
+        call.resolve();
+    }
+
+    // The calendar app's own editor saves the event, so no calendar permission.
+    @PluginMethod
+    public void blockTime(PluginCall call) {
+        String title = call.getString("title");
+        if (title == null) {
+            call.reject("Nothing to block time for");
+            return;
+        }
+
+        Intent intent = new Intent(Intent.ACTION_INSERT)
+            .setData(CalendarContract.Events.CONTENT_URI)
+            .putExtra(CalendarContract.Events.TITLE, title)
+            .putExtra(CalendarContract.Events.RRULE, "FREQ=WEEKLY");
+        try {
+            getActivity().startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            call.reject("This phone has no calendar app");
+            return;
+        }
+
         call.resolve();
     }
 

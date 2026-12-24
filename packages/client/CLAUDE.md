@@ -17,8 +17,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/calendarMonth.ts`, `src/entrySearch.ts` -- pure month-grid and search logic for the phone Calendar, unit-tested
 - `src/export.ts` -- markdown export built from decrypted data
 - `src/download.ts` -- saves a file: a browser download, or "Save as" in the Android app. Every saved file goes through it
+- `src/blockTime.ts` -- opens a new weekly calendar event: Google Calendar in a new tab, or the calendar app in the Android app
+- `src/habitWeek.ts` -- the Monday-to-Sunday week of a day and a habit's count in it, unit-tested
 - `src/recordingFile.ts` -- a downloaded voice note's filename, unit-tested
-- `composables/` -- one `use*` per feature: entries, tasks, bucket list, recordings, auth
+- `composables/` -- one `use*` per feature: entries, tasks, habits, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useConnection` -- turns Tailscale on and checks for the server again
@@ -28,6 +30,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `components/` -- one component per file, a row component per list kind
   - `PromptAnswer` -- an answer box with its draft and autosave, inside `PromptResponseItem` (laptop, with delete) and `QuestionPager` (phone)
   - `ConnectionHelp` -- "Can't reach your journal" and its buttons
+  - `HabitList` -- habits for one day, with its own load and errors; `HabitDialog` adds, edits and deletes one
   - `ReminderDialog` -- the reminder's switch and time, opened by the bell in `PhoneLayout`
   - `GroupPicker` -- prompt groups as toggle chips, used by `StartDay` and the phone empty state
 - `pages/` -- one per route
@@ -52,7 +55,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Checked again on "Try again", and when the page becomes visible
 - Once reachable, every mounted `useAutosave` saves its pending value
   - A draft whose editor was closed while unreachable (a tab or day switch) is lost
-- Entries, tasks and the bucket list that failed to load keep their own "Try again"
+- Entries, tasks, habits and the bucket list that failed to load keep their own "Try again"
 - The Tailscale buttons show only inside the Android app
 
 ## Daily reminder
@@ -80,7 +83,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
     - The dots mark answered prompts and follow the saved answer, so they lag typing by the autosave delay
   - No responses: "Add questions" opens a `GroupPicker` and attaches the chosen groups to the entry
 - Todos and Bucket list render on any day, entry or not: they link to a day by date only, and `PhoneDayPage` renders them without `PhoneDayEntry`
-  - Todos (`PhoneTodosPage`): reuses `useTasks` and `TaskItem`. Open = no `done_date`; Done this day = `done_date` is the route date. A task done on another day shows on neither list
+  - Todos (`PhoneTodosPage`): `HabitList` on top, then tasks
+  - Tasks reuse `useTasks` and `TaskItem`. Open = no `done_date`; Done this day = `done_date` is the route date. A task done on another day shows on neither list
   - Bucket list (`PhoneBucketPage`): reuses `useBucketList` and `BucketListItem`. Done this day = a completion on the route date; every other item is open, with "Done N times before" counting the completions on other days. No tags on the phone
   - Writes go through `useAction().attemptOnce(key, ...)`, which ignores a second tap on the same row while the first saves (a double tick would log two completions)
   - Touch targets: ui-common's `r.phone` mixin also matches inside `.phone-layout`, so the 44px sizes apply at any window width
@@ -92,6 +96,13 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - List: `EntrySearchList`, newest day first (the list's own order): day, the name when it isn't the default date, the body's first line
     - Search: `entrySearch.ts` filters decrypted names and bodies, case- and accent-insensitive. Prompt answers aren't loaded globally, so they aren't searched (a hint says so)
 - Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
+
+## Habits
+
+- `HabitList` sits at the top of `PhoneTodosPage` and of the laptop's `TasksPanel`; a tick marks that screen's day
+- A tick shows once the server saved it
+- The count and the seven dots cover the Monday-to-Sunday week of that day
+- "Block time" only links out: nothing on the calendar comes back
 
 ## Screens
 

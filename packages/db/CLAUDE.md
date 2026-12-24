@@ -17,6 +17,7 @@
 - Free-text columns hold client-side ciphertext (`v1.<base64>`), never plaintext
   - A CHECK named `<table>_<column>_ciphertext` enforces it on every encrypted column
   - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
+  - A table created with its CHECK (`habit`) has a valid one from the start
   - So the server can't sort or search these columns
 - Every `date`, `timestamp` and `timestamptz` value is a luxon `DateTime` in zone `utc`, on read and write
   - A `date` is a civil day: UTC midnight, `.toISODate()` gives the day back. The process timezone never matters
@@ -26,7 +27,7 @@
   - `client.ts` sets luxon's `throwOnInvalid` and its type flag, so every `DateTime` is typed valid
   - Callers never use `Date`. Convert to the API's strings at the edge: `.toISODate()` for a day, `.toISO()` for an instant
 - piqued's patch is in `.yarn/patches` (`@piqued/client`): re-apply with `yarn patch -u @piqued/client` when upgrading it
-- Deleting a parent row cascades to its children (prompts, tag links, completions, recordings, prompt responses): callers don't delete children first
+- Deleting a parent row cascades to its children (prompts, tag links, bucket list and habit completions, recordings, prompt responses): callers don't delete children first
 - An applied migration is history: never edit one, add a new one
 - Codegen reads the URI in the root `piqued.toml`, which is hard-coded to the local `journal` database
   - `DB_NAME` doesn't affect it

@@ -7,6 +7,7 @@ import { requireSession } from "./session.js";
 import { authRouter } from "./routers/auth.js";
 import { bucketListRouter } from "./routers/bucket-list.js";
 import { entriesRouter } from "./routers/entries.js";
+import { habitsRouter } from "./routers/habits.js";
 import { promptGroupsRouter } from "./routers/prompt-groups.js";
 import { promptResponsesRouter } from "./routers/prompt-responses.js";
 import { promptsRouter } from "./routers/prompts.js";
@@ -38,6 +39,7 @@ export const app = new Hono()
   .route("/", promptsRouter)
   .route("/", tasksRouter)
   .route("/", bucketListRouter)
+  .route("/", habitsRouter)
   .route("/", tagsRouter);
 
 export type AppType = typeof app;

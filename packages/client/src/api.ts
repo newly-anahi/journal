@@ -153,6 +153,14 @@ type CreateCompletionBody = InferRequestType<
 >["json"];
 const bucketListCompletionById = client["bucket-list-completions"][":id"];
 
+export type Habit = InferResponseType<typeof client.habits.$get>[number];
+export type CreateHabitBody = InferRequestType<
+  typeof client.habits.$post
+>["json"];
+const habitById = client.habits[":id"];
+export type UpdateHabitBody = InferRequestType<typeof habitById.$patch>["json"];
+const habitCompletion = habitById.completions[":date"];
+
 export type Tag = InferResponseType<typeof client.tags.$get>[number];
 type CreateTagBody = InferRequestType<typeof client.tags.$post>["json"];
 const tagById = client.tags[":id"];
@@ -222,6 +230,10 @@ const decryptPrompt = async (prompt: Prompt): Promise<Prompt> => {
 
 const decryptTask = async (task: Task): Promise<Task> => {
   return { ...task, text: await decrypt(task.text) };
+};
+
+const decryptHabit = async (habit: Habit): Promise<Habit> => {
+  return { ...habit, text: await decrypt(habit.text) };
 };
 
 const decryptTag = async (tag: Tag): Promise<Tag> => {
@@ -513,6 +525,47 @@ export const api = {
 
     remove: async (id: string): Promise<void> => {
       await ok(taskById.$delete({ param: { id } }));
+    },
+  },
+
+  habit: {
+    list: async (): Promise<Habit[]> => {
+      const res = await ok(client.habits.$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptHabit);
+    },
+
+    create: async (body: CreateHabitBody): Promise<Habit> => {
+      const text = await encrypt(body.text);
+
+      const res = await ok(client.habits.$post({ json: { ...body, text } }));
+      const row = await res.json();
+      return decryptHabit(row);
+    },
+
+    update: async (id: string, body: UpdateHabitBody): Promise<Habit> => {
+      const text = await encryptOptional(body.text);
+
+      const res = await ok(
+        habitById.$patch({
+          param: { id },
+          json: { ...body, text: text ?? undefined },
+        }),
+      );
+      const row = await res.json();
+      return decryptHabit(row);
+    },
+
+    remove: async (id: string): Promise<void> => {
+      await ok(habitById.$delete({ param: { id } }));
+    },
+
+    markDone: async (id: string, date: string): Promise<void> => {
+      await ok(habitCompletion.$put({ param: { id, date } }));
+    },
+
+    unmarkDone: async (id: string, date: string): Promise<void> => {
+      await ok(habitCompletion.$delete({ param: { id, date } }));
     },
   },
 

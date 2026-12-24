@@ -3,6 +3,7 @@ import { AddRow, Alert, Button } from "@journal/ui-common";
 import { computed, onMounted } from "vue";
 
 import type { Task } from "../api";
+import HabitList from "../components/HabitList.vue";
 import TaskItem from "../components/TaskItem.vue";
 import { useAction } from "../composables/useAction";
 import { useDateParam } from "../composables/useDateParam";
@@ -45,6 +46,7 @@ function remove(task: Task) {
 
 <template>
   <div class="phone-todos">
+    <HabitList :date="date" />
     <Alert v-if="error !== null">{{ error }}</Alert>
     <Button v-if="!loaded && error !== null" @click="attempt(loadTasks)">
       Try again

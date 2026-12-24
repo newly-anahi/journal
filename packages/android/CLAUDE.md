@@ -13,7 +13,7 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
   - `AndroidManifest.xml` -- adds the microphone permissions
   - `AndroidManifest.xml` also lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
   - `MainActivity.java` -- adds the back-button handler (Capacitor core has none), registers `JournalShellPlugin`
-  - `JournalShellPlugin.java` -- switches Tailscale on and opens it, saves files
+  - `JournalShellPlugin.java` -- switches Tailscale on and opens it, saves files, opens a new calendar event
   - `res/drawable/ic_stat_journal.xml` -- the notification's status bar icon, set as `smallIcon` in the config
   - Excluded from prettier and eslint
 
@@ -41,6 +41,12 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
 - The bytes stay in memory: never app storage or cache
   - `saveFile` removes them from the call before "Save as", since Capacitor puts the call's data in saved instance state
   - App killed behind "Save as": the empty document is deleted and a toast says to try again
+
+## Block time
+
+- `blockTime` opens the calendar app's editor on a new weekly event with the given title
+- No calendar permission: the user saves it there
+- No calendar app: the call rejects with a message
 
 ## Daily reminder
 

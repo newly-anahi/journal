@@ -5,6 +5,7 @@ import { computed, onMounted } from "vue";
 import type { Task } from "../api";
 import { useAction } from "../composables/useAction";
 import { useTasks } from "../composables/useTasks";
+import HabitList from "./HabitList.vue";
 import TaskItem from "./TaskItem.vue";
 
 // Checking a task off backdates it to entryDate; the done list shows only that day.
@@ -45,6 +46,7 @@ function remove(task: Task) {
 
 <template>
   <section class="tasks-panel">
+    <HabitList class="habit-list" :date="entryDate" />
     <Alert v-if="error !== null">{{ error }}</Alert>
     <div class="task-list">
       <div v-if="done.length > 0" class="done-section">
@@ -79,6 +81,9 @@ function remove(task: Task) {
   overflow-y: auto;
   padding: 1.5rem;
   box-sizing: border-box;
+}
+.habit-list {
+  margin-bottom: 1rem;
 }
 .task-list {
   display: flex;

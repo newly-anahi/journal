@@ -275,3 +275,44 @@ export namespace AppUser {
     };
 }
 
+export namespace Habit {
+    export const name = "habit";
+    
+    export type t = {
+        "id": string;
+        /** Client-side ciphertext, never readable by the server. */
+        "text": string;
+        /** Days per week the habit is meant to happen, 7 for daily. */
+        "times_per_week": number;
+        "created_at": DateTime;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["text", String],
+            ["times_per_week", Number],
+            ["created_at", Date],
+        ] as const,
+    };
+}
+
+export namespace HabitCompletion {
+    export const name = "habit_completion";
+    
+    export type t = {
+        "habit_id": string;
+        /** The day it was done -- a calendar date, not an instant. */
+        "done_date": DateTime;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["habit_id", String],
+            ["done_date", Date],
+        ] as const,
+    };
+}
+
