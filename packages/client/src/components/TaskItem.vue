@@ -1,21 +1,31 @@
 <script setup lang="ts">
 import { Confirm, Icon, IconButton, TextInput } from "@journal/ui-common";
-import { Trash2 } from "lucide-vue-next";
-import { ref } from "vue";
+import { CalendarClock, Trash2 } from "lucide-vue-next";
+import { ref, watch } from "vue";
 
 import type { Task } from "../api";
 
 // One row, not-done (editable text) or done (crossed out). Emits intent, owns no data.
 // The text is edited in a draft; a blank draft reverts to the saved text on blur.
-const props = defineProps<{ task: Task; done: boolean }>();
+// `note` is a short muted line about the task's day. Only an open task has a day to pick.
+const props = defineProps<{ task: Task; done: boolean; note?: string }>();
 
 const emit = defineEmits<{
   toggle: [];
   remove: [];
   saveText: [text: string];
+  pickDay: [];
 }>();
 
 const draft = ref(props.task.text);
+
+// A save can land after this row is mounted. An edited draft is left alone.
+watch(
+  () => props.task.text,
+  (text, previous) => {
+    if (draft.value === previous) draft.value = text;
+  },
+);
 
 function commitText() {
   const text = draft.value.trim();
@@ -38,8 +48,19 @@ function commitText() {
         @change="emit('toggle')"
       />
     </label>
-    <span v-if="done" class="task-text done-text">{{ task.text }}</span>
-    <TextInput v-else v-model="draft" class="task-text" @blur="commitText" />
+    <div class="task-main">
+      <span v-if="done" class="done-text">{{ task.text }}</span>
+      <TextInput v-else v-model="draft" @blur="commitText" />
+      <span v-if="note !== undefined" class="task-note">{{ note }}</span>
+    </div>
+    <IconButton
+      v-if="!done"
+      :aria-label="`Pick a day for ${task.text}`"
+      :title="`Pick a day for ${task.text}`"
+      @click="emit('pickDay')"
+    >
+      <Icon :icon="CalendarClock" :size="14" />
+    </IconButton>
     <Confirm title="Delete this task?" confirm-label="Delete" variant="danger">
       <IconButton
         variant="danger"
@@ -84,9 +105,18 @@ function commitText() {
     height: 22px;
   }
 }
-.task-text {
+.task-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+// Lines up with the text inside the input above it.
+.task-note {
+  padding-left: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
 }
 .done-text {
   color: var(--color-text-muted);

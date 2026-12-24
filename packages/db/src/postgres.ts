@@ -158,6 +158,8 @@ export namespace Task {
         /** NULL = not done, else the day it was done. */
         "done_date": DateTime | null;
         "created_at": DateTime;
+        /** NULL = any time, else the day picked for it -- a calendar date, not an instant. */
+        "planned_date": DateTime | null;
     };
     
     export const spec = {
@@ -167,6 +169,7 @@ export namespace Task {
             ["text", String],
             ["done_date", Date],
             ["created_at", Date],
+            ["planned_date", Date],
         ] as const,
     };
 }

@@ -19,6 +19,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/download.ts` -- saves a file: a browser download, or "Save as" in the Android app. Every saved file goes through it
 - `src/blockTime.ts` -- opens a new weekly calendar event: Google Calendar in a new tab, or the calendar app in the Android app
 - `src/habitWeek.ts` -- the Monday-to-Sunday week of a day and a habit's count in it, unit-tested
+- `src/taskSections.ts` -- which tasks a day lists and in which section, unit-tested
 - `src/recordingFile.ts` -- a downloaded voice note's filename, unit-tested
 - `composables/` -- one `use*` per feature: entries, tasks, habits, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
@@ -30,6 +31,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `components/` -- one component per file, a row component per list kind
   - `PromptAnswer` -- an answer box with its draft and autosave, inside `PromptResponseItem` (laptop, with delete) and `QuestionPager` (phone)
   - `ConnectionHelp` -- "Can't reach your journal" and its buttons
+  - `TaskList` -- tasks for one day, with its own load and errors; `TaskDayDialog` picks a task's day
   - `HabitList` -- habits for one day, with its own load and errors; `HabitDialog` adds, edits and deletes one
   - `ReminderDialog` -- the reminder's switch and time, opened by the bell in `PhoneLayout`
   - `GroupPicker` -- prompt groups as toggle chips, used by `StartDay` and the phone empty state
@@ -83,10 +85,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
     - The dots mark answered prompts and follow the saved answer, so they lag typing by the autosave delay
   - No responses: "Add questions" opens a `GroupPicker` and attaches the chosen groups to the entry
 - Todos and Bucket list render on any day, entry or not: they link to a day by date only, and `PhoneDayPage` renders them without `PhoneDayEntry`
-  - Todos (`PhoneTodosPage`): `HabitList` on top, then tasks
-  - Tasks reuse `useTasks` and `TaskItem`. Open = no `done_date`; Done this day = `done_date` is the route date. A task done on another day shows on neither list
+  - Todos (`PhoneTodosPage`): `HabitList` on top, then `TaskList`
   - Bucket list (`PhoneBucketPage`): reuses `useBucketList` and `BucketListItem`. Done this day = a completion on the route date; every other item is open, with "Done N times before" counting the completions on other days. No tags on the phone
-  - Writes go through `useAction().attemptOnce(key, ...)`, which ignores a second tap on the same row while the first saves (a double tick would log two completions)
+  - Writes go through `useAction().attemptOnce(key, ...)`, which ignores a second tap with the same key while the first saves (a double tick would log two completions)
   - Touch targets: ui-common's `r.phone` mixin also matches inside `.phone-layout`, so the 44px sizes apply at any window width
 - Calendar (`PhoneCalendarPage`, `/journal/calendar`): a Calendar / List toggle (two `TagChip`s, local state, no new component), over the same `useEntries` list
   - Calendar: `CalendarMonth`, a luxon month grid from `calendarMonth.ts`, weeks start Monday (ISO), 4-6 rows, 44px cells
@@ -96,6 +97,20 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - List: `EntrySearchList`, newest day first (the list's own order): day, the name when it isn't the default date, the body's first line
     - Search: `entrySearch.ts` filters decrypted names and bodies, case- and accent-insensitive. Prompt answers aren't loaded globally, so they aren't searched (a hint says so)
 - Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
+
+## Tasks
+
+- `TaskList` sits under `HabitList` on `PhoneTodosPage` and the laptop's `TasksPanel`
+- Sections, empty ones hidden
+  - For this day: open, planned on the shown day or in the 6 days before it ("from Mon" when carried over)
+  - Anytime: open, no planned day, or one more than 6 days back
+  - Later: open, planned after the shown day
+  - Done this day: `done_date` is the shown day. A task done on another day shows on neither list
+- Carrying over is display only: nothing rewrites `planned_date`
+- Writes to one task
+  - `useTasks` sends them in order, so a late response can't put old fields back
+  - `TaskList` keys `attemptOnce` by the whole write: a text save on blur never blocks a tick or a day pick
+  - `TaskDayDialog` has its own `useAction`, so its error shows in the dialog and leaves the list's error up
 
 ## Habits
 

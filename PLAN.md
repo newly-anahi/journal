@@ -28,10 +28,11 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Anyone holding the database or its backups
   - Both see ciphertext only for every free-text column
 - What still leaks (plaintext by design)
-  - Dates, row ids, `done_date`, `position`
+  - Dates, row ids, `done_date`, `planned_date`, `position`
   - Recording mime types and durations
   - Which days have entries, and how many prompts, tasks and items exist
   - How often each habit is meant to happen and which days it was ticked, never which habit it is
+  - Which day each task is planned for, never what the task is
 - Single user per instance
   - Friends run their own instance
 - Passphrase strength is the only barrier against offline guessing
@@ -169,7 +170,7 @@ entry                  id, entry_date (date, UNIQUE), name, body, created_at
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), created_at
 prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
-task                   id, text, done_date (null = not done), created_at
+task                   id, text, done_date (null = not done), planned_date (null = any time), created_at
 tag                    id, name (not UNIQUE: ciphertext can't be compared, the client dedupes)
 bucket_list_item       id, text, created_at
 bucket_list_tag        bucket_list_item_id, tag_id (composite PK, both FKs ON DELETE CASCADE)
@@ -214,12 +215,15 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - `times_per_week` days, Monday to Sunday: daily is 7
   - `habit_completion` is one row per day done: a day counts once however often it is tapped
   - No streaks: a missed day resets nothing
+- Tasks
+  - `planned_date` is the day picked for a task. Nothing rewrites it on its own
+  - An open task follows along for 6 days after its planned day, then lists under Anytime again: display only, in the client
 - Single user, so nothing is owner-scoped
 
 Date/time typing
 
 - Instant ("this moment happened"): `created_at`, server `now()`, `timestamptz`
-- Civil date ("the day as experienced"): `entry_date`, `done_date`
+- Civil date ("the day as experienced"): `entry_date`, `done_date`, `planned_date`
   - Client sends its local date, stored literally, no timezone math
   - Every `date`, `timestamp`, `timestamptz` leaves `@journal/db` as a luxon `DateTime` in zone `utc`; a civil date is UTC midnight, so the process timezone doesn't matter
   - `DateTime` parameters write as `toISO()`. pg type parsers plus a `yarn patch` of `@piqued/client` (`.yarn/patches`) do both directions
@@ -253,7 +257,7 @@ Exists today
   - PATCH `/prompt-responses/:id` (`response`), DELETE (also removes its recordings' files)
 - `prompts`: GET, POST, DELETE
 - `prompt-groups`: GET, POST, DELETE
-- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done), DELETE
+- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time), DELETE
 - `bucket-list`
   - GET: each item has `completions` and `tag_ids`
   - POST (`text`, optional `tag_ids`), DELETE
@@ -296,6 +300,8 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Voice: a `VoiceNotes` strip (record button, that target's recordings with play/download/delete) under the body editor and under each prompt's response
   - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list are tabs of that right pane
+- A day's tasks, the same on the laptop's Task tab and the phone's Todos: For this day, Anytime, Later, Done this day
+  - A button on each open task picks its day: today, tomorrow, no day, or a date
 - Habits sit at the top of the Task tab and of the phone's Todos: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
 - The phone app's journal mode lives under `/journal` (see the roadmap)
 - Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
@@ -433,6 +439,8 @@ Next, in branch order
 - `feat/habits`: built, awaiting the owner's check on laptop and phone
   - Habits with a weekly target at the top of Todos, with a "Block time" link to the calendar
   - "Block time" in the Android app needs a new APK
+- `feat/task-days`: built, awaiting the owner's check on laptop and phone
+  - A day can be picked for a task, and an unfinished one follows along for a week
 
 Later, separate item
 
@@ -504,6 +512,9 @@ Later, separate item
 - 2026-12-24: a daily reminder is a notification scheduled on the phone, so it fires with the server unreachable
 - 2026-12-24: also planned: a day per task with display-only rollover, a mood per day, a weekly look-back, on this day
 - 2026-12-24: Tailscale is switched on from the app through Tailscale's own Android intents
+- 2026-12-24: an unfinished task follows its planned day for one week, then returns to Anytime
+  - After a break, the owner must not come back to a pile of overdue tasks
+  - Display only: `planned_date` keeps the picked day
 
 ## Noted, not built
 

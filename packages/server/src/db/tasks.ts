@@ -8,6 +8,7 @@ import {
   Update,
 } from "@journal/db";
 import type { Task } from "@journal/db";
+import type { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -19,22 +20,32 @@ export const createTaskSchema = z.object({
 });
 
 // Partial (PATCH): a field left out stays as it is. `done_date` is the day
-// the task was done, or null to mark it not done.
+// the task was done, or null to mark it not done. `planned_date` is the day
+// picked for it, or null for any time.
 export const updateTaskSchema = z
   .object({
     text: ciphertext.optional(),
     done_date: calendarDate.nullable().optional(),
+    planned_date: calendarDate.nullable().optional(),
   })
   .refine(
-    (body) => body.text !== undefined || body.done_date !== undefined,
-    "Must send at least one of text, done_date",
+    (body) => Object.values(body).some((value) => value !== undefined),
+    "Must send at least one of text, done_date, planned_date",
   );
 
-// done_date is a plain YYYY-MM-DD, not a full ISO instant, like entry.entry_date.
+// Undefined (left out) and null (cleared) pass through.
+const toDateColumn = (
+  date: string | null | undefined,
+): DateTime | null | undefined => {
+  return date == null ? date : calendarDateToDateTime(date);
+};
+
+// The dates are plain YYYY-MM-DD, not full ISO instants, like entry.entry_date.
 const toApiTask = (row: Task.t) => ({
   id: row.id,
   text: row.text,
   done_date: row.done_date === null ? null : row.done_date.toISODate(),
+  planned_date: row.planned_date === null ? null : row.planned_date.toISODate(),
 });
 
 // Not done first, oldest first; then done, newest first.
@@ -60,7 +71,7 @@ export const createTask = async (
 ): Promise<ReturnType<typeof toApiTask>> => {
   using client = await smartClient();
   const row = await Insert(TaskTable)
-    .values({ text: input.text, done_date: null })
+    .values({ text: input.text, done_date: null, planned_date: null })
     .returning(...TaskTable.star)
     .one(client);
   return toApiTask(row);
@@ -71,15 +82,14 @@ export const updateTask = async (
   input: z.infer<typeof updateTaskSchema>,
 ): Promise<ReturnType<typeof toApiTask>> => {
   using client = await smartClient();
-  const doneDate =
-    input.done_date === null || input.done_date === undefined
-      ? input.done_date
-      : calendarDateToDateTime(input.done_date);
+  const doneDate = toDateColumn(input.done_date);
+  const plannedDate = toDateColumn(input.planned_date);
 
   const row = await Update(TaskTable)
     .set({
       ...(input.text !== undefined ? { text: input.text } : {}),
       ...(doneDate !== undefined ? { done_date: doneDate } : {}),
+      ...(plannedDate !== undefined ? { planned_date: plannedDate } : {}),
     })
     .where(Op.eq(TaskTable.c.id, id))
     .returning(...TaskTable.star)
