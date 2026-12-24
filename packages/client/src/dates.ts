@@ -72,9 +72,18 @@ export const formatWeekRange = (weekStart: string): string => {
   return `${from}${fromYear} – ${to}, ${last.year}`;
 };
 
-/** "Jul 19, 3:05 PM" in the viewer's zone from a timestamp: a recording's time. */
-export const formatRecordingTime = (isoTimestamp: string): string => {
-  return DateTime.fromISO(isoTimestamp).toFormat(RECORDING_TIME_FORMAT);
+/** "Jul 19, 3:05 PM · 1:30" in the viewer's zone: when a recording was made, how long it is. */
+export const formatRecordingLabel = (
+  isoTimestamp: string,
+  durationMs: number,
+): string => {
+  const when = DateTime.fromISO(isoTimestamp).toFormat(RECORDING_TIME_FORMAT);
+
+  const totalSeconds = Math.round(durationMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+
+  return `${when} · ${minutes}:${seconds}`;
 };
 
 /** "2026-07-19-voice-note-1505" in the viewer's zone: a downloaded recording's name. */

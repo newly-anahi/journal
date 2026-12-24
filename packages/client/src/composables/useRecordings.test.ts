@@ -1,5 +1,6 @@
 // Guards transcribing: a run that should have stopped must not save text,
 // and two must never run at once, each takes about 1 GB of a phone's memory.
+// Guards uploading: a clip exists nowhere else until the server has it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, ref } from "vue";
 
@@ -12,6 +13,7 @@ vi.mock("../api", () => ({
     recording: {
       list: vi.fn(),
       audio: vi.fn(),
+      upload: vi.fn(),
       remove: vi.fn(),
       setTranscript: vi.fn(),
     },
@@ -65,6 +67,52 @@ beforeEach(() => {
 afterEach(() => {
   scopes.forEach((scope) => scope.stop());
   scopes = [];
+});
+
+describe("uploading", () => {
+  const clip = new Blob(["sound"]);
+
+  it("keeps a failed clip after leaving the entry, until a retry works", async () => {
+    vi.mocked(api.recording.upload).mockRejectedValueOnce(new Error("offline"));
+    const first = await openEntry();
+    await first.entry.uploadRecording(clip, "audio/webm", 1000, "answer");
+    first.scope.stop();
+
+    const { entry } = await openEntry();
+    const unsent = entry.unsentRecordings.value.at(0)!;
+    expect(unsent.error).toBe("offline");
+
+    vi.mocked(api.recording.upload).mockResolvedValueOnce(recording("new"));
+    await entry.sendRecording(unsent);
+
+    expect(api.recording.upload).toHaveBeenLastCalledWith(
+      "entry",
+      clip,
+      "audio/webm",
+      1000,
+      "answer",
+    );
+    expect(entry.unsentRecordings.value).toEqual([]);
+    expect(entry.recordings.value.map((r) => r.id)).toEqual(["a", "b", "new"]);
+  });
+
+  it("lists a clip uploaded while the entry is reopened and still loading", async () => {
+    const uploaded = Promise.withResolvers<Recording>();
+    vi.mocked(api.recording.upload).mockReturnValue(uploaded.promise);
+    const first = await openEntry();
+    const upload = first.entry.uploadRecording(clip, "audio/webm", 1000);
+    first.scope.stop();
+
+    const listed = Promise.withResolvers<Recording[]>();
+    vi.mocked(api.recording.list).mockReturnValue(listed.promise);
+    const { entry } = await openEntry();
+    uploaded.resolve(recording("new"));
+    await upload;
+    listed.resolve([recording("a"), recording("b")]);
+    await settle();
+
+    expect(entry.recordings.value.map((r) => r.id)).toEqual(["a", "b", "new"]);
+  });
 });
 
 describe("transcribing", () => {

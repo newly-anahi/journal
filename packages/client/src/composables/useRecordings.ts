@@ -1,8 +1,12 @@
 import {
+  computed,
   inject,
   onScopeDispose,
   provide,
   ref,
+  shallowReactive,
+  shallowRef,
+  watch,
   type InjectionKey,
   type Ref,
 } from "vue";
@@ -17,6 +21,46 @@ type Playing = { id: string; url: string };
 
 /** `percent` is how much of the speech model has downloaded, null when not downloading. */
 export type Transcription = { recordingId: string; percent: number | null };
+
+/** A clip the server doesn't have yet, in memory only. */
+export type UnsentRecording = {
+  id: string;
+  entryId: string;
+  /** Undefined = a recording of the entry's journal body. */
+  promptResponseId: string | undefined;
+  blob: Blob;
+  mimeType: string;
+  durationMs: number;
+  recordedAt: string;
+  /** Why the last upload failed, null while one is running. */
+  error: string | null;
+};
+
+// Every entry's unsent clips by id, so leaving the entry doesn't drop one.
+const unsent = shallowReactive(new Map<string, UnsentRecording>());
+// The latest clip uploaded, for the entries on screen.
+const lastUploaded = shallowRef<Recording>();
+
+const sendRecording = async (clip: UnsentRecording): Promise<void> => {
+  unsent.set(clip.id, { ...clip, error: null });
+
+  try {
+    lastUploaded.value = await api.recording.upload(
+      clip.entryId,
+      clip.blob,
+      clip.mimeType,
+      clip.durationMs,
+      clip.promptResponseId,
+    );
+    unsent.delete(clip.id);
+  } catch (e) {
+    unsent.set(clip.id, { ...clip, error: messageOf(e) });
+  }
+};
+
+const discardUnsent = (id: string): void => {
+  unsent.delete(id);
+};
 
 // One at a time for the whole app: each run takes around 1 GB of memory.
 const transcription = ref<Transcription | null>(null);
@@ -35,14 +79,17 @@ export const targetKey = (promptResponseId: string | null | undefined) => {
 
 // One entry's recordings, body and prompts together. Revokes the playing clip's
 // object URL when another clip replaces it or the owner unmounts.
-// State is per entry, so not a singleton.
+// State is per entry, except the clips not yet sent.
 export function useRecordings(entryId: Ref<string>) {
   const recordings = ref<Recording[]>([]);
   const playing = ref<Playing | null>(null);
-  const busy = ref(false);
   const error = ref<string | null>(null);
-  // The target whose action produced `busy` / `error`.
+  // The target whose action produced `error`.
   const actionKey = ref<string>(targetKey(undefined));
+
+  const unsentRecordings = computed(() =>
+    [...unsent.values()].filter((clip) => clip.entryId === entryId.value),
+  );
 
   // A second tap mustn't start a second save.
   let downloading = false;
@@ -62,37 +109,51 @@ export function useRecordings(entryId: Ref<string>) {
     error.value = null;
 
     try {
-      recordings.value = await api.recording.list(entryId.value);
+      const listed = await api.recording.list(entryId.value);
+      const listedIds = new Set(listed.map((r) => r.id));
+
+      // A clip uploaded during the load may be missing from its answer.
+      const uploaded = recordings.value.filter((r) => !listedIds.has(r.id));
+      recordings.value = [...listed, ...uploaded];
     } catch (e) {
       fail(e);
     }
   }
 
-  // promptResponseId undefined = a recording of the entry's journal body.
-  async function uploadRecording(
+  watch(
+    lastUploaded,
+    (uploaded) => {
+      if (uploaded?.entry_id !== entryId.value) return;
+
+      // The entry's list may have loaded it already.
+      const known = recordings.value.some((r) => r.id === uploaded.id);
+      if (!known) recordings.value.push(uploaded);
+    },
+    { flush: "sync" },
+  );
+
+  /**
+   * Uploads a new clip, for the entry's journal body without a
+   * `promptResponseId`. Until that works it stays in `unsentRecordings`.
+   */
+  function uploadRecording(
     blob: Blob,
     mimeType: string,
     durationMs: number,
     promptResponseId?: string,
   ) {
     error.value = null;
-    actionKey.value = targetKey(promptResponseId);
-    busy.value = true;
 
-    try {
-      const created = await api.recording.upload(
-        entryId.value,
-        blob,
-        mimeType,
-        durationMs,
-        promptResponseId,
-      );
-      recordings.value.push(created);
-    } catch (e) {
-      fail(e);
-    } finally {
-      busy.value = false;
-    }
+    return sendRecording({
+      id: crypto.randomUUID(),
+      entryId: entryId.value,
+      promptResponseId,
+      blob,
+      mimeType,
+      durationMs,
+      recordedAt: new Date().toISOString(),
+      error: null,
+    });
   }
 
   async function playRecording(recording: Recording) {
@@ -206,11 +267,13 @@ export function useRecordings(entryId: Ref<string>) {
 
   return {
     recordings,
+    unsentRecordings,
     playing,
-    busy,
     error,
     actionKey,
     uploadRecording,
+    sendRecording,
+    discardUnsent,
     playRecording,
     downloadRecording,
     removeRecording,

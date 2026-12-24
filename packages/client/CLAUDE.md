@@ -73,6 +73,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Checked again on "Try again", and when the page becomes visible
 - Once reachable, every unsaved entry, answer and week note is saved, its editor open or not
   - Drafts are in memory only: a page reload or Lock loses any the server doesn't have yet
+- A voice note whose upload failed stays in its entry with "Try again" and a delete, in memory only like a draft
+  - Never sent again by itself: the server may have saved it, and a repeat would make a second recording
 - Entries, tasks, habits and the bucket list that failed to load keep their own "Try again"
 - The Tailscale buttons show only inside the Android app
 

@@ -11,7 +11,7 @@ import { computed } from "vue";
 
 import type { Recording } from "../api";
 import type { Transcription } from "../composables/useRecordings";
-import { formatRecordingTime } from "../dates";
+import { formatRecordingLabel } from "../dates";
 
 // When it was recorded, how long, a player once loaded, its text. Emits intent, owns no data.
 const props = defineProps<{
@@ -40,13 +40,9 @@ const status = computed(() => {
     : `Getting the speech model, ${percent}% (first time only)`;
 });
 
-const label = computed(() => {
-  const when = formatRecordingTime(props.recording.created_at);
-  const totalSeconds = Math.round(props.recording.duration_ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = String(totalSeconds % 60).padStart(2, "0");
-  return `${when} · ${minutes}:${seconds}`;
-});
+const label = computed(() =>
+  formatRecordingLabel(props.recording.created_at, props.recording.duration_ms),
+);
 </script>
 
 <template>
