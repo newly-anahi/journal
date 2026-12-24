@@ -16,6 +16,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/sort.ts` -- name sorting (the server can't order encrypted names)
 - `src/calendarMonth.ts`, `src/entrySearch.ts` -- pure month-grid and search logic for the phone Calendar, unit-tested
 - `src/export.ts` -- markdown export built from decrypted data
+- `src/download.ts` -- saves a file: a browser download, or "Save as" in the Android app. Every saved file goes through it
+- `src/recordingFile.ts` -- a downloaded voice note's filename, unit-tested
 - `composables/` -- one `use*` per feature: entries, tasks, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft

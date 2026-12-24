@@ -2,12 +2,10 @@ import { DateTime } from "luxon";
 
 import { api, type Entry, type PromptResponse } from "./api";
 import { formatDisplayDate } from "./dates";
+import { download } from "./download";
 
 // The server only holds ciphertext, so markdown is built here from decrypted
-// data and handed to the browser as a Blob download.
-
-// Safari can cancel a download whose object URL is revoked right after the click.
-const REVOKE_URL_DELAY_MS = 60_000;
+// data and saved as a file.
 
 const slugify = (text: string): string => {
   const slug = text
@@ -47,24 +45,16 @@ const entryToMarkdown = (entry: Entry, responses: PromptResponse[]): string => {
   return entrySections(entry, responses, 1).join("\n\n") + "\n";
 };
 
-const download = (filename: string, text: string): void => {
-  const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = filename;
-  link.click();
-
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
+const toMarkdownBlob = (text: string): Blob => {
+  return new Blob([text], { type: "text/markdown;charset=utf-8" });
 };
 
 export const downloadEntryMarkdown = async (entry: Entry): Promise<void> => {
   const responses = await api.promptResponse.listForEntry(entry.id);
 
-  download(
+  await download(
     `${entry.entry_date}-${slugify(entry.name)}.md`,
-    entryToMarkdown(entry, responses),
+    toMarkdownBlob(entryToMarkdown(entry, responses)),
   );
 };
 
@@ -87,5 +77,7 @@ export const downloadEntriesMarkdown = async (): Promise<void> => {
   );
 
   const today = DateTime.now().toISODate();
-  download(`journal-export-${today}.md`, blocks.join("\n\n---\n\n") + "\n");
+  const markdown = blocks.join("\n\n---\n\n") + "\n";
+
+  await download(`journal-export-${today}.md`, toMarkdownBlob(markdown));
 };

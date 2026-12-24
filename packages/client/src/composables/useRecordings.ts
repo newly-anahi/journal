@@ -8,7 +8,9 @@ import {
 } from "vue";
 
 import { api, type Recording } from "../api";
+import { download } from "../download";
 import { messageOf } from "../errors";
+import { recordingFilename } from "../recordingFile";
 
 type Playing = { id: string; url: string };
 
@@ -27,6 +29,9 @@ export function useRecordings(entryId: Ref<string>) {
   const error = ref<string | null>(null);
   // The target whose action produced `busy` / `error`.
   const actionKey = ref<string>(targetKey(undefined));
+
+  // A second tap mustn't start a second save.
+  let downloading = false;
 
   function stopPlaying() {
     if (playing.value) URL.revokeObjectURL(playing.value.url);
@@ -87,6 +92,23 @@ export function useRecordings(entryId: Ref<string>) {
     }
   }
 
+  async function downloadRecording(recording: Recording) {
+    if (downloading) return;
+
+    downloading = true;
+    error.value = null;
+    actionKey.value = targetKey(recording.prompt_response_id);
+
+    try {
+      const blob = await api.recording.audio(recording.id, recording.mime_type);
+      await download(recordingFilename(recording), blob);
+    } catch (e) {
+      fail(e);
+    } finally {
+      downloading = false;
+    }
+  }
+
   async function removeRecording(recording: Recording) {
     const id = recording.id;
     error.value = null;
@@ -112,6 +134,7 @@ export function useRecordings(entryId: Ref<string>) {
     actionKey,
     uploadRecording,
     playRecording,
+    downloadRecording,
     removeRecording,
   };
 }

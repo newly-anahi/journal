@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AudioPlayer, Confirm, Icon, IconButton } from "@journal/ui-common";
-import { Play, Trash2 } from "lucide-vue-next";
+import { Download, Play, Trash2 } from "lucide-vue-next";
 import { computed } from "vue";
 
 import type { Recording } from "../api";
@@ -12,7 +12,7 @@ const props = defineProps<{
   playingUrl?: string;
 }>();
 
-const emit = defineEmits<{ play: []; remove: [] }>();
+const emit = defineEmits<{ play: []; download: []; remove: [] }>();
 
 const label = computed(() => {
   const when = formatRecordingTime(props.recording.created_at);
@@ -34,6 +34,9 @@ const label = computed(() => {
           @click="emit('play')"
         >
           <Icon :icon="Play" :size="14" />
+        </IconButton>
+        <IconButton aria-label="Download" @click="emit('download')">
+          <Icon :icon="Download" :size="14" />
         </IconButton>
         <Confirm
           title="Delete this recording?"

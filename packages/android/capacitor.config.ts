@@ -12,6 +12,8 @@ const config: CapacitorConfig = {
   appId: "app.journal.diary",
   appName: "Journal",
   webDir: "www",
+  // Debug builds log every plugin call's data, decrypted audio included.
+  loggingBehavior: "none",
   server: {
     url,
     cleartext: false,

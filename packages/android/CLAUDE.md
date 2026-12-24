@@ -13,7 +13,7 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
   - `AndroidManifest.xml` -- adds the microphone permissions
   - `AndroidManifest.xml` also lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
   - `MainActivity.java` -- adds the back-button handler (Capacitor core has none), registers `JournalShellPlugin`
-  - `JournalShellPlugin.java` -- switches Tailscale on and opens it
+  - `JournalShellPlugin.java` -- switches Tailscale on and opens it, saves files
   - Excluded from prettier and eslint
 
 ## Flow
@@ -32,6 +32,14 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
   - `connect-tailscale`: connect, poll `/api/health` for about 30s, then load the journal either way
   - `open-tailscale`: open Tailscale
   - `retry`: load the journal
+
+## Saving files
+
+- The WebView ignores a download link, so the web app sends the bytes to `saveFile` (base64)
+- `saveFile` opens Android's "Save as" screen and writes to the chosen document
+- The bytes stay in memory: never app storage or cache
+  - `saveFile` removes them from the call before "Save as", since Capacitor puts the call's data in saved instance state
+  - App killed behind "Save as": the empty document is deleted and a toast says to try again
 
 ## Dependencies
 

@@ -16,6 +16,7 @@ const {
   actionKey,
   uploadRecording,
   playRecording,
+  downloadRecording,
   removeRecording,
 } = injectRecordings();
 
@@ -48,6 +49,7 @@ function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
       :recording="recording"
       :playing-url="playing?.id === recording.id ? playing?.url : undefined"
       @play="playRecording(recording)"
+      @download="downloadRecording(recording)"
       @remove="removeRecording(recording)"
     />
   </div>

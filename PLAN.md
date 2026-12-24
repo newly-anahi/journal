@@ -44,7 +44,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A compromised phone or browser while unlocked
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
-  - The export file is plaintext wherever it is saved
+  - The export file and a downloaded voice note are plaintext wherever they are saved
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -278,7 +278,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Master-detail: sidebar lists entries (newest day first), selecting one splits the space between the entry body and a right pane of `Tabs`: Questions (`PromptsPanel`), Task, Bucket list
 - Daily flow: `/` opens today's entry on every device, creating it when missing; the sidebar's date picker opens or creates any other day (no duplicate per date)
 - Prompt bank has its own screen (`/prompts`); an entry's Questions tab has "Add group" to attach a whole group
-- Voice: a `VoiceNotes` strip (record button, that target's recordings with play/delete) under the body editor and under each prompt's response
+- Voice: a `VoiceNotes` strip (record button, that target's recordings with play/download/delete) under the body editor and under each prompt's response
   - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list are tabs of that right pane
 - The phone app's journal mode lives under `/journal` (see the roadmap)
@@ -410,6 +410,8 @@ Next, in branch order
 
 - `feat/tailscale-button`: built, awaiting the owner's check on the phone
   - "Turn on Tailscale" in the Android app, and recovery without losing typed text
+- `feat/download-recording`: built, awaiting the owner's check on laptop and phone
+  - A download button on every voice note, saved through "Save as" in the Android app
 
 Later, separate item
 

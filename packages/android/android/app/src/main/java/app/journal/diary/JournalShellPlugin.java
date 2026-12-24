@@ -1,20 +1,30 @@
 package app.journal.diary;
 
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.provider.DocumentsContract;
+import android.util.Base64;
+import android.widget.Toast;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
  * Switches Tailscale on for the web app (plugin methods) and for the local
  * error page, which has no bridge and uses journal-shell:// links.
+ * Also saves the web app's files, since its WebView can't download them.
  */
 @CapacitorPlugin(name = "JournalShell")
 public class JournalShellPlugin extends Plugin {
@@ -29,6 +39,11 @@ public class JournalShellPlugin extends Plugin {
     // The running health poll. Read and written on the UI thread only.
     private Thread poll;
 
+    // The file waiting on "Save as". Held only in memory: decrypted audio never goes to app storage.
+    // Not left in the call either: Android saves the call's data with the activity, and a few MB there
+    // crashes with TransactionTooLargeException.
+    private volatile byte[] pendingFile;
+
     @PluginMethod
     public void connectTailscale(PluginCall call) {
         askTailscaleToConnect();
@@ -39,6 +54,61 @@ public class JournalShellPlugin extends Plugin {
     public void openTailscale(PluginCall call) {
         openTailscaleApp();
         call.resolve();
+    }
+
+    @PluginMethod
+    public void saveFile(PluginCall call) {
+        String filename = call.getString("filename");
+        String mimeType = call.getString("mimeType");
+        String base64 = call.getString("base64");
+        if (filename == null || mimeType == null || base64 == null) {
+            call.reject("Nothing to save");
+            return;
+        }
+        if (pendingFile != null) {
+            call.reject("Already saving a file");
+            return;
+        }
+
+        pendingFile = Base64.decode(base64, Base64.DEFAULT);
+        call.getData().remove("base64");
+
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            // Without a ";codecs=..." parameter.
+            .setType(mimeType.split(";")[0])
+            .putExtra(Intent.EXTRA_TITLE, filename);
+        try {
+            startActivityForResult(call, intent, "onSaveLocationPicked");
+        } catch (ActivityNotFoundException e) {
+            pendingFile = null;
+            call.reject("This phone has no app for saving files");
+        }
+    }
+
+    @ActivityCallback
+    private void onSaveLocationPicked(PluginCall call, ActivityResult result) {
+        byte[] file = pendingFile;
+        pendingFile = null;
+
+        Intent data = result.getData();
+        Uri uri = data == null ? null : data.getData();
+        // Backed out of "Save as".
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
+            if (call != null) call.resolve();
+            return;
+        }
+
+        // Android killed the app behind "Save as", taking the bytes with it.
+        if (file == null) {
+            getBridge().execute(() -> deleteDocument(uri));
+            // The page reloaded too, so nothing there hears the rejection.
+            Toast.makeText(getContext(), "File not saved. Try again", Toast.LENGTH_LONG).show();
+            if (call != null) call.reject("Try again");
+            return;
+        }
+
+        getBridge().execute(() -> writeDocument(call, uri, file));
     }
 
     @Override
@@ -88,6 +158,30 @@ public class JournalShellPlugin extends Plugin {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(intent);
+    }
+
+    private void writeDocument(PluginCall call, Uri uri, byte[] file) {
+        ContentResolver resolver = getContext().getContentResolver();
+
+        try (OutputStream out = resolver.openOutputStream(uri)) {
+            if (out == null) throw new IOException("No stream for " + uri);
+            out.write(file);
+        } catch (IOException | RuntimeException e) {
+            deleteDocument(uri);
+            call.reject("Couldn't write the file. Try again", e);
+            return;
+        }
+
+        call.resolve();
+    }
+
+    // "Save as" creates the document before anything is written to it.
+    private void deleteDocument(Uri uri) {
+        try {
+            DocumentsContract.deleteDocument(getContext().getContentResolver(), uri);
+        } catch (FileNotFoundException | RuntimeException e) {
+            // Best effort: not every storage provider can delete, and an empty file is harmless.
+        }
     }
 
     private void loadJournal() {
