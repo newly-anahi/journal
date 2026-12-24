@@ -1,4 +1,6 @@
-import { onScopeDispose } from "vue";
+import { onScopeDispose, watch } from "vue";
+
+import { unreachable } from "../connection";
 
 const AUTOSAVE_DELAY_MS = 800;
 
@@ -10,8 +12,8 @@ type Pending<T> = { value: T };
  * `schedule(value)` saves it after typing pauses. `save` runs one call at a
  * time, always with the newest value, and resolves to whether it succeeded.
  * A failed value stays pending until the next `flush` or `schedule`.
- * Pending work is flushed when the page is hidden or closed and when the
- * owning scope ends.
+ * Pending work is flushed when the page is hidden or closed, when the server
+ * becomes reachable again, and when the owning scope ends.
  */
 export function useAutosave<T>(save: (value: T) => Promise<boolean>) {
   let pending: Pending<T> | null = null;
@@ -55,6 +57,10 @@ export function useAutosave<T>(save: (value: T) => Promise<boolean>) {
   function onVisibilityChange() {
     if (document.visibilityState === "hidden") flush();
   }
+
+  watch(unreachable, (isUnreachable) => {
+    if (!isUnreachable) flush();
+  });
 
   // iOS can kill a backgrounded PWA without further events.
   window.addEventListener("pagehide", flush);

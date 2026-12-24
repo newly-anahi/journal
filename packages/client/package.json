@@ -11,6 +11,7 @@
     "generate-icons": "pwa-assets-generator"
   },
   "dependencies": {
+    "@capacitor/core": "^8.6.0",
     "@journal/common": "workspace:*",
     "@journal/ui-common": "workspace:*",
     "hono": "^4.12.23",

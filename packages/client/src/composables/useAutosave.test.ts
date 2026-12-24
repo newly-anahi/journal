@@ -3,6 +3,7 @@
 // stored entry different from what's on screen with no error shown.
 import { effectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { markReachable, markUnreachable } from "../connection";
 import { useAutosave } from "./useAutosave";
 
 const DELAY_MS = 800;
@@ -57,6 +58,7 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   });
+  markReachable();
   scope = effectScope();
 });
 
@@ -120,6 +122,39 @@ describe("useAutosave", () => {
 
     calls[1]?.finish(true);
     await flushed;
+  });
+
+  it("a failed save goes out when the connection returns", async () => {
+    const { schedule, calls } = setup();
+
+    schedule("draft");
+    await vi.advanceTimersByTimeAsync(DELAY_MS);
+    markUnreachable();
+    calls[0]?.finish(false);
+    await settle();
+
+    markReachable();
+    await settle();
+
+    expect(calls.map((call) => call.value)).toEqual(["draft", "draft"]);
+
+    calls[1]?.finish(true);
+  });
+
+  it("sends nothing on reconnect when nothing is pending", async () => {
+    const { schedule, calls } = setup();
+
+    schedule("saved");
+    await vi.advanceTimersByTimeAsync(DELAY_MS);
+    calls[0]?.finish(true);
+    await settle();
+
+    markUnreachable();
+    await settle();
+    markReachable();
+    await settle();
+
+    expect(calls).toHaveLength(1);
   });
 
   it("a failed save doesn't overwrite a value typed meanwhile", async () => {

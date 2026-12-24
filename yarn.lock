@@ -2085,6 +2085,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@journal/client@workspace:packages/client"
   dependencies:
+    "@capacitor/core": "npm:^8.6.0"
     "@journal/common": "workspace:*"
     "@journal/server": "workspace:*"
     "@journal/ui-common": "workspace:*"

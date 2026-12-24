@@ -29,6 +29,11 @@
         </provider>
     </application>
 
+    <!-- Without this, Android 11+ hides Tailscale: its broadcast and launch intent silently do nothing -->
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

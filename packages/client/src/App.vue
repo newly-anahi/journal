@@ -5,12 +5,15 @@ import { useRoute, useRouter } from "vue-router";
 
 import AppSidebar from "./components/AppSidebar.vue";
 import BackBar from "./components/BackBar.vue";
+import ConnectionHelp from "./components/ConnectionHelp.vue";
 import { useAuth } from "./composables/useAuth";
+import { useConnection } from "./composables/useConnection";
 import { useEntries } from "./composables/useEntries";
 import PhoneLayout from "./layouts/PhoneLayout.vue";
 
 const { unlocked, statusError } = useAuth();
 const { loadEntries } = useEntries();
+const { unreachable } = useConnection();
 const isPhone = useIsPhone();
 const route = useRoute();
 const router = useRouter();
@@ -38,6 +41,12 @@ async function retryStatus() {
   });
 }
 
+// The boot-error screen retries by itself. Watched here: ConnectionHelp
+// unmounts at this moment, so an event from it would be dropped.
+watch(unreachable, (isUnreachable) => {
+  if (!isUnreachable && statusError.value !== null) retryStatus();
+});
+
 // Entries load once the journal is unlocked, not at mount: before that every
 // API call would 401.
 watch(
@@ -51,8 +60,11 @@ watch(
 
 <template>
   <div v-if="statusError !== null" class="boot-error">
-    <Alert>{{ statusError }}</Alert>
-    <Button @click="retryStatus">Try again</Button>
+    <ConnectionHelp v-if="unreachable" />
+    <template v-else>
+      <Alert>{{ statusError }}</Alert>
+      <Button @click="retryStatus">Try again</Button>
+    </template>
   </div>
   <PhoneLayout v-else-if="isPhoneMode" />
   <div v-else class="app-shell">

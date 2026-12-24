@@ -404,6 +404,13 @@ Next: laptop hosting, then a phone journal mode, then the Android app
     - One instance URL baked in at build time; changing hosts (laptop -> VPS) means re-running sync with the new `JOURNAL_URL` and rebuilding
   - Not now: iOS (Xcode, 7-day free provisioning or a $99/yr account)
 
+Next, in branch order
+
+`feat/tailscale-button` > `feat/download-recording` > `feat/reminder` > `feat/habits` > `feat/task-days` > `feat/mood` > `feat/look-back` > `feat/transcribe`
+
+- `feat/tailscale-button`: built, awaiting the owner's check on the phone
+  - "Turn on Tailscale" in the Android app, and recovery without losing typed text
+
 Later, separate item
 
 - DB-backed server tests (`.claude/todo/domain-server.md`)
@@ -465,6 +472,15 @@ Later, separate item
     - Restores what the review's client reshape removed: `/` auto-created today with no groups
   - Calendar marks days with an entry
   - Search is client-side over entry names and bodies
+- 2026-12-24: time blocks live in Google Calendar, the journal only links out (a "Block time" button on a habit)
+  - No calendar of its own
+- 2026-12-24: habits are one kind, N days a week (daily = 7)
+  - Shown at the top of Todos, "1 of 2 this week"
+  - No streaks: a missed day resets nothing
+- 2026-12-24: voice notes are transcribed on the device (English), with the model served by the journal's own server
+- 2026-12-24: a daily reminder is a notification scheduled on the phone, so it fires with the server unreachable
+- 2026-12-24: also planned: a day per task with display-only rollover, a mood per day, a weekly look-back, on this day
+- 2026-12-24: Tailscale is switched on from the app through Tailscale's own Android intents
 
 ## Noted, not built
 
@@ -479,7 +495,3 @@ Later, separate item
 ## Open questions
 
 - Offsite target for nightly backups: not picked
-- Google Calendar: later
-  - Read-only "show my events on a day" keeps E2E intact
-  - Pushing diary content to Google would break it
-- A daily "time to journal" reminder needs a native notification plugin (later)

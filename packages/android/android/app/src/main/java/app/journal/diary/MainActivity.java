@@ -9,6 +9,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Has to come before super.onCreate, which builds the bridge.
+        registerPlugin(JournalShellPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Back walks the WebView history and exits only at its first page.

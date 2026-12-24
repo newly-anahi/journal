@@ -14,7 +14,9 @@ import { DateTime } from "luxon";
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import ConnectionHelp from "../components/ConnectionHelp.vue";
 import { useAuth } from "../composables/useAuth";
+import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
 import { useShownDate } from "../composables/useShownDate";
 import { formatDisplayDate } from "../dates";
@@ -24,6 +26,7 @@ const route = useRoute();
 const router = useRouter();
 const { lock } = useAuth();
 const routeDate = useDateParam();
+const { unreachable } = useConnection();
 
 const tabs = [
   { name: "phone-entry", label: "Journal", icon: BookOpen },
@@ -91,6 +94,8 @@ function lockJournal() {
         <Icon :icon="Lock" :size="20" />
       </IconButton>
     </header>
+    <!-- A banner only: a reload or a navigation would lose unsaved text. -->
+    <ConnectionHelp v-if="unreachable" class="connection-banner" />
     <main class="content">
       <RouterView />
     </main>
@@ -156,6 +161,11 @@ function lockJournal() {
 }
 .lock-button {
   margin-left: 0.25rem;
+}
+.connection-banner {
+  flex-shrink: 0;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
 }
 .content {
   flex: 1;

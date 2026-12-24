@@ -8,6 +8,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Encrypts free text on write, decrypts on read: everything past it handles plaintext
   - A 401 outside the auth routes sends the user to `/login`
 - `src/keyStore.ts` -- the encryption key kept on this device
+- `src/shell.ts` -- the only file that talks to the Android shell
+- `src/connection.ts` -- whether the server is reachable, set by `api.ts`
 - `src/router.ts` -- named routes and the guard (setup, login, status-load failure)
 - `src/errors.ts` -- turns a caught value into a message
 - `src/dates.ts` -- every date format the UI shows
@@ -17,10 +19,12 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `composables/` -- one `use*` per feature: entries, tasks, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
+  - `useConnection` -- turns Tailscale on and checks for the server again
   - `useAction` -- runs an action and keeps its failure in an `error` ref for an `Alert`
 - `layouts/` -- `PhoneLayout`: date header, routed tab, bottom bar for the phone's `/journal` mode
 - `components/` -- one component per file, a row component per list kind
   - `PromptAnswer` -- an answer box with its draft and autosave, inside `PromptResponseItem` (laptop, with delete) and `QuestionPager` (phone)
+  - `ConnectionHelp` -- "Can't reach your journal" and its buttons
   - `GroupPicker` -- prompt groups as toggle chips, used by `StartDay` and the phone empty state
 - `pages/` -- one per route
 
@@ -34,6 +38,18 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 4. An entry page shows the body editor and panel tabs (questions, tasks, bucket list)
 5. Editors type into local drafts and autosave; the shared list updates only after a save succeeds
 6. Panels stay mounted once opened, so a tab switch keeps state and recordings in progress
+
+## Losing the server
+
+- A `fetch` with no response marks the server unreachable, any response marks it reachable
+- While unreachable
+  - Boot (status failed to load): `ConnectionHelp` replaces the error and retry button, `App.vue` retries the status once reachable
+  - Phone, mid-use: `ConnectionHelp` is a banner in `PhoneLayout`, which never reloads or navigates, so typed text stays
+  - Checked again on "Try again", and when the page becomes visible
+- Once reachable, every mounted `useAutosave` saves its pending value
+  - A draft whose editor was closed while unreachable (a tab or day switch) is lost
+- Entries, tasks and the bucket list that failed to load keep their own "Try again"
+- The Tailscale buttons show only inside the Android app
 
 ## Phone journal mode (`/journal`)
 

@@ -10,9 +10,12 @@ import {
 } from "@journal/common";
 import type { AppType } from "@journal/server";
 
+import { markReachable, markUnreachable } from "./connection";
 import { formatDisplayDate } from "./dates";
 import { getDek } from "./keyStore";
 import { sortByName } from "./sort";
+
+const HEALTH_TIMEOUT_MS = 5000;
 
 // Typed RPC client; types come from the server's AppType (type-only import).
 // A 401 from any route but /api/auth/* means the session is gone.
@@ -23,8 +26,20 @@ export const setUnauthorizedHandler = (handler: () => void): void => {
   onUnauthorized = handler;
 };
 
+// `fetch` rejects only when no response came back at all.
+const fetchOrMarkUnreachable: typeof fetch = async (input, init) => {
+  try {
+    const res = await fetch(input, init);
+    markReachable();
+    return res;
+  } catch (e) {
+    markUnreachable();
+    throw new Error("Can't reach your journal", { cause: e });
+  }
+};
+
 const fetchWithUnauthorizedHandler: typeof fetch = async (input, init) => {
-  const res = await fetch(input, init);
+  const res = await fetchOrMarkUnreachable(input, init);
   const isAuthRoute = new URL(res.url).pathname.startsWith("/api/auth/");
   if (res.status === 401 && !isAuthRoute) onUnauthorized();
   return res;
@@ -231,6 +246,12 @@ const defaultEntryName = (entryDate: string): string => {
 };
 
 export const api = {
+  /** Rejects when the server doesn't answer OK within a few seconds. */
+  health: async (): Promise<void> => {
+    const signal = AbortSignal.timeout(HEALTH_TIMEOUT_MS);
+    await ok(client.health.$get({}, { init: { signal } }));
+  },
+
   auth: {
     status: async (): Promise<AuthStatus> => {
       const res = await ok(client.auth.status.$get());

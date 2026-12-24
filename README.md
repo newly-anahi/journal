@@ -366,11 +366,14 @@ JOURNAL_URL=https://<new-host>.<tailnet>.ts.net/journal yarn workspace @journal/
 # then rebuild and reinstall from Android Studio
 ```
 
-- **"Can't reach your journal server -- is Tailscale on?"** is the placeholder screen. The app could not load the URL: turn Tailscale on, check the server is up, check `JOURNAL_URL`
+- **"Can't reach your journal"**: Tailscale is off, the computer running the journal is asleep, or `JOURNAL_URL` is wrong
+  - "Turn on Tailscale" connects it, and the journal loads once it answers
+  - Nothing happens? "Open Tailscale", connect there, then "Try again"
   - Also check the secure-DNS bullet under "Troubleshooting" in "Host on this Mac"
+  - The buttons need a new APK: rebuild and reinstall an app installed earlier
 - **`sync` fails with "JOURNAL_URL is not set"**: pass it as shown above
 - The URL lives only in the gitignored `packages/android/android/app/src/main/assets/capacitor.config.json`, never in git
-- Client changes reach the phone on reload. Only shell changes (icon, permissions, URL) need a rebuild
+- Client changes reach the phone on reload. Only shell changes (icon, permissions, URL, native code) need a rebuild
 - Launcher icons come from `packages/android/assets` (copies of the PWA icon). Regenerate with `yarn workspace @journal/android icons`
 - The first time you record, Android asks for microphone access
 

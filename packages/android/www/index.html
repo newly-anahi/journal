@@ -17,15 +17,50 @@
         background: #ede1c4;
         color: #1b1714;
       }
+      a {
+        display: block;
+        min-height: 44px;
+        line-height: 44px;
+        margin-top: 12px;
+        padding: 0 24px;
+        border: 1px solid currentColor;
+        border-radius: 8px;
+        color: inherit;
+        text-decoration: none;
+      }
+      a.primary {
+        background: #1b1714;
+        color: #ede1c4;
+      }
       @media (prefers-color-scheme: dark) {
         body {
           background: #1b1714;
           color: #ede1c4;
         }
+        a.primary {
+          background: #ede1c4;
+          color: #1b1714;
+        }
       }
     </style>
   </head>
   <body>
-    <p>Can't reach your journal server -- is Tailscale on?</p>
+    <main>
+      <h1>Can't reach your journal</h1>
+      <p>
+        Tailscale may be off, or the computer running the journal may be asleep.
+      </p>
+      <a id="connect" class="primary" href="journal-shell://connect-tailscale">
+        Turn on Tailscale
+      </a>
+      <a href="journal-shell://open-tailscale">Open Tailscale</a>
+      <a href="journal-shell://retry">Try again</a>
+      <p id="status" role="status" hidden>Connecting...</p>
+    </main>
+    <script>
+      document.getElementById("connect").addEventListener("click", () => {
+        document.getElementById("status").hidden = false;
+      });
+    </script>
   </body>
 </html>
