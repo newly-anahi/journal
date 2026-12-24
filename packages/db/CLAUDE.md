@@ -28,6 +28,7 @@
   - Callers never use `Date`. Convert to the API's strings at the edge: `.toISODate()` for a day, `.toISO()` for an instant
 - piqued's patch is in `.yarn/patches` (`@piqued/client`): re-apply with `yarn patch -u @piqued/client` when upgrading it
 - `mood` is keyed by its day (`mood_date`), not by a row id, and hangs off no entry
+- `week_note` is keyed the same way by its week's Monday (`week_start`); a CHECK refuses any other day
 - Deleting a parent row cascades to its children (prompts, tag links, bucket list and habit completions, recordings, prompt responses): callers don't delete children first
 - An applied migration is history: never edit one, add a new one
 - Codegen reads the URI in the root `piqued.toml`, which is hard-coded to the local `journal` database

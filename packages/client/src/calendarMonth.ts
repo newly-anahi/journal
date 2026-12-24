@@ -7,7 +7,6 @@ const DAYS_PER_WEEK = 7;
 export type CalendarDay = {
   // `YYYY-MM-DD`
   date: string;
-  dayOfMonth: number;
   inMonth: boolean;
 };
 
@@ -62,7 +61,6 @@ export const buildMonthGrid = (month: string): CalendarDay[][] => {
 
       return {
         date: day.toISODate()!,
-        dayOfMonth: day.day,
         inMonth: day.month === first.month,
       };
     });

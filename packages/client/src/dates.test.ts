@@ -2,7 +2,7 @@
 // "YYYY-MM-DD" entry date read in local time would show the wrong day with no
 // error, only for people far from UTC.
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDisplayDate, formatSidebarDate } from "./dates";
+import { formatDisplayDate, formatSidebarDate, formatWeekRange } from "./dates";
 
 const ORIGINAL_TZ = process.env.TZ;
 
@@ -29,3 +29,17 @@ describe.each(["Pacific/Kiritimati", "America/Los_Angeles"])(
     });
   },
 );
+
+describe("formatWeekRange", () => {
+  it("names the month once inside one month", () => {
+    expect(formatWeekRange("2026-12-21")).toBe("Dec 21 – 27, 2026");
+  });
+
+  it("names both months across months", () => {
+    expect(formatWeekRange("2026-11-30")).toBe("Nov 30 – Dec 6, 2026");
+  });
+
+  it("names both years across years", () => {
+    expect(formatWeekRange("2026-12-28")).toBe("Dec 28, 2026 – Jan 3, 2027");
+  });
+});

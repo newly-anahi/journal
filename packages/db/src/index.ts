@@ -15,6 +15,7 @@ export type {
   Recording,
   Tag,
   Task,
+  WeekNote,
 } from "./postgres.js";
 
 // Re-exported so consumers needn't depend on @piqued/client.

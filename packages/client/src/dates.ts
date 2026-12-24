@@ -6,6 +6,7 @@ const SIDEBAR_DATE_FORMAT = "MMM d, yyyy";
 const WEEKDAY_FORMAT = "cccc";
 const SHORT_WEEKDAY_FORMAT = "ccc";
 const SHORT_DAY_FORMAT = "ccc, LLL d";
+const RANGE_DAY_FORMAT = "LLL d";
 const RECORDING_TIME_FORMAT = "MMM d, h:mm a";
 const VOICE_NOTE_NAME_FORMAT = "yyyy-MM-dd-'voice-note'-HHmm";
 
@@ -38,6 +39,21 @@ export const formatShortWeekday = (isoDate: string): string => {
 /** "Sat, Dec 26" from a `YYYY-MM-DD` date: a later task's day. */
 export const formatShortDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(SHORT_DAY_FORMAT);
+};
+
+/** "Dec 21 – 27, 2026" from a week's Monday. A second month or year is spelled out. */
+export const formatWeekRange = (weekStart: string): string => {
+  const first = DateTime.fromISO(weekStart, { zone: "utc" });
+  const last = first.plus({ days: 6 });
+
+  const from = first.toFormat(RANGE_DAY_FORMAT);
+  const to =
+    first.month === last.month
+      ? String(last.day)
+      : last.toFormat(RANGE_DAY_FORMAT);
+  const fromYear = first.year === last.year ? "" : `, ${first.year}`;
+
+  return `${from}${fromYear} – ${to}, ${last.year}`;
 };
 
 /** "Jul 19, 3:05 PM" in the viewer's zone from a timestamp: a recording's time. */

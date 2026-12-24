@@ -338,3 +338,22 @@ export namespace Mood {
     };
 }
 
+export namespace WeekNote {
+    export const name = "week_note";
+    
+    export type t = {
+        /** The Monday of the week it looks back on -- a calendar date, not an instant. */
+        "week_start": DateTime;
+        /** Client-side ciphertext, never readable by the server. */
+        "text": string;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["week_start", Date],
+            ["text", String],
+        ] as const,
+    };
+}
+

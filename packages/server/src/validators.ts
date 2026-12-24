@@ -17,6 +17,17 @@ export const calendarDateToDateTime = (date: string): DateTime => {
   return DateTime.fromISO(date, { zone: "utc" });
 };
 
+// Piped: a refine chained on `calendarDate` would also run on a non-date, and luxon throws there.
+/** The Monday a week starts on, as `YYYY-MM-DD`. */
+export const weekStartDate = calendarDate.pipe(
+  z
+    .string()
+    .refine(
+      (date) => calendarDateToDateTime(date).weekday === 1,
+      "Must be a Monday",
+    ),
+);
+
 const formatIssues = (error: z.core.$ZodError): string => {
   const issues = error.issues.map((issue) => {
     const path = issue.path.join(".");

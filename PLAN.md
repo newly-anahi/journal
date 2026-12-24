@@ -34,6 +34,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - How often each habit is meant to happen and which days it was ticked, never which habit it is
   - Which day each task is planned for, never what the task is
   - Which days have a mood, never which mood: every mood ciphertext has the same length, so length says nothing
+  - Which weeks have a note and about how long it is, never its text
 - Single user per instance
   - Friends run their own instance
 - Passphrase strength is the only barrier against offline guessing
@@ -85,12 +86,13 @@ Encrypted columns
 - `tag.name`
 - `habit.text`
 - `mood.value`
+- `week_note.text`
 - Recording audio bytes on disk
 
 Plaintext columns
 
 - All ids and `created_at`
-- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`
+- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`, `week_note.week_start`
 - `habit.times_per_week`
 - `prompt.position`
 - `recording.mime_type`, `duration_ms`, `path`
@@ -170,6 +172,7 @@ prompt                 id, group_id (ON DELETE CASCADE), position, text, created
 
 entry                  id, entry_date (date, UNIQUE), name, body, created_at
 mood                   mood_date (date, PK), value
+week_note              week_start (date, PK, a Monday), text
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), created_at
 prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
@@ -224,12 +227,15 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Moods
   - `value` is the encrypted level, "1" (rough) to "5" (great), at most one per day
   - A table of its own, not a column on `entry`: a mood needs no entry, and the entry's full-replace autosave would race with it
+- Week notes
+  - What to change after one week, at most one per week, keyed by its Monday
+  - Never deleted: an emptied box saves an encrypted empty string
 - Single user, so nothing is owner-scoped
 
 Date/time typing
 
 - Instant ("this moment happened"): `created_at`, server `now()`, `timestamptz`
-- Civil date ("the day as experienced"): `entry_date`, `done_date`, `planned_date`, `mood_date`
+- Civil date ("the day as experienced"): `entry_date`, `done_date`, `planned_date`, `mood_date`, `week_start`
   - Client sends its local date, stored literally, no timezone math
   - Every `date`, `timestamp`, `timestamptz` leaves `@journal/db` as a luxon `DateTime` in zone `utc`; a civil date is UTC midnight, so the process timezone doesn't matter
   - `DateTime` parameters write as `toISO()`. pg type parsers plus a `yarn patch` of `@piqued/client` (`.yarn/patches`) do both directions
@@ -240,7 +246,7 @@ Date/time typing
 
 Rules
 
-- Entries are PUT (full replace), and so is a day's mood; every other update is PATCH (partial)
+- Entries are PUT (full replace), and so are a day's mood and a week's note; every other update is PATCH (partial)
 - Every `:id` is a uuid and every day a `YYYY-MM-DD` with year 1 or later: otherwise 400
 - Every error body is `{ error: string }`
   - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
@@ -278,6 +284,9 @@ Exists today
   - GET: every row, `{ mood_date, value }`
   - PUT `/moods/:date` (`value`): creates or replaces, returns the row
   - DELETE `/moods/:date`: 204
+- `week-notes`
+  - GET: every row, `{ week_start, text }`
+  - PUT `/week-notes/:week_start` (`text`): creates or replaces, returns the row; a day that isn't a Monday is a 400
 - `tags`: GET, POST, DELETE (no UI for deleting a tag yet; the route stays)
 - `recordings`
   - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
@@ -289,7 +298,7 @@ Exists today
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
 - Markdown export (one entry, and "Export entries (text)") is built in the client from decrypted data
-  - Recordings, moods, tasks, the bucket list, tags and prompt groups are not in the export: it stays entry text
+  - Recordings, moods, week notes, tasks, the bucket list, tags and prompt groups are not in the export: it stays entry text
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -314,6 +323,8 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A button on each open task picks its day: today, tomorrow, no day, or a date
 - Habits sit at the top of the Task tab and of the phone's Todos: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
 - Mood: five faces above the entry text and on the start-a-day screen; the phone Calendar tints each day with its mood
+- Week: a third view of the phone Calendar, with the week's days, habits, tasks done, last week's note and a box for what to change next week
+- On this day: a line on the phone's Journal tab linking to a month ago and to the same day in earlier years
 - The phone app's journal mode lives under `/journal` (see the roadmap)
 - Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
@@ -454,6 +465,8 @@ Next, in branch order
   - A day can be picked for a task, and an unfinished one follows along for a week
 - `feat/mood`: built, awaiting the owner's check on laptop and phone
   - One tap a day for how it felt, 1 to 5, encrypted, shown as colour on the phone Calendar
+- `feat/look-back`: built, awaiting the owner's check on the phone
+  - A week view on the phone Calendar with a box for what to change, and "On this day" on the Journal tab
 
 Later, separate item
 
@@ -528,6 +541,9 @@ Later, separate item
 - 2026-12-24: an unfinished task follows its planned day for one week, then returns to Anytime
   - After a break, the owner must not come back to a pile of overdue tasks
   - Display only: `planned_date` keeps the picked day
+- 2026-12-24: looking back
+  - One box a week for what to change, shown again the following week
+  - A past week lists only the habits ticked in it, so a new habit doesn't read as failed; no streaks, no failure styling
 
 ## Noted, not built
 

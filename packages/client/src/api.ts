@@ -166,6 +166,11 @@ type MoodRow = InferResponseType<typeof client.moods.$get>[number];
 export type Mood = { mood_date: string; level: MoodLevel };
 const moodByDate = client.moods[":date"];
 
+export type WeekNote = InferResponseType<
+  (typeof client)["week-notes"]["$get"]
+>[number];
+const weekNoteByWeek = client["week-notes"][":week_start"];
+
 export type Tag = InferResponseType<typeof client.tags.$get>[number];
 type CreateTagBody = InferRequestType<typeof client.tags.$post>["json"];
 const tagById = client.tags[":id"];
@@ -244,6 +249,10 @@ const decryptHabit = async (habit: Habit): Promise<Habit> => {
 const decryptMood = async (row: MoodRow): Promise<Mood> => {
   const value = await decrypt(row.value);
   return { mood_date: row.mood_date, level: parseMood(value) };
+};
+
+const decryptWeekNote = async (note: WeekNote): Promise<WeekNote> => {
+  return { ...note, text: await decrypt(note.text) };
 };
 
 const decryptTag = async (tag: Tag): Promise<Tag> => {
@@ -640,6 +649,25 @@ export const api = {
 
     removeCompletion: async (id: string): Promise<void> => {
       await ok(bucketListCompletionById.$delete({ param: { id } }));
+    },
+  },
+
+  weekNote: {
+    list: async (): Promise<WeekNote[]> => {
+      const res = await ok(client["week-notes"].$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptWeekNote);
+    },
+
+    set: async (weekStart: string, text: string): Promise<void> => {
+      const encrypted = await encrypt(text);
+
+      await ok(
+        weekNoteByWeek.$put({
+          param: { week_start: weekStart },
+          json: { text: encrypted },
+        }),
+      );
     },
   },
 

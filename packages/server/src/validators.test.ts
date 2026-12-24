@@ -1,7 +1,11 @@
 // Guards the civil-day rules: a date that shifts a day in the server's zone
 // writes the wrong entry date, and year 0 would reach Postgres, which has none.
 import { afterEach, describe, expect, it } from "vitest";
-import { calendarDate, calendarDateToDateTime } from "./validators";
+import {
+  calendarDate,
+  calendarDateToDateTime,
+  weekStartDate,
+} from "./validators";
 
 const ORIGINAL_TZ = process.env.TZ;
 
@@ -36,5 +40,17 @@ describe("calendarDate", () => {
 
   it("accepts year 1", () => {
     expect(calendarDate.safeParse("0001-01-01").success).toBe(true);
+  });
+});
+
+describe("weekStartDate", () => {
+  it("accepts a Monday only", () => {
+    expect(weekStartDate.safeParse("2026-12-21").success).toBe(true);
+    expect(weekStartDate.safeParse("2026-12-22").success).toBe(false);
+  });
+
+  // A throw here would be a 500 instead of a 400.
+  it("fails a non-date without throwing", () => {
+    expect(weekStartDate.safeParse("next week").success).toBe(false);
   });
 });

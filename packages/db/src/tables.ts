@@ -1,4 +1,4 @@
-import { AppUser, BucketListCompletion, BucketListItem, BucketListTag, Entry, Habit, HabitCompletion, Mood, PiquedHead, Prompt, PromptGroup, PromptResponse, Recording, Tag, Task } from "./postgres.js";
+import { AppUser, BucketListCompletion, BucketListItem, BucketListTag, Entry, Habit, HabitCompletion, Mood, PiquedHead, Prompt, PromptGroup, PromptResponse, Recording, Tag, Task, WeekNote } from "./postgres.js";
 
 import { TableBuilder } from "@piqued/client";
 export const PiquedHeadTable = new TableBuilder<typeof PiquedHead.spec, PiquedHead.t, "_piqued_head">("_piqued_head", PiquedHead.spec);
@@ -16,3 +16,4 @@ export const PromptResponseTable = new TableBuilder<typeof PromptResponse.spec, 
 export const RecordingTable = new TableBuilder<typeof Recording.spec, Recording.t, "recording">("recording", Recording.spec);
 export const TagTable = new TableBuilder<typeof Tag.spec, Tag.t, "tag">("tag", Tag.spec);
 export const TaskTable = new TableBuilder<typeof Task.spec, Task.t, "task">("task", Task.spec);
+export const WeekNoteTable = new TableBuilder<typeof WeekNote.spec, WeekNote.t, "week_note">("week_note", WeekNote.spec);

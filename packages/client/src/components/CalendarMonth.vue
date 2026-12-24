@@ -9,13 +9,13 @@ import {
   currentMonth,
   formatMonthTitle,
   shiftMonth,
-  type CalendarDay,
 } from "../calendarMonth";
-import { moodLabel, MOODS, type MoodLevel } from "../mood";
+import { MOODS, type MoodLevel } from "../mood";
+import DayCell from "./DayCell.vue";
 
 // A month grid, weeks starting Monday. A dot marks a day in `entryDates`, an
-// outline today, a filled cell `shownDate`, a tint a day in `moods`. On the
-// filled cell the mood is a small bar. The parent owns the month.
+// outline today, a filled cell `shownDate`, a tint a day in `moods`. The parent
+// owns the month.
 const props = defineProps<{
   entryDates: Set<string>;
   shownDate: string;
@@ -36,23 +36,6 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
 const monthHasMood = computed(() =>
   grid.value.flat().some((day) => day.inMonth && props.moods.has(day.date)),
 );
-
-function hasEntry(date: string) {
-  return props.entryDates.has(date);
-}
-
-function moodClass(day: CalendarDay) {
-  const level = day.inMonth ? props.moods.get(day.date) : undefined;
-  return level === undefined ? undefined : `mood level-${level}`;
-}
-
-function dayLabel(date: string) {
-  const level = props.moods.get(date);
-  const entry = hasEntry(date) ? ", has an entry" : "";
-  const mood = level === undefined ? "" : `, mood: ${moodLabel(level)}`;
-
-  return `${date}${entry}${mood}`;
-}
 </script>
 
 <template>
@@ -78,25 +61,17 @@ function dayLabel(date: string) {
     </div>
 
     <div v-for="week in grid" :key="week[0]?.date" class="week">
-      <button
+      <DayCell
         v-for="day in week"
         :key="day.date"
-        type="button"
-        class="day"
-        :class="[
-          moodClass(day),
-          {
-            muted: !day.inMonth,
-            today: day.date === today,
-            shown: day.date === shownDate,
-          },
-        ]"
-        :aria-label="dayLabel(day.date)"
+        :date="day.date"
+        :written="entryDates.has(day.date)"
+        :today="day.date === today"
+        :shown="day.date === shownDate"
+        :muted="!day.inMonth"
+        :mood="moods.get(day.date)"
         @click="emit('select', day.date)"
-      >
-        <span>{{ day.dayOfMonth }}</span>
-        <span class="dot" :class="{ visible: hasEntry(day.date) }" />
-      </button>
+      />
     </div>
 
     <ul v-if="monthHasMood" class="legend" aria-label="Mood colours">
@@ -141,63 +116,10 @@ function dayLabel(date: string) {
   text-align: center;
   color: var(--color-text-muted);
 }
-.day {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.125rem;
-  min-height: 44px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  cursor: pointer;
-
-  &.muted {
-    color: var(--color-text-muted);
-    opacity: 0.55;
-  }
-
-  &.today {
-    border-color: var(--color-accent);
-  }
-
-  // The accent outline fades into the tints.
-  &.today.mood:not(.shown) {
-    border: 2px solid var(--color-text);
-  }
-
-  &.shown {
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
-    opacity: 1;
-  }
-}
 @for $level from 1 through 5 {
-  .day.level-#{$level}:not(.shown),
   .swatch.level-#{$level} {
     background: var(--color-mood-#{$level});
   }
-
-  // The shown day keeps its accent fill.
-  .day.shown.level-#{$level}::after {
-    background: var(--color-mood-#{$level});
-  }
-}
-.day.shown.mood::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  width: 16px;
-  height: 4px;
-  border: 1px solid var(--color-accent-ink);
-  border-radius: 2px;
 }
 .legend {
   display: flex;
@@ -220,16 +142,5 @@ function dayLabel(date: string) {
   width: 12px;
   height: 12px;
   border-radius: var(--radius-sm);
-}
-.dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  visibility: hidden;
-
-  &.visible {
-    visibility: visible;
-  }
 }
 </style>

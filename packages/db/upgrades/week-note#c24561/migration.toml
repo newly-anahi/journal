@@ -1,0 +1,3 @@
+version = "week-note#c24561"
+isolatedTx = false
+parents = [ "mood#fe2b57" ]

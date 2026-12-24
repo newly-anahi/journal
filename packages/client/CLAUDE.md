@@ -13,6 +13,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/router.ts` -- named routes and the guard (setup, login, status-load failure)
 - `src/errors.ts` -- turns a caught value into a message
 - `src/dates.ts` -- every date format the UI shows
+- `src/weekReview.ts` -- the phone Calendar's query params, and what one week's review counts and lists, unit-tested
+- `src/onThisDay.ts` -- the entries a month and whole years before a day, unit-tested
 - `src/sort.ts` -- name sorting (the server can't order encrypted names)
 - `src/calendarMonth.ts`, `src/entrySearch.ts` -- pure month-grid and search logic for the phone Calendar, unit-tested
 - `src/export.ts` -- markdown export built from decrypted data
@@ -21,9 +23,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/habitWeek.ts` -- the Monday-to-Sunday week of a day and a habit's count in it, unit-tested
 - `src/taskSections.ts` -- which tasks a day lists and in which section, unit-tested
 - `src/mood.ts` -- the five mood levels (label, icon) and the parser of a decrypted value, unit-tested
-- `src/keyedQueue.ts` -- runs the writes sharing a key one at a time, used by `useTasks` and `useMoods`, unit-tested
+- `src/keyedQueue.ts` -- runs the writes sharing a key one at a time, used by `useTasks`, `useMoods` and `useWeekNotes`, unit-tested
 - `src/recordingFile.ts` -- a downloaded voice note's filename, unit-tested
-- `composables/` -- one `use*` per feature: entries, tasks, habits, moods, bucket list, recordings, auth
+- `composables/` -- one `use*` per feature: entries, tasks, habits, moods, week notes, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useConnection` -- turns Tailscale on and checks for the server again
@@ -36,6 +38,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `TaskList` -- tasks for one day, with its own load and errors; `TaskDayDialog` picks a task's day
   - `HabitList` -- habits for one day, with its own load and errors; `HabitDialog` adds, edits and deletes one
   - `ReminderDialog` -- the reminder's switch and time, opened by the bell in `PhoneLayout`
+  - `WeekReview` -- the phone Calendar's week, see Week; `WeekNoteBox` is its box
+  - `DayCell` -- one day of the month grid and of the week row
   - `MoodPicker` -- the five faces for one day, with its own load and errors; inside `EntryBodyEditor` and `StartDay`
   - `GroupPicker` -- prompt groups as toggle chips, used by `StartDay` and the phone empty state
 - `pages/` -- one per route
@@ -61,6 +65,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - Once reachable, every mounted `useAutosave` saves its pending value
   - A draft whose editor was closed while unreachable (a tab or day switch) is lost
 - Entries, tasks, habits and the bucket list that failed to load keep their own "Try again"
+- An unsaved week note stays as a draft in memory, see Week
 - The Tailscale buttons show only inside the Android app
 
 ## Daily reminder
@@ -81,6 +86,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `/journal/calendar`: not day-scoped
 - `PhoneDayPage`: `StartDay` gates only the tabs whose route has `meta.needsEntry` (Journal, Questions); a day with no entry shows it there, otherwise `PhoneDayEntry` (keyed by entry id) provides the recordings once for every tab
 - Journal tab: `EntryBodyEditor` with `body-only` (name, date, export, delete stay on the laptop)
+  - Above it, only when there is a match: "On this day" links, one line that scrolls sideways (`onThisDay.ts`)
+  - A month ago, and the same month and day in earlier years; the exact day only, so March 31 has no month ago
 - Questions tab: `PhoneQuestionsPage` reads the day's responses from `PhoneDayEntry` (`usePromptResponses`, provided once per entry like the recordings)
   - Responses present: `QuestionPager`, a native scroll-snap row, one slide per prompt (prompt text, `PromptAnswer`, that prompt's `VoiceNotes`)
     - `:index` is 1-based in the URL; `questionPager.ts` maps it to a clamped 0-based slide. A settled scroll replaces the route, a route change scrolls without animation
@@ -92,8 +99,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Bucket list (`PhoneBucketPage`): reuses `useBucketList` and `BucketListItem`. Done this day = a completion on the route date; every other item is open, with "Done N times before" counting the completions on other days. No tags on the phone
   - Writes go through `useAction().attemptOnce(key, ...)`, which ignores a second tap with the same key while the first saves (a double tick would log two completions)
   - Touch targets: ui-common's `r.phone` mixin also matches inside `.phone-layout`, so the 44px sizes apply at any window width
-- Calendar (`PhoneCalendarPage`, `/journal/calendar`): a Calendar / List toggle (two `TagChip`s, local state, no new component), over the same `useEntries` list
-  - Calendar: `CalendarMonth`, a luxon month grid from `calendarMonth.ts`, weeks start Monday (ISO), 4-6 rows, 44px cells
+- Calendar (`PhoneCalendarPage`, `/journal/calendar`): a Calendar / List / Week toggle (three `TagChip`s), over the same `useEntries` list
+  - The view is the route query `?view=` (missing = calendar); a toggle replaces the route
+  - Calendar: `CalendarMonth`, a luxon month grid from `calendarMonth.ts`, weeks start Monday (ISO), 4-6 rows, 44px `DayCell`s
     - Dot = a day with an entry; outline = today; filled = the day the header last showed (`useShownDate`, written by `PhoneLayout`); days of the neighbouring months are muted but tappable
     - Tint = that day's mood; the filled day shows it as a small bar; neighbouring months' days are not tinted
     - A legend shows under the grid when the month has a mood; a failed mood load leaves the grid untinted
@@ -101,6 +109,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
     - A tapped day opens `phone-entry`, which shows `StartDay` when the day has no entry
   - List: `EntrySearchList`, newest day first (the list's own order): day, the name when it isn't the default date, the body's first line
     - Search: `entrySearch.ts` filters decrypted names and bodies, case- and accent-insensitive. Prompt answers aren't loaded globally, so they aren't searched (a hint says so)
+  - Week: see Week
 - Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
 
 ## Tasks
@@ -123,6 +132,18 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - A tick shows once the server saved it
 - The count and the seven dots cover the Monday-to-Sunday week of that day
 - "Block time" only links out: nothing on the calendar comes back
+
+## Week
+
+- `WeekReview`, the phone Calendar's Week view: `?view=week&week=YYYY-MM-DD`, the week's Monday
+  - Invalid, missing or future `week` = the week of the shown date, this week at the latest
+- Days (a tap opens one), how many are written (have an entry), habits, tasks done, last week's note, the box
+  - The current week lists every habit, a past week only those ticked in it
+- Each source that fails to load shows its own "Try again"
+- `useWeekNotes` loads every note once; the box is disabled until then
+  - Typed text is a draft per week until the server has it, in memory only
+  - Opening a week's box saves its leftover draft
+  - A write sends the draft as it is when the write runs, so an older save never lands last
 
 ## Mood
 
