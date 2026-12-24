@@ -326,6 +326,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A button on each open task picks its day: today, tomorrow, no day, or a date
 - Habits sit at the top of the Task tab and of the phone's Todos: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
   - A habit's minimum, when set, shows under its name
+- Coming back: after 3 days away the phone opens on "Welcome back" with one small step, and "Show everything" under it
 - Mood: five faces above the entry text and on the start-a-day screen; the phone Calendar tints each day with its mood
 - Week: a third view of the phone Calendar, with the week's days, habits, tasks done, last week's note and a box for what to change next week
 - On this day: a line on the phone's Journal tab linking to a month ago and to the same day in earlier years
@@ -454,7 +455,7 @@ Next: laptop hosting, then a phone journal mode, then the Android app
 
 Next, in branch order
 
-`feat/tailscale-button` > `feat/download-recording` > `feat/reminder` > `feat/habits` > `feat/task-days` > `feat/mood` > `feat/look-back` > `feat/many-reminders` > `feat/habit-minimum` > `feat/transcribe`
+`feat/tailscale-button` > `feat/download-recording` > `feat/reminder` > `feat/habits` > `feat/task-days` > `feat/mood` > `feat/look-back` > `feat/many-reminders` > `feat/habit-minimum` > `feat/quiet-return` > `feat/transcribe`
 
 - `feat/tailscale-button`: built, awaiting the owner's check on the phone
   - "Turn on Tailscale" in the Android app, and recovery without losing typed text
@@ -476,6 +477,8 @@ Next, in branch order
   - Needs no new APK after `feat/reminder`'s
 - `feat/habit-minimum`: built, awaiting the owner's check on laptop and phone
   - An optional smallest version per habit, such as "one page", that still counts as done
+- `feat/quiet-return`: built, awaiting the owner's check on laptop and phone
+  - After time away, the phone opens on one small step instead of everything that waited
 
 Later, separate item
 
@@ -560,6 +563,9 @@ Later, separate item
 - 2026-12-24: a habit can have a minimum, and doing it is a full tick
   - A tired day still counts
   - No second kind of tick, no partial state
+- 2026-12-24: after 3 days away one small step is shown
+  - Nothing counts what was missed
+  - Everything else is one tap away
 
 ## Noted, not built
 

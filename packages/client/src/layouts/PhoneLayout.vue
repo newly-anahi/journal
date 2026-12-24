@@ -17,10 +17,12 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import ConnectionHelp from "../components/ConnectionHelp.vue";
+import QuietScreen from "../components/QuietScreen.vue";
 import ReminderDialog from "../components/ReminderDialog.vue";
 import { useAuth } from "../composables/useAuth";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
+import { useQuietReturn } from "../composables/useQuietReturn";
 import { useReminders } from "../composables/useReminders";
 import { useShownDate } from "../composables/useShownDate";
 import { formatDisplayDate } from "../dates";
@@ -34,6 +36,9 @@ const routeDate = useDateParam();
 const { unreachable } = useConnection();
 const { anyOn: reminderOn } = useReminders();
 const reminderOpen = ref(false);
+const { quiet, today, trackOpens } = useQuietReturn();
+
+trackOpens();
 
 const tabs = [
   { name: "phone-entry", label: "Journal", icon: BookOpen },
@@ -80,7 +85,8 @@ function lockJournal() {
 
 <template>
   <div class="phone-layout">
-    <header class="top-bar">
+    <!-- Hidden, not removed, under the quiet screen: editors keep unsaved text. -->
+    <header v-show="!quiet" class="top-bar">
       <template v-if="isDayTab">
         <IconButton aria-label="Previous day" @click="goToDay(-1)">
           <Icon :icon="ChevronLeft" :size="20" />
@@ -112,10 +118,10 @@ function lockJournal() {
     <ReminderDialog v-if="reminderAvailable" v-model="reminderOpen" />
     <!-- A banner only: a reload or a navigation would lose unsaved text. -->
     <ConnectionHelp v-if="unreachable" class="connection-banner" />
-    <main class="content">
+    <main v-show="!quiet" class="content">
       <RouterView />
     </main>
-    <nav class="bottom-bar">
+    <nav v-show="!quiet" class="bottom-bar">
       <RouterLink
         v-for="tab in tabs"
         :key="tab.name"
@@ -128,6 +134,7 @@ function lockJournal() {
         <span>{{ tab.label }}</span>
       </RouterLink>
     </nav>
+    <QuietScreen v-if="quiet" :key="today" />
   </div>
 </template>
 

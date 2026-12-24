@@ -21,6 +21,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/export.ts` -- markdown export built from decrypted data
 - `src/download.ts` -- saves a file: a browser download, or "Save as" in the Android app. Every saved file goes through it
 - `src/blockTime.ts` -- opens a new weekly calendar event: Google Calendar in a new tab, or the calendar app in the Android app
+- `src/quietReturn.ts` -- whether an open is a return, and its one step, unit-tested
 - `src/habitWeek.ts` -- the Monday-to-Sunday week of a day and a habit's count in it, unit-tested
 - `src/taskSections.ts` -- which tasks a day lists and in which section, unit-tested
 - `src/mood.ts` -- the five mood levels (label, icon) and the parser of a decrypted value, unit-tested
@@ -31,11 +32,13 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useConnection` -- turns Tailscale on and checks for the server again
   - `useReminders` -- the reminder list and its schedule, see Reminders
+  - `useQuietReturn` -- the quiet screen's stored days, see Coming back
   - `useAction` -- runs an action and keeps its failure in an `error` ref for an `Alert`
 - `layouts/` -- `PhoneLayout`: date header, routed tab, bottom bar for the phone's `/journal` mode
 - `components/` -- one component per file, a row component per list kind
   - `PromptAnswer` -- an answer box with its draft and autosave, inside `PromptResponseItem` (laptop, with delete) and `QuestionPager` (phone)
   - `ConnectionHelp` -- "Can't reach your journal" and its buttons
+  - `QuietScreen` -- "Welcome back", in `PhoneLayout`, see Coming back
   - `TaskList` -- tasks for one day, with its own load and errors; `TaskDayDialog` picks a task's day
   - `HabitList` -- habits for one day, with its own load and errors; `HabitDialog` adds, edits and deletes one
   - `ReminderDialog` -- the reminder list, opened by the bell in `PhoneLayout`; `ReminderForm` takes its place to add, edit or delete one
@@ -118,6 +121,18 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
     - Search: `entrySearch.ts` filters decrypted names and bodies, case- and accent-insensitive. Prompt answers aren't loaded globally, so they aren't searched (a hint says so)
   - Week: see Week
 - Signed out on a phone route: login gets `?redirect=` and returns there; Lock passes the current path the same way
+
+## Coming back
+
+- Phone mode only. A return is an open 3 or more calendar days after the last one; the first ever isn't
+- An open is `PhoneLayout` mounting, or the page becoming visible while it is mounted
+- `localStorage` `quiet-return` holds three days, per phone: last opened, quiet screen on, step done
+- `QuietScreen` covers the layout until "Show everything" or "Write", or the next day's open
+  - The layout is hidden with `v-show`, never unmounted: an editor may hold text that failed to save
+  - `ConnectionHelp` still shows; an open dialog is hidden by CSS
+- The step: the first habit with a minimum not ticked today, else one line in today's entry
+  - "Done" shows the done state for the rest of the day, without offering another habit
+- No counts, dates, streaks or missed days on this screen
 
 ## Tasks
 

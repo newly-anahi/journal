@@ -7,22 +7,25 @@ import PhoneDayEntry from "../components/PhoneDayEntry.vue";
 import StartDay from "../components/StartDay.vue";
 import { useDateParam } from "../composables/useDateParam";
 import { useEntries } from "../composables/useEntries";
+import { useQuietReturn } from "../composables/useQuietReturn";
 
 // Parent of the day-scoped tabs. Journal and Questions need the day's entry: a
 // day without one shows StartDay there. Todos and Bucket list link to the day
 // by date only, so they show with or without an entry.
 const { loaded, loadError, loadEntries, findEntry } = useEntries();
 const date = useDateParam();
+const { quiet } = useQuietReturn();
 const route = useRoute();
 const needsEntry = computed(() => route.meta.needsEntry === true);
 const showStart = ref(false);
 const entry = computed(() => findEntry(date.value));
 
-// Decided when the list loads or the day changes, not on every list change:
+// Decided when the list loads, the day changes or the quiet screen ends (it may
+// have created the entry), not on every list change:
 // StartDay lists the entry before it has attached its groups, and it must stay
 // mounted until it has.
 watch(
-  [loaded, date, needsEntry],
+  [loaded, date, needsEntry, quiet],
   () => {
     showStart.value =
       needsEntry.value && loaded.value && findEntry(date.value) === undefined;
