@@ -1,7 +1,29 @@
-import { inject, provide, ref, type InjectionKey, type Ref } from "vue";
+import {
+  inject,
+  provide,
+  ref,
+  shallowRef,
+  watch,
+  type InjectionKey,
+  type Ref,
+} from "vue";
 
 import { api, type PromptResponse } from "../api";
+import { createDrafts, flushDrafts } from "../drafts";
 import { useAction } from "./useAction";
+
+// The latest answer saved, for the lists on screen.
+const lastSaved = shallowRef<PromptResponse>();
+
+/**
+ * Typed answers until the server has them, by prompt response id. An answer
+ * cleared back to blank is saved as "unanswered" (null), not an empty string.
+ */
+export const answerDrafts = createDrafts<string>(async (id, text) => {
+  lastSaved.value = await api.promptResponse.update(id, {
+    response: text.trim() === "" ? null : text,
+  });
+});
 
 /**
  * One entry's prompt responses, loaded once when this runs, plus the actions
@@ -15,22 +37,21 @@ export function usePromptResponses(entryId: Ref<string>) {
   const loaded = ref(false);
 
   attempt(async () => {
+    // An answer still being saved would be missing from the loaded list.
+    await flushDrafts();
     responses.value = await api.promptResponse.listForEntry(entryId.value);
     loaded.value = true;
   });
 
-  // Clearing a response back to blank reverts it to "unanswered" (null),
-  // rather than persisting an empty-string answer. Callers keep their own
-  // draft, so the saved text only updates the list, never a textarea.
-  function saveResponse(id: string, text: string): Promise<boolean> {
-    return attempt(async () => {
-      const saved = await api.promptResponse.update(id, {
-        response: text.trim() === "" ? null : text,
-      });
-      const index = responses.value.findIndex((item) => item.id === id);
-      if (index !== -1) responses.value[index] = saved;
-    });
-  }
+  // Sync, or two answers saved in one tick would leave the first one out.
+  watch(
+    lastSaved,
+    (saved) => {
+      const index = responses.value.findIndex((item) => item.id === saved?.id);
+      if (saved && index !== -1) responses.value[index] = saved;
+    },
+    { flush: "sync" },
+  );
 
   // A one-off prompt typed onto the entry, not from the prompt bank.
   function addPrompt(text: string): Promise<boolean> {
@@ -57,6 +78,7 @@ export function usePromptResponses(entryId: Ref<string>) {
   function removePrompt(id: string): Promise<boolean> {
     return attempt(async () => {
       await api.promptResponse.remove(id);
+      answerDrafts.discard(id);
       responses.value = responses.value.filter((item) => item.id !== id);
     });
   }
@@ -66,7 +88,6 @@ export function usePromptResponses(entryId: Ref<string>) {
     loaded,
     error,
     attempt,
-    saveResponse,
     addPrompt,
     addGroups,
     removePrompt,

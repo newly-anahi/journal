@@ -27,11 +27,14 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/habitWeek.ts` -- the Monday-to-Sunday week of a day and a habit's count in it, unit-tested
 - `src/taskSections.ts` -- which tasks a day lists and in which section, unit-tested
 - `src/mood.ts` -- the five mood levels (label, icon) and the parser of a decrypted value, unit-tested
-- `src/keyedQueue.ts` -- runs the writes sharing a key one at a time, used by `useTasks`, `useMoods` and `useWeekNotes`, unit-tested
+- `src/drafts.ts` -- typed values the server doesn't have yet, one per key, saved once typing pauses, unit-tested
+  - Saves of one key run one at a time, each with the newest value
+  - `flushDrafts` saves them all without waiting for the pause
+- `src/keyedQueue.ts` -- runs the writes sharing a key one at a time, used by `useTasks`, `useMoods` and `drafts.ts`, unit-tested
 - `src/recordingFile.ts` -- a downloaded voice note's filename, unit-tested
 - `composables/` -- one `use*` per feature: entries, tasks, habits, moods, week notes, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
-  - `useAutosave` -- debounced, one-at-a-time saving of a draft
+  - `useDraft` -- one editor's hold on a draft, saved when the editor opens and when it closes
   - `useConnection` -- turns Tailscale on and checks for the server again
   - `useReminders` -- the reminder list and its schedule, see Reminders
   - `useQuietReturn` -- the quiet screen's stored days, see Coming back
@@ -68,10 +71,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - Boot (status failed to load): `ConnectionHelp` replaces the error and retry button, `App.vue` retries the status once reachable
   - Phone, mid-use: `ConnectionHelp` is a banner in `PhoneLayout`, which never reloads or navigates, so typed text stays
   - Checked again on "Try again", and when the page becomes visible
-- Once reachable, every mounted `useAutosave` saves its pending value
-  - A draft whose editor was closed while unreachable (a tab or day switch) is lost
+- Once reachable, every unsaved entry, answer and week note is saved, its editor open or not
+  - Drafts are in memory only: a page reload or Lock loses any the server doesn't have yet
 - Entries, tasks, habits and the bucket list that failed to load keep their own "Try again"
-- An unsaved week note stays as a draft in memory, see Week
 - The Tailscale buttons show only inside the Android app
 
 ## Transcribing
@@ -179,9 +181,6 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - The current week lists every habit, a past week only those ticked in it
 - Each source that fails to load shows its own "Try again"
 - `useWeekNotes` loads every note once; the box is disabled until then
-  - Typed text is a draft per week until the server has it, in memory only
-  - Opening a week's box saves its leftover draft
-  - A write sends the draft as it is when the write runs, so an older save never lands last
 
 ## Mood
 

@@ -11,15 +11,8 @@ const props = defineProps<{ entryId: string }>();
 
 // EntryDetail is keyed by entry id and Tabs keeps this panel mounted, so it
 // loads once per entry.
-const {
-  responses,
-  error,
-  attempt,
-  saveResponse,
-  addPrompt,
-  addGroups,
-  removePrompt,
-} = usePromptResponses(toRef(() => props.entryId));
+const { responses, error, attempt, addPrompt, addGroups, removePrompt } =
+  usePromptResponses(toRef(() => props.entryId));
 const groups = ref<PromptGroup[]>([]);
 const pickingGroup = ref(false);
 const attaching = ref(false);
@@ -72,7 +65,6 @@ async function addGroup(groupId: string) {
         :key="item.id"
         :prompt-text="item.prompt_text"
         :response="item.response"
-        :save="(text) => saveResponse(item.id, text)"
         @remove="removePrompt(item.id)"
       />
       <AddRow placeholder="Add a prompt for this entry..." @add="addPrompt" />

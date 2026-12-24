@@ -8,6 +8,7 @@ import {
   recheckExactAlarms,
   restoreReminders,
 } from "./composables/useReminders";
+import { flushDrafts } from "./drafts";
 import { router } from "./router";
 import { onReminderTap, reminderAvailable } from "./shell";
 
@@ -15,6 +16,12 @@ import { onReminderTap, reminderAvailable } from "./shell";
 setUnauthorizedHandler(() => window.location.assign("/login"));
 
 createApp(App).use(router).mount("#app");
+
+// iOS can kill a backgrounded PWA without further events.
+window.addEventListener("pagehide", flushDrafts);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushDrafts();
+});
 
 if (reminderAvailable) {
   // "phone-home" reads today's date at the time of the tap.

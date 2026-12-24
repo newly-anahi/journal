@@ -1,29 +1,19 @@
 <script setup lang="ts">
 import { Confirm, Icon, IconButton } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
-import { useTemplateRef } from "vue";
 
 import PromptAnswer from "./PromptAnswer.vue";
 import VoiceNotes from "./VoiceNotes.vue";
 
 // A prompt's text plus its response and recordings, with a delete control
-// (laptop only). `save` is the owner's action; emits intent, owns no other data.
+// (laptop only).
 defineProps<{
   id: string;
   promptText: string;
   response: string | null;
-  save: (text: string) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{ remove: [] }>();
-
-const answer = useTemplateRef("answer");
-
-// A pending save would target a response that is about to be deleted.
-function remove() {
-  answer.value?.cancel();
-  emit("remove");
-}
 </script>
 
 <template>
@@ -36,12 +26,16 @@ function remove() {
         confirm-label="Remove"
         variant="danger"
       >
-        <IconButton variant="danger" aria-label="Remove prompt" @click="remove">
+        <IconButton
+          variant="danger"
+          aria-label="Remove prompt"
+          @click="emit('remove')"
+        >
           <Icon :icon="Trash2" :size="14" />
         </IconButton>
       </Confirm>
     </div>
-    <PromptAnswer ref="answer" :response="response" :save="save" />
+    <PromptAnswer :id="id" :response="response" />
     <VoiceNotes :prompt-response-id="id" />
   </div>
 </template>

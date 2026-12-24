@@ -9,7 +9,7 @@ import { injectPromptResponses } from "../composables/usePromptResponses";
 import { sortByName } from "../sort";
 
 // PhoneDayEntry loads the day's responses; a day without any asks for groups.
-const { responses, loaded, error, attempt, saveResponse, addGroups } =
+const { responses, loaded, error, attempt, addGroups } =
   injectPromptResponses();
 
 const picking = ref(false);
@@ -45,11 +45,7 @@ async function attach() {
 <template>
   <div class="phone-questions">
     <Alert v-if="error !== null" class="error">{{ error }}</Alert>
-    <QuestionPager
-      v-if="responses.length > 0"
-      :responses="responses"
-      :save="saveResponse"
-    />
+    <QuestionPager v-if="responses.length > 0" :responses="responses" />
     <section v-else-if="loaded" class="empty-state">
       <p class="note">No questions for this day.</p>
       <template v-if="picking">

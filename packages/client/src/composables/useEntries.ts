@@ -1,10 +1,11 @@
 import { ref } from "vue";
 
 import { api, type Entry, type UpdateEntryBody } from "../api";
+import { createDrafts } from "../drafts";
 import { messageOf } from "../errors";
 
 // Module-level singleton: every reader shares one entries list.
-// The list holds saved entries only; an editor keeps its own draft.
+// The list holds saved entries only; typed text waits in `entryDrafts`.
 const entries = ref<Entry[]>([]);
 const loaded = ref(false);
 const loadError = ref<string | null>(null);
@@ -54,8 +55,12 @@ async function updateEntry(id: string, body: UpdateEntryBody) {
   upsertEntry(saved);
 }
 
+/** Each entry's typed name, date and body until the server has them, by entry id. */
+export const entryDrafts = createDrafts(updateEntry);
+
 async function removeEntry(id: string) {
   await api.entry.remove(id);
+  entryDrafts.discard(id);
   entries.value = entries.value.filter((e) => e.id !== id);
 }
 
@@ -68,7 +73,6 @@ export function useEntries() {
     upsertEntry,
     findEntry,
     createEntry,
-    updateEntry,
     removeEntry,
   };
 }

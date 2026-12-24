@@ -12,8 +12,8 @@ import { ref, watch } from "vue";
 
 import type { Entry, UpdateEntryBody } from "../api";
 import { useAction } from "../composables/useAction";
-import { useAutosave } from "../composables/useAutosave";
-import { useEntries } from "../composables/useEntries";
+import { useDraft } from "../composables/useDraft";
+import { entryDrafts, useEntries } from "../composables/useEntries";
 import { downloadEntryMarkdown } from "../export";
 import MoodPicker from "./MoodPicker.vue";
 import VoiceNotes from "./VoiceNotes.vue";
@@ -24,34 +24,35 @@ const props = defineProps<{ entry: Entry; bodyOnly?: boolean }>();
 
 const emit = defineEmits<{ deleted: [] }>();
 
-const { updateEntry, removeEntry } = useEntries();
+const { removeEntry } = useEntries();
 const { error, attempt } = useAction();
+const {
+  error: saveError,
+  schedule,
+  flush,
+} = useDraft(entryDrafts, props.entry.id);
 
-// The editor types into its own draft; the shared list changes only after a
-// save succeeds. An entry's body is nullable in the DB (a fresh entry starts
-// with null), but the textarea deals in strings, so empty stands in for null.
-const name = ref(props.entry.name);
-const entryDate = ref(props.entry.entry_date);
-const body = ref(props.entry.body ?? "");
+// Starts from text an earlier editor couldn't save, else from the entry. The
+// shared list changes only after a save succeeds. An entry's body is nullable
+// in the DB (a fresh entry starts with null), but the textarea deals in
+// strings, so empty stands in for null.
+const initial = entryDrafts.get(props.entry.id) ?? props.entry;
+const name = ref(initial.name);
+const entryDate = ref(initial.entry_date);
+const body = ref(initial.body ?? "");
 
+// Full replace (PUT): every field, whichever one changed.
 function snapshot(): UpdateEntryBody {
   return {
-    entry_date: entryDate.value,
+    // "" is a cleared date input: the saved date stands until one is picked.
+    entry_date:
+      entryDate.value === "" ? props.entry.entry_date : entryDate.value,
     name: name.value,
     body: body.value,
   };
 }
 
-// Full replace (PUT): sends every field, whichever one triggered the save.
-const autosave = useAutosave((value: UpdateEntryBody) => {
-  return attempt(() => updateEntry(props.entry.id, value));
-});
-
-// A cleared date input is "", not a date: nothing to save until one is picked.
-watch([name, entryDate, body], () => {
-  if (entryDate.value === "") return;
-  autosave.schedule(snapshot());
-});
+watch([name, entryDate, body], () => schedule(snapshot()));
 
 function exportEntry() {
   return attempt(() =>
@@ -60,14 +61,8 @@ function exportEntry() {
 }
 
 async function remove() {
-  autosave.cancel();
-
   const removed = await attempt(() => removeEntry(props.entry.id));
-  if (removed) {
-    emit("deleted");
-  } else {
-    autosave.schedule(snapshot());
-  }
+  if (removed) emit("deleted");
 }
 </script>
 
@@ -78,13 +73,13 @@ async function remove() {
         v-model="name"
         variant="heading"
         class="entry-name"
-        @blur="autosave.flush"
+        @blur="flush"
       />
       <TextInput
         v-model="entryDate"
         type="date"
         class="entry-date"
-        @change="autosave.flush"
+        @change="flush"
       />
       <Button class="export-button" @click="exportEntry">
         <Icon :icon="Download" />
@@ -101,14 +96,15 @@ async function remove() {
       </Confirm>
     </header>
     <MoodPicker :date="entry.entry_date" class="mood" />
-    <div v-if="error !== null" class="save-error">
-      <Alert>{{ error }}</Alert>
+    <div v-if="error !== null || saveError !== null" class="errors">
+      <Alert v-if="error !== null">{{ error }}</Alert>
+      <Alert v-if="saveError !== null">{{ saveError }}</Alert>
     </div>
     <TextArea
       v-model="body"
       placeholder="Tell me about your day..."
       class="entry-body"
-      @blur="autosave.flush"
+      @blur="flush"
     />
     <VoiceNotes />
   </section>
@@ -157,7 +153,10 @@ header {
 .mood {
   margin-bottom: 0.5rem;
 }
-.save-error {
+.errors {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   margin-bottom: 1rem;
 }
 .entry-body {

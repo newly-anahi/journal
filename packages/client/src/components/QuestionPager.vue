@@ -28,7 +28,6 @@ const hasScrollEnd = "onscrollend" in window;
 // to its slide. Needs at least one response.
 const props = defineProps<{
   responses: PromptResponse[];
-  save: (id: string, text: string) => Promise<boolean>;
 }>();
 
 const route = useRoute();
@@ -120,9 +119,9 @@ function step(delta: number) {
       >
         <h2 class="prompt-text">{{ item.prompt_text }}</h2>
         <PromptAnswer
+          :id="item.id"
           class="slide-answer"
           :response="item.response"
-          :save="(text) => save(item.id, text)"
         />
         <VoiceNotes :prompt-response-id="item.id" />
       </section>
@@ -200,7 +199,7 @@ function step(delta: number) {
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
-.slide .slide-answer {
+.slide .slide-answer :deep(textarea) {
   min-height: 8rem;
 }
 .pager-bar {

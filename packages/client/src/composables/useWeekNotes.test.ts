@@ -24,22 +24,11 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // useAutosave only touches these two.
-  vi.stubGlobal("window", {
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  });
-  vi.stubGlobal("document", {
-    visibilityState: "visible",
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  });
   vi.mocked(api.weekNote.set).mockReset();
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 describe("useWeekNotes", () => {
