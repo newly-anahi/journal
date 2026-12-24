@@ -6,21 +6,27 @@ import Button from "./Button.vue";
 import Icon from "./Icon.vue";
 import TextInput from "./TextInput.vue";
 
-// A text input with an "Add" button. Emits the trimmed text and clears the
-// input at once, so a double click or a repeated Enter adds the text once.
-// Blank text emits nothing.
-defineProps<{ placeholder?: string }>();
-
-const emit = defineEmits<{ add: [text: string] }>();
+// A text input with an "Add" button. Passes the trimmed text to `add`, nothing
+// when it's blank, and gets it back when `add` resolves to false.
+const props = defineProps<{
+  placeholder?: string;
+  /** Resolves to whether the text was added. */
+  add: (text: string) => Promise<boolean>;
+}>();
 
 const text = ref("");
 
-function submit() {
+async function submit() {
   const trimmed = text.value.trim();
   if (trimmed === "") return;
 
+  // Cleared at once, so a double click or a repeated Enter adds the text once.
   text.value = "";
-  emit("add", trimmed);
+  const added = await props.add(trimmed);
+  if (added) return;
+
+  // Goes before anything typed meanwhile.
+  text.value = text.value === "" ? trimmed : `${trimmed} ${text.value}`;
 }
 </script>
 

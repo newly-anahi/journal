@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { AddRow } from "@journal/ui-common";
-
 import type { BucketListItem as Item, Tag } from "../api";
 import BucketListItem from "./BucketListItem.vue";
 
-// Done-today rows only, or the full list plus an "add to the list" input.
+// The rows done today, under their label, or the open ones.
 defineProps<{ items: Item[]; allTags: Tag[]; done: boolean }>();
 
 const emit = defineEmits<{
@@ -12,7 +10,6 @@ const emit = defineEmits<{
   remove: [id: string];
   addTag: [item: Item, tagId: string];
   removeTag: [item: Item, tagId: string];
-  addItem: [text: string];
 }>();
 </script>
 
@@ -42,12 +39,6 @@ const emit = defineEmits<{
       @add-tag="(tagId) => emit('addTag', item, tagId)"
       @remove-tag="(tagId) => emit('removeTag', item, tagId)"
     />
-
-    <AddRow
-      class="new-item"
-      placeholder="Add to the list..."
-      @add="emit('addItem', $event)"
-    />
   </div>
 </template>
 
@@ -56,9 +47,6 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-}
-.new-item {
-  margin-top: 0.5rem;
 }
 .done-section {
   display: flex;

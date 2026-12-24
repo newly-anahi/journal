@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Alert, TextInput } from "@journal/ui-common";
+import { AddRow, Alert, TextInput } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import type { BucketListCompletion, BucketListItem } from "../api";
@@ -127,8 +127,8 @@ function createNewTag(name: string) {
       @remove="remove"
       @add-tag="addTagToItem"
       @remove-tag="removeTagFromItem"
-      @add-item="addItem"
     />
+    <AddRow class="new-item" placeholder="Add to the list..." :add="addItem" />
   </section>
 </template>
 
@@ -141,5 +141,8 @@ function createNewTag(name: string) {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+.new-item {
+  margin-top: 0.5rem;
 }
 </style>

@@ -4,12 +4,16 @@ import { Trash2, X } from "lucide-vue-next";
 
 import type { Prompt, PromptGroup } from "../api";
 
-// One prompt-bank group with its prompts. Emits intent, owns no data.
-defineProps<{ group: PromptGroup; prompts: Prompt[] }>();
+// One prompt-bank group with its prompts. Owns no data.
+defineProps<{
+  group: PromptGroup;
+  prompts: Prompt[];
+  /** Resolves to whether the prompt was added. */
+  addPrompt: (text: string) => Promise<boolean>;
+}>();
 
 const emit = defineEmits<{
   removeGroup: [];
-  addPrompt: [text: string];
   removePrompt: [id: string];
 }>();
 </script>
@@ -60,11 +64,7 @@ const emit = defineEmits<{
       </li>
     </ul>
 
-    <AddRow
-      class="add-prompt"
-      placeholder="Add a prompt..."
-      @add="emit('addPrompt', $event)"
-    />
+    <AddRow class="add-prompt" placeholder="Add a prompt..." :add="addPrompt" />
   </div>
 </template>
 

@@ -100,7 +100,7 @@ function remove(task: Task) {
     </Button>
     <p v-else-if="!loaded" class="note">Loading…</p>
     <template v-else>
-      <AddRow placeholder="Add a task..." @add="addTask" />
+      <AddRow placeholder="Add a task..." :add="addTask" />
       <p v-if="!hasOpen" class="note">No open tasks.</p>
 
       <section

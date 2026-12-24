@@ -71,7 +71,7 @@ function remove(item: Item) {
     </Button>
     <p v-else-if="!loaded" class="note">Loading…</p>
     <template v-else>
-      <AddRow placeholder="Add to the list..." @add="addItem" />
+      <AddRow placeholder="Add to the list..." :add="addItem" />
 
       <section class="item-list">
         <p v-if="open.length === 0" class="note">Nothing left on the list.</p>

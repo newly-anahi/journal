@@ -97,8 +97,8 @@ function removePrompt(id: string) {
       :key="group.id"
       :group="group"
       :prompts="promptsByGroup.get(group.id) ?? []"
+      :add-prompt="(text) => addPrompt(group.id, text)"
       @remove-group="removeGroup(group.id)"
-      @add-prompt="addPrompt(group.id, $event)"
       @remove-prompt="removePrompt"
     />
 

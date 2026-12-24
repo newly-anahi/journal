@@ -67,7 +67,7 @@ async function addGroup(groupId: string) {
         :response="item.response"
         @remove="removePrompt(item.id)"
       />
-      <AddRow placeholder="Add a prompt for this entry..." @add="addPrompt" />
+      <AddRow placeholder="Add a prompt for this entry..." :add="addPrompt" />
     </div>
   </section>
 </template>
