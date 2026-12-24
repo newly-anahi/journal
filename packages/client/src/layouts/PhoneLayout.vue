@@ -21,7 +21,7 @@ import ReminderDialog from "../components/ReminderDialog.vue";
 import { useAuth } from "../composables/useAuth";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
-import { useReminder } from "../composables/useReminder";
+import { useReminders } from "../composables/useReminders";
 import { useShownDate } from "../composables/useShownDate";
 import { formatDisplayDate } from "../dates";
 import { reminderAvailable } from "../shell";
@@ -32,7 +32,7 @@ const router = useRouter();
 const { lock } = useAuth();
 const routeDate = useDateParam();
 const { unreachable } = useConnection();
-const { enabled: reminderOn } = useReminder();
+const { anyOn: reminderOn } = useReminders();
 const reminderOpen = ref(false);
 
 const tabs = [
@@ -99,7 +99,7 @@ function lockJournal() {
       <h1 v-else class="title">Calendar</h1>
       <IconButton
         v-if="reminderAvailable"
-        aria-label="Reminder"
+        aria-label="Reminders"
         class="reminder-button"
         @click="reminderOpen = true"
       >

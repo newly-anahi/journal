@@ -41,6 +41,22 @@ export const formatShortDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(SHORT_DAY_FORMAT);
 };
 
+/** "Every day" or "Mon, Wed" from ISO weekdays, Monday 1. */
+export const formatWeekdays = (days: number[]): string => {
+  if (days.length === 7) return "Every day";
+
+  const sorted = [...days].sort((a, b) => a - b);
+  const names = sorted.map((day) => formatIsoWeekday(day));
+
+  return names.join(", ");
+};
+
+/** "Mon" from an ISO weekday. */
+export const formatIsoWeekday = (day: number): string => {
+  // June 2026 starts on a Monday, so the day of the month is the weekday.
+  return DateTime.utc(2026, 6, day).toFormat(SHORT_WEEKDAY_FORMAT);
+};
+
 /** "Dec 21 – 27, 2026" from a week's Monday. A second month or year is spelled out. */
 export const formatWeekRange = (weekStart: string): string => {
   const first = DateTime.fromISO(weekStart, { zone: "utc" });

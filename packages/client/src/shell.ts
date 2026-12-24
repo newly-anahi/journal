@@ -1,5 +1,10 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import { LocalNotifications } from "@capacitor/local-notifications";
+import {
+  LocalNotifications,
+  type LocalNotificationSchema,
+} from "@capacitor/local-notifications";
+
+import { type Reminder, toNotifications } from "./reminders";
 
 // The only file that talks to the Android shell and its plugins.
 type SaveFileOptions = { filename: string; mimeType: string; base64: string };
@@ -20,8 +25,9 @@ export const inShell = Capacitor.isNativePlatform();
 export const reminderAvailable =
   inShell && Capacitor.isPluginAvailable("LocalNotifications");
 
-// Scheduling under the same id replaces the reminder.
-const REMINDER_ID = 1;
+const REMINDER_CHANNEL_ID = "reminders";
+// Android's IMPORTANCE_HIGH: pops up on screen.
+const HIGH_IMPORTANCE = 4;
 
 const toBase64 = (blob: Blob): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -72,31 +78,100 @@ export const requestNotifications = async (): Promise<boolean> => {
   return display === "granted";
 };
 
-/** Repeats daily at this local time, with the server unreachable too. */
-export const scheduleReminder = async (
-  hour: number,
-  minute: number,
-): Promise<void> => {
-  // Asking for an exact alarm without the permission opens a settings screen.
+export const exactAlarmsAllowed = async (): Promise<boolean> => {
   const { exact_alarm } =
     await LocalNotifications.checkExactNotificationSetting();
 
-  await LocalNotifications.schedule({
-    notifications: [
-      {
-        id: REMINDER_ID,
-        // Shows on the lock screen: nothing private.
-        title: "Time to journal",
-        body: "",
-        isExactNotification: exact_alarm === "granted",
-        schedule: { on: { hour, minute, second: 0 }, allowWhileIdle: true },
-      },
-    ],
+  return exact_alarm === "granted";
+};
+
+/** Opens Android's "Alarms & reminders" setting. Resolves on return from it. */
+export const openExactAlarmSetting = async (): Promise<void> => {
+  await LocalNotifications.changeExactNotificationSetting();
+};
+
+// Undefined where the channel can't be made: the plugin's default one is used.
+// Android drops a notification sent to a channel that doesn't exist.
+const createReminderChannel = async (): Promise<string | undefined> => {
+  try {
+    await LocalNotifications.createChannel({
+      id: REMINDER_CHANNEL_ID,
+      name: "Reminders",
+      importance: HIGH_IMPORTANCE,
+      vibration: true,
+    });
+    return REMINDER_CHANNEL_ID;
+  } catch {
+    return undefined;
+  }
+};
+
+const cancelAllBut = async (
+  wanted: LocalNotificationSchema[],
+): Promise<void> => {
+  const { notifications: pending } = await LocalNotifications.getPending();
+  const wantedIds = new Set(wanted.map((n) => n.id));
+
+  const stale = pending.filter((n) => !wantedIds.has(n.id));
+  // The plugin rejects an empty list.
+  if (stale.length === 0) return;
+
+  await LocalNotifications.cancel({
+    notifications: stale.map(({ id }) => ({ id })),
   });
 };
 
-export const cancelReminder = (): Promise<void> => {
-  return LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] });
+// Scheduling an id clears its notification from the shade, so one that is
+// showing and already scheduled the same way is left alone.
+const withoutShowing = async (
+  wanted: LocalNotificationSchema[],
+): Promise<LocalNotificationSchema[]> => {
+  const delivered = await LocalNotifications.getDeliveredNotifications();
+  // Leaves out cancelled ones that are still showing, unlike getPending.
+  const scheduled = await LocalNotifications.getAll({ state: "SCHEDULED" });
+
+  const showingIds = new Set(delivered.notifications.map((n) => n.id));
+
+  return wanted.filter((next) => {
+    const current = scheduled.notifications.find((n) => n.id === next.id);
+    const isUnchanged =
+      current !== undefined && toScheduleKey(current) === toScheduleKey(next);
+
+    return !(showingIds.has(next.id) && isUnchanged);
+  });
+};
+
+const toScheduleKey = (notification: LocalNotificationSchema): string => {
+  const { title, schedule, isExactNotification } = notification;
+  const { weekday, hour, minute } = schedule?.on ?? {};
+
+  return JSON.stringify([title, weekday, hour, minute, isExactNotification]);
+};
+
+/**
+ * Makes the phone's schedule exactly this list.
+ * Fires with the server unreachable and after a reboot.
+ */
+export const scheduleReminders = async (
+  reminders: Reminder[],
+): Promise<void> => {
+  const planned = toNotifications(reminders);
+  await cancelAllBut(planned);
+  if (planned.length === 0) return;
+
+  const channelId = await createReminderChannel();
+  // Asking for an exact alarm without the permission opens a settings screen.
+  const isExactNotification = await exactAlarmsAllowed();
+  const wanted = planned.map((n) => ({
+    ...n,
+    channelId,
+    isExactNotification,
+  }));
+
+  const notifications = await withoutShowing(wanted);
+  if (notifications.length === 0) return;
+
+  await LocalNotifications.schedule({ notifications });
 };
 
 export const onReminderTap = async (handler: () => void): Promise<void> => {

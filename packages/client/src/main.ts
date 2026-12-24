@@ -4,7 +4,10 @@ import { createApp } from "vue";
 
 import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
-import { restoreReminder } from "./composables/useReminder";
+import {
+  recheckExactAlarms,
+  restoreReminders,
+} from "./composables/useReminders";
 import { router } from "./router";
 import { onReminderTap, reminderAvailable } from "./shell";
 
@@ -16,5 +19,9 @@ createApp(App).use(router).mount("#app");
 if (reminderAvailable) {
   // "phone-home" reads today's date at the time of the tap.
   onReminderTap(() => router.push({ name: "phone-home" }));
-  restoreReminder();
+  restoreReminders();
+  // The exact alarm setting may have changed while the app was away.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") recheckExactAlarms();
+  });
 }

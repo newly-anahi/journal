@@ -13,6 +13,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/router.ts` -- named routes and the guard (setup, login, status-load failure)
 - `src/errors.ts` -- turns a caught value into a message
 - `src/dates.ts` -- every date format the UI shows
+- `src/reminders.ts` -- a reminder's shape, the stored list's validation and its notifications, unit-tested
 - `src/weekReview.ts` -- the phone Calendar's query params, and what one week's review counts and lists, unit-tested
 - `src/onThisDay.ts` -- the entries a month and whole years before a day, unit-tested
 - `src/sort.ts` -- name sorting (the server can't order encrypted names)
@@ -29,7 +30,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useConnection` -- turns Tailscale on and checks for the server again
-  - `useReminder` -- the daily reminder's switch and time, see Daily reminder
+  - `useReminders` -- the reminder list and its schedule, see Reminders
   - `useAction` -- runs an action and keeps its failure in an `error` ref for an `Alert`
 - `layouts/` -- `PhoneLayout`: date header, routed tab, bottom bar for the phone's `/journal` mode
 - `components/` -- one component per file, a row component per list kind
@@ -37,7 +38,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `ConnectionHelp` -- "Can't reach your journal" and its buttons
   - `TaskList` -- tasks for one day, with its own load and errors; `TaskDayDialog` picks a task's day
   - `HabitList` -- habits for one day, with its own load and errors; `HabitDialog` adds, edits and deletes one
-  - `ReminderDialog` -- the reminder's switch and time, opened by the bell in `PhoneLayout`
+  - `ReminderDialog` -- the reminder list, opened by the bell in `PhoneLayout`; `ReminderForm` takes its place to add, edit or delete one
   - `WeekReview` -- the phone Calendar's week, see Week; `WeekNoteBox` is its box
   - `DayCell` -- one day of the month grid and of the week row
   - `MoodPicker` -- the five faces for one day, with its own load and errors; inside `EntryBodyEditor` and `StartDay`
@@ -68,12 +69,18 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - An unsaved week note stays as a draft in memory, see Week
 - The Tailscale buttons show only inside the Android app
 
-## Daily reminder
+## Reminders
 
-- A notification the phone schedules itself, so it fires with the server unreachable
-- `useReminder` keeps the switch and time in `localStorage`: per phone, the server never knows
-  - A change reschedules or cancels, one at a time, so the last change wins
-  - Notifications denied: the switch goes back off
+- Notifications the phone schedules itself, so they fire with the server unreachable
+- A reminder is a time, a text (the notification's title), ISO weekdays and on/off
+- `useReminders` keeps the list as one JSON value in `localStorage`: per phone, the server never knows
+  - An unreadable value falls back to the default list, "Time to journal" at 23:00, off
+  - A change makes the phone's schedule match the list, one at a time, so the last change wins
+  - Notifications denied: every reminder goes back off
+- One weekly notification per reminder and day, so yesterday's, still showing, doesn't silence today's
+- Scheduling an id clears it from the shade: `shell.ts` skips one that is showing and unchanged
+- Exact alarms not allowed: the dialog says they can be late and opens Android's setting on a tap
+  - Checked again on return to the app, and scheduled again if it changed
 - `main.ts`, in the shell only, on every page load: schedules again (a force stop drops alarms) and makes a tap open today
 - An APK without the notifications plugin hides the bell (`reminderAvailable`)
 

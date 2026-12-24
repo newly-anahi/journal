@@ -48,20 +48,26 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
 - No calendar permission: the user saves it there
 - No calendar app: the call rejects with a message
 
-## Daily reminder
+## Reminders
 
 - Scheduled by `@capacitor/local-notifications`, called from `packages/client/src/shell.ts`
 - The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
-- The plugin sets the next day's alarm when one fires, and sets alarms again after a reboot
+- The plugin sets the next week's alarm when one fires, and sets alarms again after a reboot
+- Channel `reminders` ("Reminders"), high importance, so a notification pops up
+  - Android keeps a channel's settings from its first creation: changing them in code needs a new channel id
 - Exact only when the phone already allows exact alarms, otherwise it can be late
-  - The app never asks: the plugin's own ask opens a settings screen
-- A force stop drops the alarm until the app is next opened
+  - The settings screen opens only from the dialog's "Allow exact time"
+- What the plugin does to a notification showing in the shade
+  - `schedule` clears the one with the same id
+  - `cancel` leaves it there
+- A notification posted under an id that is still showing makes no sound (`setOnlyAlertOnce`)
+- A force stop drops the alarms until the app is next opened
 
 ## Dependencies
 
 - `@capacitor/core`, `@capacitor/android` -- the native runtime and bridge
 - `@capacitor/cli` -- `cap sync`
-- `@capacitor/local-notifications` -- the daily reminder, listed here so `cap sync` builds its native part
+- `@capacitor/local-notifications` -- the reminders, listed here so `cap sync` builds its native part
 - `@capacitor/assets` -- launcher icon generation
 
 ## Integration

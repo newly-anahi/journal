@@ -48,6 +48,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A compromised phone or browser while unlocked
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
+  - Reminder texts are plaintext on the phone and show on its lock screen; they are never sent to the server
   - The export file and a downloaded voice note are plaintext wherever they are saved
   - "Block time" hands a habit's name to the calendar (Google Calendar on the laptop, the phone's calendar app)
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
@@ -450,7 +451,7 @@ Next: laptop hosting, then a phone journal mode, then the Android app
 
 Next, in branch order
 
-`feat/tailscale-button` > `feat/download-recording` > `feat/reminder` > `feat/habits` > `feat/task-days` > `feat/mood` > `feat/look-back` > `feat/transcribe`
+`feat/tailscale-button` > `feat/download-recording` > `feat/reminder` > `feat/habits` > `feat/task-days` > `feat/mood` > `feat/look-back` > `feat/many-reminders` > `feat/transcribe`
 
 - `feat/tailscale-button`: built, awaiting the owner's check on the phone
   - "Turn on Tailscale" in the Android app, and recovery without losing typed text
@@ -467,6 +468,9 @@ Next, in branch order
   - One tap a day for how it felt, 1 to 5, encrypted, shown as colour on the phone Calendar
 - `feat/look-back`: built, awaiting the owner's check on the phone
   - A week view on the phone Calendar with a box for what to change, and "On this day" on the Journal tab
+- `feat/many-reminders`: built, awaiting the owner's check on the phone
+  - A list of reminders in the Android app, each with its own time, text and days
+  - Needs no new APK after `feat/reminder`'s
 
 Later, separate item
 
@@ -544,6 +548,10 @@ Later, separate item
 - 2026-12-24: looking back
   - One box a week for what to change, shown again the following week
   - A past week lists only the habits ticked in it, so a new habit doesn't read as failed; no streaks, no failure styling
+- 2026-12-24: several reminders, because deciding what to do is the hard part when tired
+  - The notification's title is the whole step, so it can be acted on without opening the app
+  - Days are picked per reminder
+  - Nothing mentions a missed day
 
 ## Noted, not built
 
