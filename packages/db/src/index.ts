@@ -8,6 +8,7 @@ export type {
   Entry,
   Habit,
   HabitCompletion,
+  Mood,
   Prompt,
   PromptGroup,
   PromptResponse,

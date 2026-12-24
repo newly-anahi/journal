@@ -23,6 +23,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - Everything else: PATCH, partial, a field left out stays
   - A bucket-list item's `tag_ids` is the one list field: it replaces the whole set
   - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it, both repeatable
+  - A day's mood: PUT `/moods/:date` creates or replaces it, DELETE clears it, both repeatable
 - Errors and validation
   - Every error body is `{ error: string }`
   - A db function reports a missing row or a clash by throwing `NotFound` / `Conflict`; a route never branches on it

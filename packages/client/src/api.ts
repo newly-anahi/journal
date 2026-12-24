@@ -13,6 +13,7 @@ import type { AppType } from "@journal/server";
 import { markReachable, markUnreachable } from "./connection";
 import { formatDisplayDate } from "./dates";
 import { getDek } from "./keyStore";
+import { parseMood, type MoodLevel } from "./mood";
 import { sortByName } from "./sort";
 
 const HEALTH_TIMEOUT_MS = 5000;
@@ -161,6 +162,10 @@ const habitById = client.habits[":id"];
 export type UpdateHabitBody = InferRequestType<typeof habitById.$patch>["json"];
 const habitCompletion = habitById.completions[":date"];
 
+type MoodRow = InferResponseType<typeof client.moods.$get>[number];
+export type Mood = { mood_date: string; level: MoodLevel };
+const moodByDate = client.moods[":date"];
+
 export type Tag = InferResponseType<typeof client.tags.$get>[number];
 type CreateTagBody = InferRequestType<typeof client.tags.$post>["json"];
 const tagById = client.tags[":id"];
@@ -234,6 +239,11 @@ const decryptTask = async (task: Task): Promise<Task> => {
 
 const decryptHabit = async (habit: Habit): Promise<Habit> => {
   return { ...habit, text: await decrypt(habit.text) };
+};
+
+const decryptMood = async (row: MoodRow): Promise<Mood> => {
+  const value = await decrypt(row.value);
+  return { mood_date: row.mood_date, level: parseMood(value) };
 };
 
 const decryptTag = async (tag: Tag): Promise<Tag> => {
@@ -566,6 +576,23 @@ export const api = {
 
     unmarkDone: async (id: string, date: string): Promise<void> => {
       await ok(habitCompletion.$delete({ param: { id, date } }));
+    },
+  },
+
+  mood: {
+    list: async (): Promise<Mood[]> => {
+      const res = await ok(client.moods.$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptMood);
+    },
+
+    set: async (date: string, level: MoodLevel): Promise<void> => {
+      const value = await encrypt(String(level));
+      await ok(moodByDate.$put({ param: { date }, json: { value } }));
+    },
+
+    clear: async (date: string): Promise<void> => {
+      await ok(moodByDate.$delete({ param: { date } }));
     },
   },
 

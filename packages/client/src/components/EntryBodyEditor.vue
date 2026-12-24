@@ -15,6 +15,7 @@ import { useAction } from "../composables/useAction";
 import { useAutosave } from "../composables/useAutosave";
 import { useEntries } from "../composables/useEntries";
 import { downloadEntryMarkdown } from "../export";
+import MoodPicker from "./MoodPicker.vue";
 import VoiceNotes from "./VoiceNotes.vue";
 
 // `bodyOnly` hides name, date, export and delete: the phone edits the body alone.
@@ -99,6 +100,7 @@ async function remove() {
         </Button>
       </Confirm>
     </header>
+    <MoodPicker :date="entry.entry_date" class="mood" />
     <div v-if="error !== null" class="save-error">
       <Alert>{{ error }}</Alert>
     </div>
@@ -151,6 +153,9 @@ header {
 .export-button,
 .delete-button {
   flex-shrink: 0;
+}
+.mood {
+  margin-bottom: 0.5rem;
 }
 .save-error {
   margin-bottom: 1rem;

@@ -20,8 +20,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - `src/blockTime.ts` -- opens a new weekly calendar event: Google Calendar in a new tab, or the calendar app in the Android app
 - `src/habitWeek.ts` -- the Monday-to-Sunday week of a day and a habit's count in it, unit-tested
 - `src/taskSections.ts` -- which tasks a day lists and in which section, unit-tested
+- `src/mood.ts` -- the five mood levels (label, icon) and the parser of a decrypted value, unit-tested
+- `src/keyedQueue.ts` -- runs the writes sharing a key one at a time, used by `useTasks` and `useMoods`, unit-tested
 - `src/recordingFile.ts` -- a downloaded voice note's filename, unit-tested
-- `composables/` -- one `use*` per feature: entries, tasks, habits, bucket list, recordings, auth
+- `composables/` -- one `use*` per feature: entries, tasks, habits, moods, bucket list, recordings, auth
   - `usePromptResponses` -- one entry's prompt responses and their actions, used by `PromptsPanel` and the phone Questions tab
   - `useAutosave` -- debounced, one-at-a-time saving of a draft
   - `useConnection` -- turns Tailscale on and checks for the server again
@@ -34,6 +36,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
   - `TaskList` -- tasks for one day, with its own load and errors; `TaskDayDialog` picks a task's day
   - `HabitList` -- habits for one day, with its own load and errors; `HabitDialog` adds, edits and deletes one
   - `ReminderDialog` -- the reminder's switch and time, opened by the bell in `PhoneLayout`
+  - `MoodPicker` -- the five faces for one day, with its own load and errors; inside `EntryBodyEditor` and `StartDay`
   - `GroupPicker` -- prompt groups as toggle chips, used by `StartDay` and the phone empty state
 - `pages/` -- one per route
 
@@ -92,6 +95,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - Calendar (`PhoneCalendarPage`, `/journal/calendar`): a Calendar / List toggle (two `TagChip`s, local state, no new component), over the same `useEntries` list
   - Calendar: `CalendarMonth`, a luxon month grid from `calendarMonth.ts`, weeks start Monday (ISO), 4-6 rows, 44px cells
     - Dot = a day with an entry; outline = today; filled = the day the header last showed (`useShownDate`, written by `PhoneLayout`); days of the neighbouring months are muted but tappable
+    - Tint = that day's mood; the filled day shows it as a small bar; neighbouring months' days are not tinted
+    - A legend shows under the grid when the month has a mood; a failed mood load leaves the grid untinted
     - The month is the route query `?month=YYYY-MM` (invalid or missing = this month); prev/next/Today push a new query, so back and reload keep it
     - A tapped day opens `phone-entry`, which shows `StartDay` when the day has no entry
   - List: `EntrySearchList`, newest day first (the list's own order): day, the name when it isn't the default date, the body's first line
@@ -118,6 +123,15 @@ Composition API, `<script setup lang="ts">`, vue-router 5. Talks to `packages/se
 - A tick shows once the server saved it
 - The count and the seven dots cover the Monday-to-Sunday week of that day
 - "Block time" only links out: nothing on the calendar comes back
+
+## Mood
+
+- `MoodPicker` sits above the text in `EntryBodyEditor` (laptop and the phone's Journal tab) and under `StartDay`'s date
+- `useMoods` loads every mood once, when first needed; a failed load retries on the next call
+- A tap shows at once, and writes to one day are sent in order
+  - The latest tap fails: the day goes back to what was last saved
+  - An earlier tap fails: ignored
+- Colours are `--color-mood-1..5` in ui-common's palette, lighter for each level in both themes
 
 ## Screens
 

@@ -7,6 +7,7 @@ import { currentMonth, readMonthParam } from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
 import { useEntries } from "../composables/useEntries";
+import { useMoods } from "../composables/useMoods";
 import { useShownDate } from "../composables/useShownDate";
 
 // Calendar or List of the same entries. Needs no entry of its own: a tapped
@@ -15,6 +16,9 @@ const route = useRoute();
 const router = useRouter();
 const { entries, loaded, loadError, loadEntries } = useEntries();
 const { shownDate } = useShownDate();
+// A failed load leaves the calendar without tints.
+const { moods, loadMoods } = useMoods();
+loadMoods();
 
 const view = ref<"calendar" | "list">("calendar");
 
@@ -54,6 +58,7 @@ function openDay(date: string) {
       v-model:month="month"
       :entry-dates="entryDates"
       :shown-date="shownDate"
+      :moods="moods"
       @select="openDay"
     />
     <EntrySearchList v-else :entries="entries" @select="openDay" />

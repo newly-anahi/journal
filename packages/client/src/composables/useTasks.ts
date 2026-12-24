@@ -1,22 +1,13 @@
 import { ref } from "vue";
 
 import { api, type Task, type UpdateTaskBody } from "../api";
+import { createKeyedQueue } from "../keyedQueue";
 
 // Module-level singleton: every entry's Task tab shares one list.
 const tasks = ref<Task[]>([]);
 const loaded = ref(false);
-// The last write queued for each task id.
-const writes = new Map<string, Promise<unknown>>();
-
 // One task's writes run in order: a late response would put old fields back.
-function inOrder(id: string, write: () => Promise<void>) {
-  const previous = writes.get(id) ?? Promise.resolve();
-  // A failed write was already reported to whoever made it.
-  const next = previous.catch(() => undefined).then(write);
-  writes.set(id, next);
-
-  return next;
-}
+const inOrder = createKeyedQueue();
 
 async function loadTasks() {
   tasks.value = await api.task.list();

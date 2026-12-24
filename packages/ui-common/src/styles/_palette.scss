@@ -1,6 +1,10 @@
 // A reading nook at night: foxed parchment and iron-gall ink by day,
 // a lamp-lit room by night. Brass for anything actionable, oxblood for
 // anything destructive.
+//
+// "mood-1" to "mood-5" run from warm to green, rough to great. Each is lighter
+// than the one before, so they read apart without hue. "text" stays readable on
+// all five.
 
 // "bg" (light and dark) is copied into client/index.html and
 // client/vite.config.ts; SCSS can't feed those, so change all three together.
@@ -19,6 +23,11 @@ $light: (
   "accent-ink": #2b2013,
   "danger": #8c3a2f,
   "danger-ink": #fbf3e0,
+  "mood-1": #c57669,
+  "mood-2": #d28e67,
+  "mood-3": #cea865,
+  "mood-4": #c1c589,
+  "mood-5": #afddb2,
 );
 
 $dark: (
@@ -35,4 +44,9 @@ $dark: (
   "accent-ink": #241a0c,
   "danger": #c1594c,
   "danger-ink": #251411,
+  "mood-1": #53211a,
+  "mood-2": #5a3119,
+  "mood-3": #58431a,
+  "mood-4": #54582d,
+  "mood-5": #466949,
 );

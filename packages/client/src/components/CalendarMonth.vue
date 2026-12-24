@@ -9,13 +9,17 @@ import {
   currentMonth,
   formatMonthTitle,
   shiftMonth,
+  type CalendarDay,
 } from "../calendarMonth";
+import { moodLabel, MOODS, type MoodLevel } from "../mood";
 
 // A month grid, weeks starting Monday. A dot marks a day in `entryDates`, an
-// outline today, a filled cell `shownDate`. The parent owns the month.
+// outline today, a filled cell `shownDate`, a tint a day in `moods`. On the
+// filled cell the mood is a small bar. The parent owns the month.
 const props = defineProps<{
   entryDates: Set<string>;
   shownDate: string;
+  moods: Map<string, MoodLevel>;
 }>();
 
 const emit = defineEmits<{ select: [date: string] }>();
@@ -28,8 +32,26 @@ const grid = computed(() => buildMonthGrid(month.value));
 const today = computed(() => DateTime.now().toISODate());
 const isCurrentMonth = computed(() => month.value === currentMonth());
 
+// The neighbouring months' days are faded, too faint for a tint behind them.
+const monthHasMood = computed(() =>
+  grid.value.flat().some((day) => day.inMonth && props.moods.has(day.date)),
+);
+
 function hasEntry(date: string) {
   return props.entryDates.has(date);
+}
+
+function moodClass(day: CalendarDay) {
+  const level = day.inMonth ? props.moods.get(day.date) : undefined;
+  return level === undefined ? undefined : `mood level-${level}`;
+}
+
+function dayLabel(date: string) {
+  const level = props.moods.get(date);
+  const entry = hasEntry(date) ? ", has an entry" : "";
+  const mood = level === undefined ? "" : `, mood: ${moodLabel(level)}`;
+
+  return `${date}${entry}${mood}`;
 }
 </script>
 
@@ -61,18 +83,28 @@ function hasEntry(date: string) {
         :key="day.date"
         type="button"
         class="day"
-        :class="{
-          muted: !day.inMonth,
-          today: day.date === today,
-          shown: day.date === shownDate,
-        }"
-        :aria-label="day.date + (hasEntry(day.date) ? ', has an entry' : '')"
+        :class="[
+          moodClass(day),
+          {
+            muted: !day.inMonth,
+            today: day.date === today,
+            shown: day.date === shownDate,
+          },
+        ]"
+        :aria-label="dayLabel(day.date)"
         @click="emit('select', day.date)"
       >
         <span>{{ day.dayOfMonth }}</span>
         <span class="dot" :class="{ visible: hasEntry(day.date) }" />
       </button>
     </div>
+
+    <ul v-if="monthHasMood" class="legend" aria-label="Mood colours">
+      <li v-for="mood in MOODS" :key="mood.level">
+        <span class="swatch" :class="`level-${mood.level}`" />
+        {{ mood.label }}
+      </li>
+    </ul>
   </div>
 </template>
 
@@ -110,6 +142,7 @@ function hasEntry(date: string) {
   color: var(--color-text-muted);
 }
 .day {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -135,11 +168,58 @@ function hasEntry(date: string) {
     border-color: var(--color-accent);
   }
 
+  // The accent outline fades into the tints.
+  &.today.mood:not(.shown) {
+    border: 2px solid var(--color-text);
+  }
+
   &.shown {
     background: var(--color-accent);
     color: var(--color-accent-ink);
     opacity: 1;
   }
+}
+@for $level from 1 through 5 {
+  .day.level-#{$level}:not(.shown),
+  .swatch.level-#{$level} {
+    background: var(--color-mood-#{$level});
+  }
+
+  // The shown day keeps its accent fill.
+  .day.shown.level-#{$level}::after {
+    background: var(--color-mood-#{$level});
+  }
+}
+.day.shown.mood::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  width: 16px;
+  height: 4px;
+  border: 1px solid var(--color-accent-ink);
+  border-radius: 2px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-sm);
 }
 .dot {
   width: 5px;

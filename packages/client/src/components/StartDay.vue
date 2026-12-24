@@ -13,6 +13,7 @@ import {
   keepExistingGroups,
 } from "../startDaySelection";
 import GroupPicker from "./GroupPicker.vue";
+import MoodPicker from "./MoodPicker.vue";
 
 const props = defineProps<{ date: string }>();
 const emit = defineEmits<{ started: [entry: Entry] }>();
@@ -88,6 +89,7 @@ async function start() {
 <template>
   <section class="start-day">
     <h1>{{ formatDisplayDate(date) }}</h1>
+    <MoodPicker :date="date" />
     <p class="note">Which questions for this day?</p>
     <GroupPicker
       v-if="groupsLoaded"

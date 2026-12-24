@@ -1,0 +1,3 @@
+version = "mood#fe2b57"
+isolatedTx = false
+parents = [ "task-planned-date#3f9620" ]

@@ -33,6 +33,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Which days have entries, and how many prompts, tasks and items exist
   - How often each habit is meant to happen and which days it was ticked, never which habit it is
   - Which day each task is planned for, never what the task is
+  - Which days have a mood, never which mood: every mood ciphertext has the same length, so length says nothing
 - Single user per instance
   - Friends run their own instance
 - Passphrase strength is the only barrier against offline guessing
@@ -83,12 +84,13 @@ Encrypted columns
 - `bucket_list_item.text`
 - `tag.name`
 - `habit.text`
+- `mood.value`
 - Recording audio bytes on disk
 
 Plaintext columns
 
 - All ids and `created_at`
-- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`
+- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`
 - `habit.times_per_week`
 - `prompt.position`
 - `recording.mime_type`, `duration_ms`, `path`
@@ -167,6 +169,7 @@ prompt_group           id, name, description
 prompt                 id, group_id (ON DELETE CASCADE), position, text, created_at
 
 entry                  id, entry_date (date, UNIQUE), name, body, created_at
+mood                   mood_date (date, PK), value
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), created_at
 prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
@@ -218,12 +221,15 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Tasks
   - `planned_date` is the day picked for a task. Nothing rewrites it on its own
   - An open task follows along for 6 days after its planned day, then lists under Anytime again: display only, in the client
+- Moods
+  - `value` is the encrypted level, "1" (rough) to "5" (great), at most one per day
+  - A table of its own, not a column on `entry`: a mood needs no entry, and the entry's full-replace autosave would race with it
 - Single user, so nothing is owner-scoped
 
 Date/time typing
 
 - Instant ("this moment happened"): `created_at`, server `now()`, `timestamptz`
-- Civil date ("the day as experienced"): `entry_date`, `done_date`, `planned_date`
+- Civil date ("the day as experienced"): `entry_date`, `done_date`, `planned_date`, `mood_date`
   - Client sends its local date, stored literally, no timezone math
   - Every `date`, `timestamp`, `timestamptz` leaves `@journal/db` as a luxon `DateTime` in zone `utc`; a civil date is UTC midnight, so the process timezone doesn't matter
   - `DateTime` parameters write as `toISO()`. pg type parsers plus a `yarn patch` of `@piqued/client` (`.yarn/patches`) do both directions
@@ -234,7 +240,7 @@ Date/time typing
 
 Rules
 
-- Entries are PUT (full replace); every other update is PATCH (partial)
+- Entries are PUT (full replace), and so is a day's mood; every other update is PATCH (partial)
 - Every `:id` is a uuid and every day a `YYYY-MM-DD` with year 1 or later: otherwise 400
 - Every error body is `{ error: string }`
   - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
@@ -268,6 +274,10 @@ Exists today
   - GET: oldest first, each with `done_dates` ascending
   - POST (`text`, `times_per_week`), PATCH `/:id` (either or both), DELETE (also removes its completions)
   - PUT and DELETE `/habits/:id/completions/:date`: both 204 and idempotent; PUT on a missing habit is a 404
+- `moods`
+  - GET: every row, `{ mood_date, value }`
+  - PUT `/moods/:date` (`value`): creates or replaces, returns the row
+  - DELETE `/moods/:date`: 204
 - `tags`: GET, POST, DELETE (no UI for deleting a tag yet; the route stays)
 - `recordings`
   - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
@@ -279,7 +289,7 @@ Exists today
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
 - Markdown export (one entry, and "Export entries (text)") is built in the client from decrypted data
-  - Recordings, tasks, the bucket list, tags and prompt groups are not in the export: it stays entry text
+  - Recordings, moods, tasks, the bucket list, tags and prompt groups are not in the export: it stays entry text
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -303,6 +313,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - A day's tasks, the same on the laptop's Task tab and the phone's Todos: For this day, Anytime, Later, Done this day
   - A button on each open task picks its day: today, tomorrow, no day, or a date
 - Habits sit at the top of the Task tab and of the phone's Todos: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
+- Mood: five faces above the entry text and on the start-a-day screen; the phone Calendar tints each day with its mood
 - The phone app's journal mode lives under `/journal` (see the roadmap)
 - Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
@@ -441,6 +452,8 @@ Next, in branch order
   - "Block time" in the Android app needs a new APK
 - `feat/task-days`: built, awaiting the owner's check on laptop and phone
   - A day can be picked for a task, and an unfinished one follows along for a week
+- `feat/mood`: built, awaiting the owner's check on laptop and phone
+  - One tap a day for how it felt, 1 to 5, encrypted, shown as colour on the phone Calendar
 
 Later, separate item
 

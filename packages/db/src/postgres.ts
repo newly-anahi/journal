@@ -319,3 +319,22 @@ export namespace HabitCompletion {
     };
 }
 
+export namespace Mood {
+    export const name = "mood";
+    
+    export type t = {
+        /** The day it is about -- a calendar date, not an instant. */
+        "mood_date": DateTime;
+        /** Client-side ciphertext, never readable by the server. */
+        "value": string;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["mood_date", Date],
+            ["value", String],
+        ] as const,
+    };
+}
+
