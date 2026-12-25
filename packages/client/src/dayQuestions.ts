@@ -199,13 +199,26 @@ const storeInSet = async (
   }
 };
 
+// The day's stored row of a question with no set.
+const findUnlisted = async (
+  entryId: string,
+  { nth, wording }: QuestionId,
+): Promise<PromptResponse | undefined> => {
+  const rows = await api.promptResponse.listForEntry(entryId);
+  const same = rows.filter(
+    (row) => row.prompt_group_id === null && row.prompt_text === wording,
+  );
+
+  return same.at(nth);
+};
+
 const storeQuestion = async (key: string): Promise<string> => {
   const question = readQuestionKey(key);
   const entry = await ensureEntry(question.date);
 
   let row =
     question.setId === NO_SET
-      ? undefined
+      ? await findUnlisted(entry.id, question)
       : await storeInSet(entry.id, question);
 
   if (!row) {
@@ -309,6 +322,7 @@ export const typeAnswer = (
 export const questionStrip = (key: string): RecordingStrip => {
   return {
     target: key,
+    place: { kind: "question", key },
     locate: async () => {
       const entry = await ensureEntry(readQuestionKey(key).date);
       const answerId = await locateAnswer(key);

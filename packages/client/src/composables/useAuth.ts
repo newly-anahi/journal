@@ -9,6 +9,7 @@ import {
 import { computed, ref } from "vue";
 
 import { api, type AuthStatus } from "../api";
+import { emptyKeptClips } from "../keptClips";
 import { clearDek, getDek, setDek } from "../keyStore";
 import { clearMorningList } from "../shell";
 
@@ -59,6 +60,8 @@ async function setup(passphrase: string) {
 // held in memory, so a failed logout must not skip it.
 // `returnTo` is where the next login lands, instead of home.
 async function lock(returnTo?: string) {
+  // Before the page load, which would cut it short.
+  await emptyKeptClips();
   await clearDek();
   // Its texts are for whoever is unlocked.
   await clearMorningList();

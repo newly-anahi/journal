@@ -6,10 +6,12 @@ import { useRoute, useRouter } from "vue-router";
 import AppSidebar from "./components/AppSidebar.vue";
 import BackBar from "./components/BackBar.vue";
 import ConnectionHelp from "./components/ConnectionHelp.vue";
+import UnsentRecordings from "./components/UnsentRecordings.vue";
 import { useAuth } from "./composables/useAuth";
 import { useConnection } from "./composables/useConnection";
 import { useEntries } from "./composables/useEntries";
 import PhoneLayout from "./layouts/PhoneLayout.vue";
+import { restoreClips } from "./restoreClips";
 
 const { unlocked, statusError } = useAuth();
 const { loadEntries } = useEntries();
@@ -47,12 +49,15 @@ watch(unreachable, (isUnreachable) => {
   if (!isUnreachable && statusError.value !== null) retryStatus();
 });
 
-// Entries load once the journal is unlocked, not at mount: before that every
+// Entries, and the voice notes kept here, load once the journal is unlocked, not at mount: before that every
 // API call would 401.
 watch(
   unlocked,
   (isUnlocked) => {
-    if (isUnlocked) loadEntries();
+    if (!isUnlocked) return;
+
+    loadEntries();
+    restoreClips();
   },
   { immediate: true },
 );
@@ -71,6 +76,7 @@ watch(
     <AppSidebar v-if="showList" />
     <main v-if="showMain" class="main-area">
       <BackBar v-if="showBack" />
+      <UnsentRecordings v-if="unlocked" />
       <RouterView />
     </main>
   </div>

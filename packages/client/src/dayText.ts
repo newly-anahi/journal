@@ -51,6 +51,7 @@ watch(
 export const diaryStrip = (date: string): RecordingStrip => {
   return {
     target: `${date}/diary`,
+    place: { kind: "day", date },
     locate: async () => {
       const entry = await ensureEntry(date);
       return { entryId: entry.id, answerId: undefined };

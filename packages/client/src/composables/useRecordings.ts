@@ -15,6 +15,12 @@ import { api, type NewRecording, type Recording } from "../api";
 import { unreachable } from "../connection";
 import { download } from "../download";
 import { messageOf } from "../errors";
+import {
+  clipWritten,
+  forgetClip,
+  keepClip,
+  type ClipPlace,
+} from "../keptClips";
 import { createKeyedQueue } from "../keyedQueue";
 import { recordingFilename } from "../recordingFile";
 import { createReload } from "../reload";
@@ -28,17 +34,20 @@ export type Transcription = { recordingId: string; percent: number | null };
 /** One strip of clips: its name, and the rows a clip of it uploads to. */
 export type RecordingStrip = {
   target: string;
+  place: ClipPlace;
   /** An undefined `answerId` is the entry's journal body. */
   locate: () => Promise<{ entryId: string; answerId: string | undefined }>;
 };
 
-/** A clip the server doesn't have yet, in memory only. */
+/** A clip the server doesn't have yet. */
 export type UnsentRecording = RecordingStrip &
   NewRecording & {
     /** Why the last upload failed, null while one is running. */
     error: string | null;
     /** Whether the upload running follows a failed one. */
     resending: boolean;
+    /** Whether the server said its page or question isn't there. */
+    gone: boolean;
   };
 
 // Every entry's unsent clips by id, so leaving the entry doesn't drop one.
@@ -54,13 +63,20 @@ const uploadClip = async (clip: UnsentRecording): Promise<void> => {
   });
 
   try {
+    // Stored first, so closing the app mid-upload doesn't lose it.
+    await clipWritten(clip.id);
+    if (!unsent.has(clip.id)) return;
+
     const { entryId, answerId } = await clip.locate();
     lastUploaded.value = await api.recording.upload(entryId, clip, answerId);
     unsent.delete(clip.id);
+    forgetClip(clip.id);
   } catch (e) {
     // Discarded meanwhile: nothing to bring back.
     if (unsent.has(clip.id)) {
-      unsent.set(clip.id, { ...clip, error: messageOf(e) });
+      const status = e instanceof Error && "status" in e ? e.status : undefined;
+      const gone = status === 404 || status === 409;
+      unsent.set(clip.id, { ...clip, error: messageOf(e), gone });
     }
   }
 };
@@ -91,9 +107,14 @@ export const sendClipsOf = async (prefix: string): Promise<number> => {
   return clipsUnder(prefix).length;
 };
 
+const discardUnsent = (id: string): void => {
+  unsent.delete(id);
+  forgetClip(id);
+};
+
 /** Drops the waiting clips whose target starts with `prefix`, for good. */
 export const discardClipsOf = (prefix: string): void => {
-  clipsUnder(prefix).forEach((clip) => unsent.delete(clip.id));
+  clipsUnder(prefix).forEach((clip) => discardUnsent(clip.id));
 };
 
 // Every entry's clips whose last upload failed.
@@ -113,7 +134,11 @@ const resending = computed(() =>
 
 // Once the server is reachable: one at a time, in the order recorded.
 const resendFailed = async (): Promise<void> => {
-  for (const { id } of failed.value) {
+  const inOrder = [...failed.value].sort((a, b) =>
+    a.recordedAt.localeCompare(b.recordedAt),
+  );
+
+  for (const { id } of inOrder) {
     // Deleted while an earlier one was going out: not in the map.
     const clip = unsent.get(id);
     if (clip) await sendRecording(clip);
@@ -127,6 +152,23 @@ watch(unreachable, (isUnreachable) => {
   if (!isUnreachable) resendRounds("failed", resendFailed);
 });
 
+/** Puts clips kept from before back as waiting, and sends them. */
+export const restoreUnsent = (
+  clips: Array<RecordingStrip & NewRecording>,
+): void => {
+  clips.forEach((clip) => {
+    if (unsent.has(clip.id)) return;
+
+    const error = "Waiting to be sent";
+    unsent.set(clip.id, { ...clip, error, resending: false, gone: false });
+  });
+
+  resendRounds("failed", resendFailed);
+};
+
+// Clips no screen may show any more.
+const gone = computed(() => [...unsent.values()].filter((clip) => clip.gone));
+
 // Every strip's: each shows those with its `target`.
 const unsentRecordings = computed(() => [...unsent.values()]);
 
@@ -134,12 +176,16 @@ const unsentRecordings = computed(() => [...unsent.values()]);
 const unsentCount = computed(() => unsent.size);
 
 export function useUnsentRecordings() {
-  return { failed, resending, unsentCount, retryFailed };
+  return {
+    failed,
+    resending,
+    gone,
+    unsentCount,
+    retryFailed,
+    sendRecording,
+    discardUnsent,
+  };
 }
-
-const discardUnsent = (id: string): void => {
-  unsent.delete(id);
-};
 
 // A clip sent late belongs where it was recorded. ISO strings in one zone.
 const byRecordingTime = (list: Recording[]): Recording[] => {
@@ -248,6 +294,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
 
     return {
       target: promptResponseId ?? `${id}/body`,
+      place: { kind: "rows", ...rows },
       locate: () => Promise.resolve(rows),
     };
   }
@@ -261,7 +308,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   ) {
     error.value = null;
 
-    return sendRecording({
+    const clip = {
       ...strip,
       id: crypto.randomUUID(),
       blob,
@@ -270,7 +317,11 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       recordedAt: new Date().toISOString(),
       error: null,
       resending: false,
-    });
+      gone: false,
+    };
+    keepClip(clip);
+
+    return sendRecording(clip);
   }
 
   async function playRecording(recording: Recording) {
