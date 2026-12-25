@@ -112,7 +112,7 @@ function step(delta: number) {
       @scrollend="settle"
     >
       <section
-        v-for="item in responses"
+        v-for="(item, slide) in responses"
         :key="item.id"
         class="slide"
         :aria-label="item.prompt_text"
@@ -123,7 +123,7 @@ function step(delta: number) {
           class="slide-answer"
           :response="item.response"
         />
-        <VoiceNotes :prompt-response-id="item.id" />
+        <VoiceNotes :prompt-response-id="item.id" :shown="slide === current" />
       </section>
     </div>
     <nav class="pager-bar" aria-label="Questions">

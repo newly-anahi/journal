@@ -19,6 +19,7 @@ import { useRoute, useRouter } from "vue-router";
 import ConnectionHelp from "../components/ConnectionHelp.vue";
 import QuietScreen from "../components/QuietScreen.vue";
 import ReminderDialog from "../components/ReminderDialog.vue";
+import UnsentRecordings from "../components/UnsentRecordings.vue";
 import { useAuth } from "../composables/useAuth";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
@@ -118,6 +119,7 @@ function lockJournal() {
     <ReminderDialog v-if="reminderAvailable" v-model="reminderOpen" />
     <!-- A banner only: a reload or a navigation would lose unsaved text. -->
     <ConnectionHelp v-if="unreachable" class="connection-banner" />
+    <UnsentRecordings />
     <main v-show="!quiet" class="content">
       <RouterView />
     </main>

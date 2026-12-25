@@ -6,12 +6,11 @@ import Alert from "./Alert.vue";
 import Button from "./Button.vue";
 import Icon from "./Icon.vue";
 
-// Records from the microphone and emits the finished clip. Knows nothing
-// about where the clip goes.
-defineProps<{ disabled?: boolean }>();
-
-const emit = defineEmits<{
-  recorded: [blob: Blob, mimeType: string, durationMs: number];
+// Records from the microphone and hands the finished clip to `save`. Knows
+// nothing about where the clip goes.
+const props = defineProps<{
+  // A function, not an emit: Vue drops an emit from an unmounted component.
+  save: (blob: Blob, mimeType: string, durationMs: number) => unknown;
 }>();
 
 // Preference order. iOS Safari can't record webm, so it falls to audio/mp4;
@@ -19,6 +18,7 @@ const emit = defineEmits<{
 const PREFERRED_MIME_TYPES = ["audio/webm;codecs=opus", "audio/mp4"];
 const TICK_MS = 250;
 
+const starting = ref(false);
 const recording = ref(false);
 const elapsedMs = ref(0);
 const error = ref<string | null>(null);
@@ -27,6 +27,7 @@ let recorder: MediaRecorder | undefined;
 let stream: MediaStream | undefined;
 let chunks: Blob[] = [];
 let startedAt = 0;
+let stopAsked = false;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function pickMimeType(): string | undefined {
@@ -70,13 +71,23 @@ async function start() {
     return;
   }
 
+  stopAsked = false;
+  starting.value = true;
+
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (stopAsked) {
+      releaseMicrophone();
+      return;
+    }
+
     recorder = new MediaRecorder(stream, { mimeType: pickMimeType() });
   } catch (e) {
     releaseMicrophone();
     error.value = describeFailure(e);
     return;
+  } finally {
+    starting.value = false;
   }
 
   const active = recorder;
@@ -88,7 +99,7 @@ async function start() {
     const blob = new Blob(chunks, { type: mimeType });
     releaseMicrophone();
     recording.value = false;
-    emit("recorded", blob, mimeType, durationMs);
+    props.save(blob, mimeType, durationMs);
   };
 
   startedAt = performance.now();
@@ -101,24 +112,24 @@ async function start() {
 }
 
 function stop() {
-  recorder?.stop();
+  if (starting.value) {
+    stopAsked = true;
+    return;
+  }
+
+  if (recorder && recorder.state !== "inactive") recorder.stop();
 }
 
-// Leaving mid-recording discards the clip: onstop is detached first so it
-// can't emit after the component is gone.
-onBeforeUnmount(() => {
-  if (recorder && recorder.state !== "inactive") {
-    recorder.onstop = null;
-    recorder.stop();
-  }
-  releaseMicrophone();
-});
+// Leaving mid-recording saves the clip: onstop still runs after unmount.
+onBeforeUnmount(stop);
+
+defineExpose({ stop });
 </script>
 
 <template>
   <div class="audio-recorder">
     <div class="audio-recorder-controls">
-      <Button v-if="!recording" :disabled="disabled" @click="start">
+      <Button v-if="!recording" :disabled="starting" @click="start">
         <Icon :icon="Mic" :size="14" />
         Record
       </Button>

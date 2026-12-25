@@ -6,8 +6,8 @@ import { computed } from "vue";
 import type { UnsentRecording } from "../composables/useRecordings";
 import { formatRecordingLabel } from "../dates";
 
-// A recording whose upload failed: when, how long, why, and a retry. Emits
-// intent, owns no data.
+// A recording the server doesn't have yet: when, how long, and that it's
+// saving, or why it failed and a retry. Emits intent, owns no data.
 const props = defineProps<{ clip: UnsentRecording }>();
 
 const emit = defineEmits<{ retry: []; discard: [] }>();
@@ -21,7 +21,8 @@ const label = computed(() =>
   <div class="unsent-recording-item">
     <div class="unsent-recording-item-header">
       <p class="recording-label">{{ label }}</p>
-      <div class="recording-actions">
+      <p v-if="clip.error === null" class="status">Saving...</p>
+      <div v-else class="recording-actions">
         <Button @click="emit('retry')">Try again</Button>
         <Confirm
           title="Delete this recording?"
@@ -39,7 +40,7 @@ const label = computed(() =>
         </Confirm>
       </div>
     </div>
-    <Alert>Not saved: {{ clip.error }}</Alert>
+    <Alert v-if="clip.error !== null">Not saved: {{ clip.error }}</Alert>
   </div>
 </template>
 
@@ -60,6 +61,12 @@ const label = computed(() =>
   font-size: 0.875rem;
   margin: 0;
   color: var(--color-text);
+}
+.status {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
 }
 .recording-actions {
   display: flex;

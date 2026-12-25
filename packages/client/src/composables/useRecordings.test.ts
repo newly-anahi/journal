@@ -6,7 +6,7 @@ import { effectScope, ref } from "vue";
 
 import { api, type Recording } from "../api";
 import { transcribe } from "../transcriber";
-import { useRecordings } from "./useRecordings";
+import { useRecordings, useUnsentRecordings } from "./useRecordings";
 
 vi.mock("../api", () => ({
   api: {
@@ -94,6 +94,24 @@ describe("uploading", () => {
     );
     expect(entry.unsentRecordings.value).toEqual([]);
     expect(entry.recordings.value.map((r) => r.id)).toEqual(["a", "b", "new"]);
+  });
+
+  it("sends each failed clip once when retried twice in a row", async () => {
+    vi.mocked(api.recording.upload).mockRejectedValue(new Error("offline"));
+    const { entry } = await openEntry();
+    await entry.uploadRecording(clip, "audio/webm", 1000);
+    await entry.uploadRecording(clip, "audio/webm", 2000, "answer");
+
+    vi.mocked(api.recording.upload).mockClear();
+    vi.mocked(api.recording.upload).mockResolvedValue(recording("new"));
+    const { failed, retryFailed } = useUnsentRecordings();
+    await Promise.all([retryFailed(), retryFailed()]);
+
+    const durations = vi
+      .mocked(api.recording.upload)
+      .mock.calls.map((call) => call[3]);
+    expect(durations).toEqual([1000, 2000]);
+    expect(failed.value).toEqual([]);
   });
 
   it("lists a clip uploaded while the entry is reopened and still loading", async () => {

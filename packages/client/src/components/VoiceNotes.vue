@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { Alert, AudioRecorder } from "@journal/ui-common";
-import { computed } from "vue";
+import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
+import { useRoute } from "vue-router";
 
 import { injectRecordings, targetKey } from "../composables/useRecordings";
 import RecordingItem from "./RecordingItem.vue";
 import UnsentRecordingItem from "./UnsentRecordingItem.vue";
 
 // A record button plus the recordings of one target: the entry's body (no promptResponseId) or one prompt's answer.
-const props = defineProps<{ promptResponseId?: string }>();
+// `shown` turning false stops the recording.
+const props = withDefaults(
+  defineProps<{ promptResponseId?: string; shown?: boolean }>(),
+  { promptResponseId: undefined, shown: true },
+);
 
 const {
   recordings,
@@ -38,33 +43,45 @@ const ownRecordings = computed(() =>
   ),
 );
 
-const uploading = computed(() =>
-  unsentRecordings.value.filter((clip) => clip.error === null),
-);
-const isUploading = computed(() =>
-  uploading.value.some(
-    (clip) => clip.promptResponseId === props.promptResponseId,
-  ),
-);
-const ownFailed = computed(() =>
+const ownUnsent = computed(() =>
   unsentRecordings.value.filter(
-    (clip) =>
-      clip.error !== null && clip.promptResponseId === props.promptResponseId,
+    (clip) => clip.promptResponseId === props.promptResponseId,
   ),
 );
 
 function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
   return uploadRecording(blob, mimeType, durationMs, props.promptResponseId);
 }
+
+const route = useRoute();
+const recorder = useTemplateRef("recorder");
+
+watch(
+  () => props.shown,
+  (shown) => {
+    if (!shown) recorder.value?.stop();
+  },
+);
+
+// Phone only: on a laptop, people change tabs while they talk.
+function stopWhenHidden() {
+  if (route.meta.phone === true && document.visibilityState === "hidden") {
+    recorder.value?.stop();
+  }
+}
+
+document.addEventListener("visibilitychange", stopWhenHidden);
+onBeforeUnmount(() => {
+  document.removeEventListener("visibilitychange", stopWhenHidden);
+});
 </script>
 
 <template>
   <div class="voice-notes">
-    <AudioRecorder :disabled="uploading.length > 0" @recorded="onRecorded" />
-    <p v-if="isUploading" class="status">Encrypting and uploading...</p>
+    <AudioRecorder ref="recorder" :save="onRecorded" />
     <Alert v-if="error !== null && isActionTarget">{{ error }}</Alert>
     <UnsentRecordingItem
-      v-for="clip in ownFailed"
+      v-for="clip in ownUnsent"
       :key="clip.id"
       :clip="clip"
       @retry="sendRecording(clip)"
@@ -95,11 +112,5 @@ function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.5rem;
-}
-.status {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
 }
 </style>

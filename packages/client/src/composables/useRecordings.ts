@@ -58,6 +58,20 @@ const sendRecording = async (clip: UnsentRecording): Promise<void> => {
   }
 };
 
+// Every entry's clips whose last upload failed.
+const failed = computed(() =>
+  [...unsent.values()].filter((clip) => clip.error !== null),
+);
+
+// Together: each leaves `failed` at once, so a second tap can't send it again.
+const retryFailed = async (): Promise<void> => {
+  await Promise.all(failed.value.map(sendRecording));
+};
+
+export function useUnsentRecordings() {
+  return { failed, retryFailed };
+}
+
 const discardUnsent = (id: string): void => {
   unsent.delete(id);
 };
