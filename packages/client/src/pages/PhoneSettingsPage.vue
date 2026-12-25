@@ -1,19 +1,54 @@
 <script setup lang="ts">
-import { Alert, Button, Modal, TagChip, useTheme } from "@journal/ui-common";
+import {
+  Alert,
+  Button,
+  Modal,
+  TagChip,
+  TextInput,
+  useTheme,
+} from "@journal/ui-common";
 import { ref } from "vue";
 
 import ReminderList from "../components/ReminderList.vue";
 import { useAction } from "../composables/useAction";
 import { useAuth } from "../composables/useAuth";
+import { useMorningList } from "../composables/useMorningList";
 import { useUnsentRecordings } from "../composables/useRecordings";
+import { useReminders } from "../composables/useReminders";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
 import { downloadEntriesMarkdown } from "../export";
-import { reminderAvailable } from "../shell";
+import { isTime } from "../reminders";
+import { notificationSettingsAvailable, reminderAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
 const SAVE_WAIT_MS = 5000;
 
 const { theme, setTheme } = useTheme();
+
+// ============= Notifications =============
+
+const { blocked: remindersBlocked, openSettings } = useReminders();
+const {
+  available: morningAvailable,
+  setting: morning,
+  blocked: morningBlocked,
+  error: morningError,
+  setOn: setMorningOn,
+  setTime: setMorningTime,
+} = useMorningList();
+
+// A time input is empty while being cleared: the saved time stands.
+function changeMorningTime(time: string) {
+  if (isTime(time)) setMorningTime(time);
+}
+
+async function toggleMorning(event: Event) {
+  const input = event.target as HTMLInputElement;
+
+  await setMorningOn(input.checked);
+  // Back off when Android refused.
+  input.checked = morning.value.on;
+}
 
 // ============= Export =============
 
@@ -60,7 +95,34 @@ async function saveThenLock() {
   <div class="phone-settings">
     <section v-if="reminderAvailable" class="settings-section">
       <h2>Notifications</h2>
+      <template v-if="remindersBlocked || morningBlocked">
+        <Alert>Android doesn't allow Journal's notifications</Alert>
+        <div v-if="notificationSettingsAvailable" class="settings-row">
+          <Button @click="openSettings">Open Android's settings</Button>
+        </div>
+      </template>
+      <div v-if="morningAvailable" class="morning">
+        <span class="morning-label">Morning list of todos</span>
+        <TextInput
+          :model-value="morning.time"
+          type="time"
+          aria-label="Morning list time"
+          @update:model-value="changeMorningTime"
+        />
+        <label class="switch">
+          <input
+            type="checkbox"
+            :checked="morning.on"
+            aria-label="On: Morning list of todos"
+            @change="toggleMorning"
+          />
+        </label>
+      </div>
+      <Alert v-if="morningError !== null">{{ morningError }}</Alert>
       <ReminderList />
+      <p v-if="morningAvailable" class="note">
+        The morning list is what this phone knew when you last had the app open.
+      </p>
     </section>
     <section class="settings-section">
       <h2>Appearance</h2>
@@ -133,6 +195,30 @@ async function saveThenLock() {
 .settings-row {
   display: flex;
   gap: 0.5rem;
+}
+.morning {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.morning-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text);
+}
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: r.$touch-target;
+  min-height: r.$touch-target;
+
+  input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--color-accent);
+  }
 }
 .note {
   margin: 0;

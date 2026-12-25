@@ -10,6 +10,7 @@ import { computed, ref } from "vue";
 
 import { api, type AuthStatus } from "../api";
 import { clearDek, getDek, setDek } from "../keyStore";
+import { clearMorningList } from "../shell";
 
 // Module-level singleton: every reader shares one auth state.
 const status = ref<AuthStatus | null>(null);
@@ -59,6 +60,8 @@ async function setup(passphrase: string) {
 // `returnTo` is where the next login lands, instead of home.
 async function lock(returnTo?: string) {
   await clearDek();
+  // Its texts are for whoever is unlocked.
+  await clearMorningList();
 
   try {
     await api.auth.logout();

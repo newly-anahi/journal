@@ -4,6 +4,7 @@ import {
   type LocalNotificationSchema,
 } from "@capacitor/local-notifications";
 
+import { createKeyedQueue } from "./keyedQueue";
 import { type Reminder, toNotifications } from "./reminders";
 
 // The only file that talks to the Android shell and its plugins.
@@ -34,6 +35,8 @@ export const reminderAvailable =
 export const notificationSettingsAvailable =
   inShell && Capacitor.isPluginAvailable("NotificationSettings");
 
+// The morning list's notification ids go up to this, the reminders' start above it.
+const MORNING_MAX_ID = 10;
 const REMINDER_CHANNEL_ID = "reminders";
 // Android's IMPORTANCE_HIGH: pops up on screen.
 const HIGH_IMPORTANCE = 4;
@@ -133,13 +136,19 @@ const createReminderChannel = async (): Promise<string | undefined> => {
   }
 };
 
+const isMorningId = (id: number): boolean => {
+  return id <= MORNING_MAX_ID;
+};
+
+// Cancels the pending ones among `isOwn` that aren't in `wanted`.
 const cancelAllBut = async (
   wanted: LocalNotificationSchema[],
+  isOwn: (id: number) => boolean,
 ): Promise<void> => {
   const { notifications: pending } = await LocalNotifications.getPending();
   const wantedIds = new Set(wanted.map((n) => n.id));
 
-  const stale = pending.filter((n) => !wantedIds.has(n.id));
+  const stale = pending.filter((n) => isOwn(n.id) && !wantedIds.has(n.id));
   // The plugin rejects an empty list.
   if (stale.length === 0) return;
 
@@ -176,14 +185,14 @@ const toScheduleKey = (notification: LocalNotificationSchema): string => {
 };
 
 /**
- * Makes the phone's schedule exactly this list.
+ * Makes the phone's scheduled reminders exactly this list.
  * Fires with the server unreachable and after a reboot.
  */
 export const scheduleReminders = async (
   reminders: Reminder[],
 ): Promise<void> => {
   const planned = toNotifications(reminders);
-  await cancelAllBut(planned);
+  await cancelAllBut(planned, (id) => !isMorningId(id));
   if (planned.length === 0) return;
 
   const channelId = await createReminderChannel();
@@ -199,6 +208,60 @@ export const scheduleReminders = async (
   if (notifications.length === 0) return;
 
   await LocalNotifications.schedule({ notifications });
+};
+
+// One at a time, so a list still being written can't land after a clear.
+const morningInOrder = createKeyedQueue();
+// A page load opens the list again.
+let morningClosed = false;
+
+const writeMorningList = async (
+  planned: LocalNotificationSchema[],
+): Promise<void> => {
+  if (morningClosed) return;
+
+  await cancelAllBut(planned, isMorningId);
+  if (planned.length === 0) return;
+
+  const channelId = await createReminderChannel();
+  const isExactNotification = await exactAlarmsAllowed();
+  const notifications = planned.map((n) => ({
+    ...n,
+    channelId,
+    isExactNotification,
+  }));
+
+  await LocalNotifications.schedule({ notifications });
+};
+
+/** Makes the phone's scheduled morning list exactly these. */
+export const scheduleMorningList = (
+  notifications: LocalNotificationSchema[],
+): Promise<void> => {
+  return morningInOrder("morning", () => writeMorningList(notifications));
+};
+
+const removeMorningList = async (): Promise<void> => {
+  await cancelAllBut([], isMorningId);
+
+  const delivered = await LocalNotifications.getDeliveredNotifications();
+  const showing = delivered.notifications.filter((n) => isMorningId(n.id));
+  if (showing.length === 0) return;
+
+  await LocalNotifications.removeDeliveredNotifications({
+    notifications: showing,
+  });
+};
+
+/**
+ * Takes the morning list off the phone, the showing one too, and writes none
+ * again until the page loads. Never rejects: it mustn't stop a lock.
+ */
+export const clearMorningList = async (): Promise<void> => {
+  if (!reminderAvailable) return;
+
+  morningClosed = true;
+  await morningInOrder("morning", removeMorningList).catch(() => {});
 };
 
 export const onReminderTap = async (handler: () => void): Promise<void> => {

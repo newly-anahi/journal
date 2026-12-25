@@ -8,18 +8,10 @@ import {
 } from "../composables/useReminders";
 import { formatWeekdays } from "../dates";
 import type { Reminder } from "../reminders";
-import { notificationSettingsAvailable } from "../shell";
 import ReminderForm from "./ReminderForm.vue";
 
-const {
-  reminders,
-  blocked,
-  inexact,
-  error,
-  saveReminder,
-  allowExactAlarms,
-  openSettings,
-} = useReminders();
+const { reminders, inexact, error, saveReminder, allowExactAlarms } =
+  useReminders();
 
 const editing = ref<Reminder | "new" | null>(null);
 const formOpen = computed({
@@ -39,12 +31,6 @@ function setOn(reminder: Reminder, event: Event) {
 
 <template>
   <div class="reminder-list">
-    <template v-if="blocked">
-      <Alert>Android doesn't allow Journal's notifications</Alert>
-      <Button v-if="notificationSettingsAvailable" @click="openSettings">
-        Open Android's settings
-      </Button>
-    </template>
     <Alert v-if="error !== null">{{ error }}</Alert>
     <ul v-if="reminders.length > 0" class="list">
       <li v-for="reminder in reminders" :key="reminder.id" class="row">

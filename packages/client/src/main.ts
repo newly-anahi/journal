@@ -11,7 +11,7 @@ import {
 } from "./composables/useReminders";
 import { flushDrafts } from "./drafts";
 import { router } from "./router";
-import { onReminderTap, reminderAvailable } from "./shell";
+import { clearMorningList, onReminderTap, reminderAvailable } from "./shell";
 
 // A full load, not a router push, so decrypted data held in memory is dropped.
 setUnauthorizedHandler(() => {
@@ -20,7 +20,8 @@ setUnauthorizedHandler(() => {
     loginUrl.searchParams.set("redirect", "/journal");
   }
 
-  window.location.assign(loginUrl);
+  // The morning list's texts are for whoever is unlocked.
+  clearMorningList().then(() => window.location.assign(loginUrl));
 });
 
 createApp(App).use(router).mount("#app");

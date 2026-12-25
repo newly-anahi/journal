@@ -19,6 +19,7 @@ import UnsentRecordings from "../components/UnsentRecordings.vue";
 import { trackReturns } from "../composables/useAppReturn";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
+import { trackMorningList } from "../composables/useMorningList";
 import { useQuietReturn } from "../composables/useQuietReturn";
 import { useShownDate } from "../composables/useShownDate";
 import { formatDisplayDate } from "../dates";
@@ -32,6 +33,7 @@ const { quiet, today, trackOpens } = useQuietReturn();
 
 trackOpens();
 trackReturns();
+trackMorningList();
 
 const tabs = [
   { name: "phone-entry", label: "Journal", icon: BookOpen },
