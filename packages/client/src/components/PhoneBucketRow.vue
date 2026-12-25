@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { Confirm, Icon, IconButton } from "@journal/ui-common";
-import { Trash2 } from "lucide-vue-next";
 import { computed } from "vue";
 
 import type { BucketListItem } from "../api";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
-// One bucket list item: a tick for today, its text opens its tags. Emits intent,
+// One bucket list item: a tick for today, its text opens it. Emits intent,
 // owns no data.
 // previousCount, when above zero, notes the completions on other days.
 const props = defineProps<{
@@ -15,9 +13,6 @@ const props = defineProps<{
   done: boolean;
   previousCount: number;
   saving: boolean;
-  tagNames: string[];
-  /** A tag tap failed. */
-  failed: boolean;
   tickFailed: boolean;
   deleteFailed: boolean;
 }>();
@@ -26,7 +21,6 @@ defineEmits<{
   toggle: [];
   remove: [];
   open: [];
-  retry: [];
   retryTick: [];
 }>();
 
@@ -39,11 +33,7 @@ const before = computed(() => {
 
 // The name replaces the button's content for a screen reader, so it says it all.
 const label = computed(() => {
-  const parts = [
-    `Tags for ${props.item.text}`,
-    props.tagNames.join(", "),
-    before.value,
-  ];
+  const parts = [`Edit ${props.item.text}`, before.value];
   return parts.filter((part) => part !== "").join(". ");
 });
 </script>
@@ -66,29 +56,12 @@ const label = computed(() => {
       >
         <span class="body">
           {{ item.text }}
-          <small v-if="tagNames.length > 0" class="below">
-            {{ tagNames.join(", ") }}
-          </small>
           <small v-if="before !== ''" class="below">{{ before }}</small>
           <small v-if="saving" class="below" role="status">Saving...</small>
         </span>
         <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>
-      <Confirm
-        title="Delete this item?"
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <IconButton
-          variant="danger"
-          :aria-label="`Delete ${item.text}`"
-          @click="$emit('remove')"
-        >
-          <Icon :icon="Trash2" :size="15" />
-        </IconButton>
-      </Confirm>
     </div>
-    <PhoneNotSaved v-if="failed" @retry="$emit('retry')" />
     <PhoneNotSaved v-if="tickFailed" @retry="$emit('retryTick')" />
     <PhoneNotSaved
       v-if="deleteFailed"

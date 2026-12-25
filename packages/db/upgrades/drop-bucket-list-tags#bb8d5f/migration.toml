@@ -1,0 +1,3 @@
+version = "drop-bucket-list-tags#bb8d5f"
+isolatedTx = false
+parents = [ "task-checklist#976747" ]

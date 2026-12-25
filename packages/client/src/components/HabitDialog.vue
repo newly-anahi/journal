@@ -3,7 +3,7 @@ import {
   Button,
   Confirm,
   FormDialog,
-  TagChip,
+  Chip,
   TextInput,
 } from "@journal/ui-common";
 import { ref } from "vue";
@@ -77,7 +77,7 @@ async function remove(id: string) {
       />
       <span class="field-label">Days per week</span>
       <div class="days" role="group" aria-label="Days per week">
-        <TagChip
+        <Chip
           v-for="days in DAY_CHOICES"
           :key="days"
           :active="days === timesPerWeek"
@@ -85,7 +85,7 @@ async function remove(id: string) {
           @click="timesPerWeek = days"
         >
           {{ days }}
-        </TagChip>
+        </Chip>
       </div>
       <Button
         v-if="showBlockTime && habit"
@@ -134,7 +134,7 @@ async function remove(id: string) {
   grid-template-columns: repeat(7, 1fr);
   gap: 0.25rem;
 
-  .tag-chip {
+  .chip {
     justify-content: center;
     min-height: r.$touch-target;
     padding: 0;

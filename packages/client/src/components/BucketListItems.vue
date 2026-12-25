@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import type { BucketListItem as Item, Tag } from "../api";
+import type { BucketListItem as Item } from "../api";
 import BucketListItem from "./BucketListItem.vue";
 
 // The rows done today, under their label, or the open ones.
-defineProps<{ items: Item[]; allTags: Tag[]; done: boolean }>();
+defineProps<{ items: Item[]; done: boolean }>();
 
 const emit = defineEmits<{
   toggle: [item: Item];
   remove: [id: string];
-  addTag: [item: Item, tagId: string];
-  removeTag: [item: Item, tagId: string];
 }>();
 </script>
 
@@ -20,7 +18,6 @@ const emit = defineEmits<{
       v-for="item in items"
       :key="item.id"
       :item="item"
-      :all-tags="allTags"
       done
       @toggle="emit('toggle', item)"
       @remove="emit('remove', item.id)"
@@ -32,12 +29,9 @@ const emit = defineEmits<{
       v-for="item in items"
       :key="item.id"
       :item="item"
-      :all-tags="allTags"
       :done="false"
       @toggle="emit('toggle', item)"
       @remove="emit('remove', item.id)"
-      @add-tag="(tagId) => emit('addTag', item, tagId)"
-      @remove-tag="(tagId) => emit('removeTag', item, tagId)"
     />
   </div>
 </template>

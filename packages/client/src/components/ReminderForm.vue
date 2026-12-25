@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Confirm, TagChip, TextInput } from "@journal/ui-common";
+import { Button, Confirm, Chip, TextInput } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import { useReminders } from "../composables/useReminders";
@@ -62,7 +62,7 @@ function remove(id: number) {
     />
     <span class="hint">The text shows on the lock screen.</span>
     <div class="days" role="group" aria-label="Days">
-      <TagChip
+      <Chip
         v-for="day in ALL_DAYS"
         :key="day"
         :active="days.includes(day)"
@@ -70,7 +70,7 @@ function remove(id: number) {
         @click="toggleDay(day)"
       >
         {{ formatIsoWeekday(day) }}
-      </TagChip>
+      </Chip>
     </div>
     <div class="actions">
       <Confirm
@@ -111,7 +111,7 @@ function remove(id: number) {
   grid-template-columns: repeat(4, 1fr);
   gap: 0.25rem;
 
-  .tag-chip {
+  .chip {
     justify-content: center;
     min-height: r.$touch-target;
     padding: 0;

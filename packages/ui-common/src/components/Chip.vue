@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A small pill-shaped clickable label -- tag assignment, filtering, and
-// similar "chip" affordances. Attrs (click listeners) fall through to the
+// A small pill-shaped clickable label, like a filter or a toggle. Attrs (click listeners) fall through to the
 // native button, same as IconButton.
 withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
   active: false,
@@ -9,7 +8,7 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
 </script>
 
 <template>
-  <button class="tag-chip" :class="{ active, ghost }" type="button">
+  <button class="chip" :class="{ active, ghost }" type="button">
     <slot />
   </button>
 </template>
@@ -17,7 +16,7 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
 <style scoped lang="scss">
 @use "../styles/responsive" as r;
 
-.tag-chip {
+.chip {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;

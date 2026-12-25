@@ -3,7 +3,7 @@ import {
   Alert,
   Button,
   Modal,
-  TagChip,
+  Chip,
   TextInput,
   useTheme,
 } from "@journal/ui-common";
@@ -160,20 +160,20 @@ watch(isAllSaved, (isSaved) => {
     <section class="settings-section">
       <h2>Appearance</h2>
       <div class="settings-row" role="group" aria-label="Appearance">
-        <TagChip
+        <Chip
           :active="theme === 'light'"
           :aria-pressed="theme === 'light'"
           @click="setTheme('light')"
         >
           Light
-        </TagChip>
-        <TagChip
+        </Chip>
+        <Chip
           :active="theme === 'dark'"
           :aria-pressed="theme === 'dark'"
           @click="setTheme('dark')"
         >
           Dark
-        </TagChip>
+        </Chip>
       </div>
     </section>
     <section class="settings-section">

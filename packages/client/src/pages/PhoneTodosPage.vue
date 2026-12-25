@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TagChip } from "@journal/ui-common";
+import { Chip } from "@journal/ui-common";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -21,20 +21,16 @@ function show(list: "bucket" | undefined) {
 <template>
   <div class="phone-todos">
     <div class="switch" role="group" aria-label="List">
-      <TagChip
+      <Chip
         :active="!isBucket"
         :aria-pressed="!isBucket"
         @click="show(undefined)"
       >
         Todos
-      </TagChip>
-      <TagChip
-        :active="isBucket"
-        :aria-pressed="isBucket"
-        @click="show('bucket')"
-      >
+      </Chip>
+      <Chip :active="isBucket" :aria-pressed="isBucket" @click="show('bucket')">
         Bucket list
-      </TagChip>
+      </Chip>
     </div>
     <PhoneBucketList v-if="isBucket" />
     <PhoneTodoGroups v-else />

@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { Confirm, Icon, IconButton, TagChip } from "@journal/ui-common";
+import { Confirm, Icon, IconButton } from "@journal/ui-common";
 import { Check, Trash2, Undo2 } from "lucide-vue-next";
-import { computed, ref } from "vue";
 
-import type { BucketListItem as Item, Tag } from "../api";
+import type { BucketListItem as Item } from "../api";
 
-// One row, not-done (editable tags) or done today (read-only tags, undo). Emits intent, owns no data.
+// One row, not-done or done today (undo). Emits intent, owns no data.
 // previousCount, when above zero, notes the completions on other days.
-const props = defineProps<{
+defineProps<{
   item: Item;
-  allTags: Tag[];
   done: boolean;
   previousCount?: number;
 }>();
@@ -17,25 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggle: [];
   remove: [];
-  addTag: [tagId: string];
-  removeTag: [tagId: string];
 }>();
-
-const showTagPicker = ref(false);
-
-// allTags is already sorted by name, so both lists keep that order.
-const assignedTags = computed(() => {
-  return props.allTags.filter((tag) => props.item.tag_ids.includes(tag.id));
-});
-
-const unassignedTags = computed(() => {
-  return props.allTags.filter((tag) => !props.item.tag_ids.includes(tag.id));
-});
-
-function pickTag(tagId: string) {
-  showTagPicker.value = false;
-  emit("addTag", tagId);
-}
 </script>
 
 <template>
@@ -64,35 +44,6 @@ function pickTag(tagId: string) {
         </IconButton>
       </Confirm>
     </div>
-
-    <div v-if="done && assignedTags.length > 0" class="item-tags">
-      <TagChip v-for="tag in assignedTags" :key="tag.id">{{
-        tag.name
-      }}</TagChip>
-    </div>
-
-    <div v-else-if="!done && allTags.length > 0" class="item-tags">
-      <TagChip
-        v-for="tag in assignedTags"
-        :key="tag.id"
-        @click="emit('removeTag', tag.id)"
-      >
-        {{ tag.name }} &times;
-      </TagChip>
-      <TagChip v-if="!showTagPicker" ghost @click="showTagPicker = true">
-        + tag
-      </TagChip>
-      <template v-else>
-        <TagChip
-          v-for="tag in unassignedTags"
-          :key="tag.id"
-          @click="pickTag(tag.id)"
-        >
-          {{ tag.name }}
-        </TagChip>
-        <TagChip ghost @click="showTagPicker = false">done</TagChip>
-      </template>
-    </div>
   </div>
 </template>
 
@@ -120,11 +71,5 @@ function pickTag(tagId: string) {
     font-size: 0.75rem;
     color: var(--color-text-muted);
   }
-}
-.item-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding-left: 2.25rem;
 }
 </style>

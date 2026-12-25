@@ -13,7 +13,6 @@ export type {
   PromptGroup,
   PromptResponse,
   Recording,
-  Tag,
   Task,
   WeekNote,
 } from "./postgres.js";

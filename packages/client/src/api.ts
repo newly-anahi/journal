@@ -203,7 +203,7 @@ export type UpdateTaskBody = WithChecklist<
 export type BucketListItem = InferResponseType<
   (typeof client)["bucket-list"]["$get"]
 >[number];
-type CreateBucketListItemBody = InferRequestType<
+export type CreateBucketListItemBody = InferRequestType<
   (typeof client)["bucket-list"]["$post"]
 >["json"];
 const bucketListItemById = client["bucket-list"][":id"];
@@ -233,10 +233,6 @@ export type WeekNote = InferResponseType<
   (typeof client)["week-notes"]["$get"]
 >[number];
 const weekNoteByWeek = client["week-notes"][":week_start"];
-
-export type Tag = InferResponseType<typeof client.tags.$get>[number];
-type CreateTagBody = InferRequestType<typeof client.tags.$post>["json"];
-const tagById = client.tags[":id"];
 
 // ============= Encryption =============
 
@@ -355,10 +351,6 @@ const decryptMood = async (row: MoodRow): Promise<Mood> => {
 
 const decryptWeekNote = async (note: WeekNote): Promise<WeekNote> => {
   return { ...note, text: await decrypt(note.text) };
-};
-
-const decryptTag = async (tag: Tag): Promise<Tag> => {
-  return { ...tag, name: await decrypt(tag.name) };
 };
 
 const decryptBucketListItem = async (
@@ -809,8 +801,12 @@ export const api = {
     create: async (body: CreateBucketListItemBody): Promise<BucketListItem> => {
       const text = await encrypt(body.text);
 
+      // With an id it's safe to send again. Without one it would add twice.
+      const options =
+        body.id === undefined ? undefined : giveUpAfter(REPLY_TIMEOUT_MS);
+
       const res = await ok(
-        client["bucket-list"].$post({ json: { ...body, text } }),
+        client["bucket-list"].$post({ json: { ...body, text } }, options),
       );
       const row = await res.json();
       return decryptBucketListItem(row);
@@ -820,8 +816,10 @@ export const api = {
       id: string,
       body: UpdateBucketListItemBody,
     ): Promise<BucketListItem> => {
+      const text = await encrypt(body.text);
+
       const res = await ok(
-        bucketListItemById.$patch({ param: { id }, json: body }),
+        bucketListItemById.$patch({ param: { id }, json: { text } }),
       );
       const row = await res.json();
       return decryptBucketListItem(row);
@@ -862,28 +860,6 @@ export const api = {
           json: { text: encrypted },
         }),
       );
-    },
-  },
-
-  tag: {
-    list: async (): Promise<Tag[]> => {
-      const res = await ok(client.tags.$get());
-      const rows = await res.json();
-      const tags = await decryptAll(rows, decryptTag);
-      return sortByName(tags);
-    },
-
-    // Doesn't dedupe: ciphertext can't be compared server-side.
-    create: async (body: CreateTagBody): Promise<Tag> => {
-      const name = await encrypt(body.name);
-
-      const res = await ok(client.tags.$post({ json: { name } }));
-      const row = await res.json();
-      return decryptTag(row);
-    },
-
-    remove: async (id: string): Promise<void> => {
-      await ok(tagById.$delete({ param: { id } }));
     },
   },
 };

@@ -209,41 +209,6 @@ export namespace BucketListItem {
     };
 }
 
-export namespace Tag {
-    export const name = "tag";
-    
-    export type t = {
-        "id": string;
-        /** Client-side ciphertext, never readable by the server. Not UNIQUE: each encryption uses a random IV, so equal names differ. */
-        "name": string;
-    };
-    
-    export const spec = {
-        kind: "composite" as const,
-        fields: () => [
-            ["id", String],
-            ["name", String],
-        ] as const,
-    };
-}
-
-export namespace BucketListTag {
-    export const name = "bucket_list_tag";
-    
-    export type t = {
-        "bucket_list_item_id": string;
-        "tag_id": string;
-    };
-    
-    export const spec = {
-        kind: "composite" as const,
-        fields: () => [
-            ["bucket_list_item_id", String],
-            ["tag_id", String],
-        ] as const,
-    };
-}
-
 export namespace BucketListCompletion {
     export const name = "bucket_list_completion";
     

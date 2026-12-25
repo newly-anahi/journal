@@ -13,7 +13,6 @@ import { promptGroupsRouter } from "./routers/prompt-groups.js";
 import { promptResponsesRouter } from "./routers/prompt-responses.js";
 import { promptsRouter } from "./routers/prompts.js";
 import { recordingsRouter } from "./routers/recordings.js";
-import { tagsRouter } from "./routers/tags.js";
 import { tasksRouter } from "./routers/tasks.js";
 import { weekNotesRouter } from "./routers/week-notes.js";
 
@@ -43,7 +42,6 @@ export const app = new Hono()
   .route("/", bucketListRouter)
   .route("/", habitsRouter)
   .route("/", moodsRouter)
-  .route("/", weekNotesRouter)
-  .route("/", tagsRouter);
+  .route("/", weekNotesRouter);
 
 export type AppType = typeof app;

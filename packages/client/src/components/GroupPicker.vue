@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TagChip } from "@journal/ui-common";
+import { Chip } from "@journal/ui-common";
 
 import type { PromptGroup } from "../api";
 
@@ -12,7 +12,7 @@ defineEmits<{ toggle: [groupId: string] }>();
 
 <template>
   <div class="group-chips">
-    <TagChip
+    <Chip
       v-for="group in groups"
       :key="group.id"
       :active="selectedIds.includes(group.id)"
@@ -20,7 +20,7 @@ defineEmits<{ toggle: [groupId: string] }>();
       @click="$emit('toggle', group.id)"
     >
       {{ group.name }}
-    </TagChip>
+    </Chip>
     <p v-if="groups.length === 0" class="note">
       No groups yet. Create one on the Prompts screen.
     </p>

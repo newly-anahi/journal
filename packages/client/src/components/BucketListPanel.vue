@@ -6,7 +6,6 @@ import type { BucketListCompletion, BucketListItem } from "../api";
 import { useAction } from "../composables/useAction";
 import { useBucketList } from "../composables/useBucketList";
 import BucketListItems from "./BucketListItems.vue";
-import TagItems from "./TagItems.vue";
 
 // Logging a visit backdates it to entryDate. An item stays after being logged,
 // so "done" means done on entryDate.
@@ -14,33 +13,23 @@ const props = defineProps<{ entryDate: string }>();
 
 const {
   items,
-  tags,
   loaded,
   loadBucketList,
   createBucketListItem,
-  updateBucketListItem,
   removeBucketListItem,
   logCompletion,
   unlogCompletion,
-  createTag,
 } = useBucketList();
 const { error, attempt } = useAction();
 
 const search = ref("");
-const selectedTagIds = ref(new Set<string>());
 
 onMounted(() => {
   if (!loaded.value) attempt(loadBucketList);
 });
 
-function matchesFilters(item: BucketListItem): boolean {
-  const matchesSearch = item.text
-    .toLowerCase()
-    .includes(search.value.trim().toLowerCase());
-  const matchesTags =
-    selectedTagIds.value.size === 0 ||
-    item.tag_ids.some((tagId) => selectedTagIds.value.has(tagId));
-  return matchesSearch && matchesTags;
+function matchesSearch(item: BucketListItem): boolean {
+  return item.text.toLowerCase().includes(search.value.trim().toLowerCase());
 }
 
 function completionToday(
@@ -49,7 +38,7 @@ function completionToday(
   return item.completions.find((c) => c.done_date === props.entryDate);
 }
 
-const filtered = computed(() => items.value.filter(matchesFilters));
+const filtered = computed(() => items.value.filter(matchesSearch));
 const notDone = computed(() =>
   filtered.value.filter((item) => completionToday(item) === undefined),
 );
@@ -68,30 +57,12 @@ function unlogToday(item: BucketListItem) {
   return attempt(() => unlogCompletion(item.id, completion.id));
 }
 
-function addTagToItem(item: BucketListItem, tagId: string) {
-  return attempt(() =>
-    updateBucketListItem(item.id, { tag_ids: [...item.tag_ids, tagId] }),
-  );
-}
-
-function removeTagFromItem(item: BucketListItem, tagId: string) {
-  return attempt(() =>
-    updateBucketListItem(item.id, {
-      tag_ids: item.tag_ids.filter((id) => id !== tagId),
-    }),
-  );
-}
-
 function addItem(text: string) {
-  return attempt(() => createBucketListItem(text, []));
+  return attempt(() => createBucketListItem({ text }));
 }
 
 function remove(id: string) {
   return attempt(() => removeBucketListItem(id));
-}
-
-function createNewTag(name: string) {
-  return attempt(() => createTag(name));
 }
 </script>
 
@@ -99,13 +70,7 @@ function createNewTag(name: string) {
   <section class="bucket-list-panel">
     <Alert v-if="error !== null">{{ error }}</Alert>
 
-    <BucketListItems
-      :items="done"
-      :all-tags="tags"
-      done
-      @toggle="unlogToday"
-      @remove="remove"
-    />
+    <BucketListItems :items="done" done @toggle="unlogToday" @remove="remove" />
 
     <TextInput
       v-model="search"
@@ -113,20 +78,11 @@ function createNewTag(name: string) {
       class="search"
     />
 
-    <TagItems
-      v-model="selectedTagIds"
-      :tags="tags"
-      @create-tag="createNewTag"
-    />
-
     <BucketListItems
       :items="notDone"
-      :all-tags="tags"
       :done="false"
       @toggle="logToday"
       @remove="remove"
-      @add-tag="addTagToItem"
-      @remove-tag="removeTagFromItem"
     />
     <AddRow class="new-item" placeholder="Add to the list..." :add="addItem" />
   </section>
