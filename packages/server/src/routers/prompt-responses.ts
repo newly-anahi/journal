@@ -6,6 +6,7 @@ import {
   createPromptResponsesFromGroup,
   createPromptResponsesFromGroupSchema,
   deletePromptResponse,
+  listAnsweredPromptResponses,
   listPromptResponsesForEntry,
   updatePromptResponse,
   updatePromptResponseSchema,
@@ -13,6 +14,10 @@ import {
 import { idParamSchema, validate } from "../validators.js";
 
 export const promptResponsesRouter = new Hono()
+  .get("/prompt-responses", async (c) => {
+    const responses = await listAnsweredPromptResponses();
+    return c.json(responses);
+  })
   .get(
     "/entries/:id/prompt-responses",
     validate("param", idParamSchema),

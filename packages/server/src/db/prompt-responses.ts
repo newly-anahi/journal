@@ -50,6 +50,31 @@ export const listPromptResponsesForEntry = async (
   return rows.map(toApiPromptResponse);
 };
 
+/** Every response that has an answer, across entries. */
+export const listAnsweredPromptResponses = async (): Promise<
+  Array<{
+    id: string;
+    entry_id: string;
+    prompt_text: string;
+    response: string;
+  }>
+> => {
+  using client = await smartClient();
+  const rows = await Select(
+    PromptResponseTable.c.id,
+    PromptResponseTable.c.entry_id,
+    PromptResponseTable.c.prompt_text,
+    PromptResponseTable.c.response,
+  )
+    .from(PromptResponseTable)
+    .where(Op.isNotNull(PromptResponseTable.c.response))
+    .orderBy(PromptResponseTable.c.created_at, "asc")
+    .orderBy(PromptResponseTable.c.id, "asc")
+    .many(client);
+  // Queried not null.
+  return rows.map((row) => ({ ...row, response: row.response! }));
+};
+
 /** One prompt's response, typed onto the entry or filed under a set. A missing entry or set is a 404. */
 export const createPromptResponse = async (
   entryId: string,

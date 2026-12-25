@@ -61,6 +61,31 @@ export const listRecordingsForEntry = async (
   return rows.map(toApiRecording);
 };
 
+/** Every recording that has a text, across entries. */
+export const listTranscripts = async (): Promise<
+  Array<{
+    id: string;
+    entry_id: string;
+    prompt_response_id: string | null;
+    transcript: string;
+  }>
+> => {
+  using client = await smartClient();
+  const rows = await Select(
+    RecordingTable.c.id,
+    RecordingTable.c.entry_id,
+    RecordingTable.c.prompt_response_id,
+    RecordingTable.c.transcript,
+  )
+    .from(RecordingTable)
+    .where(Op.isNotNull(RecordingTable.c.transcript))
+    .orderBy(RecordingTable.c.created_at, "asc")
+    .orderBy(RecordingTable.c.id, "asc")
+    .many(client);
+  // Queried not null.
+  return rows.map((row) => ({ ...row, transcript: row.transcript! }));
+};
+
 // FOR SHARE: uploads don't block each other, but a delete of the entry or
 // response (FOR UPDATE) waits for them, or makes them see the row gone.
 const lockParentsShared = async (

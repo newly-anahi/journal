@@ -136,6 +136,7 @@ const promptGroupById = client["prompt-groups"][":id"];
 export type Prompt = InferResponseType<typeof client.prompts.$get>[number];
 type CreatePromptBody = InferRequestType<typeof client.prompts.$post>["json"];
 const promptById = client.prompts[":id"];
+type UpdatePromptBody = InferRequestType<typeof promptById.$patch>["json"];
 
 // Status 200 named: the param validator adds a 400 body to the inferred union.
 export type PromptResponse = InferResponseType<
@@ -143,6 +144,9 @@ export type PromptResponse = InferResponseType<
   200
 >[number];
 const promptResponseById = client["prompt-responses"][":id"];
+export type AnsweredPromptResponse = InferResponseType<
+  (typeof client)["prompt-responses"]["$get"]
+>[number];
 type UpdatePromptResponseBody = InferRequestType<
   typeof promptResponseById.$patch
 >["json"];
@@ -154,6 +158,9 @@ export type Recording = InferResponseType<
   200
 >[number];
 const recordingById = client.recordings[":id"];
+export type Transcript = InferResponseType<
+  typeof client.recordings.transcripts.$get
+>[number];
 
 export type Task = InferResponseType<typeof client.tasks.$get>[number];
 type CreateTaskBody = InferRequestType<typeof client.tasks.$post>["json"];
@@ -259,6 +266,20 @@ const decryptPromptGroup = async (group: PromptGroup): Promise<PromptGroup> => {
 
 const decryptPrompt = async (prompt: Prompt): Promise<Prompt> => {
   return { ...prompt, text: await decrypt(prompt.text) };
+};
+
+const decryptAnsweredPromptResponse = async (
+  answered: AnsweredPromptResponse,
+): Promise<AnsweredPromptResponse> => {
+  return {
+    ...answered,
+    prompt_text: await decrypt(answered.prompt_text),
+    response: await decrypt(answered.response),
+  };
+};
+
+const decryptTranscript = async (row: Transcript): Promise<Transcript> => {
+  return { ...row, transcript: await decrypt(row.transcript) };
 };
 
 const decryptTask = async (task: Task): Promise<Task> => {
@@ -441,6 +462,16 @@ export const api = {
       return decryptPrompt(row);
     },
 
+    update: async (id: string, body: UpdatePromptBody): Promise<Prompt> => {
+      const text = await encrypt(body.text);
+
+      const res = await ok(
+        promptById.$patch({ param: { id }, json: { text } }),
+      );
+      const row = await res.json();
+      return decryptPrompt(row);
+    },
+
     remove: async (id: string): Promise<void> => {
       await ok(promptById.$delete({ param: { id } }));
     },
@@ -453,6 +484,13 @@ export const api = {
       );
       const rows = await res.json();
       return decryptAll(rows, decryptPromptResponse);
+    },
+
+    /** Every response that has an answer, across entries. */
+    listAnswered: async (): Promise<AnsweredPromptResponse[]> => {
+      const res = await ok(client["prompt-responses"].$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptAnsweredPromptResponse);
     },
 
     // A one-off prompt typed directly onto an entry.
@@ -500,6 +538,13 @@ export const api = {
       const res = await ok(entryRecordings.$get({ param: { id: entryId } }));
       const rows = await res.json();
       return decryptAll(rows, decryptRecording);
+    },
+
+    /** Every recording that has a text, across entries. */
+    listTranscripts: async (): Promise<Transcript[]> => {
+      const res = await ok(client.recordings.transcripts.$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptTranscript);
     },
 
     upload: async (

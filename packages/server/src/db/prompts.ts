@@ -5,6 +5,7 @@ import {
   PromptTable,
   Select,
   smartClient,
+  Update,
 } from "@journal/db";
 import type { Prompt } from "@journal/db";
 import { z } from "zod";
@@ -14,6 +15,10 @@ import { NotFound } from "../errors.js";
 
 export const createPromptSchema = z.object({
   group_id: z.uuid(),
+  text: ciphertext,
+});
+
+export const updatePromptSchema = z.object({
   text: ciphertext,
 });
 
@@ -68,6 +73,22 @@ export const createPrompt = async (
     return inserted.rows.at(0);
   });
   if (row === undefined) throw new Error("Prompt insert returned no row");
+
+  return toApiPrompt(row);
+};
+
+/** Rewords the prompt. Responses already on entries keep the old text. */
+export const updatePrompt = async (
+  id: string,
+  input: z.infer<typeof updatePromptSchema>,
+): Promise<ReturnType<typeof toApiPrompt>> => {
+  using client = await smartClient();
+  const row = await Update(PromptTable)
+    .set({ text: input.text })
+    .where(Op.eq(PromptTable.c.id, id))
+    .returning(...PromptTable.star)
+    .opt(client);
+  if (row === undefined) throw new NotFound("No such prompt");
 
   return toApiPrompt(row);
 };

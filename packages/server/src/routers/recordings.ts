@@ -6,6 +6,7 @@ import {
   deleteRecording,
   getRecordingAudio,
   listRecordingsForEntry,
+  listTranscripts,
   updateRecording,
   updateRecordingSchema,
   uploadRecordingSchema,
@@ -34,6 +35,10 @@ export const recordingsRouter = new Hono()
       return c.json(recording, 201);
     },
   )
+  .get("/recordings/transcripts", async (c) => {
+    const transcripts = await listTranscripts();
+    return c.json(transcripts);
+  })
   .get("/recordings/:id/audio", validate("param", idParamSchema), async (c) => {
     const bytes = await getRecordingAudio(c.req.valid("param").id);
 
