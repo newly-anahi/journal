@@ -1,32 +1,55 @@
 // Guards the search's matching: a missed accent or case fold hides an entry
 // from search with no error.
 import { describe, expect, it } from "vitest";
-import { filterEntries, normalizeText } from "./entrySearch";
+import { normalizeText, searchEntries } from "./entrySearch";
 
-const entries = [
-  { name: "Café with Ana", body: "We talked for hours" },
-  { name: "July 2", body: null },
-  { name: "Walk", body: "Passed the CAFE again" },
-];
+const entry = (id: string, name: string, body: string | null = null) => ({
+  id,
+  name,
+  body,
+});
 
-describe("filterEntries", () => {
-  it("matches across accents in both directions", () => {
-    expect(filterEntries(entries, "cafe")).toHaveLength(2);
-    expect(filterEntries(entries, "café")).toHaveLength(2);
+describe("searchEntries", () => {
+  const entries = [
+    entry("named", "Café with Ana", "cafe again"),
+    entry("diary", "July 2", "Walked.\nThen a CAFE stop"),
+    entry("answered", "July 3"),
+    entry("spoken", "July 4"),
+  ];
+  const answers = [
+    { entry_id: "answered", prompt_text: "Where?", response: "the café" },
+    { entry_id: "gone", prompt_text: "Where?", response: "cafe" },
+  ];
+  const voiceTexts = [
+    { entry_id: "answered", transcript: "a cafe" },
+    { entry_id: "spoken", transcript: "um, cafe" },
+  ];
+
+  it("gives each day its first matching line, across case and accents", () => {
+    const found = searchEntries(entries, answers, voiceTexts, " cafe ");
+
+    expect(found.map((result) => [result.entry.id, result.line])).toEqual([
+      ["named", undefined],
+      ["diary", { text: "Then a CAFE stop" }],
+      ["answered", { source: "Where?", text: "the café" }],
+      ["spoken", { source: "Voice note", text: "um, cafe" }],
+    ]);
   });
 
-  it("matches regardless of case", () => {
-    expect(filterEntries(entries, "TALKED")).toEqual([entries[0]]);
+  it("finds nothing for a blank query", () => {
+    expect(searchEntries(entries, answers, voiceTexts, "  ")).toEqual([]);
   });
 
-  it("returns every entry for an empty or blank query", () => {
-    expect(filterEntries(entries, "")).toEqual(entries);
-    expect(filterEntries(entries, "   ")).toEqual(entries);
-  });
+  it("cuts a long line so the match shows, past accents", () => {
+    // Decomposed accents, so folding shortens the line before the match.
+    const body = `${"é ".repeat(30).normalize("NFD")}the harbour`;
 
-  it("searches names and bodies, and copes with a null body", () => {
-    expect(filterEntries(entries, "july")).toEqual([entries[1]]);
-    expect(filterEntries(entries, "zzz")).toEqual([]);
+    const found = searchEntries([entry("long", "x", body)], [], [], "harbour");
+
+    const text = found[0]!.line!.text;
+    expect(text.startsWith("\u2026")).toBe(true);
+    expect(text.endsWith(" the harbour")).toBe(true);
+    expect(text.length).toBeLessThan(35);
   });
 });
 
