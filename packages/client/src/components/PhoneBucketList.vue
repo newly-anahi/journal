@@ -5,6 +5,7 @@ import type { BucketListCompletion, BucketListItem as Item } from "../api";
 import { bucketTicks, useBucketList } from "../composables/useBucketList";
 import { useLoad } from "../composables/useLoad";
 import { useToday } from "../composables/useToday";
+import { sortBucketItems } from "../sort";
 import PhoneAddRow from "./PhoneAddRow.vue";
 import PhoneBucketDialog from "./PhoneBucketDialog.vue";
 import PhoneBucketRow from "./PhoneBucketRow.vue";
@@ -31,11 +32,12 @@ function previousCount(item: Item): number {
   return item.completions.filter((c) => c.done_date !== today.value).length;
 }
 
+const sorted = computed(() => sortBucketItems(items.value));
 const open = computed(() =>
-  items.value.filter((item) => completionThisDay(item) === undefined),
+  sorted.value.filter((item) => completionThisDay(item) === undefined),
 );
 const doneThisDay = computed(() =>
-  items.value.filter((item) => completionThisDay(item) !== undefined),
+  sorted.value.filter((item) => completionThisDay(item) !== undefined),
 );
 
 // Whether the dialog for a new item is open.

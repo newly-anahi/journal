@@ -3,7 +3,7 @@ import { DateTime } from "luxon";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import type { Task } from "../api";
+import type { Habit, Task } from "../api";
 import HabitDialog from "../components/HabitDialog.vue";
 import PhoneAddSet from "../components/PhoneAddSet.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
@@ -28,6 +28,7 @@ import { dayHabits } from "../dayHabits";
 import { dayQuestions } from "../dayQuestions";
 import { dayTodos } from "../dayTodos";
 import { onThisDay } from "../onThisDay";
+import { sortHabits } from "../sort";
 import PhoneQuestionPage from "./PhoneQuestionPage.vue";
 
 // One day, keyed by date. A question opens over it, so the day stays as it was.
@@ -65,8 +66,12 @@ if (!habitsLoaded.value) habitsLoad.load(loadHabits);
 const habitsFailure = computed(() =>
   habitsLoaded.value ? null : habitsLoad.error.value,
 );
-const habitRows = computed(() => dayHabits(habits.value, date, today));
+const habitRows = computed(() =>
+  dayHabits(sortHabits(habits.value), date, today),
+);
 const addingHabit = ref(false);
+// The habit as opened: one deleted meanwhile keeps its dialog.
+const openedHabit = ref<Habit | null>(null);
 
 // ============= Questions and diary =============
 
@@ -261,7 +266,7 @@ watch(isQuestion, async (question) => {
     >
       <PhoneSection v-if="showTodos" title="To do">
         <template v-if="isToday" #link>
-          <RouterLink :to="{ name: 'phone-todos' }" class="link" replace>
+          <RouterLink :to="{ name: 'phone-lists' }" class="link" replace>
             All todos
           </RouterLink>
         </template>
@@ -286,6 +291,15 @@ watch(isQuestion, async (question) => {
       </PhoneSection>
 
       <PhoneSection title="Habits">
+        <template v-if="isToday" #link>
+          <RouterLink
+            :to="{ name: 'phone-lists', query: { list: 'habits' } }"
+            class="link"
+            replace
+          >
+            All habits
+          </RouterLink>
+        </template>
         <template v-if="ready">
           <PhoneLoadFailure
             v-if="habitsFailure !== null"
@@ -311,15 +325,20 @@ watch(isQuestion, async (question) => {
               :date="date"
               :done="row.done"
               :note="row.note"
+              @open="openedHabit = row.habit"
             />
           </template>
         </template>
       </PhoneSection>
 
       <PhoneSection title="Questions">
-        <template #link>
-          <RouterLink :to="{ name: 'phone-sets' }" class="link">
-            Edit sets
+        <template v-if="isToday" #link>
+          <RouterLink
+            :to="{ name: 'phone-lists', query: { list: 'questions' } }"
+            class="link"
+            replace
+          >
+            All questions
           </RouterLink>
         </template>
         <template v-if="ready">
@@ -382,6 +401,13 @@ watch(isQuestion, async (question) => {
       @close="opened = null"
     />
     <HabitDialog v-if="addingHabit" @close="addingHabit = false" />
+    <HabitDialog
+      v-if="openedHabit"
+      :key="openedHabit.id"
+      :habit="openedHabit"
+      show-block-time
+      @close="openedHabit = null"
+    />
     <PhonePageDialog
       v-if="options"
       :key="options.id"

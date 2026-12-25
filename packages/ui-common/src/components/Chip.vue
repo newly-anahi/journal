@@ -1,14 +1,11 @@
 <script setup lang="ts">
-// A small pill-shaped clickable label, like a filter or a toggle. Attrs (click listeners) fall through to the
-// native button, same as IconButton.
-withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
-  active: false,
-  ghost: false,
-});
+// A small pill-shaped clickable label, like a filter or a toggle.
+// Attrs (click listeners) fall through to the native button, same as IconButton.
+withDefaults(defineProps<{ active?: boolean }>(), { active: false });
 </script>
 
 <template>
-  <button class="chip" :class="{ active, ghost }" type="button">
+  <button class="chip" :class="{ active }" type="button">
     <slot />
   </button>
 </template>
@@ -33,10 +30,6 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
   @include r.phone {
     min-height: r.$touch-target;
     padding: 0.125rem 0.75rem;
-  }
-
-  &.ghost {
-    border-style: dashed;
   }
 
   &.active {

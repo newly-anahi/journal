@@ -33,6 +33,7 @@ function open(id: string) {
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
+      <PhoneAddSet />
       <button
         v-for="set in bank"
         :key="set.id"
@@ -44,7 +45,6 @@ function open(id: string) {
         <small class="count">{{ countLabel(set.prompts.length) }}</small>
         <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>
-      <PhoneAddSet />
     </template>
   </div>
 </template>

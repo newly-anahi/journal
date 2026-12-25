@@ -9,7 +9,6 @@ import {
 } from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 
-import PhoneSetList from "../components/PhoneSetList.vue";
 import ReminderList from "../components/ReminderList.vue";
 import { useAction } from "../composables/useAction";
 import { useAuth } from "../composables/useAuth";
@@ -152,10 +151,6 @@ watch(isAllSaved, (isSaved) => {
       <p v-if="morningAvailable" class="note">
         The morning list is what this phone knew when you last had the app open.
       </p>
-    </section>
-    <section class="settings-section">
-      <h2>Question sets</h2>
-      <PhoneSetList />
     </section>
     <section class="settings-section">
       <h2>Appearance</h2>

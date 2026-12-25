@@ -20,8 +20,8 @@ export function usePhoneBack() {
     if (step === "previous") router.back();
     else if (step === "day") {
       router.replace({ name: "phone-day", params: { date } });
-    } else if (step === "settings") {
-      router.replace({ name: "phone-settings" });
+    } else if (step === "questions") {
+      router.replace({ name: "phone-lists", query: { list: "questions" } });
     } else router.replace({ name: "phone-home" });
     return true;
   };

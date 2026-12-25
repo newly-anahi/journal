@@ -2,3 +2,36 @@
 export const sortByName = <T extends { name: string }>(rows: T[]): T[] => {
   return [...rows].sort((a, b) => a.name.localeCompare(b.name));
 };
+
+/** A sorted copy: most days a week first, then by name. */
+export const sortHabits = <T extends { text: string; times_per_week: number }>(
+  habits: T[],
+): T[] => {
+  return [...habits].sort(
+    (a, b) =>
+      b.times_per_week - a.times_per_week || a.text.localeCompare(b.text),
+  );
+};
+
+type BucketRow = { text: string; completions: Array<{ done_date: string }> };
+
+// `YYYY-MM-DD` strings sort like the days they name.
+const lastDone = (item: BucketRow): string | undefined => {
+  return item.completions
+    .map((c) => c.done_date)
+    .sort()
+    .at(-1);
+};
+
+/** A sorted copy: never done first, by name. Then the latest done first. */
+export const sortBucketItems = <T extends BucketRow>(items: T[]): T[] => {
+  return [...items].sort((a, b) => {
+    const aDone = lastDone(a);
+    const bDone = lastDone(b);
+    if (aDone === bDone) return a.text.localeCompare(b.text);
+    if (aDone === undefined) return -1;
+    if (bDone === undefined) return 1;
+
+    return bDone.localeCompare(aDone);
+  });
+};

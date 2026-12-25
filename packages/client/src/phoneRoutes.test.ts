@@ -19,10 +19,9 @@ describe("backStep", () => {
   const step = (place: PhonePlace, hasBefore = true) =>
     backStep(place, TODAY, hasBefore);
 
-  it("returns from the question sets, to Settings with nothing before", () => {
+  it("returns from a set, to the question sets with nothing before", () => {
     expect(step({ name: "phone-set" })).toBe("previous");
-    expect(step({ name: "phone-sets" }, false)).toBe("settings");
-    expect(step({ name: "phone-set" }, false)).toBe("settings");
+    expect(step({ name: "phone-set" }, false)).toBe("questions");
   });
 
   it("returns from a question, Settings, and a day opened from a tab", () => {
@@ -64,6 +63,10 @@ describe("litTab", () => {
       "phone-week",
       "phone-week",
     ]);
+  });
+
+  it("lights Lists on a set's page", () => {
+    expect(litTab({ name: "phone-set" }, TODAY)).toBe("phone-lists");
   });
 
   it("lights none on a past day reached with the arrows from today", () => {

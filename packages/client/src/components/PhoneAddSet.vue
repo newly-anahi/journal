@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 
+import PhoneAddRow from "./PhoneAddRow.vue";
 import PhoneNewSetDialog from "./PhoneNewSetDialog.vue";
 
 // "Add a set": asks for its name, then opens it.
@@ -17,18 +18,7 @@ function open(id: string) {
 
 <template>
   <div class="phone-add-set">
-    <button type="button" class="opener" @click="adding = true">
-      Add a set
-    </button>
+    <PhoneAddRow label="Add a set" @add="adding = true" />
     <PhoneNewSetDialog v-if="adding" @close="adding = false" @added="open" />
   </div>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.opener {
-  @include p.link;
-  width: 100%;
-}
-</style>

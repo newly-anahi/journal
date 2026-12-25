@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
 const tabs = [
   { name: "phone-day", label: "Today", icon: Sun },
   { name: "phone-week", label: "Week", icon: CalendarRange },
-  { name: "phone-todos", label: "Todos", icon: ListChecks },
+  { name: "phone-lists", label: "Lists", icon: ListChecks },
   { name: "phone-past", label: "Past", icon: History },
 ];
 const lit = computed(() => {
@@ -69,7 +69,6 @@ const isQuestion = computed(() => route.name === "phone-question");
 const { bank } = usePromptBank();
 const overTitle = computed(() => {
   if (isSettings.value) return "Settings";
-  if (route.name === "phone-sets") return "Question sets";
   if (route.name !== "phone-set") return undefined;
 
   return bank.value.find((set) => set.id === route.params.id)?.name ?? "";

@@ -9,11 +9,10 @@ import EntriesPage from "./pages/EntriesPage.vue";
 import EntryPage from "./pages/EntryPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
+import PhoneListsPage from "./pages/PhoneListsPage.vue";
 import PhonePastPage from "./pages/PhonePastPage.vue";
 import PhoneSetPage from "./pages/PhoneSetPage.vue";
-import PhoneSetsPage from "./pages/PhoneSetsPage.vue";
 import PhoneSettingsPage from "./pages/PhoneSettingsPage.vue";
-import PhoneTodosPage from "./pages/PhoneTodosPage.vue";
 import PhoneWeekPage from "./pages/PhoneWeekPage.vue";
 import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
@@ -58,9 +57,9 @@ export const router = createRouter({
       meta: { phone: true },
     },
     {
-      path: "/journal/todos",
-      name: "phone-todos",
-      component: PhoneTodosPage,
+      path: "/journal/lists",
+      name: "phone-lists",
+      component: PhoneListsPage,
       meta: { phone: true },
     },
     {
@@ -73,13 +72,6 @@ export const router = createRouter({
       path: "/journal/settings",
       name: "phone-settings",
       component: PhoneSettingsPage,
-      meta: { phone: true },
-    },
-    // Above the day, so "sets" is never read as a date.
-    {
-      path: "/journal/sets",
-      name: "phone-sets",
-      component: PhoneSetsPage,
       meta: { phone: true },
     },
     {
