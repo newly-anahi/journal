@@ -10,7 +10,9 @@ import {
 import {
   exactAlarmsAllowed,
   notificationsAllowed,
+  notificationsRefused,
   openExactAlarmSetting,
+  openNotificationSettings,
   requestNotifications,
   scheduleReminders,
 } from "../shell";
@@ -28,7 +30,7 @@ const stored = usePersistedRef(
 const reminders = computed(() => JSON.parse(stored.value) as Reminder[]);
 const anyOn = computed(() => reminders.value.some((reminder) => reminder.on));
 
-// Reminders were turned off because Android doesn't allow notifications.
+// Android doesn't allow notifications.
 const blocked = ref(false);
 // Android doesn't allow exact alarms, so reminders can arrive late.
 const inexact = ref(false);
@@ -38,16 +40,29 @@ const store = (list: Reminder[]) => {
   stored.value = JSON.stringify(list);
 };
 
-/** Makes the phone's schedule match the list as it is when it runs. */
-const apply = async (allow: () => Promise<boolean>) => {
+/**
+ * Makes the phone's schedule match the list as it is when it runs. Refused,
+ * it schedules nothing, and puts the reminders in `turnedOn` back off.
+ */
+const apply = async (
+  allow: () => Promise<boolean>,
+  turnedOn: number[] = [],
+) => {
   error.value = null;
 
   if (anyOn.value) {
     const allowed = await allow();
     blocked.value = !allowed;
-    // The change schedules again, which cancels what was there.
     if (!allowed) {
-      store(reminders.value.map((reminder) => ({ ...reminder, on: false })));
+      // The change schedules again, which cancels what was there.
+      if (turnedOn.length > 0) {
+        const list = reminders.value.map((reminder) =>
+          turnedOn.includes(reminder.id)
+            ? { ...reminder, on: false }
+            : reminder,
+        );
+        store(list);
+      }
       return;
     }
   }
@@ -64,11 +79,36 @@ const enqueue = (task: () => Promise<void>) => {
   });
 };
 
-watch(stored, () => enqueue(() => apply(requestNotifications)));
+watch(stored, (current, previous) => {
+  const before = JSON.parse(previous) as Reminder[];
+  const turnedOn = (JSON.parse(current) as Reminder[])
+    .filter((r) => r.on && !before.some((old) => old.id === r.id && old.on))
+    .map((r) => r.id);
+
+  enqueue(() => {
+    // Once refused, only turning one on asks Android again.
+    const ask = turnedOn.length > 0 || !blocked.value;
+    return apply(ask ? requestNotifications : notificationsAllowed, turnedOn);
+  });
+});
 
 /** Schedules again, as a force stop drops alarms. Never prompts. */
 export function restoreReminders() {
   enqueue(() => apply(notificationsAllowed));
+}
+
+/** Shows or clears the refusal as Android has it now, and schedules once allowed. */
+export function recheckNotifications() {
+  enqueue(async () => {
+    if (await notificationsAllowed()) {
+      blocked.value = false;
+      await apply(notificationsAllowed);
+      return;
+    }
+
+    // A reminder left on was allowed once, however Android words it now.
+    blocked.value = anyOn.value || (await notificationsRefused());
+  });
 }
 
 /** Schedules again if the exact alarm setting has changed. */
@@ -85,6 +125,14 @@ async function allowExactAlarms() {
   try {
     await openExactAlarmSetting();
     recheckExactAlarms();
+  } catch (e) {
+    error.value = messageOf(e);
+  }
+}
+
+async function openSettings() {
+  try {
+    await openNotificationSettings();
   } catch (e) {
     error.value = messageOf(e);
   }
@@ -114,5 +162,6 @@ export function useReminders() {
     saveReminder,
     removeReminder,
     allowExactAlarms,
+    openSettings,
   };
 }

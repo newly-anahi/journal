@@ -24,9 +24,13 @@ watchEffect(() => {
 });
 
 export function useTheme() {
+  function setTheme(value: Theme) {
+    theme.value = value;
+  }
+
   function toggleTheme() {
     theme.value = theme.value === "dark" ? "light" : "dark";
   }
 
-  return { theme, toggleTheme };
+  return { theme, setTheme, toggleTheme };
 }

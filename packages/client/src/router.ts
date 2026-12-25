@@ -12,6 +12,7 @@ import PhoneCalendarPage from "./pages/PhoneCalendarPage.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
 import PhoneJournalPage from "./pages/PhoneJournalPage.vue";
 import PhoneQuestionsPage from "./pages/PhoneQuestionsPage.vue";
+import PhoneSettingsPage from "./pages/PhoneSettingsPage.vue";
 import PhoneTodosPage from "./pages/PhoneTodosPage.vue";
 import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
@@ -55,6 +56,12 @@ export const router = createRouter({
       path: "/journal/calendar",
       name: "phone-calendar",
       component: PhoneCalendarPage,
+      meta: { phone: true },
+    },
+    {
+      path: "/journal/settings",
+      name: "phone-settings",
+      component: PhoneSettingsPage,
       meta: { phone: true },
     },
     {

@@ -1,43 +1,33 @@
 <script setup lang="ts">
 import { Icon, IconButton } from "@journal/ui-common";
 import {
-  Bell,
-  BellOff,
   BookOpen,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   ListChecks,
-  Lock,
   Star,
 } from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import ConnectionHelp from "../components/ConnectionHelp.vue";
 import QuietScreen from "../components/QuietScreen.vue";
-import ReminderDialog from "../components/ReminderDialog.vue";
 import UnsentRecordings from "../components/UnsentRecordings.vue";
 import { trackReturns } from "../composables/useAppReturn";
-import { useAuth } from "../composables/useAuth";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
 import { useQuietReturn } from "../composables/useQuietReturn";
-import { useReminders } from "../composables/useReminders";
 import { useShownDate } from "../composables/useShownDate";
 import { formatDisplayDate } from "../dates";
-import { reminderAvailable } from "../shell";
 
 // The phone app's frame: a date header, the routed tab, a bottom bar.
 const route = useRoute();
 const router = useRouter();
-const { lock } = useAuth();
 const routeDate = useDateParam();
 const { unreachable } = useConnection();
-const { anyOn: reminderOn } = useReminders();
-const reminderOpen = ref(false);
 const { quiet, today, trackOpens } = useQuietReturn();
 
 trackOpens();
@@ -62,7 +52,10 @@ watch(
   { immediate: true },
 );
 
-const isDayTab = computed(() => route.name !== "phone-calendar");
+const isSettings = computed(() => route.name === "phone-settings");
+const isDayTab = computed(
+  () => route.name !== "phone-calendar" && !isSettings.value,
+);
 
 function tabLocation(name: string) {
   if (name === "phone-calendar") return { name };
@@ -81,8 +74,10 @@ function goToDay(days: number) {
   });
 }
 
-function lockJournal() {
-  return lock(route.fullPath);
+// Nothing to go back to when the app opened on Settings.
+function goBack() {
+  if (window.history.state?.back) router.back();
+  else router.replace({ name: "phone-home" });
 }
 </script>
 
@@ -90,42 +85,41 @@ function lockJournal() {
   <div class="phone-layout">
     <!-- Hidden, not removed, under the quiet screen: an add box may hold unsaved text. -->
     <header v-show="!quiet" class="top-bar">
-      <template v-if="isDayTab">
-        <IconButton aria-label="Previous day" @click="goToDay(-1)">
+      <template v-if="isSettings">
+        <IconButton aria-label="Back" @click="goBack">
           <Icon :icon="ChevronLeft" :size="20" />
         </IconButton>
-        <button
-          type="button"
-          class="date-button"
-          @click="router.push({ name: 'phone-calendar' })"
-        >
-          {{ formatDisplayDate(shownDate) }}
-        </button>
-        <IconButton aria-label="Next day" @click="goToDay(1)">
-          <Icon :icon="ChevronRight" :size="20" />
-        </IconButton>
+        <h1 class="title">Settings</h1>
       </template>
-      <h1 v-else class="title">Calendar</h1>
-      <IconButton
-        v-if="reminderAvailable"
-        aria-label="Reminders"
-        class="reminder-button"
-        @click="reminderOpen = true"
-      >
-        <Icon :icon="reminderOn ? Bell : BellOff" :size="20" />
-      </IconButton>
-      <IconButton aria-label="Lock" class="lock-button" @click="lockJournal">
-        <Icon :icon="Lock" :size="20" />
-      </IconButton>
+      <template v-else>
+        <template v-if="isDayTab">
+          <IconButton aria-label="Previous day" @click="goToDay(-1)">
+            <Icon :icon="ChevronLeft" :size="20" />
+          </IconButton>
+          <button
+            type="button"
+            class="date-button"
+            @click="router.push({ name: 'phone-calendar' })"
+          >
+            {{ formatDisplayDate(shownDate) }}
+          </button>
+          <IconButton aria-label="Next day" @click="goToDay(1)">
+            <Icon :icon="ChevronRight" :size="20" />
+          </IconButton>
+        </template>
+        <h1 v-else class="title">Calendar</h1>
+        <RouterLink :to="{ name: 'phone-settings' }" class="settings-link">
+          Settings
+        </RouterLink>
+      </template>
     </header>
-    <ReminderDialog v-if="reminderAvailable" v-model="reminderOpen" />
     <!-- A banner only: a reload or a navigation would lose unsaved text. -->
     <ConnectionHelp v-if="unreachable" class="connection-banner" />
     <UnsentRecordings />
     <main v-show="!quiet" class="content">
       <RouterView />
     </main>
-    <nav v-show="!quiet" class="bottom-bar">
+    <nav v-show="!quiet && !isSettings" class="bottom-bar">
       <RouterLink
         v-for="tab in tabs"
         :key="tab.name"
@@ -186,8 +180,13 @@ function lockJournal() {
   align-items: center;
   justify-content: center;
 }
-.reminder-button {
+.settings-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin-left: 0.25rem;
+  color: var(--color-accent-strong);
+  font-size: 0.875rem;
 }
 .connection-banner {
   flex-shrink: 0;

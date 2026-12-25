@@ -69,8 +69,11 @@ const retryFailed = async (): Promise<void> => {
   await Promise.all(failed.value.map(sendRecording));
 };
 
+// Failed or still being sent.
+const unsentCount = computed(() => unsent.size);
+
 export function useUnsentRecordings() {
-  return { failed, retryFailed };
+  return { failed, unsentCount, retryFailed };
 }
 
 const discardUnsent = (id: string): void => {

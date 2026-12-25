@@ -6,6 +6,7 @@ import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
 import {
   recheckExactAlarms,
+  recheckNotifications,
   restoreReminders,
 } from "./composables/useReminders";
 import { flushDrafts } from "./drafts";
@@ -34,8 +35,11 @@ if (reminderAvailable) {
   // "phone-home" reads today's date at the time of the tap.
   onReminderTap(() => router.push({ name: "phone-home" }));
   restoreReminders();
-  // The exact alarm setting may have changed while the app was away.
+  // Android's settings may have changed while the app was away.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") recheckExactAlarms();
+    if (document.visibilityState !== "visible") return;
+
+    recheckNotifications();
+    recheckExactAlarms();
   });
 }

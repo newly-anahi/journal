@@ -97,6 +97,14 @@ export const requestNotifications = async (): Promise<boolean> => {
   return display === "granted";
 };
 
+/** False too while Android was never asked. */
+export const notificationsRefused = async (): Promise<boolean> => {
+  const { display } = await LocalNotifications.checkPermissions();
+
+  // "prompt-with-rationale" is Android 13's answer after one refusal.
+  return display === "denied" || display === "prompt-with-rationale";
+};
+
 export const exactAlarmsAllowed = async (): Promise<boolean> => {
   const { exact_alarm } =
     await LocalNotifications.checkExactNotificationSetting();

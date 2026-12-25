@@ -7,7 +7,10 @@ import { createKeyedQueue } from "./keyedQueue";
 const AUTOSAVE_DELAY_MS = 800;
 
 // One per `createDrafts`.
-const flushers: Array<() => Promise<unknown>> = [];
+const stores: Array<{
+  flushAll: () => Promise<unknown>;
+  hasUnsaved: () => boolean;
+}> = [];
 
 /**
  * Typed values the server doesn't have yet, one per key, in memory only.
@@ -63,9 +66,12 @@ export const createDrafts = <T>(
     errors.delete(key);
   };
 
-  flushers.push(() => {
-    const keys = [...values.keys()];
-    return Promise.all(keys.map((key) => flush(key)));
+  stores.push({
+    flushAll: () => {
+      const keys = [...values.keys()];
+      return Promise.all(keys.map((key) => flush(key)));
+    },
+    hasUnsaved: () => values.size > 0,
   });
 
   return {
@@ -83,7 +89,12 @@ export type Drafts<T> = ReturnType<typeof createDrafts<T>>;
 
 /** Saves every unsaved value now; resolves once each was tried. Never rejects. */
 export const flushDrafts = async (): Promise<void> => {
-  await Promise.all(flushers.map((flushAll) => flushAll()));
+  await Promise.all(stores.map((store) => store.flushAll()));
+};
+
+/** Whether any typed value is still missing from the server. */
+export const hasUnsavedDrafts = (): boolean => {
+  return stores.some((store) => store.hasUnsaved());
 };
 
 watch(unreachable, (isUnreachable) => {
