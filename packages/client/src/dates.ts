@@ -6,8 +6,8 @@ const SIDEBAR_DATE_FORMAT = "MMM d, yyyy";
 const WEEKDAY_FORMAT = "cccc";
 const SHORT_WEEKDAY_FORMAT = "ccc";
 const SHORT_DAY_FORMAT = "ccc, LLL d";
-const RANGE_DAY_FORMAT = "LLL d";
 const HEADER_DAY_FORMAT = "ccc d LLL";
+const DAY_OF_MONTH_FORMAT = "ccc d";
 const RECORDING_TIME_FORMAT = "MMM d, h:mm a";
 const VOICE_NOTE_NAME_FORMAT = "yyyy-MM-dd-'voice-note'-HHmm";
 
@@ -58,19 +58,24 @@ export const formatIsoWeekday = (day: number): string => {
   return DateTime.utc(2026, 6, day).toFormat(SHORT_WEEKDAY_FORMAT);
 };
 
-/** "Dec 21 – 27, 2026" from a week's Monday. A second month or year is spelled out. */
-export const formatWeekRange = (weekStart: string): string => {
+/** "21-27 Dec" from a week's Monday. A second month, or a year that isn't `today`'s, is spelled out. */
+export const formatWeekDays = (weekStart: string, today: string): string => {
   const first = DateTime.fromISO(weekStart, { zone: "utc" });
   const last = first.plus({ days: 6 });
+  const thisYear = Number(today.slice(0, 4));
 
-  const from = first.toFormat(RANGE_DAY_FORMAT);
-  const to =
-    first.month === last.month
-      ? String(last.day)
-      : last.toFormat(RANGE_DAY_FORMAT);
-  const fromYear = first.year === last.year ? "" : `, ${first.year}`;
+  let fromFormat = first.month === last.month ? "d" : "d LLL";
+  if (first.year !== last.year) fromFormat = "d LLL yyyy";
+  const toFormat = last.year === thisYear ? "d LLL" : "d LLL yyyy";
 
-  return `${from}${fromYear} – ${to}, ${last.year}`;
+  return `${first.toFormat(fromFormat)}-${last.toFormat(toFormat)}`;
+};
+
+/** "Mon 28" from a `YYYY-MM-DD` date: a day of the week ahead. */
+export const formatDayOfMonth = (isoDate: string): string => {
+  return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(
+    DAY_OF_MONTH_FORMAT,
+  );
 };
 
 /** "Thu 24 Dec" from a `YYYY-MM-DD` date, with the year when it isn't `today`'s. */

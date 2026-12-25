@@ -56,7 +56,6 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
         :date="day.date"
         :written="entryDates.has(day.date)"
         :today="day.date === today"
-        :shown="false"
         :muted="!day.inMonth"
         :disabled="day.date > today"
         @click="emit('select', day.date)"

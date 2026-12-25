@@ -18,10 +18,6 @@ export const MOODS: readonly MoodOption[] = [
   { level: 5, label: "Great", icon: Laugh },
 ];
 
-export const moodLabel = (level: MoodLevel): string => {
-  return MOODS[level - 1]!.label;
-};
-
 /** The level in a decrypted mood value, "1" to "5". Anything else throws. */
 export const parseMood = (value: string): MoodLevel => {
   const mood = MOODS.find((option) => String(option.level) === value);

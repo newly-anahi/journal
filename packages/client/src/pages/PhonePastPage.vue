@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Alert, Button } from "@journal/ui-common";
-import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
-import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { computed, ref, useTemplateRef, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import { currentMonth, readMonthParam } from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
 import { useEntries } from "../composables/useEntries";
+import { useKeptScroll } from "../composables/useKeptScroll";
 
 const route = useRoute();
 const router = useRouter();
@@ -51,22 +52,8 @@ function openDay(date: string) {
   return router.push({ name: "phone-day", params: { date }, query });
 }
 
-// The router restores no scroll inside the layout: kept on the history entry.
 const scroller = useTemplateRef("scroller");
-
-onBeforeRouteLeave((to) => {
-  if (to.name !== "phone-day") return;
-
-  const pastScroll = scroller.value?.scrollTop ?? 0;
-  window.history.replaceState({ ...window.history.state, pastScroll }, "");
-});
-
-onMounted(() => {
-  const saved: unknown = window.history.state?.pastScroll;
-  if (scroller.value && typeof saved === "number") {
-    scroller.value.scrollTop = saved;
-  }
-});
+useKeptScroll(scroller);
 </script>
 
 <template>

@@ -14,7 +14,8 @@ import { useKeyboardOpen } from "../composables/useKeyboardOpen";
 import { trackMorningList } from "../composables/useMorningList";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import { useToday } from "../composables/useToday";
-import { formatHeaderDay } from "../dates";
+import { formatHeaderDay, formatWeekDays } from "../dates";
+import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
 // The phone app's frame: a header, the routed screen, the tabs.
 const route = useRoute();
@@ -42,6 +43,7 @@ const tabs = [
 ];
 
 const isDay = computed(() => route.name === "phone-day");
+const isWeek = computed(() => route.name === "phone-week");
 const isSettings = computed(() => route.name === "phone-settings");
 const isQuestion = computed(() => route.name === "phone-question");
 const title = computed(
@@ -60,6 +62,21 @@ const dayTitle = computed(() => {
   if (date.value === yesterday.toISODate()) return `Yesterday, ${day}`;
   return day;
 });
+
+const week = computed(() => reviewedWeek(route.query.week, today.value));
+const thisWeek = computed(() => weekStartOf(today.value));
+const weekTitle = computed(() => {
+  const days = formatWeekDays(week.value, today.value);
+  if (week.value === thisWeek.value) return `This week, ${days}`;
+  if (week.value === shiftWeek(thisWeek.value, -1)) return `Last week, ${days}`;
+  return days;
+});
+
+function goToWeek(weeks: number) {
+  const next = shiftWeek(week.value, weeks);
+
+  return router.replace({ name: "phone-week", query: { week: next } });
+}
 
 // Today opens today, whatever day was showing.
 function tabLocation(name: string) {
@@ -99,9 +116,23 @@ function goToDay(days: number) {
           <h1 class="title">{{ dayTitle }}</h1>
           <IconButton
             aria-label="Next day"
-            class="next-day"
+            class="next"
             :disabled="date >= today"
             @click="goToDay(1)"
+          >
+            <Icon :icon="ChevronRight" :size="20" />
+          </IconButton>
+        </template>
+        <template v-else-if="isWeek">
+          <IconButton aria-label="Previous week" @click="goToWeek(-1)">
+            <Icon :icon="ChevronLeft" :size="20" />
+          </IconButton>
+          <h1 class="title">{{ weekTitle }}</h1>
+          <IconButton
+            aria-label="Next week"
+            class="next"
+            :disabled="week >= thisWeek"
+            @click="goToWeek(1)"
           >
             <Icon :icon="ChevronRight" :size="20" />
           </IconButton>
@@ -164,7 +195,7 @@ function goToDay(days: number) {
   font-size: 1.0625rem;
   font-weight: 600;
 }
-.next-day:disabled {
+.next:disabled {
   opacity: 0.35;
   cursor: default;
 }

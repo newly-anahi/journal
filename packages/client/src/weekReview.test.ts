@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Habit, Task } from "./api";
 import {
-  countWrittenDays,
+  daysAhead,
   reviewedWeek,
   shiftWeek,
   weekDoneTasks,
@@ -31,38 +31,21 @@ const task = (id: string, doneDate: string | null): Task => ({
 
 describe("reviewedWeek", () => {
   it("takes the URL's Monday", () => {
-    expect(reviewedWeek("2026-12-07", TODAY, TODAY)).toBe("2026-12-07");
+    expect(reviewedWeek("2026-12-07", TODAY)).toBe("2026-12-07");
   });
 
   it.each([undefined, "junk", "2026-13-01", "2026-12-08", "2026-12-28"])(
-    "falls back to the shown day's week for %s",
+    "falls back to this week for %s",
     (param) => {
-      expect(reviewedWeek(param, "2026-12-16", TODAY)).toBe("2026-12-14");
+      expect(reviewedWeek(param, TODAY)).toBe("2026-12-21");
     },
   );
-
-  it("never falls back past this week", () => {
-    expect(reviewedWeek(undefined, "2027-02-01", TODAY)).toBe("2026-12-21");
-  });
 });
 
 describe("shiftWeek", () => {
   it("crosses a year", () => {
     expect(shiftWeek("2026-12-28", 1)).toBe("2027-01-04");
     expect(shiftWeek("2027-01-04", -1)).toBe("2026-12-28");
-  });
-});
-
-describe("countWrittenDays", () => {
-  it("counts Monday to Sunday only", () => {
-    const dates = new Set([
-      "2026-12-20",
-      "2026-12-21",
-      "2026-12-27",
-      "2026-12-28",
-    ]);
-
-    expect(countWrittenDays(dates, "2026-12-21")).toBe(2);
   });
 });
 
@@ -75,13 +58,13 @@ describe("weekHabits", () => {
   it("lists every habit in the current week", () => {
     const rows = weekHabits(habits, "2026-12-21", true);
 
-    expect(rows.map((row) => [row.habit.id, row.count, row.reached])).toEqual([
-      ["twice", 2, true],
-      ["never", 0, false],
+    expect(rows.map((row) => [row.habit.id, row.days])).toEqual([
+      ["twice", ["2026-12-21", "2026-12-23"]],
+      ["never", []],
     ]);
   });
 
-  it("lists only ticked habits in another week", () => {
+  it("lists only done habits in another week", () => {
     const rows = weekHabits(habits, "2026-12-21", false);
 
     expect(rows.map((row) => row.habit.id)).toEqual(["twice"]);
@@ -101,5 +84,28 @@ describe("weekDoneTasks", () => {
     const done = weekDoneTasks(tasks, "2026-12-21");
 
     expect(done.map((t) => t.id)).toEqual(["monday", "sunday"]);
+  });
+});
+
+describe("daysAhead", () => {
+  it("lists open tasks on the seven days from tomorrow", () => {
+    const planned = (id: string, date: string, done: string | null = null) => ({
+      ...task(id, done),
+      planned_date: date,
+    });
+    const tasks = [
+      planned("today", TODAY),
+      planned("tomorrow", "2026-12-25"),
+      planned("done", "2026-12-25", TODAY),
+      planned("seventh", "2026-12-31"),
+      planned("eighth", "2027-01-01"),
+    ];
+
+    const days = daysAhead(tasks, TODAY);
+
+    expect(days.map((day) => day.date).at(0)).toBe("2026-12-25");
+    expect(days).toHaveLength(7);
+    const listed = days.flatMap((day) => day.tasks.map((t) => t.id));
+    expect(listed).toEqual(["tomorrow", "seventh"]);
   });
 });

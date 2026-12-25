@@ -10,6 +10,7 @@ import {
 import { ref } from "vue";
 
 import type { Habit } from "../api";
+import { blockTime } from "../blockTime";
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
 
@@ -17,12 +18,12 @@ const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7];
 
 // Mounted only while open, so the drafts start from the habit each time.
 // Without a habit it adds one.
-const props = defineProps<{ habit?: Habit }>();
+const props = defineProps<{ habit?: Habit; showBlockTime?: boolean }>();
 
 const emit = defineEmits<{ close: [] }>();
 
 const { createHabit, updateHabit, removeHabit } = useHabits();
-const { error, attemptOnce } = useAction();
+const { error, attempt, attemptOnce } = useAction();
 
 const name = ref(props.habit?.text ?? "");
 const minimum = ref(props.habit?.minimum ?? "");
@@ -44,6 +45,10 @@ async function save() {
     id === undefined ? createHabit(body) : updateHabit(id, body),
   );
   if (saved) emit("close");
+}
+
+function block(text: string) {
+  return attempt(() => blockTime(text));
 }
 
 async function remove(id: string) {
@@ -79,6 +84,13 @@ async function remove(id: string) {
           {{ days }}
         </TagChip>
       </div>
+      <Button
+        v-if="showBlockTime && habit"
+        class="block"
+        @click="block(habit.text)"
+      >
+        Block time
+      </Button>
       <Alert v-if="error !== null">{{ error }}</Alert>
       <div class="actions">
         <Confirm
@@ -114,6 +126,10 @@ async function remove(id: string) {
 .habit-form .text-input {
   min-height: r.$touch-target;
   font-size: 16px;
+}
+.block {
+  justify-content: center;
+  min-height: r.$touch-target;
 }
 .field-label {
   font-size: 0.875rem;

@@ -1,11 +1,14 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
-import { countDoneInWeek, weekOf } from "./habitWeek";
+import { weekOf } from "./habitWeek";
+import { oldestFirst } from "./todoGroups";
 
 type QueryParam = string | null | Array<string | null> | undefined;
 
-export type HabitRow = { habit: Habit; count: number; reached: boolean };
+export type HabitRow = { habit: Habit; days: string[] };
+
+const DAYS_AHEAD = 7;
 
 /** The Monday of the week `date` falls in. */
 export const weekStartOf = (date: string): string => {
@@ -14,23 +17,17 @@ export const weekStartOf = (date: string): string => {
 
 /**
  * The Monday of the week to review: the `?week=` value when it is a Monday not
- * after this week, otherwise the week of `shownDate`, this week at the latest.
+ * after this week, otherwise this week.
  */
-export const reviewedWeek = (
-  param: QueryParam,
-  shownDate: string,
-  today: string,
-): string => {
+export const reviewedWeek = (param: QueryParam, today: string): string => {
   const thisWeek = weekStartOf(today);
 
   // `YYYY-MM-DD` strings sort like the days they name.
   const value = [param].flat().at(0) ?? "";
   const isMonday =
     DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).weekday === 1;
-  if (isMonday && value <= thisWeek) return value;
 
-  const shownWeek = weekStartOf(shownDate);
-  return shownWeek < thisWeek ? shownWeek : thisWeek;
+  return isMonday && value <= thisWeek ? value : thisWeek;
 };
 
 /** A week's Monday moved by whole weeks. */
@@ -39,29 +36,23 @@ export const shiftWeek = (weekStart: string, weeks: number): string => {
   return monday.plus({ weeks }).toISODate()!;
 };
 
-/** How many days of the week are in `entryDates`. */
-export const countWrittenDays = (
-  entryDates: Set<string>,
-  weekStart: string,
-): number => {
-  return weekOf(weekStart).filter((day) => entryDates.has(day)).length;
-};
-
 /**
- * The habits of one week with their counts. The current week lists every habit,
- * another week only those ticked in it: a new habit didn't fail in old weeks.
+ * The habits of one week with the days each was done. The current week lists
+ * every habit, another week only those done in it: a new habit didn't fail in
+ * old weeks.
  */
 export const weekHabits = (
   habits: Habit[],
   weekStart: string,
   isCurrentWeek: boolean,
 ): HabitRow[] => {
+  const week = weekOf(weekStart);
   const rows = habits.map((habit) => {
-    const count = countDoneInWeek(habit.done_dates, weekStart);
-    return { habit, count, reached: count >= habit.times_per_week };
+    const days = week.filter((day) => habit.done_dates.includes(day));
+    return { habit, days };
   });
 
-  return rows.filter((row) => isCurrentWeek || row.count > 0);
+  return rows.filter((row) => isCurrentWeek || row.days.length > 0);
 };
 
 /** The tasks done in the week, in the order they were done. */
@@ -72,4 +63,16 @@ export const weekDoneTasks = (tasks: Task[], weekStart: string): Task[] => {
   );
 
   return done.sort((a, b) => a.done_date!.localeCompare(b.done_date!));
+};
+
+/** The seven days after `today`, each with its open tasks. */
+export const daysAhead = (tasks: Task[], today: string) => {
+  const start = DateTime.fromISO(today, { zone: "utc" });
+  const open = tasks.filter((task) => task.done_date === null);
+
+  return Array.from({ length: DAYS_AHEAD }, (_, offset) => {
+    const date = start.plus({ days: offset + 1 }).toISODate()!;
+    const planned = open.filter((task) => task.planned_date === date);
+    return { date, tasks: planned.sort(oldestFirst) };
+  });
 };

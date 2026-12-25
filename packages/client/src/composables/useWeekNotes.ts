@@ -1,26 +1,38 @@
-import { computed, ref, shallowReactive } from "vue";
+import { computed, ref } from "vue";
 
 import { api } from "../api";
 import { createDrafts } from "../drafts";
 import { messageOf } from "../errors";
+import { createReload } from "../reload";
 import { useDraft } from "./useDraft";
 
 // Module-level singleton: every week's box shares one map, keyed by Monday.
-const saved = shallowReactive(new Map<string, string>());
+const saved = ref(new Map<string, string>());
 const drafts = createDrafts<string>(async (weekStart, text) => {
   await api.weekNote.set(weekStart, text);
-  saved.set(weekStart, text);
+  saved.value.set(weekStart, text);
 });
 const loaded = ref(false);
 const loadError = ref<string | null>(null);
 let loading: Promise<void> | null = null;
 
+async function listNotes() {
+  const rows = await api.weekNote.list();
+
+  return new Map(rows.map((row) => [row.week_start, row.text]));
+}
+
+const refreshNotes = createReload(saved, listNotes);
+
+async function reloadNotes() {
+  if (loaded.value) await refreshNotes();
+}
+
 async function fetchNotes() {
   loadError.value = null;
 
   try {
-    const rows = await api.weekNote.list();
-    rows.forEach((row) => saved.set(row.week_start, row.text));
+    saved.value = await listNotes();
     loaded.value = true;
   } catch (e) {
     loadError.value = messageOf(e);
@@ -36,11 +48,11 @@ function loadNotes() {
 
 /** The week's text as last typed, `""` for a week without a note. */
 function noteOf(weekStart: string): string {
-  return drafts.get(weekStart) ?? saved.get(weekStart) ?? "";
+  return drafts.get(weekStart) ?? saved.value.get(weekStart) ?? "";
 }
 
 export function useWeekNotes() {
-  return { loaded, loadError, loadNotes, noteOf };
+  return { loaded, loadError, loadNotes, reloadNotes, noteOf };
 }
 
 /** The box of one week: its text, autosaved. Don't type into it before `loaded`. */
@@ -51,6 +63,7 @@ export function useWeekNoteBox(weekStart: string) {
     get: () => noteOf(weekStart),
     set: schedule,
   });
+  const pending = computed(() => drafts.get(weekStart) !== undefined);
 
-  return { text, error, flush };
+  return { text, pending, error, flush };
 }

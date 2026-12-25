@@ -8,6 +8,7 @@ import { useBucketList } from "./useBucketList";
 import { useEntries } from "./useEntries";
 import { useHabits } from "./useHabits";
 import { useTasks } from "./useTasks";
+import { useWeekNotes } from "./useWeekNotes";
 
 // What the screens now open load again on a return.
 const refreshes = new Set<() => Promise<unknown>>();
@@ -26,6 +27,7 @@ export function trackReturns() {
   const { reloadTasks } = useTasks();
   const { reloadHabits } = useHabits();
   const { reloadBucketList } = useBucketList();
+  const { reloadNotes } = useWeekNotes();
 
   let lastDate = DateTime.now().toISODate();
   // Something failed to load on the last return.
@@ -41,6 +43,7 @@ export function trackReturns() {
       reloadTasks(),
       reloadHabits(),
       reloadBucketList(),
+      reloadNotes(),
       ...[...refreshes].map((refresh) => refresh()),
     ]);
 
