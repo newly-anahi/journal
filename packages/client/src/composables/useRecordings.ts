@@ -15,6 +15,7 @@ import { api, type Recording } from "../api";
 import { download } from "../download";
 import { messageOf } from "../errors";
 import { recordingFilename } from "../recordingFile";
+import { createReload } from "../reload";
 import { transcribe } from "../transcriber";
 
 type Playing = { id: string; url: string };
@@ -133,6 +134,10 @@ export function useRecordings(entryId: Ref<string>) {
       fail(e);
     }
   }
+
+  const reload = createReload(recordings, () =>
+    api.recording.list(entryId.value),
+  );
 
   watch(
     lastUploaded,
@@ -285,6 +290,7 @@ export function useRecordings(entryId: Ref<string>) {
     playing,
     error,
     actionKey,
+    reload,
     uploadRecording,
     sendRecording,
     discardUnsent,
@@ -303,8 +309,11 @@ export type EntryRecordings = ReturnType<typeof useRecordings>;
 const recordingsKey: InjectionKey<EntryRecordings> = Symbol("entryRecordings");
 
 // EntryDetail provides one entry's recordings; every VoiceNotes under it reads them.
-export function provideRecordings(entryId: Ref<string>): void {
-  provide(recordingsKey, useRecordings(entryId));
+export function provideRecordings(entryId: Ref<string>): EntryRecordings {
+  const recordings = useRecordings(entryId);
+  provide(recordingsKey, recordings);
+
+  return recordings;
 }
 
 export function injectRecordings(): EntryRecordings {

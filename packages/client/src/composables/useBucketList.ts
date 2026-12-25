@@ -6,6 +6,7 @@ import {
   type Tag,
   type UpdateBucketListItemBody,
 } from "../api";
+import { createReload } from "../reload";
 import { sortByName } from "../sort";
 
 // Module-level singleton: one shared list, no duplicate fetches.
@@ -25,9 +26,19 @@ async function loadBucketList() {
   loaded.value = true;
 }
 
+const refreshItems = createReload(items, () => api.bucketList.list());
+const refreshTags = createReload(tags, () => api.tag.list());
+
+async function reloadBucketList() {
+  if (loaded.value) await Promise.all([refreshItems(), refreshTags()]);
+}
+
 async function createBucketListItem(text: string, tagIds: string[]) {
   const created = await api.bucketList.create({ text, tag_ids: tagIds });
-  items.value.push(created);
+  // A reload may have brought it first.
+  if (!items.value.some((item) => item.id === created.id)) {
+    items.value.push(created);
+  }
 }
 
 async function updateBucketListItem(
@@ -49,7 +60,10 @@ async function logCompletion(itemId: string, entryDate: string) {
     done_date: entryDate,
   });
   const item = items.value.find((i) => i.id === itemId);
-  if (item) item.completions.unshift(completion);
+  // A reload may have brought it first.
+  if (item && !item.completions.some((c) => c.id === completion.id)) {
+    item.completions.unshift(completion);
+  }
 }
 
 // Removes one completion, not the item.
@@ -88,6 +102,7 @@ export function useBucketList() {
     tags,
     loaded,
     loadBucketList,
+    reloadBucketList,
     createBucketListItem,
     updateBucketListItem,
     removeBucketListItem,

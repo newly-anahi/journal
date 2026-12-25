@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { api, type Entry, type UpdateEntryBody } from "../api";
 import { createDrafts } from "../drafts";
 import { messageOf } from "../errors";
+import { createReload } from "../reload";
 
 // Module-level singleton: every reader shares one entries list.
 // The list holds saved entries only; typed text waits in `entryDrafts`.
@@ -27,6 +28,15 @@ async function loadEntries() {
   } catch (e) {
     loadError.value = messageOf(e);
   }
+}
+
+const refreshEntries = createReload(entries, async () =>
+  sortByDateDesc(await api.entry.list()),
+);
+
+async function reloadEntries() {
+  if (loaded.value) await refreshEntries();
+  else await loadEntries();
 }
 
 /** Puts the entry in the list, replacing the one with its id; the list never holds an id twice. */
@@ -70,6 +80,7 @@ export function useEntries() {
     loaded,
     loadError,
     loadEntries,
+    reloadEntries,
     upsertEntry,
     findEntry,
     createEntry,

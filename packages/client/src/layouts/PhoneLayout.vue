@@ -20,6 +20,7 @@ import ConnectionHelp from "../components/ConnectionHelp.vue";
 import QuietScreen from "../components/QuietScreen.vue";
 import ReminderDialog from "../components/ReminderDialog.vue";
 import UnsentRecordings from "../components/UnsentRecordings.vue";
+import { trackReturns } from "../composables/useAppReturn";
 import { useAuth } from "../composables/useAuth";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
@@ -40,6 +41,7 @@ const reminderOpen = ref(false);
 const { quiet, today, trackOpens } = useQuietReturn();
 
 trackOpens();
+trackReturns();
 
 const tabs = [
   { name: "phone-entry", label: "Journal", icon: BookOpen },

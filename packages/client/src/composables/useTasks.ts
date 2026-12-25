@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { api, type Task, type UpdateTaskBody } from "../api";
 import { createDrafts } from "../drafts";
 import { createKeyedQueue } from "../keyedQueue";
+import { createReload } from "../reload";
 
 // Module-level singleton: every entry's Task tab shares one list.
 const tasks = ref<Task[]>([]);
@@ -15,9 +16,16 @@ async function loadTasks() {
   loaded.value = true;
 }
 
+const refreshTasks = createReload(tasks, () => api.task.list());
+
+async function reloadTasks() {
+  if (loaded.value) await refreshTasks();
+}
+
 async function createTask(text: string) {
   const created = await api.task.create({ text });
-  tasks.value.push(created);
+  // A reload may have brought it first.
+  if (!tasks.value.some((t) => t.id === created.id)) tasks.value.push(created);
 }
 
 function updateTask(id: string, body: UpdateTaskBody) {
@@ -42,5 +50,13 @@ function removeTask(id: string) {
 }
 
 export function useTasks() {
-  return { tasks, loaded, loadTasks, createTask, updateTask, removeTask };
+  return {
+    tasks,
+    loaded,
+    loadTasks,
+    reloadTasks,
+    createTask,
+    updateTask,
+    removeTask,
+  };
 }

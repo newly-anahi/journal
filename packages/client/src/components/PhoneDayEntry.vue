@@ -2,6 +2,7 @@
 import { toRef } from "vue";
 
 import type { Entry } from "../api";
+import { onAppReturn } from "../composables/useAppReturn";
 import { providePromptResponses } from "../composables/usePromptResponses";
 import { provideRecordings } from "../composables/useRecordings";
 
@@ -11,8 +12,10 @@ const entryId = toRef(() => props.entry.id);
 
 // Loaded once per entry: the body's strip and every question's strip read the
 // recordings, and the Questions tab reads the responses.
-provideRecordings(entryId);
-providePromptResponses(entryId);
+const recordings = provideRecordings(entryId);
+const promptResponses = providePromptResponses(entryId);
+onAppReturn(recordings.reload);
+onAppReturn(promptResponses.reload);
 </script>
 
 <template>

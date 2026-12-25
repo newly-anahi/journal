@@ -10,6 +10,7 @@ import {
 
 import { api, type PromptResponse } from "../api";
 import { createDrafts, flushDrafts } from "../drafts";
+import { createReload } from "../reload";
 import { useAction } from "./useAction";
 
 // The latest answer saved, for the lists on screen.
@@ -42,6 +43,14 @@ export function usePromptResponses(entryId: Ref<string>) {
     responses.value = await api.promptResponse.listForEntry(entryId.value);
     loaded.value = true;
   });
+
+  const refresh = createReload(responses, () =>
+    api.promptResponse.listForEntry(entryId.value),
+  );
+
+  async function reload() {
+    if (loaded.value) await refresh();
+  }
 
   // Sync, or two answers saved in one tick would leave the first one out.
   watch(
@@ -88,6 +97,7 @@ export function usePromptResponses(entryId: Ref<string>) {
     loaded,
     error,
     attempt,
+    reload,
     addPrompt,
     addGroups,
     removePrompt,
@@ -101,8 +111,13 @@ const promptResponsesKey: InjectionKey<EntryPromptResponses> = Symbol(
 );
 
 // PhoneDayEntry provides one entry's responses, so switching tabs doesn't reload them.
-export function providePromptResponses(entryId: Ref<string>): void {
-  provide(promptResponsesKey, usePromptResponses(entryId));
+export function providePromptResponses(
+  entryId: Ref<string>,
+): EntryPromptResponses {
+  const promptResponses = usePromptResponses(entryId);
+  provide(promptResponsesKey, promptResponses);
+
+  return promptResponses;
 }
 
 export function injectPromptResponses(): EntryPromptResponses {

@@ -15,6 +15,8 @@ export const authRouter = new Hono()
   .get("/auth/status", async (c) => {
     const setUp = await isSetUp();
     const signedIn = await isSignedIn(c);
+    // The session's days count from the last open.
+    if (signedIn) await startSession(c);
     return c.json({ setUp, signedIn });
   })
   .get("/auth/salt", async (c) => {

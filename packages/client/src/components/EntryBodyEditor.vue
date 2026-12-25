@@ -52,7 +52,31 @@ function snapshot(): UpdateEntryBody {
   };
 }
 
-watch([name, entryDate, body], () => schedule(snapshot()));
+// Text saved elsewhere replaces the boxes', unless some is still unsaved here.
+watch(
+  [
+    () => props.entry.name,
+    () => props.entry.entry_date,
+    () => props.entry.body,
+  ],
+  ([savedName, savedDate, savedBody]) => {
+    if (entryDrafts.get(props.entry.id) !== undefined) return;
+
+    name.value = savedName;
+    entryDate.value = savedDate;
+    body.value = savedBody ?? "";
+  },
+);
+
+watch([name, entryDate, body], () => {
+  // Text that came from the entry isn't a draft.
+  const isSaved =
+    entryDrafts.get(props.entry.id) === undefined &&
+    name.value === props.entry.name &&
+    entryDate.value === props.entry.entry_date &&
+    body.value === (props.entry.body ?? "");
+  if (!isSaved) schedule(snapshot());
+});
 
 function exportEntry() {
   return attempt(() =>

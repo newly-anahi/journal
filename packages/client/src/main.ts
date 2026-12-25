@@ -13,7 +13,14 @@ import { router } from "./router";
 import { onReminderTap, reminderAvailable } from "./shell";
 
 // A full load, not a router push, so decrypted data held in memory is dropped.
-setUnauthorizedHandler(() => window.location.assign("/login"));
+setUnauthorizedHandler(() => {
+  const loginUrl = new URL("/login", window.location.origin);
+  if (router.currentRoute.value.meta.phone === true) {
+    loginUrl.searchParams.set("redirect", "/journal");
+  }
+
+  window.location.assign(loginUrl);
+});
 
 createApp(App).use(router).mount("#app");
 

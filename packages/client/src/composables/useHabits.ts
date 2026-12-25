@@ -6,6 +6,7 @@ import {
   type Habit,
   type UpdateHabitBody,
 } from "../api";
+import { createReload } from "../reload";
 
 // Module-level singleton: every HabitList shares one list.
 const habits = ref<Habit[]>([]);
@@ -16,9 +17,18 @@ async function loadHabits() {
   loaded.value = true;
 }
 
+const refreshHabits = createReload(habits, () => api.habit.list());
+
+async function reloadHabits() {
+  if (loaded.value) await refreshHabits();
+}
+
 async function createHabit(body: CreateHabitBody) {
   const created = await api.habit.create(body);
-  habits.value.push(created);
+  // A reload may have brought it first.
+  if (!habits.value.some((h) => h.id === created.id)) {
+    habits.value.push(created);
+  }
 }
 
 async function updateHabit(id: string, body: UpdateHabitBody) {
@@ -51,6 +61,7 @@ export function useHabits() {
     habits,
     loaded,
     loadHabits,
+    reloadHabits,
     createHabit,
     updateHabit,
     removeHabit,
