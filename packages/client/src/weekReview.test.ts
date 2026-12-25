@@ -27,6 +27,7 @@ const task = (id: string, doneDate: string | null): Task => ({
   text: id,
   done_date: doneDate,
   planned_date: null,
+  created_at: "2026-12-24T10:00:00.000Z",
 });
 
 describe("readViewParam", () => {

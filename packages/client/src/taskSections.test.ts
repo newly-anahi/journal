@@ -10,7 +10,14 @@ const task = (
   plannedDate: string | null,
   doneDate: string | null = null,
 ): Task => {
-  return { id, text: id, done_date: doneDate, planned_date: plannedDate };
+  const created_at = "2026-12-24T10:00:00.000Z";
+  return {
+    id,
+    text: id,
+    done_date: doneDate,
+    planned_date: plannedDate,
+    created_at,
+  };
 };
 
 const ids = (tasks: Task[]) => tasks.map((t) => t.id);

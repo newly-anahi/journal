@@ -72,14 +72,15 @@ export function usePromptResponses(entryId: Ref<string>) {
     });
   }
 
-  /** Attaches a copy of every prompt in each group, one group at a time. Attaching a group again adds its prompts again. */
+  /** Attaches a copy of every prompt in each group, one group at a time. A group already attached adds nothing. */
   function addGroups(groupIds: string[]): Promise<boolean> {
     return attempt(async () => {
       for (const groupId of groupIds) {
         const created = await api.entry.addPromptGroup(entryId.value, {
           group_id: groupId,
         });
-        responses.value.push(...created);
+        const listed = new Set(responses.value.map((item) => item.id));
+        responses.value.push(...created.filter((item) => !listed.has(item.id)));
       }
     });
   }

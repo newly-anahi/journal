@@ -553,7 +553,11 @@ export const api = {
     create: async (body: CreateTaskBody): Promise<Task> => {
       const text = await encrypt(body.text);
 
-      const res = await ok(client.tasks.$post({ json: { text } }));
+      const res = await ok(
+        client.tasks.$post({
+          json: { text, planned_date: body.planned_date },
+        }),
+      );
       const row = await res.json();
       return decryptTask(row);
     },

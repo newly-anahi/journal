@@ -137,6 +137,8 @@ export namespace PromptResponse {
         /** Client-side ciphertext, never readable by the server. The answer to prompt_text. */
         "response": string | null;
         "created_at": DateTime;
+        /** The set the question came from. NULL: typed onto the entry, older than this column, or its set was deleted. */
+        "prompt_group_id": string | null;
     };
     
     export const spec = {
@@ -147,6 +149,7 @@ export namespace PromptResponse {
             ["prompt_text", String],
             ["response", String],
             ["created_at", Date],
+            ["prompt_group_id", String],
         ] as const,
     };
 }

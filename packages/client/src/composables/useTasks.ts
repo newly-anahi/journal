@@ -22,8 +22,8 @@ async function reloadTasks() {
   if (loaded.value) await refreshTasks();
 }
 
-async function createTask(text: string) {
-  const created = await api.task.create({ text });
+async function createTask(text: string, plannedDate?: string) {
+  const created = await api.task.create({ text, planned_date: plannedDate });
   // A reload may have brought it first.
   if (!tasks.value.some((t) => t.id === created.id)) tasks.value.push(created);
 }

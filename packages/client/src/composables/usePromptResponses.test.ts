@@ -14,6 +14,7 @@ const answer = (response: string | null): PromptResponse => ({
   entry_id: "entry",
   prompt_text: "What went well?",
   response,
+  prompt_group_id: null,
 });
 
 it("loads the answers only after an unsaved one was sent", async () => {

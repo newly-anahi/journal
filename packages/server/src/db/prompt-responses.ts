@@ -34,6 +34,7 @@ const toApiPromptResponse = (row: PromptResponse.t) => ({
   entry_id: row.entry_id,
   prompt_text: row.prompt_text,
   response: row.response,
+  prompt_group_id: row.prompt_group_id,
 });
 
 export const listPromptResponsesForEntry = async (
@@ -59,6 +60,7 @@ export const createPromptResponse = async (
       entry_id: entryId,
       prompt_text: input.prompt_text,
       response: null,
+      prompt_group_id: null,
     })
     .returning(...PromptResponseTable.star)
     .one(client);
@@ -69,8 +71,8 @@ export const createPromptResponse = async (
 // clock_timestamp() gives each row its own created_at, in position order,
 // because listPromptResponsesForEntry orders by it and now() would tie them.
 const INSERT_GROUP_PROMPTS = `
-  INSERT INTO prompt_response (entry_id, prompt_text, response, created_at)
-  SELECT $1::uuid, prompt.text, NULL, clock_timestamp()
+  INSERT INTO prompt_response (entry_id, prompt_group_id, prompt_text, response, created_at)
+  SELECT $1::uuid, $2::uuid, prompt.text, NULL, clock_timestamp()
   FROM prompt
   WHERE prompt.group_id = $2
   ORDER BY prompt.position
@@ -79,7 +81,8 @@ const INSERT_GROUP_PROMPTS = `
 
 /**
  * Snapshots the text of every prompt in the group onto the entry as one
- * unanswered response each. A missing entry or group is a 404.
+ * unanswered response each. An entry that has responses from the group gets
+ * those back, and nothing new. A missing entry or group is a 404.
  */
 export const createPromptResponsesFromGroup = async (
   entryId: string,
@@ -88,19 +91,30 @@ export const createPromptResponsesFromGroup = async (
   using client = await smartClient();
 
   const rows = await client.tx(async (tx) => {
+    // Locked, so two adds of one set can't both insert it.
+    const entry = await Select(EntryTable.c.id)
+      .from(EntryTable)
+      .where(Op.eq(EntryTable.c.id, entryId))
+      .forUpdate()
+      .opt(tx);
     // An empty group inserts nothing, so the inserts' foreign keys can't
     // report a missing entry or group: check both.
+    if (entry === undefined) throw new NotFound("No such entry");
+
     const group = await Select(PromptGroupTable.c.id)
       .from(PromptGroupTable)
       .where(Op.eq(PromptGroupTable.c.id, input.group_id))
       .opt(tx);
     if (group === undefined) throw new NotFound("No such prompt group");
 
-    const entry = await Select(EntryTable.c.id)
-      .from(EntryTable)
-      .where(Op.eq(EntryTable.c.id, entryId))
-      .opt(tx);
-    if (entry === undefined) throw new NotFound("No such entry");
+    const added = await Select(...PromptResponseTable.star)
+      .from(PromptResponseTable)
+      .where(Op.eq(PromptResponseTable.c.entry_id, entryId))
+      .where(Op.eq(PromptResponseTable.c.prompt_group_id, input.group_id))
+      .orderBy(PromptResponseTable.c.created_at, "asc")
+      .orderBy(PromptResponseTable.c.id, "asc")
+      .many(tx);
+    if (added.length > 0) return added;
 
     const inserted = await tx.query<PromptResponse.t>(INSERT_GROUP_PROMPTS, [
       entryId,

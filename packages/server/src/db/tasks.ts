@@ -17,6 +17,7 @@ import { calendarDate, calendarDateToDateTime } from "../validators.js";
 
 export const createTaskSchema = z.object({
   text: ciphertext,
+  planned_date: calendarDate.nullable().optional(),
 });
 
 // Partial (PATCH): a field left out stays as it is. `done_date` is the day
@@ -46,6 +47,7 @@ const toApiTask = (row: Task.t) => ({
   text: row.text,
   done_date: row.done_date === null ? null : row.done_date.toISODate(),
   planned_date: row.planned_date === null ? null : row.planned_date.toISODate(),
+  created_at: row.created_at.toISO(),
 });
 
 // Not done first, oldest first; then done, newest first.
@@ -70,8 +72,10 @@ export const createTask = async (
   input: z.infer<typeof createTaskSchema>,
 ): Promise<ReturnType<typeof toApiTask>> => {
   using client = await smartClient();
+  const plannedDate = toDateColumn(input.planned_date) ?? null;
+
   const row = await Insert(TaskTable)
-    .values({ text: input.text, done_date: null, planned_date: null })
+    .values({ text: input.text, done_date: null, planned_date: plannedDate })
     .returning(...TaskTable.star)
     .one(client);
   return toApiTask(row);
