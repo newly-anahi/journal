@@ -75,7 +75,8 @@ describe("uploading", () => {
   it("keeps a failed clip after leaving the entry, until a retry works", async () => {
     vi.mocked(api.recording.upload).mockRejectedValueOnce(new Error("offline"));
     const first = await openEntry();
-    await first.entry.uploadRecording(clip, "audio/webm", 1000, "answer");
+    const strip = first.entry.entryStrip("answer");
+    await first.entry.uploadRecording(clip, "audio/webm", 1000, strip);
     first.scope.stop();
 
     const { entry } = await openEntry();
@@ -99,8 +100,10 @@ describe("uploading", () => {
   it("sends each failed clip once when retried twice in a row", async () => {
     vi.mocked(api.recording.upload).mockRejectedValue(new Error("offline"));
     const { entry } = await openEntry();
-    await entry.uploadRecording(clip, "audio/webm", 1000);
-    await entry.uploadRecording(clip, "audio/webm", 2000, "answer");
+    const body = entry.entryStrip();
+    const answer = entry.entryStrip("answer");
+    await entry.uploadRecording(clip, "audio/webm", 1000, body);
+    await entry.uploadRecording(clip, "audio/webm", 2000, answer);
 
     vi.mocked(api.recording.upload).mockClear();
     vi.mocked(api.recording.upload).mockResolvedValue(recording("new"));
@@ -118,7 +121,8 @@ describe("uploading", () => {
     const uploaded = Promise.withResolvers<Recording>();
     vi.mocked(api.recording.upload).mockReturnValue(uploaded.promise);
     const first = await openEntry();
-    const upload = first.entry.uploadRecording(clip, "audio/webm", 1000);
+    const body = first.entry.entryStrip();
+    const upload = first.entry.uploadRecording(clip, "audio/webm", 1000, body);
     first.scope.stop();
 
     const listed = Promise.withResolvers<Recording[]>();

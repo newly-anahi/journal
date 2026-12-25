@@ -21,6 +21,7 @@ const {
   playing,
   error,
   actionKey,
+  entryStrip,
   uploadRecording,
   sendRecording,
   discardUnsent,
@@ -44,14 +45,13 @@ const ownRecordings = computed(() =>
   ),
 );
 
+const strip = computed(() => entryStrip(props.promptResponseId));
 const ownUnsent = computed(() =>
-  unsentRecordings.value.filter(
-    (clip) => clip.promptResponseId === props.promptResponseId,
-  ),
+  unsentRecordings.value.filter((clip) => clip.target === strip.value.target),
 );
 
 function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
-  return uploadRecording(blob, mimeType, durationMs, props.promptResponseId);
+  return uploadRecording(blob, mimeType, durationMs, strip.value);
 }
 
 const route = useRoute();

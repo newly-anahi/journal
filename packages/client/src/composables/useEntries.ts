@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { ref, shallowRef } from "vue";
 
 import { api, type Entry, type UpdateEntryBody } from "../api";
 import { createDrafts } from "../drafts";
@@ -10,6 +10,8 @@ import { createReload } from "../reload";
 const entries = ref<Entry[]>([]);
 const loaded = ref(false);
 const loadError = ref<string | null>(null);
+/** The latest entry deleted here, for what's still typed for its day. */
+export const lastRemoved = shallowRef<Entry>();
 
 // The server's order is created_at, so a backfilled day would land on top;
 // the list reads by day, newest first (entry_date is YYYY-MM-DD).
@@ -17,9 +19,12 @@ function sortByDateDesc(list: Entry[]): Entry[] {
   return [...list].sort((a, b) => b.entry_date.localeCompare(a.entry_date));
 }
 
+// The load running now, if one is.
+let loading: Promise<void> | undefined;
+
 // One entry that fails to decrypt fails the whole load: skipping it would show
 // a journal with entries silently missing.
-async function loadEntries() {
+async function fetchEntries() {
   loadError.value = null;
 
   try {
@@ -28,6 +33,12 @@ async function loadEntries() {
   } catch (e) {
     loadError.value = messageOf(e);
   }
+}
+
+async function loadEntries() {
+  loading = fetchEntries();
+  await loading;
+  loading = undefined;
 }
 
 const refreshEntries = createReload(entries, async () =>
@@ -59,6 +70,26 @@ async function createEntry(date: string): Promise<Entry> {
   return entry;
 }
 
+// The entry creations running, by date.
+const creating = new Map<string, Promise<Entry>>();
+
+/** The entry for a `YYYY-MM-DD` date, created when the day has none. Calls at once share one request. */
+async function ensureEntry(date: string): Promise<Entry> {
+  // Until the list has loaded once, a day missing from it may have an entry.
+  if (!loaded.value) await (loading ?? loadEntries());
+  if (!loaded.value) throw new Error(loadError.value ?? "Entries not loaded");
+
+  const listed = findEntry(date);
+  if (listed) return listed;
+
+  const running = creating.get(date);
+  if (running) return running;
+
+  const created = createEntry(date).finally(() => creating.delete(date));
+  creating.set(date, created);
+  return created;
+}
+
 /** Saves the entry, then puts what the server stored in the list. A failed save leaves the list as it was. */
 async function updateEntry(id: string, body: UpdateEntryBody) {
   const saved = await api.entry.update(id, body);
@@ -71,6 +102,7 @@ export const entryDrafts = createDrafts(updateEntry);
 async function removeEntry(id: string) {
   await api.entry.remove(id);
   entryDrafts.discard(id);
+  lastRemoved.value = entries.value.find((e) => e.id === id);
   entries.value = entries.value.filter((e) => e.id !== id);
 }
 
@@ -84,6 +116,8 @@ export function useEntries() {
     upsertEntry,
     findEntry,
     createEntry,
+    ensureEntry,
+    updateEntry,
     removeEntry,
   };
 }

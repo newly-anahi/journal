@@ -85,12 +85,15 @@ const errorMessage = async (res: Response): Promise<string> => {
   return `Request failed (${res.status})`;
 };
 
-/** Resolves to the response when it succeeded; otherwise throws the server's `{ error }` message, or `Request failed (<status>)`. */
+/** Resolves to the response when it succeeded; otherwise throws the server's `{ error }` message, or `Request failed (<status>)`, with the reply's `status`. */
 async function ok<R extends Response>(
   pending: R | Promise<R>,
 ): Promise<Exclude<R, { ok: false }>> {
   const res = await pending;
-  if (!res.ok) throw new Error(await errorMessage(res));
+  if (!res.ok) {
+    const error = new Error(await errorMessage(res));
+    throw Object.assign(error, { status: res.status });
+  }
   return res as Exclude<R, { ok: false }>;
 }
 
@@ -462,7 +465,7 @@ export const api = {
       const res = await ok(
         entryPromptResponses.$post({
           param: { id: entryId },
-          json: { prompt_text: promptText },
+          json: { ...body, prompt_text: promptText },
         }),
       );
       const row = await res.json();

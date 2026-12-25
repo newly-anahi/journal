@@ -19,6 +19,7 @@ import { deleteStoredFiles } from "./recordings.js";
 
 export const createPromptResponseSchema = z.object({
   prompt_text: ciphertext,
+  prompt_group_id: z.uuid().optional(),
 });
 
 export const createPromptResponsesFromGroupSchema = z.object({
@@ -49,18 +50,29 @@ export const listPromptResponsesForEntry = async (
   return rows.map(toApiPromptResponse);
 };
 
-/** A prompt typed straight onto an entry, not from the prompt bank. A missing entry is a 404. */
+/** One prompt's response, typed onto the entry or filed under a set. A missing entry or set is a 404. */
 export const createPromptResponse = async (
   entryId: string,
   input: z.infer<typeof createPromptResponseSchema>,
 ): Promise<ReturnType<typeof toApiPromptResponse>> => {
   using client = await smartClient();
+  const groupId = input.prompt_group_id ?? null;
+
+  // A set deleted after this check fails the insert's foreign key: a 404 too.
+  if (groupId !== null) {
+    const group = await Select(PromptGroupTable.c.id)
+      .from(PromptGroupTable)
+      .where(Op.eq(PromptGroupTable.c.id, groupId))
+      .opt(client);
+    if (group === undefined) throw new NotFound("No such prompt group");
+  }
+
   const row = await Insert(PromptResponseTable)
     .values({
       entry_id: entryId,
       prompt_text: input.prompt_text,
       response: null,
-      prompt_group_id: null,
+      prompt_group_id: groupId,
     })
     .returning(...PromptResponseTable.star)
     .one(client);

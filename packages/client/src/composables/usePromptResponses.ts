@@ -16,6 +16,20 @@ import { useAction } from "./useAction";
 // The latest answer saved, for the lists on screen.
 const lastSaved = shallowRef<PromptResponse>();
 
+// Rows stored by something other than a list on screen.
+const lastShared = shallowRef<PromptResponse[]>([]);
+
+/** Puts stored rows in their entry's lists on screen, by id. */
+export const shareRows = (rows: PromptResponse[]): void => {
+  lastShared.value = rows;
+};
+
+/** The rows of an entry's list, each time one was loaded or reloaded. */
+export const lastLoaded = shallowRef<{
+  entryId: string;
+  rows: PromptResponse[];
+}>();
+
 /**
  * Typed answers until the server has them, by prompt response id. An answer
  * cleared back to blank is saved as "unanswered" (null), not an empty string.
@@ -27,30 +41,62 @@ export const answerDrafts = createDrafts<string>(async (id, text) => {
 });
 
 /**
- * One entry's prompt responses, loaded once when this runs, plus the actions
- * that change them. A failure of any action lands in `error`; `attempt` lets
- * the owner record its own failures there too.
+ * One entry's prompt responses, loaded once there is an entry id and emptied
+ * when it goes, plus the actions that change them, which need one. A failure of
+ * any action lands in `error`; `attempt` lets the owner record its own
+ * failures there too.
  */
-export function usePromptResponses(entryId: Ref<string>) {
+export function usePromptResponses(entryId: Ref<string | undefined>) {
   const { error, attempt } = useAction();
   const responses = ref<PromptResponse[]>([]);
   // True once the first load succeeded, so an empty list is known to be empty.
   const loaded = ref(false);
 
-  attempt(async () => {
-    // An answer still being saved would be missing from the loaded list.
-    await flushDrafts();
-    responses.value = await api.promptResponse.listForEntry(entryId.value);
-    loaded.value = true;
-  });
+  const list = (id: string | undefined) =>
+    id === undefined
+      ? Promise.resolve([])
+      : api.promptResponse.listForEntry(id);
 
-  const refresh = createReload(responses, () =>
-    api.promptResponse.listForEntry(entryId.value),
+  watch(
+    entryId,
+    (id) => {
+      responses.value = [];
+      loaded.value = false;
+      if (id === undefined) return;
+
+      attempt(async () => {
+        // An answer still being saved would be missing from the loaded list.
+        await flushDrafts();
+        const listed = await list(id);
+        if (entryId.value !== id) return;
+
+        // Rows shared during the load may be missing from its answer.
+        const listedIds = new Set(listed.map((item) => item.id));
+        const added = responses.value.filter((item) => !listedIds.has(item.id));
+        responses.value = [...listed, ...added];
+        loaded.value = true;
+        lastLoaded.value = { entryId: id, rows: responses.value };
+      });
+    },
+    { immediate: true },
   );
 
+  const refresh = createReload(responses, () => list(entryId.value));
+
   async function reload() {
-    if (loaded.value) await refresh();
+    const id = entryId.value;
+    if (id === undefined || !loaded.value) return;
+
+    await refresh();
+    if (entryId.value === id) {
+      lastLoaded.value = { entryId: id, rows: responses.value };
+    }
   }
+
+  const requireEntryId = (): string => {
+    if (entryId.value === undefined) throw new Error("No entry yet");
+    return entryId.value;
+  };
 
   // Sync, or two answers saved in one tick would leave the first one out.
   watch(
@@ -62,10 +108,24 @@ export function usePromptResponses(entryId: Ref<string>) {
     { flush: "sync" },
   );
 
+  watch(
+    lastShared,
+    (rows) => {
+      for (const row of rows) {
+        if (row.entry_id !== entryId.value) continue;
+
+        const index = responses.value.findIndex((item) => item.id === row.id);
+        if (index === -1) responses.value.push(row);
+        else responses.value[index] = row;
+      }
+    },
+    { flush: "sync" },
+  );
+
   // A one-off prompt typed onto the entry, not from the prompt bank.
   function addPrompt(text: string): Promise<boolean> {
     return attempt(async () => {
-      const created = await api.promptResponse.create(entryId.value, {
+      const created = await api.promptResponse.create(requireEntryId(), {
         prompt_text: text,
       });
       responses.value.push(created);
@@ -76,7 +136,7 @@ export function usePromptResponses(entryId: Ref<string>) {
   function addGroups(groupIds: string[]): Promise<boolean> {
     return attempt(async () => {
       for (const groupId of groupIds) {
-        const created = await api.entry.addPromptGroup(entryId.value, {
+        const created = await api.entry.addPromptGroup(requireEntryId(), {
           group_id: groupId,
         });
         const listed = new Set(responses.value.map((item) => item.id));
@@ -113,7 +173,7 @@ const promptResponsesKey: InjectionKey<EntryPromptResponses> = Symbol(
 
 // PhoneDayEntry provides one entry's responses, so switching tabs doesn't reload them.
 export function providePromptResponses(
-  entryId: Ref<string>,
+  entryId: Ref<string | undefined>,
 ): EntryPromptResponses {
   const promptResponses = usePromptResponses(entryId);
   provide(promptResponsesKey, promptResponses);

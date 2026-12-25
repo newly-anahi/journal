@@ -23,12 +23,16 @@ type Playing = { id: string; url: string };
 /** `percent` is how much of the speech model has downloaded, null when not downloading. */
 export type Transcription = { recordingId: string; percent: number | null };
 
+/** One strip of clips: its name, and the rows a clip of it uploads to. */
+export type RecordingStrip = {
+  target: string;
+  /** An undefined `answerId` is the entry's journal body. */
+  locate: () => Promise<{ entryId: string; answerId: string | undefined }>;
+};
+
 /** A clip the server doesn't have yet, in memory only. */
-export type UnsentRecording = {
+export type UnsentRecording = RecordingStrip & {
   id: string;
-  entryId: string;
-  /** Undefined = a recording of the entry's journal body. */
-  promptResponseId: string | undefined;
   blob: Blob;
   mimeType: string;
   durationMs: number;
@@ -46,12 +50,13 @@ const sendRecording = async (clip: UnsentRecording): Promise<void> => {
   unsent.set(clip.id, { ...clip, error: null });
 
   try {
+    const { entryId, answerId } = await clip.locate();
     lastUploaded.value = await api.recording.upload(
-      clip.entryId,
+      entryId,
       clip.blob,
       clip.mimeType,
       clip.durationMs,
-      clip.promptResponseId,
+      answerId,
     );
     unsent.delete(clip.id);
   } catch (e) {
@@ -68,6 +73,9 @@ const failed = computed(() =>
 const retryFailed = async (): Promise<void> => {
   await Promise.all(failed.value.map(sendRecording));
 };
+
+// Every strip's: each shows those with its `target`.
+const unsentRecordings = computed(() => [...unsent.values()]);
 
 // Failed or still being sent.
 const unsentCount = computed(() => unsent.size);
@@ -97,17 +105,14 @@ export const targetKey = (promptResponseId: string | null | undefined) => {
 
 // One entry's recordings, body and prompts together. Revokes the playing clip's
 // object URL when another clip replaces it or the owner unmounts.
-// State is per entry, except the clips not yet sent.
-export function useRecordings(entryId: Ref<string>) {
+// State is per entry, except the clips not yet sent. Loads once there is an
+// entry id, and empties itself when it goes.
+export function useRecordings(entryId: Ref<string | undefined>) {
   const recordings = ref<Recording[]>([]);
   const playing = ref<Playing | null>(null);
   const error = ref<string | null>(null);
   // The target whose action produced `error`.
   const actionKey = ref<string>(targetKey(undefined));
-
-  const unsentRecordings = computed(() =>
-    [...unsent.values()].filter((clip) => clip.entryId === entryId.value),
-  );
 
   // A second tap mustn't start a second save.
   let downloading = false;
@@ -123,11 +128,16 @@ export function useRecordings(entryId: Ref<string>) {
     error.value = messageOf(e);
   }
 
-  async function loadRecordings() {
+  const list = (id: string | undefined) =>
+    id === undefined ? Promise.resolve([]) : api.recording.list(id);
+
+  async function loadRecordings(id: string) {
     error.value = null;
 
     try {
-      const listed = await api.recording.list(entryId.value);
+      const listed = await list(id);
+      if (entryId.value !== id) return;
+
       const listedIds = new Set(listed.map((r) => r.id));
 
       // A clip uploaded during the load may be missing from its answer.
@@ -138,14 +148,18 @@ export function useRecordings(entryId: Ref<string>) {
     }
   }
 
-  const reload = createReload(recordings, () =>
-    api.recording.list(entryId.value),
-  );
+  const reload = createReload(recordings, () => list(entryId.value));
+
+  function stopOwnTranscription() {
+    if (ownAbort !== undefined && ownAbort === transcriptionAbort) {
+      cancelTranscription();
+    }
+  }
 
   watch(
     lastUploaded,
     (uploaded) => {
-      if (uploaded?.entry_id !== entryId.value) return;
+      if (!uploaded || uploaded.entry_id !== entryId.value) return;
 
       // The entry's list may have loaded it already.
       const known = recordings.value.some((r) => r.id === uploaded.id);
@@ -155,21 +169,31 @@ export function useRecordings(entryId: Ref<string>) {
   );
 
   /**
-   * Uploads a new clip, for the entry's journal body without a
-   * `promptResponseId`. Until that works it stays in `unsentRecordings`.
+   * A strip of the entry there is now: its journal body without a
+   * `promptResponseId`, else that answer. Only for a screen with an entry.
    */
+  function entryStrip(promptResponseId?: string): RecordingStrip {
+    const id = entryId.value!;
+    const rows = { entryId: id, answerId: promptResponseId };
+
+    return {
+      target: promptResponseId ?? `${id}/body`,
+      locate: () => Promise.resolve(rows),
+    };
+  }
+
+  /** Uploads a new clip. Until that works it stays in `unsentRecordings`. */
   function uploadRecording(
     blob: Blob,
     mimeType: string,
     durationMs: number,
-    promptResponseId?: string,
+    strip: RecordingStrip,
   ) {
     error.value = null;
 
     return sendRecording({
+      ...strip,
       id: crypto.randomUUID(),
-      entryId: entryId.value,
-      promptResponseId,
       blob,
       mimeType,
       durationMs,
@@ -279,12 +303,21 @@ export function useRecordings(entryId: Ref<string>) {
     }
   }
 
-  loadRecordings();
+  watch(
+    entryId,
+    (id) => {
+      recordings.value = [];
+      error.value = null;
+      stopPlaying();
+      stopOwnTranscription();
+      if (id !== undefined) loadRecordings(id);
+    },
+    { immediate: true },
+  );
+
   onScopeDispose(() => {
     stopPlaying();
-    if (ownAbort !== undefined && ownAbort === transcriptionAbort) {
-      cancelTranscription();
-    }
+    stopOwnTranscription();
   });
 
   return {
@@ -294,6 +327,7 @@ export function useRecordings(entryId: Ref<string>) {
     error,
     actionKey,
     reload,
+    entryStrip,
     uploadRecording,
     sendRecording,
     discardUnsent,
@@ -312,7 +346,9 @@ export type EntryRecordings = ReturnType<typeof useRecordings>;
 const recordingsKey: InjectionKey<EntryRecordings> = Symbol("entryRecordings");
 
 // EntryDetail provides one entry's recordings; every VoiceNotes under it reads them.
-export function provideRecordings(entryId: Ref<string>): EntryRecordings {
+export function provideRecordings(
+  entryId: Ref<string | undefined>,
+): EntryRecordings {
   const recordings = useRecordings(entryId);
   provide(recordingsKey, recordings);
 
