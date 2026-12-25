@@ -44,7 +44,7 @@ function give(id: string) {
           @keyup.enter="add(date)"
         />
         <Button variant="accent" :disabled="box.saving" @click="add(date)">
-          Add
+          {{ box.saving ? "Saving..." : "Add" }}
         </Button>
       </div>
       <PhoneNotSaved v-if="box.failed" @retry="add(date)" />
@@ -60,6 +60,7 @@ function give(id: string) {
             >
               {{ taskTextDrafts.get(task.id) ?? task.text }}
             </button>
+            <small v-if="isSaving(task.id)" role="status">Saving...</small>
             <PhoneNotSaved
               v-if="isFailed(task.id)"
               @retry="taskChanges.flush(task.id)"
@@ -67,6 +68,7 @@ function give(id: string) {
           </div>
         </div>
       </template>
+      <Button @click="emit('close')">Done</Button>
     </div>
   </Modal>
 </template>

@@ -31,8 +31,9 @@ async function add() {
       <Alert v-if="taken && !newTag.saving">That tag already exists</Alert>
       <PhoneNotSaved v-if="newTag.failed" @retry="add" />
       <Button variant="accent" :disabled="newTag.saving" @click="add">
-        Add
+        {{ newTag.saving ? "Saving..." : "Add" }}
       </Button>
+      <Button @click="emit('close')">Done</Button>
     </div>
   </Modal>
 </template>

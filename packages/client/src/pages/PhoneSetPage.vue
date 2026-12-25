@@ -41,8 +41,14 @@ const opened = computed(() =>
 
 const { error: removeError, attemptOnce } = useAction();
 
+const removing = ref(false);
+
 async function remove() {
+  if (removing.value) return;
+
+  removing.value = true;
   const removed = await attemptOnce(setId, () => removeSet(setId));
+  removing.value = false;
   // The reader may have left already.
   if (removed && route.params.id === setId) back();
 }
@@ -53,9 +59,9 @@ async function remove() {
     <PhoneLoadFailure
       v-if="!loaded && error !== null"
       :message="`Questions didn't load: ${error}`"
-      @retry="loadPromptBank"
+      :retry="loadPromptBank"
     />
-    <p v-else-if="!loaded" class="note">Loading…</p>
+    <p v-else-if="!loaded" class="note">Loading...</p>
     <p v-else-if="!set" class="note">This set was deleted</p>
     <template v-else>
       <div class="card">
@@ -81,7 +87,12 @@ async function remove() {
         </div>
       </div>
 
-      <PhoneNotSaved v-if="removeError !== null" @retry="remove" />
+      <p v-if="removing" class="note" role="status">Deleting...</p>
+      <PhoneNotSaved
+        v-if="removeError !== null"
+        message="Not deleted."
+        @retry="remove"
+      />
       <Confirm
         title="Delete this set?"
         message="Its answers and voice notes stay, under Questions"

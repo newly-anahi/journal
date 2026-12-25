@@ -12,13 +12,12 @@ function createSearchList<T>(fetchRows: () => Promise<T[]>) {
   let running: Promise<void> | undefined;
 
   async function run() {
-    error.value = null;
-
     try {
       // Text still being saved would be missing from the list.
       await flushDrafts();
       rows.value = await fetchRows();
       loaded.value = true;
+      error.value = null;
     } catch (e) {
       error.value = messageOf(e);
     }

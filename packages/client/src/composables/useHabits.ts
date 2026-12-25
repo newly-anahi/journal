@@ -7,6 +7,7 @@ import {
   type UpdateHabitBody,
 } from "../api";
 import { createDrafts } from "../drafts";
+import { isGone } from "../errors";
 import { createReload } from "../reload";
 
 // Module-level singleton: every HabitList shares one list.
@@ -61,9 +62,16 @@ async function unmarkHabitDone(id: string, date: string) {
 }
 
 /** Each tick until the server has it, by `habitId/date`. */
-export const habitTicks = createDrafts<boolean>((key, done) => {
+export const habitTicks = createDrafts<boolean>(async (key, done) => {
   const [id, date] = key.split("/") as [string, string];
-  return done ? markHabitDone(id, date) : unmarkHabitDone(id, date);
+  try {
+    await (done ? markHabitDone(id, date) : unmarkHabitDone(id, date));
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    // Deleted elsewhere: the tick is dropped.
+    await refreshHabits();
+  }
 }, "changes");
 
 export function useHabits() {

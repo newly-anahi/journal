@@ -1,7 +1,8 @@
-import { ref } from "vue";
+import { ref, shallowReactive } from "vue";
 
 import { api, type Task, type UpdateTaskBody } from "../api";
-import { createDrafts } from "../drafts";
+import { createDrafts, trackUnsaved } from "../drafts";
+import { isGone } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
 
@@ -44,10 +45,16 @@ export const taskTextDrafts = createDrafts<string>((id, text) =>
 );
 
 /** Each task's tick and day until the server has them, by task id. */
-export const taskChanges = createDrafts<UpdateTaskBody>(
-  (id, body) => updateTask(id, body),
-  "changes",
-);
+export const taskChanges = createDrafts<UpdateTaskBody>(async (id, body) => {
+  try {
+    await updateTask(id, body);
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    // Deleted elsewhere: the change is dropped.
+    await refreshTasks();
+  }
+}, "changes");
 
 /** Sends a tick or a new day, kept until it works. Resolves to whether it did. */
 async function changeTask(id: string, body: UpdateTaskBody) {
@@ -57,14 +64,34 @@ async function changeTask(id: string, body: UpdateTaskBody) {
   return taskChanges.get(id) === undefined;
 }
 
+// The deletes that failed, by task id. Only a tap sends one again.
+const failedDeletes = shallowReactive(new Set<string>());
+const isDeleteFailed = (id: string) => failedDeletes.has(id);
+
 function removeTask(id: string) {
   return inOrder(id, async () => {
-    await api.task.remove(id);
+    failedDeletes.delete(id);
+    try {
+      await api.task.remove(id);
+    } catch (e) {
+      failedDeletes.add(id);
+      throw e;
+    }
     taskTextDrafts.discard(id);
     taskChanges.discard(id);
     tasks.value = tasks.value.filter((t) => t.id !== id);
   });
 }
+
+// Its row, or the strip, says so: nothing more to do with a failure here.
+const retryRemove = (id: string) => removeTask(id).catch(() => {});
+
+trackUnsaved({
+  kind: "changes",
+  hasUnsaved: () => failedDeletes.size > 0,
+  hasFailed: () => failedDeletes.size > 0,
+  retry: () => [...failedDeletes].forEach(retryRemove),
+});
 
 export function useTasks() {
   return {
@@ -76,5 +103,7 @@ export function useTasks() {
     updateTask,
     changeTask,
     removeTask,
+    retryRemove,
+    isDeleteFailed,
   };
 }

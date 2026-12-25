@@ -29,9 +29,11 @@ const name = ref(props.habit?.text ?? "");
 const minimum = ref(props.habit?.minimum ?? "");
 const timesPerWeek = ref(props.habit?.times_per_week ?? 7);
 
+const saving = ref(false);
+
 async function save() {
   const text = name.value.trim();
-  if (text === "") return;
+  if (text === "" || saving.value) return;
 
   const smallest = minimum.value.trim();
   const body = {
@@ -41,9 +43,11 @@ async function save() {
   };
   const id = props.habit?.id;
 
+  saving.value = true;
   const saved = await attemptOnce(id ?? "new", () =>
     id === undefined ? createHabit(body) : updateHabit(id, body),
   );
+  saving.value = false;
   if (saved) emit("close");
 }
 
@@ -105,8 +109,12 @@ async function remove(id: string) {
           </Button>
         </Confirm>
         <Button @click="emit('close')">Cancel</Button>
-        <Button variant="accent" :disabled="name.trim() === ''" @click="save">
-          Save
+        <Button
+          variant="accent"
+          :disabled="saving || name.trim() === ''"
+          @click="save"
+        >
+          {{ saving ? "Saving..." : "Save" }}
         </Button>
       </div>
     </div>

@@ -11,7 +11,7 @@ const props = defineProps<{ task: Task; date: string; note?: string }>();
 
 defineEmits<{ open: [] }>();
 
-const { changeTask } = useTasks();
+const { changeTask, retryRemove, isDeleteFailed } = useTasks();
 
 // A change that failed shows as not made, until a retry works.
 const failed = computed(() => taskChanges.errorOf(props.task.id) !== null);
@@ -54,6 +54,11 @@ function tick(next: boolean) {
       <small v-if="note !== undefined" class="note">{{ note }}</small>
     </div>
     <PhoneNotSaved v-if="failed" @retry="taskChanges.flush(task.id)" />
+    <PhoneNotSaved
+      v-if="isDeleteFailed(task.id)"
+      message="Not deleted."
+      @retry="retryRemove(task.id)"
+    />
     <PhoneNotSaved
       v-if="taskTextDrafts.errorOf(task.id) !== null"
       @retry="taskTextDrafts.flush(task.id)"

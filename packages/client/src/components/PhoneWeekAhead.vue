@@ -12,10 +12,24 @@ import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 // The seven days from tomorrow, each with its open todos.
 const props = defineProps<{ today: string }>();
 
-const { tasks } = useTasks();
+const { tasks, retryRemove, isDeleteFailed } = useTasks();
 const { add, hasFailed } = useNewTodo();
 
-const days = computed(() => daysAhead(tasks.value, props.today));
+// One given a day from "+ Add" that failed is still undated, so no day lists
+// it: shown under the day it was meant for.
+const failedFor = (date: string) =>
+  tasks.value.filter(
+    (t) =>
+      t.planned_date === null &&
+      taskChanges.errorOf(t.id) !== null &&
+      taskChanges.get(t.id)?.planned_date === date,
+  );
+const days = computed(() =>
+  daysAhead(tasks.value, props.today).map((day) => ({
+    ...day,
+    tasks: [...day.tasks, ...failedFor(day.date)],
+  })),
+);
 
 // The day being added to, and the todo whose dialog is open.
 const addingTo = ref<string | null>(null);
@@ -40,6 +54,11 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
             <PhoneNotSaved
               v-if="taskChanges.errorOf(task.id) !== null"
               @retry="taskChanges.flush(task.id)"
+            />
+            <PhoneNotSaved
+              v-if="isDeleteFailed(task.id)"
+              message="Not deleted."
+              @retry="retryRemove(task.id)"
             />
           </template>
         </div>

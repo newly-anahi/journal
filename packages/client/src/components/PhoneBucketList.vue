@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Alert, Button, Icon, TextInput } from "@journal/ui-common";
+import { Button, Icon, TextInput } from "@journal/ui-common";
 import { Plus } from "lucide-vue-next";
-import { computed, onMounted, ref, shallowReactive } from "vue";
+import { computed, onMounted, ref } from "vue";
 
 import type { BucketListCompletion, BucketListItem as Item } from "../api";
-import { useAction } from "../composables/useAction";
-import { useBucketList } from "../composables/useBucketList";
+import { bucketTicks, useBucketList } from "../composables/useBucketList";
+import { useLoad } from "../composables/useLoad";
 import { useToday } from "../composables/useToday";
 import PhoneBucketRow from "./PhoneBucketRow.vue";
 import PhoneEditTagsDialog from "./PhoneEditTagsDialog.vue";
+import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhoneNewTagDialog from "./PhoneNewTagDialog.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneSection from "./PhoneSection.vue";
@@ -23,9 +24,8 @@ const {
   tags,
   loaded,
   loadBucketList,
-  removeBucketListItem,
-  logCompletion,
-  unlogCompletion,
+  retryRemove,
+  isDeleteFailed,
   isTagged,
   hasFailedTags,
   retryTags,
@@ -34,13 +34,10 @@ const {
   newItem,
   addNewItem,
 } = useBucketList();
-const { error, attempt, attemptOnce } = useAction();
-
-// Apart from `error`: a later load that works leaves nothing to say.
-const { error: loadError, attempt: attemptLoad } = useAction();
+const { error: loadError, load } = useLoad();
 
 onMounted(() => {
-  if (!loaded.value) attemptLoad(loadBucketList);
+  if (!loaded.value) load(loadBucketList);
 });
 
 function completionThisDay(item: Item): BucketListCompletion | undefined {
@@ -72,40 +69,28 @@ const opened = computed(() =>
   items.value.find((item) => item.id === openedId.value),
 );
 
-// The items whose tick is on its way.
-const saving = shallowReactive(new Set<string>());
+// The tick of today that hasn't reached the server.
+const tickKey = (item: Item) => `${item.id}/${today.value}`;
+const isTickFailed = (item: Item) =>
+  bucketTicks.errorOf(tickKey(item)) !== null;
+const isSaving = (item: Item) =>
+  bucketTicks.get(tickKey(item)) !== undefined && !isTickFailed(item);
 
-// A second tap while the first is saving would log the day twice.
-async function toggle(item: Item) {
-  if (saving.has(item.id)) return;
-
-  const completion = completionThisDay(item);
-  const date = today.value;
-  saving.add(item.id);
-  await attempt(() =>
-    completion === undefined
-      ? logCompletion(item.id, date)
-      : unlogCompletion(item.id, completion.id),
-  );
-  saving.delete(item.id);
-}
-
-function remove(item: Item) {
-  return attemptOnce(item.id, () => removeBucketListItem(item.id));
+function toggle(item: Item) {
+  const key = tickKey(item);
+  bucketTicks.schedule(key, completionThisDay(item) === undefined);
+  return bucketTicks.flush(key);
 }
 </script>
 
 <template>
   <div class="phone-bucket-list">
-    <Alert v-if="error !== null">{{ error }}</Alert>
-    <Alert v-if="!loaded && loadError !== null">{{ loadError }}</Alert>
-    <Button
+    <PhoneLoadFailure
       v-if="!loaded && loadError !== null"
-      @click="attemptLoad(loadBucketList)"
-    >
-      Try again
-    </Button>
-    <p v-else-if="!loaded" class="note">Loading…</p>
+      :message="`The list didn't load: ${loadError}`"
+      :retry="() => load(loadBucketList)"
+    />
+    <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
       <div class="new-item">
         <TextInput
@@ -141,12 +126,15 @@ function remove(item: Item) {
           :item="item"
           :done="false"
           :previous-count="previousCount(item)"
-          :saving="saving.has(item.id)"
+          :saving="isSaving(item)"
+          :tick-failed="isTickFailed(item)"
+          :delete-failed="isDeleteFailed(item.id)"
           :tag-names="tagNames(item)"
           :failed="hasFailedTags(item.id)"
           @retry="retryTags(item.id)"
           @toggle="toggle(item)"
-          @remove="remove(item)"
+          @retry-tick="bucketTicks.flush(tickKey(item))"
+          @remove="retryRemove(item.id)"
           @open="openedId = item.id"
         />
       </div>
@@ -158,12 +146,15 @@ function remove(item: Item) {
           :item="item"
           done
           :previous-count="previousCount(item)"
-          :saving="saving.has(item.id)"
+          :saving="isSaving(item)"
+          :tick-failed="isTickFailed(item)"
+          :delete-failed="isDeleteFailed(item.id)"
           :tag-names="tagNames(item)"
           :failed="hasFailedTags(item.id)"
           @retry="retryTags(item.id)"
           @toggle="toggle(item)"
-          @remove="remove(item)"
+          @retry-tick="bucketTicks.flush(tickKey(item))"
+          @remove="retryRemove(item.id)"
           @open="openedId = item.id"
         />
       </PhoneSection>

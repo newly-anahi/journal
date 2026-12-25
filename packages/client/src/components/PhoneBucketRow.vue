@@ -18,9 +18,17 @@ const props = defineProps<{
   tagNames: string[];
   /** A tag tap failed. */
   failed: boolean;
+  tickFailed: boolean;
+  deleteFailed: boolean;
 }>();
 
-defineEmits<{ toggle: []; remove: []; open: []; retry: [] }>();
+defineEmits<{
+  toggle: [];
+  remove: [];
+  open: [];
+  retry: [];
+  retryTick: [];
+}>();
 
 const before = computed(() => {
   if (props.previousCount === 0) return "";
@@ -61,6 +69,7 @@ const label = computed(() => {
           {{ tagNames.join(", ") }}
         </small>
         <small v-if="before !== ''" class="below">{{ before }}</small>
+        <small v-if="saving" class="below" role="status">Saving...</small>
       </button>
       <Confirm
         title="Delete this item?"
@@ -77,6 +86,12 @@ const label = computed(() => {
       </Confirm>
     </div>
     <PhoneNotSaved v-if="failed" @retry="$emit('retry')" />
+    <PhoneNotSaved v-if="tickFailed" @retry="$emit('retryTick')" />
+    <PhoneNotSaved
+      v-if="deleteFailed"
+      message="Not deleted."
+      @retry="$emit('remove')"
+    />
   </div>
 </template>
 

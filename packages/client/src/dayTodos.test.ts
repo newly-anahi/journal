@@ -1,8 +1,10 @@
 // Guards what a day lists: a todo left off or listed twice shows no error.
+import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import type { Task } from "./api";
 import { dayTodos } from "./dayTodos";
+import { toMorningNotifications } from "./morningList";
 
 const TODAY = "2026-12-24";
 
@@ -46,6 +48,15 @@ describe("dayTodos", () => {
       "tomorrow",
       "next week",
     ]);
+  });
+
+  it("lists a todo over six days late here, never on the morning list", () => {
+    const tasks = [task("stale", "2026-12-17")];
+    const morning = DateTime.fromISO(`${TODAY}T07:00`, { zone: "utc" });
+    const setting = { time: "08:00", on: true };
+
+    expect(ids(tasks)).toEqual(["stale"]);
+    expect(toMorningNotifications(tasks, setting, morning)).toEqual([]);
   });
 
   it("shows all of today's own past five, and no others", () => {

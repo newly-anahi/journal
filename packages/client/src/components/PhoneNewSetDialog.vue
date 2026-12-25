@@ -22,7 +22,10 @@ async function add() {
     <div class="phone-new-set-dialog">
       <TextInput v-model="box.text" aria-label="Set name" @keyup.enter="add" />
       <PhoneNotSaved v-if="box.failed" @retry="add" />
-      <Button variant="accent" :disabled="box.saving" @click="add">Add</Button>
+      <Button variant="accent" :disabled="box.saving" @click="add">
+        {{ box.saving ? "Saving..." : "Add" }}
+      </Button>
+      <Button @click="emit('close')">Done</Button>
     </div>
   </Modal>
 </template>

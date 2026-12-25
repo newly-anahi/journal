@@ -14,7 +14,7 @@ import { discardClipsOf } from "../composables/useRecordings";
 import { formatDisplayDate } from "../dates";
 import { messageOf } from "../errors";
 import { downloadEntryMarkdown } from "../export";
-import { savePage } from "../pageSave";
+import { savePage, savePageText } from "../pageSave";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // How long a delete waits for what's typed or recorded to be saved.
@@ -30,7 +30,8 @@ const route = useRoute();
 const router = useRouter();
 const { entries, patchEntry, reloadEntries, removeEntry } = useEntries();
 
-const busy = ref(false);
+// What's running, in words.
+const busy = ref<string | null>(null);
 const message = ref<string | null>(null);
 // A move or a delete is on its way: the dialog stays, so nothing can be typed
 // for a page about to change.
@@ -95,9 +96,9 @@ const canMove = computed(
 );
 
 // What isn't saved stops a move or an export. False also once the dialog closed.
-async function saveFirst(refusal: string): Promise<boolean> {
+async function saveFirst(refusal: string, save = savePage): Promise<boolean> {
   commitName();
-  const unsaved = await savePage(props.entry.entry_date, props.entry.id);
+  const unsaved = await save(props.entry.entry_date, props.entry.id);
   if (closed) return false;
   if (unsaved.length === 0) return true;
 
@@ -142,7 +143,7 @@ async function sendMove(from: string, to: string): Promise<boolean> {
 async function move() {
   const { id, entry_date: from } = props.entry;
   const to = day.value;
-  busy.value = true;
+  busy.value = "Saving...";
   message.value = null;
 
   if (await saveFirst("Nothing was moved.")) {
@@ -161,23 +162,25 @@ async function move() {
     }
     writing = false;
   }
-  busy.value = false;
+  busy.value = null;
 }
 
 // ============= Export =============
 
 async function exportPage() {
-  busy.value = true;
+  busy.value = "Saving...";
   message.value = null;
 
-  if (await saveFirst("Nothing was exported.")) {
+  // The file holds no voice notes, so it waits for none.
+  if (await saveFirst("Nothing was exported.", savePageText)) {
+    busy.value = "Exporting...";
     try {
       await downloadEntryMarkdown(props.entry);
     } catch (e) {
       message.value = messageOf(e);
     }
   }
-  busy.value = false;
+  busy.value = null;
 }
 
 // ============= Delete =============
@@ -186,16 +189,17 @@ const deleteFailed = ref(false);
 
 async function remove() {
   const { id, entry_date: date } = props.entry;
-  busy.value = true;
+  busy.value = "Deleting...";
   message.value = null;
   deleteFailed.value = false;
+  // A delete confirmed must not be dropped by a tap outside.
+  writing = true;
 
   // Saved where it can be: the delete goes ahead without it.
   const waited = new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS));
   await Promise.race([savePage(date, id), waited]);
   if (closed) return;
 
-  writing = true;
   try {
     await removeEntry(id);
     discardClipsOf(`${date}/`);
@@ -203,7 +207,7 @@ async function remove() {
     deleteFailed.value = true;
   }
   writing = false;
-  busy.value = false;
+  busy.value = null;
 }
 </script>
 
@@ -222,10 +226,12 @@ async function remove() {
           :max="today"
           aria-label="Page date"
         />
-        <Button :disabled="busy || !canMove" @click="move">Move</Button>
+        <Button :disabled="busy !== null || !canMove" @click="move"
+          >Move</Button
+        >
       </div>
-      <Button :disabled="busy" @click="exportPage">Export</Button>
-      <p v-if="busy" class="status" role="status">Saving...</p>
+      <Button :disabled="busy !== null" @click="exportPage">Export</Button>
+      <p v-if="busy !== null" class="status" role="status">{{ busy }}</p>
       <Alert v-if="message !== null">{{ message }}</Alert>
       <PhoneNotSaved
         v-if="deleteFailed"
@@ -238,10 +244,11 @@ async function remove() {
         confirm-label="Delete"
         variant="danger"
       >
-        <Button variant="danger" :disabled="busy" @click="remove">
+        <Button variant="danger" :disabled="busy !== null" @click="remove">
           Delete
         </Button>
       </Confirm>
+      <Button :disabled="busy !== null" @click="close">Done</Button>
     </div>
   </Modal>
 </template>

@@ -14,11 +14,11 @@ import PhonePageDialog from "../components/PhonePageDialog.vue";
 import PhoneSection from "../components/PhoneSection.vue";
 import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
 import PhoneTodoRow from "../components/PhoneTodoRow.vue";
-import { useAction } from "../composables/useAction";
 import { onAppReturn } from "../composables/useAppReturn";
 import { useDateParam } from "../composables/useDateParam";
 import { useEntries } from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
+import { useLoad } from "../composables/useLoad";
 import { usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
 import { provideRecordings } from "../composables/useRecordings";
@@ -44,8 +44,8 @@ const entryId = computed(() => findEntry(date)?.id);
 // ============= To do =============
 
 const { tasks, loaded: tasksLoaded, loadTasks } = useTasks();
-const tasksLoad = useAction();
-if (!tasksLoaded.value) tasksLoad.attempt(loadTasks);
+const tasksLoad = useLoad();
+if (!tasksLoaded.value) tasksLoad.load(loadTasks);
 
 const tasksFailure = computed(() =>
   tasksLoaded.value ? null : tasksLoad.error.value,
@@ -59,8 +59,8 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
 // ============= Habits =============
 
 const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
-const habitsLoad = useAction();
-if (!habitsLoaded.value) habitsLoad.attempt(loadHabits);
+const habitsLoad = useLoad();
+if (!habitsLoaded.value) habitsLoad.load(loadHabits);
 
 const habitsFailure = computed(() =>
   habitsLoaded.value ? null : habitsLoad.error.value,
@@ -95,8 +95,28 @@ const questionsFailure = computed(() => {
   if (!loaded.value) return loadError.value;
   if (entryId.value === undefined || responses.loaded.value) return null;
 
-  return responses.error.value;
+  return responses.loadError.value;
 });
+
+// After a failure the questions wait for all their rows show, else one already
+// answered looks empty while the rest is on its way.
+const hasQuestionData = computed(() => {
+  if (!bank.loaded.value || !loaded.value) return false;
+  if (entryId.value === undefined) return true;
+
+  const hasClips =
+    recordings.loaded.value || recordings.loadError.value !== null;
+  return responses.loaded.value && hasClips;
+});
+const isHeld = ref(false);
+watch(
+  [questionsFailure, hasQuestionData],
+  ([failure, hasData]) => {
+    if (failure !== null) isHeld.value = true;
+    else if (hasData) isHeld.value = false;
+  },
+  { immediate: true },
+);
 // Once open, a question stays: its box keeps what it never showed.
 const questionShown = ref(false);
 // A failed load refuses only a question not open yet.
@@ -109,8 +129,11 @@ const sets = computed(() => {
 
   return dayQuestions(responses.responses.value, bank.bank.value, date);
 });
+// A set with no questions has none to open.
 const openSet = computed(() =>
-  sets.value.find((set) => set.id === route.params.set),
+  sets.value.find(
+    (set) => set.id === route.params.set && set.questions.length > 0,
+  ),
 );
 
 // A question with no set to show, like an old link: the day, with its header.
@@ -128,11 +151,6 @@ async function retryQuestions() {
 }
 
 const diaryFailure = computed(() => (loaded.value ? null : loadError.value));
-const clipsFailure = computed(() =>
-  entryId.value === undefined || recordings.loaded.value
-    ? null
-    : recordings.error.value,
-);
 const pastDays = computed(() => {
   const entryDates = entries.value.map((e) => e.entry_date);
   return onThisDay(entryDates, date);
@@ -158,7 +176,7 @@ const settled = computed(() => {
   const hasClips =
     entryId.value === undefined ||
     recordings.loaded.value ||
-    recordings.error.value !== null;
+    recordings.loadError.value !== null;
   const diarySettled =
     diaryFailure.value !== null || (loaded.value && hasClips);
 
@@ -251,7 +269,7 @@ watch(isQuestion, async (question) => {
           <PhoneLoadFailure
             v-if="tasksFailure !== null"
             :message="`Todos didn't load: ${tasksFailure}`"
-            @retry="tasksLoad.attempt(loadTasks)"
+            :retry="() => tasksLoad.load(loadTasks)"
           />
           <template v-else>
             <PhoneTodoRow
@@ -272,7 +290,7 @@ watch(isQuestion, async (question) => {
           <PhoneLoadFailure
             v-if="habitsFailure !== null"
             :message="`Habits didn't load: ${habitsFailure}`"
-            @retry="habitsLoad.attempt(loadHabits)"
+            :retry="() => habitsLoad.load(loadHabits)"
           />
           <button
             v-else-if="habits.length === 0"
@@ -306,9 +324,13 @@ watch(isQuestion, async (question) => {
         </template>
         <template v-if="ready">
           <PhoneLoadFailure
-            v-if="questionsFailure !== null"
-            :message="`Questions didn't load: ${questionsFailure}`"
-            @retry="retryQuestions"
+            v-if="isHeld"
+            :message="
+              questionsFailure === null
+                ? 'Loading...'
+                : `Questions didn't load: ${questionsFailure}`
+            "
+            :retry="retryQuestions"
           />
           <PhoneAddSet v-else-if="sets.length === 0" />
           <PhoneDayQuestions v-else :date="date" :sets="sets" />
@@ -325,20 +347,14 @@ watch(isQuestion, async (question) => {
           <PhoneLoadFailure
             v-if="diaryFailure !== null"
             :message="`The diary didn't load: ${diaryFailure}`"
-            @retry="loadEntries"
+            :retry="loadEntries"
           />
-          <template v-else>
-            <PhoneLoadFailure
-              v-if="clipsFailure !== null"
-              :message="`Voice notes didn't load: ${clipsFailure}`"
-              @retry="recordings.retryLoad"
-            />
-            <!-- Options open stops a recording, so it saves first. -->
-            <PhoneDayDiary
-              :date="date"
-              :shown="!isQuestion && options === undefined"
-            />
-          </template>
+          <!-- Options open stops a recording, so it saves first. -->
+          <PhoneDayDiary
+            v-else
+            :date="date"
+            :shown="!isQuestion && options === undefined"
+          />
         </template>
       </PhoneSection>
 
@@ -347,7 +363,11 @@ watch(isQuestion, async (question) => {
         <RouterLink
           v-for="past in pastDays"
           :key="past.date"
-          :to="{ name: 'phone-day', params: { date: past.date } }"
+          :to="{
+            name: 'phone-day',
+            params: { date: past.date },
+            query: route.query,
+          }"
           class="link"
         >
           {{ past.label }}

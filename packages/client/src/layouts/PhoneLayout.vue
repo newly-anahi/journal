@@ -228,6 +228,11 @@ function goToDay(days: number) {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+
+  // Last only without the tabs, which else clear the system's bar.
+  &:last-child {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
 .bottom-bar {
   display: flex;

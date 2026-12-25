@@ -18,18 +18,17 @@ const counted = (count: number, one: string): string => {
 };
 
 /**
- * Saves everything typed or recorded for the page of `date`. Resolves to what
- * still isn't saved, in words, empty when all of it is.
+ * Saves everything typed for the page of `date`. Resolves to what still isn't
+ * saved, in words, empty when all of it is.
  */
-export const savePage = async (
+export const savePageText = async (
   date: string,
   entryId: string,
 ): Promise<string[]> => {
   const prefix = `${date}/`;
   const keys = questionDrafts.keys().filter((key) => key.startsWith(prefix));
 
-  const [clips, name, diary, ...answers] = await Promise.all([
-    sendClipsOf(prefix),
+  const [name, diary, ...answers] = await Promise.all([
     saveDraft(entryDrafts, entryId),
     saveDraft(dayDrafts, date),
     ...keys.map((key) => saveDraft(questionDrafts, key)),
@@ -40,6 +39,18 @@ export const savePage = async (
   if (!name) unsaved.push("the name");
   if (!diary) unsaved.push("the diary");
   if (unsavedAnswers > 0) unsaved.push(counted(unsavedAnswers, "answer"));
+  return unsaved;
+};
+
+/** As `savePageText`, with the voice notes recorded for the page. */
+export const savePage = async (
+  date: string,
+  entryId: string,
+): Promise<string[]> => {
+  const [clips, unsaved] = await Promise.all([
+    sendClipsOf(`${date}/`),
+    savePageText(date, entryId),
+  ]);
   if (clips > 0) unsaved.push(counted(clips, "voice note"));
   return unsaved;
 };

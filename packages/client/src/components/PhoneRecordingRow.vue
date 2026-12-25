@@ -14,6 +14,8 @@ const props = defineProps<{
   transcription?: Transcription;
   /** True while any recording is being transcribed. */
   transcribeDisabled?: boolean;
+  /** Its audio is being fetched, to play or download. */
+  loading?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -30,9 +32,12 @@ const length = computed(() => formatClipLength(props.recording.duration_ms));
 const status = computed(() => {
   const percent = props.transcription?.percent ?? null;
 
-  return percent === null
-    ? "Transcribing…"
-    : `Getting the speech model, ${percent}% (first time only)`;
+  const doing =
+    percent === null
+      ? "Transcribing…"
+      : `Getting the speech model, ${percent}% (first time only)`;
+  // Leaving the day cancels the run.
+  return `${doing}. Stay on this day`;
 });
 
 const more = ref(false);
@@ -83,6 +88,7 @@ function remove() {
         More
       </button>
     </div>
+    <span v-if="loading" class="status" role="status">Loading...</span>
     <AudioPlayer v-if="playingUrl !== undefined" :src="playingUrl" autoplay />
     <div v-if="transcription !== undefined" class="line">
       <span class="status" role="status">{{ status }}</span>
@@ -99,12 +105,17 @@ function remove() {
         </Button>
         <Confirm
           title="Delete this recording?"
-          message="The audio will be deleted for good."
+          :message="
+            recording.transcript === null
+              ? 'The audio will be deleted for good.'
+              : 'The audio and its text will be deleted for good.'
+          "
           confirm-label="Delete"
           variant="danger"
         >
           <Button variant="danger" @click="remove">Delete</Button>
         </Confirm>
+        <Button @click="more = false">Done</Button>
       </div>
     </Modal>
   </div>

@@ -8,10 +8,10 @@ import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
 import PhoneWeekDone from "../components/PhoneWeekDone.vue";
 import PhoneWeekHabits from "../components/PhoneWeekHabits.vue";
 import PhoneWeekNote from "../components/PhoneWeekNote.vue";
-import { useAction } from "../composables/useAction";
 import { useEntries } from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
 import { useKeptScroll } from "../composables/useKeptScroll";
+import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
@@ -37,12 +37,12 @@ const {
 } = useEntries();
 
 const { loaded: habitsLoaded, loadHabits } = useHabits();
-const habitsLoad = useAction();
-if (!habitsLoaded.value) habitsLoad.attempt(loadHabits);
+const habitsLoad = useLoad();
+if (!habitsLoaded.value) habitsLoad.load(loadHabits);
 
 const { loaded: tasksLoaded, loadTasks } = useTasks();
-const tasksLoad = useAction();
-if (!tasksLoaded.value) tasksLoad.attempt(loadTasks);
+const tasksLoad = useLoad();
+if (!tasksLoaded.value) tasksLoad.load(loadTasks);
 
 const notes = useWeekNotes();
 notes.loadNotes();
@@ -109,7 +109,7 @@ watch(week, () => {
         <PhoneLoadFailure
           v-if="notesFailure !== null"
           :message="`Your notes didn't load: ${notesFailure}`"
-          @retry="notes.loadNotes"
+          :retry="notes.loadNotes"
         />
         <p v-else class="last-note">{{ lastNote }}</p>
       </template>
@@ -120,7 +120,7 @@ watch(week, () => {
         <PhoneLoadFailure
           v-if="habitsFailure !== null"
           :message="`Habits didn't load: ${habitsFailure}`"
-          @retry="habitsLoad.attempt(loadHabits)"
+          :retry="() => habitsLoad.load(loadHabits)"
         />
         <PhoneWeekHabits
           v-else-if="habitsLoaded"
@@ -135,7 +135,7 @@ watch(week, () => {
         <PhoneLoadFailure
           v-if="tasksFailure !== null"
           :message="`Todos didn't load: ${tasksFailure}`"
-          @retry="tasksLoad.attempt(loadTasks)"
+          :retry="() => tasksLoad.load(loadTasks)"
         />
         <PhoneWeekDone
           v-else-if="tasksLoaded"
@@ -151,7 +151,7 @@ watch(week, () => {
         <PhoneLoadFailure
           v-if="entriesFailure !== null"
           :message="`The diary didn't load: ${entriesFailure}`"
-          @retry="loadEntries"
+          :retry="loadEntries"
         />
         <template v-else-if="entriesLoaded">
           <p v-if="written.length === 0" class="empty">
@@ -181,7 +181,7 @@ watch(week, () => {
         <PhoneLoadFailure
           v-if="notesFailure !== null"
           :message="`Your notes didn't load: ${notesFailure}`"
-          @retry="notes.loadNotes"
+          :retry="notes.loadNotes"
         />
         <PhoneWeekNote :key="week" :week-start="week" />
       </template>
@@ -192,7 +192,7 @@ watch(week, () => {
         <PhoneLoadFailure
           v-if="tasksFailure !== null"
           :message="`Todos didn't load: ${tasksFailure}`"
-          @retry="tasksLoad.attempt(loadTasks)"
+          :retry="() => tasksLoad.load(loadTasks)"
         />
         <PhoneWeekAhead v-else-if="tasksLoaded" :today="today" />
       </template>

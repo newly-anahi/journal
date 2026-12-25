@@ -2,6 +2,7 @@ import { ref, shallowRef, watch, type Ref } from "vue";
 
 import { api, type PromptResponse } from "../api";
 import { createDrafts, flushDrafts } from "../drafts";
+import { messageOf } from "../errors";
 import { createReload } from "../reload";
 import { useAction } from "./useAction";
 
@@ -34,15 +35,17 @@ export const answerDrafts = createDrafts<string>(async (id, text) => {
 
 /**
  * One entry's prompt responses, loaded once there is an entry id and emptied
- * when it goes, plus the actions that change them, which need one. A failure of
- * any action lands in `error`; `attempt` lets the owner record its own
- * failures there too.
+ * when it goes, plus the actions that change them, which need one. A failed load
+ * lands in `loadError`, a failed action in `error`; `attempt` lets the owner
+ * record its own failures there too.
  */
 export function usePromptResponses(entryId: Ref<string | undefined>) {
   const { error, attempt } = useAction();
   const responses = ref<PromptResponse[]>([]);
   // True once the first load succeeded, so an empty list is known to be empty.
   const loaded = ref(false);
+  // Why the list didn't load, until a load works. `error` is the actions'.
+  const loadError = ref<string | null>(null);
 
   const list = (id: string | undefined) =>
     id === undefined
@@ -50,7 +53,7 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
       : api.promptResponse.listForEntry(id);
 
   async function load(id: string) {
-    await attempt(async () => {
+    try {
       // An answer still being saved would be missing from the loaded list.
       await flushDrafts();
       const listed = await list(id);
@@ -65,8 +68,11 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
         ...added,
       ];
       loaded.value = true;
+      loadError.value = null;
       lastLoaded.value = { entryId: id, rows: responses.value };
-    });
+    } catch (e) {
+      if (entryId.value === id) loadError.value = messageOf(e);
+    }
   }
 
   /** The first load again, after it failed. */
@@ -79,6 +85,7 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
     (id) => {
       responses.value = [];
       loaded.value = false;
+      loadError.value = null;
       if (id !== undefined) load(id);
     },
     { immediate: true },
@@ -162,6 +169,7 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
   return {
     responses,
     loaded,
+    loadError,
     error,
     attempt,
     reload,

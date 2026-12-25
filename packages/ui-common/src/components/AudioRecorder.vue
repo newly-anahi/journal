@@ -54,7 +54,8 @@ function releaseMicrophone() {
 
 function describeFailure(e: unknown): string {
   if (e instanceof DOMException && e.name === "NotAllowedError") {
-    return "Microphone access was denied. Allow it in your browser's site settings, then try again.";
+    // Said in the Android app too, which has no browser.
+    return "Journal can't use the microphone. Allow it in your phone's settings for this app, or in your browser's site settings, then try again.";
   }
   if (e instanceof DOMException && e.name === "NotFoundError") {
     return "No microphone was found.";

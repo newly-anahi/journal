@@ -37,11 +37,10 @@ async function reloadNotes() {
 }
 
 async function fetchNotes() {
-  loadError.value = null;
-
   try {
     saved.value = await listNotes();
     loaded.value = true;
+    loadError.value = null;
   } catch (e) {
     loadError.value = messageOf(e);
     loading = null;

@@ -13,6 +13,8 @@ const {
   recordings,
   unsentRecordings,
   playing,
+  loadError,
+  fetching,
   error,
   actionKey,
   entryStrip,
@@ -52,6 +54,10 @@ function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
 <template>
   <div class="voice-notes">
     <AudioRecorder :save="onRecorded" />
+    <!-- Once per entry, at the body's strip. -->
+    <Alert v-if="loadError !== null && promptResponseId === undefined">
+      {{ loadError }}
+    </Alert>
     <Alert v-if="error !== null && isActionTarget">{{ error }}</Alert>
     <UnsentRecordingItem
       v-for="clip in ownUnsent"
@@ -69,6 +75,7 @@ function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
         transcription?.recordingId === recording.id ? transcription : undefined
       "
       :transcribe-disabled="transcription !== null"
+      :loading="fetching === recording.id"
       @play="playRecording(recording)"
       @download="downloadRecording(recording)"
       @remove="removeRecording(recording)"

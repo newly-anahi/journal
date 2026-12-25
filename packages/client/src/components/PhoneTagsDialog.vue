@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Modal, TagChip } from "@journal/ui-common";
+import { Button, Modal, TagChip } from "@journal/ui-common";
 
 import type { BucketListItem } from "../api";
 import { useBucketList } from "../composables/useBucketList";
@@ -33,6 +33,7 @@ const { tags, isTagged, tapTag, hasFailedTags, retryTags } = useBucketList();
         v-if="hasFailedTags(item.id)"
         @retry="retryTags(item.id)"
       />
+      <Button variant="accent" @click="emit('close')">Done</Button>
     </div>
   </Modal>
 </template>

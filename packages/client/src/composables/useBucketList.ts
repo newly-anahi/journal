@@ -6,7 +6,8 @@ import {
   type Tag,
   type UpdateBucketListItemBody,
 } from "../api";
-import { trackBoxes, trackUnsaved } from "../drafts";
+import { createDrafts, trackBoxes, trackUnsaved } from "../drafts";
+import { isGone } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
 import { sortByName } from "../sort";
@@ -123,10 +124,32 @@ function retryTags(itemId: string) {
   }
 }
 
+// The deletes that failed, by item id. Only a tap sends one again.
+const failedDeletes = shallowReactive(new Set<string>());
+const isDeleteFailed = (id: string) => failedDeletes.has(id);
+
 async function removeBucketListItem(id: string) {
-  await api.bucketList.remove(id);
+  failedDeletes.delete(id);
+  try {
+    await api.bucketList.remove(id);
+  } catch (e) {
+    failedDeletes.add(id);
+    throw e;
+  }
+  const ticks = bucketTicks.keys().filter((key) => key.startsWith(`${id}/`));
+  ticks.forEach(bucketTicks.discard);
   items.value = items.value.filter((item) => item.id !== id);
 }
+
+// Its row, or the strip, says so: nothing more to do with a failure here.
+const retryRemove = (id: string) => removeBucketListItem(id).catch(() => {});
+
+trackUnsaved({
+  kind: "changes",
+  hasUnsaved: () => failedDeletes.size > 0,
+  hasFailed: () => failedDeletes.size > 0,
+  retry: () => [...failedDeletes].forEach(retryRemove),
+});
 
 async function logCompletion(itemId: string, entryDate: string) {
   const completion = await api.bucketList.addCompletion(itemId, {
@@ -147,6 +170,28 @@ async function unlogCompletion(itemId: string, completionId: string) {
     item.completions = item.completions.filter((c) => c.id !== completionId);
   }
 }
+
+// Every completion of the item on that day.
+async function unlogDay(itemId: string, date: string) {
+  const item = items.value.find((i) => i.id === itemId);
+  const logged = item?.completions.filter((c) => c.done_date === date) ?? [];
+  for (const completion of logged) {
+    await unlogCompletion(itemId, completion.id);
+  }
+}
+
+/** Each tick until the server has it, by `itemId/date`. */
+export const bucketTicks = createDrafts<boolean>(async (key, done) => {
+  const [id, date] = key.split("/") as [string, string];
+  try {
+    await (done ? logCompletion(id, date) : unlogDay(id, date));
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    // Deleted elsewhere: the tick is dropped.
+    await refreshItems();
+  }
+}, "changes");
 
 async function createNewTag(name: string): Promise<Tag> {
   const tag = await api.tag.create({ name });
@@ -251,6 +296,8 @@ export function useBucketList() {
     addNewItem,
     removeTag,
     removeBucketListItem,
+    retryRemove,
+    isDeleteFailed,
     logCompletion,
     unlogCompletion,
     createTag,

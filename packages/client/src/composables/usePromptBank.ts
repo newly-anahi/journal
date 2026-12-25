@@ -3,7 +3,7 @@ import { reactive, ref, shallowReactive } from "vue";
 import { api } from "../api";
 import type { BankGroup } from "../dayQuestions";
 import { createDrafts, trackBoxes } from "../drafts";
-import { messageOf } from "../errors";
+import { isGone, messageOf } from "../errors";
 import { createReload } from "../reload";
 import { sortByName } from "../sort";
 
@@ -32,11 +32,10 @@ const refreshBank = createReload(bank, listBank);
 
 /** Loads the sets with their prompts. A failure keeps the bank there was. */
 async function loadPromptBank(): Promise<void> {
-  error.value = null;
-
   try {
     await refreshBank();
     loaded.value = true;
+    error.value = null;
     goneSets.clear();
   } catch (e) {
     error.value = messageOf(e);
@@ -75,7 +74,16 @@ async function createQuestion(setId: string, text: string) {
 }
 
 async function rewordQuestion(id: string, text: string) {
-  const prompt = await api.prompt.update(id, { text });
+  let prompt;
+  try {
+    prompt = await api.prompt.update(id, { text });
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    // Deleted elsewhere: the wording is dropped and the bank says why.
+    await loadPromptBank();
+    return;
+  }
 
   for (const set of bank.value) {
     const index = set.prompts.findIndex((p) => p.id === id);

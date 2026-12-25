@@ -26,11 +26,10 @@ let loading: Promise<void> | undefined;
 // One entry that fails to decrypt fails the whole load: skipping it would show
 // a journal with entries silently missing.
 async function fetchEntries() {
-  loadError.value = null;
-
   try {
     entries.value = sortByDateDesc(await api.entry.list());
     loaded.value = true;
+    loadError.value = null;
   } catch (e) {
     loadError.value = messageOf(e);
   }

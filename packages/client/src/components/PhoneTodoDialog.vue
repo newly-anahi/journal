@@ -68,8 +68,13 @@ function pickTomorrow() {
   return pickDay(DateTime.now().plus({ days: 1 }).toISODate());
 }
 
-function pickTyped(value: string) {
-  if (value !== "") pickDay(value);
+// Bumped to show the stored day again: the box keeps what was picked.
+const dateBox = ref(0);
+
+// Cleared means no date.
+async function pickTyped(value: string) {
+  await pickDay(value === "" ? null : value);
+  dateBox.value++;
 }
 
 async function remove() {
@@ -82,7 +87,11 @@ async function remove() {
 <template>
   <Modal :model-value="true" @update:model-value="emit('close')">
     <div class="phone-todo-dialog">
-      <TextInput v-model="draft" aria-label="Todo" />
+      <TextInput
+        v-model="draft"
+        aria-label="Todo"
+        @keyup.enter="emit('close')"
+      />
       <div class="choices">
         <Button @click="pickToday">Today</Button>
         <Button @click="pickTomorrow">Tomorrow</Button>
@@ -91,6 +100,7 @@ async function remove() {
       <label class="another">
         Another day
         <TextInput
+          :key="dateBox"
           :model-value="task.planned_date ?? ''"
           type="date"
           :min="DateTime.now().toISODate()"
@@ -102,12 +112,13 @@ async function remove() {
         {{ taskChanges.errorOf(task.id) }}
       </Alert>
       <Confirm
-        title="Delete this task?"
+        title="Delete this todo?"
         confirm-label="Delete"
         variant="danger"
       >
         <Button variant="danger" @click="remove">Delete</Button>
       </Confirm>
+      <Button variant="accent" @click="emit('close')">Done</Button>
     </div>
   </Modal>
 </template>

@@ -1,14 +1,25 @@
 <script setup lang="ts">
-// What didn't load, and another try.
-defineProps<{ message: string }>();
+import { ref } from "vue";
 
-defineEmits<{ retry: [] }>();
+// What didn't load, and another try. A function, not an emit: its end is awaited.
+const props = defineProps<{ message: string; retry: () => unknown }>();
+
+const retrying = ref(false);
+
+async function tryAgain() {
+  retrying.value = true;
+  try {
+    await props.retry();
+  } finally {
+    retrying.value = false;
+  }
+}
 </script>
 
 <template>
   <div class="phone-load-failure" role="status">
-    <span class="message">{{ message }}</span>
-    <button type="button" class="retry" @click="$emit('retry')">
+    <span class="message">{{ retrying ? "Loading..." : message }}</span>
+    <button v-if="!retrying" type="button" class="retry" @click="tryAgain">
       Try again
     </button>
   </div>

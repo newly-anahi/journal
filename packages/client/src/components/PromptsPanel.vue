@@ -11,8 +11,15 @@ const props = defineProps<{ entryId: string }>();
 
 // EntryDetail is keyed by entry id and Tabs keeps this panel mounted, so it
 // loads once per entry.
-const { responses, error, attempt, addPrompt, addGroups, removePrompt } =
-  usePromptResponses(toRef(() => props.entryId));
+const {
+  responses,
+  loadError,
+  error,
+  attempt,
+  addPrompt,
+  addGroups,
+  removePrompt,
+} = usePromptResponses(toRef(() => props.entryId));
 const groups = ref<PromptGroup[]>([]);
 const pickingGroup = ref(false);
 const attaching = ref(false);
@@ -57,6 +64,7 @@ async function addGroup(groupId: string) {
         {{ group.name }}
       </Button>
     </div>
+    <Alert v-if="loadError !== null">{{ loadError }}</Alert>
     <Alert v-if="error !== null">{{ error }}</Alert>
     <div class="response-list">
       <PromptResponseItem

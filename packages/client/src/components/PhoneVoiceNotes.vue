@@ -9,6 +9,7 @@ import {
 } from "../composables/useRecordings";
 import { formatClipLength } from "../dates";
 import { inShell, keepScreenOn } from "../shell";
+import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhoneRecordingRow from "./PhoneRecordingRow.vue";
 
 // One strip's clips as rows, then Record. `responseId` picks the saved clips:
@@ -23,6 +24,9 @@ const {
   recordings,
   unsentRecordings,
   playing,
+  loadError,
+  retryLoad,
+  fetching,
   error,
   actionKey,
   uploadRecording,
@@ -75,6 +79,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="phone-voice-notes">
+    <PhoneLoadFailure
+      v-if="loadError !== null"
+      :message="`Voice notes didn't load: ${loadError}`"
+      :retry="retryLoad"
+    />
     <PhoneRecordingRow
       v-for="recording in saved"
       :key="recording.id"
@@ -84,6 +93,7 @@ onBeforeUnmount(() => {
         transcription?.recordingId === recording.id ? transcription : undefined
       "
       :transcribe-disabled="transcription !== null"
+      :loading="fetching === recording.id"
       @play="playRecording(recording)"
       @download="downloadRecording(recording)"
       @remove="removeRecording(recording)"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 
 import { useDraft } from "../composables/useDraft";
 import {
@@ -16,6 +16,15 @@ const props = defineProps<{ question: DayQuestion; shown: boolean }>();
 
 const { error, flush } = useDraft(questionDrafts, props.question.key);
 const strip = questionStrip(props.question.key);
+
+const box = useTemplateRef("box");
+// Else the keyboard would go on typing into this one after a swipe.
+watch(
+  () => props.shown,
+  (shown) => {
+    if (!shown) box.value?.blur();
+  },
+);
 
 const text = computed(
   () =>
@@ -35,6 +44,7 @@ function onInput(event: Event) {
     <h2 class="question">{{ question.text }}</h2>
     <div class="card">
       <textarea
+        ref="box"
         class="page"
         :value="text"
         :aria-label="question.text"

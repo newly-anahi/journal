@@ -2,6 +2,7 @@
 import { addOverlay, Button, TextInput } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
+import { useRoute } from "vue-router";
 
 import { addNewTodo, newTodo, useNewTodo } from "../composables/useNewTodo";
 import { useToday } from "../composables/useToday";
@@ -43,8 +44,20 @@ watch(
 
 onUnmounted(() => overlay?.remove());
 
+// A question opens over the day, which stays mounted: Back must not land here.
+const route = useRoute();
+watch(() => route.name, close);
+
+// Bumped to empty the date box: it keeps what was picked.
+const dateBox = ref(0);
+
 async function add(plannedDate: string | null) {
   elsewhere.value = false;
+  // A day tapped first asks for the text.
+  if (newTodo.text.trim() === "") {
+    box.value?.querySelector("input")?.focus();
+    return;
+  }
   const created = await addNewTodo(plannedDate);
   if (created) elsewhere.value = !props.isListed(created.id);
 }
@@ -57,8 +70,11 @@ function addTomorrow() {
   return add(DateTime.now().plus({ days: 1 }).toISODate());
 }
 
-function addTyped(value: string) {
-  if (value !== "") add(value);
+async function addTyped(value: string) {
+  if (value === "") return;
+
+  await add(value);
+  dateBox.value++;
 }
 </script>
 
@@ -87,6 +103,7 @@ function addTyped(value: string) {
       <label class="another">
         Another day
         <TextInput
+          :key="dateBox"
           model-value=""
           type="date"
           :min="DateTime.now().toISODate()"
@@ -94,6 +111,7 @@ function addTyped(value: string) {
           @update:model-value="addTyped"
         />
       </label>
+      <p v-if="newTodo.saving" class="label" role="status">Saving...</p>
       <p v-if="elsewhere" class="label" role="status">
         Added. It's in All todos
       </p>

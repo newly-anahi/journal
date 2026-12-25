@@ -21,6 +21,8 @@ const props = defineProps<{
   transcription?: Transcription;
   /** True while any recording is being transcribed. */
   transcribeDisabled?: boolean;
+  /** Its audio is being fetched, to play or download. */
+  loading?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -79,7 +81,11 @@ const label = computed(() =>
         </IconButton>
         <Confirm
           title="Delete this recording?"
-          message="The audio will be deleted for good."
+          :message="
+            recording.transcript === null
+              ? 'The audio will be deleted for good.'
+              : 'The audio and its text will be deleted for good.'
+          "
           confirm-label="Delete"
           variant="danger"
         >
@@ -93,6 +99,7 @@ const label = computed(() =>
         </Confirm>
       </div>
     </div>
+    <p v-if="loading" class="transcribing-status" role="status">Loading...</p>
     <AudioPlayer v-if="playingUrl !== undefined" :src="playingUrl" autoplay />
     <div v-if="transcription !== undefined" class="transcribing">
       <p class="transcribing-status" role="status">{{ status }}</p>

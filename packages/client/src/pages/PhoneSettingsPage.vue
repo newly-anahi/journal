@@ -55,8 +55,14 @@ async function toggleMorning(event: Event) {
 
 const { error: exportError, attempt } = useAction();
 
-function exportEntries() {
-  return attempt(downloadEntriesMarkdown);
+const exporting = ref(false);
+
+async function exportEntries() {
+  if (exporting.value) return;
+
+  exporting.value = true;
+  await attempt(downloadEntriesMarkdown);
+  exporting.value = false;
 }
 
 // ============= Lock =============
@@ -173,7 +179,9 @@ watch(isAllSaved, (isSaved) => {
     <section class="settings-section">
       <h2>All diary pages</h2>
       <div class="settings-row">
-        <Button @click="exportEntries">Export</Button>
+        <Button :disabled="exporting" @click="exportEntries">
+          {{ exporting ? "Exporting..." : "Export" }}
+        </Button>
       </div>
       <Alert v-if="exportError !== null">{{ exportError }}</Alert>
     </section>

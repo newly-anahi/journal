@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Alert, Button } from "@journal/ui-common";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { currentMonth, readMonthParam } from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
+import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import { useEntries } from "../composables/useEntries";
 import { useKeptScroll } from "../composables/useKeptScroll";
 
@@ -58,11 +58,12 @@ useKeptScroll(scroller);
 
 <template>
   <div ref="scroller" class="phone-past">
-    <div v-if="loadError !== null" class="load-error">
-      <Alert>{{ loadError }}</Alert>
-      <Button @click="loadEntries">Try again</Button>
-    </div>
-    <p v-else-if="!loaded" class="note">Loading…</p>
+    <PhoneLoadFailure
+      v-if="loadError !== null"
+      :message="`The diary didn't load: ${loadError}`"
+      :retry="loadEntries"
+    />
+    <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
       <EntrySearchList
         v-model:query="query"
@@ -95,12 +96,6 @@ useKeptScroll(scroller);
 .month {
   @include p.card;
   padding-block: 0.5rem;
-}
-.load-error {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  align-items: center;
 }
 .note {
   @include p.note;

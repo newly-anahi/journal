@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { useAction } from "../composables/useAction";
+import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { noteFor } from "../dayTodos";
@@ -15,8 +15,8 @@ import PhoneTodoRow from "./PhoneTodoRow.vue";
 // Every open todo by day, and those done today. A tick counts for today.
 const today = useToday();
 const { tasks, loaded, loadTasks } = useTasks();
-const { error, attempt } = useAction();
-if (!loaded.value) attempt(loadTasks);
+const { error, load } = useLoad();
+if (!loaded.value) load(loadTasks);
 
 const groups = computed(() => {
   const byDay = todoGroups(tasks.value, today.value);
@@ -44,9 +44,9 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
     <PhoneLoadFailure
       v-if="!loaded && error !== null"
       :message="`Todos didn't load: ${error}`"
-      @retry="attempt(loadTasks)"
+      :retry="() => load(loadTasks)"
     />
-    <p v-else-if="!loaded" class="note">Loading…</p>
+    <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
       <div class="add">
         <PhoneAddTodo :is-listed="isListed" />

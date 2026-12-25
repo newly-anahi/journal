@@ -69,6 +69,19 @@ afterEach(() => {
   scopes = [];
 });
 
+describe("loading", () => {
+  it("keeps a load's failure through an action that works", async () => {
+    vi.mocked(api.recording.list).mockRejectedValue(new Error("offline"));
+    vi.mocked(api.recording.upload).mockResolvedValue(recording("new"));
+    const { entry } = await openEntry();
+
+    const body = entry.entryStrip();
+    await entry.uploadRecording(new Blob(["sound"]), "audio/webm", 1000, body);
+
+    expect(entry.loadError.value).toBe("offline");
+  });
+});
+
 describe("uploading", () => {
   const clip = new Blob(["sound"]);
 

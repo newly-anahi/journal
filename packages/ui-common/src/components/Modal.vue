@@ -65,6 +65,8 @@ onUnmounted(hide);
   .modal-panel {
     width: 100%;
     max-width: 420px;
+    max-height: 100%;
+    overflow-y: auto;
     box-sizing: border-box;
     padding: 1.5rem;
     background: var(--color-surface-raised);

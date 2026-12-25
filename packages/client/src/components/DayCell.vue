@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { formatDisplayDate } from "../dates";
+
 // One day of the month grid, as a button. A dot marks a written day, an outline
 // today. Attrs (the click listener) fall through to the button.
 const props = defineProps<{
@@ -15,7 +17,7 @@ const dayOfMonth = computed(() => Number(props.date.slice(-2)));
 const label = computed(() => {
   const entry = props.written ? ", has an entry" : "";
 
-  return `${props.date}${entry}`;
+  return `${formatDisplayDate(props.date)}${entry}`;
 });
 </script>
 

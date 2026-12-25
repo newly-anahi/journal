@@ -42,17 +42,19 @@ const results = computed(() =>
   searchEntries(props.entries, answerRows.value, voiceRows.value, query.value),
 );
 
-const answersFailure = computed(() =>
-  answersLoaded.value ? null : answersError.value,
-);
-const voiceFailure = computed(() =>
-  voiceLoaded.value ? null : voiceError.value,
-);
 const answersPending = computed(
   () => !answersLoaded.value && answersError.value === null,
 );
 const voicePending = computed(
   () => !voiceLoaded.value && voiceError.value === null,
+);
+// "No match" only when nothing was left out, or left old.
+const searchedAll = computed(
+  () =>
+    !answersPending.value &&
+    !voicePending.value &&
+    answersError.value === null &&
+    voiceError.value === null,
 );
 
 function customName(entry: Entry) {
@@ -78,20 +80,17 @@ function customName(entry: Entry) {
         Voice notes are loading...
       </p>
       <PhoneLoadFailure
-        v-if="answersFailure !== null"
-        :message="`Answers didn't load: ${answersFailure}`"
-        @retry="answers.load"
+        v-if="answersError !== null"
+        :message="`Answers didn't load: ${answersError}`"
+        :retry="answers.load"
       />
       <PhoneLoadFailure
-        v-if="voiceFailure !== null"
-        :message="`Voice notes didn't load: ${voiceFailure}`"
-        @retry="voiceTexts.load"
+        v-if="voiceError !== null"
+        :message="`Voice notes didn't load: ${voiceError}`"
+        :retry="voiceTexts.load"
       />
 
-      <div
-        v-if="results.length > 0 || (!answersPending && !voicePending)"
-        class="results"
-      >
+      <div v-if="results.length > 0 || searchedAll" class="results">
         <p v-if="results.length === 0" class="empty">
           {{ entries.length === 0 ? "No entries yet." : "No entries match." }}
         </p>

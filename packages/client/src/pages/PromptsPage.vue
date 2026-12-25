@@ -16,8 +16,7 @@ const creatingGroup = ref(false);
 const newGroupName = ref("");
 const newGroupDescription = ref("");
 
-// The page owns the bank's data, loaded on every visit (the bank is only
-// edited here, so nothing else holds a copy).
+// The page holds its own copy of the bank, loaded on every visit.
 function loadBank() {
   return attempt(async () => {
     [groups.value, prompts.value] = await Promise.all([

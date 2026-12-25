@@ -84,6 +84,18 @@ const failed = computed(() => {
   return questionTextDrafts.errorOf(props.question.id) !== null;
 });
 
+// A rewording on its way.
+const rewording = computed(() => {
+  if (!props.question || failed.value) return false;
+
+  return questionTextDrafts.get(props.question.id) !== undefined;
+});
+const saveLabel = computed(() => {
+  if (rewording.value || (!props.question && box.saving)) return "Saving...";
+
+  return props.question ? "Save" : "Add";
+});
+
 // A new question leaves the dialog open, for the next one.
 async function save() {
   if (!props.question) {
@@ -95,9 +107,15 @@ async function save() {
   if (!failed.value) emit("close");
 }
 
+const removing = ref(false);
+
 async function remove() {
+  if (removing.value) return;
+
   const id = props.question!.id;
+  removing.value = true;
   const removed = await attemptOnce(id, () => removeQuestion(id));
+  removing.value = false;
   if (removed) emit("close");
 }
 </script>
@@ -106,19 +124,32 @@ async function remove() {
   <Modal :model-value="true" @update:model-value="emit('close')">
     <div class="phone-question-dialog">
       <TextInput v-model="text" aria-label="Question" @keyup.enter="save" />
+      <p class="note">
+        {{
+          question
+            ? "Days where you've started this set keep the old wording"
+            : "Days where you've started this set don't get it"
+        }}
+      </p>
       <PhoneNotSaved v-if="failed" @retry="save" />
       <Button
         variant="accent"
         :disabled="!question && box.saving"
         @click="save"
       >
-        {{ question ? "Save" : "Add" }}
+        {{ saveLabel }}
       </Button>
+      <Button v-if="!question" @click="emit('close')">Done</Button>
       <template v-if="question">
-        <PhoneNotSaved v-if="removeError !== null" @retry="remove" />
+        <p v-if="removing" class="note" role="status">Deleting...</p>
+        <PhoneNotSaved
+          v-if="removeError !== null"
+          message="Not deleted."
+          @retry="remove"
+        />
         <Confirm
           title="Delete this question?"
-          message="Days you already answered keep it"
+          message="Days where you've started this set keep it"
           confirm-label="Delete"
           variant="danger"
         >
@@ -138,6 +169,12 @@ async function remove() {
   flex-direction: column;
   gap: 0.75rem;
   color: var(--color-text);
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
 
   .button {
     justify-content: center;

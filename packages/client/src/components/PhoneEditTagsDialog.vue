@@ -57,6 +57,7 @@ async function remove(id: string) {
           @retry="remove(tag.id)"
         />
       </div>
+      <Button variant="accent" @click="emit('close')">Done</Button>
     </div>
   </Modal>
 </template>

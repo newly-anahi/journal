@@ -29,9 +29,9 @@ function open(id: string) {
     <PhoneLoadFailure
       v-if="!loaded && error !== null"
       :message="`Question sets didn't load: ${error}`"
-      @retry="loadPromptBank"
+      :retry="loadPromptBank"
     />
-    <p v-else-if="!loaded" class="note">Loading…</p>
+    <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
       <button
         v-for="set in bank"

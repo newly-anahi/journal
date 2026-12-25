@@ -121,7 +121,8 @@ export const dayQuestions = (
   );
   sets.push({ id: NO_SET, name: NO_SET_NAME, questions: unlisted });
 
-  return sets.filter((set) => set.questions.length > 0);
+  // A bank set with no questions yet is still listed, unlike the unlisted rows'.
+  return sets.filter((set) => set.id !== NO_SET || set.questions.length > 0);
 };
 
 // ============= Answer rows =============

@@ -218,12 +218,14 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   // True once the entry's list loaded.
   const loaded = ref(false);
   const playing = ref<Playing | null>(null);
+  // Why the list didn't load, until a load works. `error` is the actions'.
+  const loadError = ref<string | null>(null);
   const error = ref<string | null>(null);
   // The target whose action produced `error`.
   const actionKey = ref<string>(targetKey(undefined));
 
-  // A second tap mustn't start a second save.
-  let downloading = false;
+  // The recording whose audio is being fetched.
+  const fetching = ref<string | null>(null);
   // The last one started here, for leaving the entry.
   let ownAbort: AbortController | undefined;
 
@@ -240,8 +242,6 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     id === undefined ? Promise.resolve([]) : api.recording.list(id);
 
   async function loadRecordings(id: string) {
-    error.value = null;
-
     try {
       const listed = await list(id);
       if (entryId.value !== id) return;
@@ -252,8 +252,9 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       const uploaded = recordings.value.filter((r) => !listedIds.has(r.id));
       recordings.value = byRecordingTime([...listed, ...uploaded]);
       loaded.value = true;
+      loadError.value = null;
     } catch (e) {
-      fail(e);
+      if (entryId.value === id) loadError.value = messageOf(e);
     }
   }
 
@@ -325,6 +326,9 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   }
 
   async function playRecording(recording: Recording) {
+    if (fetching.value !== null) return;
+
+    fetching.value = recording.id;
     error.value = null;
     actionKey.value = targetKey(recording.prompt_response_id);
 
@@ -334,13 +338,15 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       playing.value = { id: recording.id, url: URL.createObjectURL(blob) };
     } catch (e) {
       fail(e);
+    } finally {
+      fetching.value = null;
     }
   }
 
   async function downloadRecording(recording: Recording) {
-    if (downloading) return;
+    if (fetching.value !== null) return;
 
-    downloading = true;
+    fetching.value = recording.id;
     error.value = null;
     actionKey.value = targetKey(recording.prompt_response_id);
 
@@ -350,7 +356,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     } catch (e) {
       fail(e);
     } finally {
-      downloading = false;
+      fetching.value = null;
     }
   }
 
@@ -432,6 +438,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     (id) => {
       recordings.value = [];
       loaded.value = false;
+      loadError.value = null;
       error.value = null;
       stopPlaying();
       stopOwnTranscription();
@@ -448,7 +455,9 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   return {
     recordings,
     loaded,
+    loadError,
     retryLoad,
+    fetching,
     unsentRecordings,
     playing,
     error,

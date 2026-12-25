@@ -46,8 +46,11 @@ const todayTodos = (tasks: Task[], today: string): Task[] => {
     .filter((t) => t.planned_date === null)
     .sort(newestFirst);
 
+  // Older than that: only the places nothing else takes.
+  const older = dated.filter((t) => t.planned_date! < earliest).sort(latestDay);
+
   const room = Math.max(0, ROOM - own.length);
-  const others = [...leftOver, ...comingUp, ...noDate].slice(0, room);
+  const others = [...leftOver, ...comingUp, ...noDate, ...older].slice(0, room);
   const shown = [...own, ...others];
 
   // Done today with no room for it: still shown, last.
