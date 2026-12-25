@@ -38,7 +38,6 @@ withDefaults(defineProps<{ active?: boolean; ghost?: boolean }>(), {
 
   &.ghost {
     border-style: dashed;
-    opacity: 0.7;
   }
 
   &.active {

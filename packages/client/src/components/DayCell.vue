@@ -68,7 +68,6 @@ const label = computed(() => {
 
   &.muted {
     color: var(--color-text-muted);
-    opacity: 0.55;
   }
 
   &.today {
@@ -83,7 +82,6 @@ const label = computed(() => {
   &.shown {
     background: var(--color-accent);
     color: var(--color-accent-ink);
-    opacity: 1;
   }
 }
 @for $level from 1 through 5 {
