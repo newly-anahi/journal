@@ -2,7 +2,14 @@
 import { computed } from "vue";
 
 import type { Task } from "../api";
-import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
+import {
+  detailsOf,
+  taskChanges,
+  taskDetailsDrafts,
+  taskTextDrafts,
+  useTasks,
+} from "../composables/useTasks";
+import MapLink from "./MapLink.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
@@ -28,6 +35,7 @@ const done = computed(() => {
 const text = computed(
   () => taskTextDrafts.get(props.task.id) ?? props.task.text,
 );
+const details = computed(() => detailsOf(props.task));
 
 function tick(next: boolean) {
   return changeTask(props.task.id, { done_date: next ? props.date : null });
@@ -49,10 +57,17 @@ function tick(next: boolean) {
         :class="{ done }"
         @click="$emit('open')"
       >
-        {{ text }}
+        <span class="title">{{ text }}</span>
+        <span v-if="details.description.trim() !== ''" class="description">
+          {{ details.description.trim() }}
+        </span>
       </button>
       <small v-if="note !== undefined" class="note">{{ note }}</small>
     </div>
+    <MapLink
+      v-if="details.location.trim() !== ''"
+      :location="details.location"
+    />
     <PhoneNotSaved v-if="failed" @retry="taskChanges.flush(task.id)" />
     <PhoneNotSaved
       v-if="isDeleteFailed(task.id)"
@@ -63,10 +78,15 @@ function tick(next: boolean) {
       v-if="taskTextDrafts.errorOf(task.id) !== null"
       @retry="taskTextDrafts.flush(task.id)"
     />
+    <PhoneNotSaved
+      v-if="taskDetailsDrafts.errorOf(task.id) !== null"
+      @retry="taskDetailsDrafts.flush(task.id)"
+    />
   </div>
 </template>
 
 <style scoped lang="scss">
+@use "@journal/ui-common/responsive" as r;
 @use "../styles/phone" as p;
 
 .line {
@@ -81,8 +101,28 @@ function tick(next: boolean) {
 
   &.done {
     color: var(--color-text-muted);
-    text-decoration: line-through;
   }
+}
+// The line-through is on the title alone: a child can't undo its parent's.
+.title,
+.description {
+  display: block;
+}
+.done .title {
+  text-decoration: line-through;
+}
+// The first line only, cut with an ellipsis.
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  white-space: pre-line;
+  @include p.note;
+}
+// Starts where the text does: past the tick, its margins and the row's gap.
+.map-link {
+  margin-left: calc(#{r.$touch-target} - 0.75rem);
 }
 .note {
   @include p.note;

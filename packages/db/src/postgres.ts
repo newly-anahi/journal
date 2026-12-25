@@ -166,6 +166,10 @@ export namespace Task {
         "created_at": DateTime;
         /** NULL = any time, else the day picked for it -- a calendar date, not an instant. */
         "planned_date": DateTime | null;
+        /** More about the task, NULL = none. Client-side ciphertext. */
+        "description": string | null;
+        /** Where it happens: an address, a place name or a maps link, NULL = none. Client-side ciphertext. */
+        "location": string | null;
     };
     
     export const spec = {
@@ -176,6 +180,8 @@ export namespace Task {
             ["done_date", Date],
             ["created_at", Date],
             ["planned_date", Date],
+            ["description", String],
+            ["location", String],
         ] as const,
     };
 }

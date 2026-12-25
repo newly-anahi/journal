@@ -6,9 +6,11 @@ import { onBeforeUnmount, ref, watch } from "vue";
 import type { Task } from "../api";
 import { useAction } from "../composables/useAction";
 import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
+import TaskDetailsFields from "./TaskDetailsFields.vue";
 
-// One todo's text, day and delete. Mounted only while open. The text saves when
-// the dialog closes, a day is tapped or the app is hidden.
+// One todo's text, description, location, day and delete. Mounted only while
+// open. The text saves when the dialog closes, a day is tapped or the app is
+// hidden. TaskDetailsFields saves the description and location.
 const props = defineProps<{ task: Task }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -92,6 +94,7 @@ async function remove() {
         aria-label="Todo"
         @keyup.enter="emit('close')"
       />
+      <TaskDetailsFields :task="task" />
       <div class="choices">
         <Button @click="pickToday">Today</Button>
         <Button @click="pickTomorrow">Tomorrow</Button>

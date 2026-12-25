@@ -114,6 +114,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Later: open, planned after the shown day
   - Done this day: `done_date` is the shown day. A task done on another day isn't listed
 - Carrying over is display only: nothing rewrites `planned_date`
+- A todo's description and location are edited in `TaskDetailsFields`, in the phone's todo dialog and the full app's details dialog
+- A location opens the https link written in it, else a Google Maps search (`mapsUrl.ts`)
 
 ## Habits
 

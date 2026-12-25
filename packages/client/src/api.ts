@@ -303,7 +303,12 @@ const decryptTranscript = async (row: Transcript): Promise<Transcript> => {
 };
 
 const decryptTask = async (task: Task): Promise<Task> => {
-  return { ...task, text: await decrypt(task.text) };
+  return {
+    ...task,
+    text: await decrypt(task.text),
+    description: await decryptNullable(task.description),
+    location: await decryptNullable(task.location),
+  };
 };
 
 const decryptHabit = async (habit: Habit): Promise<Habit> => {
@@ -670,11 +675,13 @@ export const api = {
 
     update: async (id: string, body: UpdateTaskBody): Promise<Task> => {
       const text = await encryptOptional(body.text);
+      const description = await encryptOptional(body.description);
+      const location = await encryptOptional(body.location);
 
       const res = await ok(
         taskById.$patch({
           param: { id },
-          json: { ...body, text: text ?? undefined },
+          json: { ...body, text: text ?? undefined, description, location },
         }),
       );
       const row = await res.json();

@@ -21,6 +21,8 @@ const task = (
     text,
     done_date: doneDate,
     planned_date: plannedDate,
+    description: null,
+    location: null,
     created_at,
   };
 };

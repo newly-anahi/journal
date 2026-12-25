@@ -85,7 +85,7 @@ Encrypted columns
 - `prompt_response.prompt_text`, `prompt_response.response`
 - `prompt.text`
 - `prompt_group.name`, `prompt_group.description`
-- `task.text`
+- `task.text`, `task.description`, `task.location`
 - `bucket_list_item.text`
 - `tag.name`
 - `habit.text`, `habit.minimum`
@@ -183,7 +183,7 @@ week_note              week_start (date, PK, a Monday), text
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
 prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
-task                   id, text, done_date (null = not done), planned_date (null = any time), created_at
+task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), created_at
 tag                    id, name (not UNIQUE: ciphertext can't be compared, the client dedupes)
 bucket_list_item       id, text, created_at
 bucket_list_tag        bucket_list_item_id, tag_id (composite PK, both FKs ON DELETE CASCADE)
@@ -278,7 +278,7 @@ Exists today
   - PATCH `/prompt-responses/:id` (`response`), DELETE (also removes its recordings' files)
 - `prompts`: GET, POST, DELETE
 - `prompt-groups`: GET, POST, DELETE
-- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time), DELETE
+- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`: ciphertext, or null for none), DELETE
 - `bucket-list`
   - GET: each item has `completions` and `tag_ids`
   - POST (`text`, optional `tag_ids`), DELETE
@@ -581,6 +581,9 @@ Later, separate item
 - 2026-12-24: after 3 days away one small step is shown
   - Nothing counts what was missed
   - Everything else is one tap away
+- 2026-12-25: a todo can hold a description and a location, both encrypted
+  - A tap on the location opens Google Maps, so Google sees that place only then
+  - No address suggestions while typing, which would send every letter to a maps service
 
 ## Noted, not built
 

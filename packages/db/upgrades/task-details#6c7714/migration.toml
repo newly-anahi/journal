@@ -1,0 +1,3 @@
+version = "task-details#6c7714"
+isolatedTx = false
+parents = [ "prompt-response-group#729383" ]

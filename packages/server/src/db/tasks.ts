@@ -22,16 +22,19 @@ export const createTaskSchema = z.object({
 
 // Partial (PATCH): a field left out stays as it is. `done_date` is the day
 // the task was done, or null to mark it not done. `planned_date` is the day
-// picked for it, or null for any time.
+// picked for it, or null for any time. `description` and `location` are null for
+// none.
 export const updateTaskSchema = z
   .object({
     text: ciphertext.optional(),
     done_date: calendarDate.nullable().optional(),
     planned_date: calendarDate.nullable().optional(),
+    description: ciphertext.nullable().optional(),
+    location: ciphertext.nullable().optional(),
   })
   .refine(
     (body) => Object.values(body).some((value) => value !== undefined),
-    "Must send at least one of text, done_date, planned_date",
+    "Must send at least one of text, done_date, planned_date, description, location",
   );
 
 // Undefined (left out) and null (cleared) pass through.
@@ -47,6 +50,8 @@ const toApiTask = (row: Task.t) => ({
   text: row.text,
   done_date: row.done_date === null ? null : row.done_date.toISODate(),
   planned_date: row.planned_date === null ? null : row.planned_date.toISODate(),
+  description: row.description,
+  location: row.location,
   created_at: row.created_at.toISO(),
 });
 
@@ -94,6 +99,10 @@ export const updateTask = async (
       ...(input.text !== undefined ? { text: input.text } : {}),
       ...(doneDate !== undefined ? { done_date: doneDate } : {}),
       ...(plannedDate !== undefined ? { planned_date: plannedDate } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.location !== undefined ? { location: input.location } : {}),
     })
     .where(Op.eq(TaskTable.c.id, id))
     .returning(...TaskTable.star)

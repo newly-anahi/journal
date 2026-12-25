@@ -8,6 +8,7 @@ import { useTasks } from "../composables/useTasks";
 import { formatShortDay, formatShortWeekday } from "../dates";
 import { taskSections } from "../taskSections";
 import TaskDayDialog from "./TaskDayDialog.vue";
+import TaskDetailsDialog from "./TaskDetailsDialog.vue";
 import TaskItem from "./TaskItem.vue";
 
 // Loads its own data and shows its own errors. Checking a task off dates it `date`.
@@ -21,6 +22,12 @@ const { error, attempt, attemptOnce } = useAction();
 const pickingId = ref<string | null>(null);
 const picking = computed(() =>
   tasks.value.find((t) => t.id === pickingId.value),
+);
+
+// The task whose description and location are open.
+const detailsId = ref<string | null>(null);
+const detailed = computed(() =>
+  tasks.value.find((t) => t.id === detailsId.value),
 );
 
 onMounted(() => {
@@ -118,11 +125,18 @@ function remove(task: Task) {
           @toggle="toggle(row.task, section.done)"
           @remove="remove(row.task)"
           @pick-day="pickingId = row.task.id"
+          @open-details="detailsId = row.task.id"
         />
       </section>
     </template>
 
     <TaskDayDialog v-if="picking" :task="picking" @close="pickingId = null" />
+    <TaskDetailsDialog
+      v-if="detailed"
+      :key="detailed.id"
+      :task="detailed"
+      @close="detailsId = null"
+    />
   </div>
 </template>
 
