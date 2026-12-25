@@ -1,41 +1,49 @@
-# packages/server — Hono on Node
+# packages/server -- Hono on Node
 
 Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's `hc<AppType>`.
 
 ## Layout
 
-- `src/app.ts` — composes every router into one chained instance (AppType is inferred from that chain), plus the error handler and the body limit
-- `src/index.ts` — the process entry: wraps `app`, adds the JSON 404, serves the built client in production
-- `src/routers/<domain>.ts` — that domain's routes, one chained `Hono` per file
-- `src/db/<domain>.ts` — that domain's data access and zod body schemas, one file per table family
-- `src/errors.ts` — the typed errors db functions throw, and the one handler that turns every error into a response
-- `src/validators.ts` — shared param/date schemas and the `validate` wrapper every route uses
-- `src/body-limit.ts` — request size limits
-- `src/session.ts` — the signed session cookie and the `requireSession` middleware
-- `src/storage.ts` — recording files on disk, by server-made key
-- `src/ciphertext.ts` — the schema every free-text field must pass
+- `src/app.ts` -- composes every router into one chained instance (AppType is inferred from that chain), plus the error handler and the body limit
+- `src/index.ts` -- the process entry: wraps `app`, adds the JSON 404, serves the built client in production
+- `src/routers/<domain>.ts` -- that domain's routes, one chained `Hono` per file
+- `src/db/<domain>.ts` -- that domain's data access and zod body schemas, one file per table family
+- `src/errors.ts` -- the typed errors db functions throw, and the one handler that turns every error into a response
+- `src/validators.ts` -- shared param/date schemas and the `validate` wrapper every route uses
+- `src/body-limit.ts` -- request size limits
+- `src/session.ts` -- the signed session cookie and the `requireSession` middleware
+- `src/storage.ts` -- recording files on disk, by server-made key
+- `src/ciphertext.ts` -- the schema every free-text field must pass
 
 ## Rules
 
 - Public vs session-guarded: a router registered above `.use(requireSession)` in `app.ts` is public (health, `/api/auth/*`); everything below needs a session
-- PUT vs PATCH
-  - Entries: PUT, full replace, every field required
-  - Everything else: PATCH, partial, a field left out stays
-  - A bucket-list item's `tag_ids` is the one list field: it replaces the whole set
-  - A habit's `minimum`: PATCH with null clears it
-  - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it, both repeatable
-  - A day's mood: PUT `/moods/:date` creates or replaces it, DELETE clears it, both repeatable
-  - A week's note: PUT `/week-notes/:week_start` creates or replaces it; no DELETE, an emptied note is an encrypted empty string
+  - `GET /auth/status` renews a signed-in session, so its days count from the last open
+- PATCH vs PUT
+  - A row with an id: PATCH, partial, a field left out stays
+    - A bucket-list item's `tag_ids` is the one list field: it replaces the whole set
+    - A habit's `minimum`: null clears it
+    - A recording's one change is its `transcript`: null removes it
+  - What a day or a week names: PUT, creates or replaces, repeatable
+    - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it
+    - A day's mood: PUT `/moods/:date`, DELETE clears it
+    - A week's note: PUT `/week-notes/:week_start`; no DELETE, an emptied note is an encrypted empty string
+- Safe to send twice, for a client whose first reply got lost
+  - An entry for a day that has one returns that entry
+  - A question group the entry already has returns its stored rows
+  - A bucket-list completion is once per item and day
+  - A recording upload carries the client's own id and recording time: a repeat returns the stored row, the same id for another entry or prompt is a 409
 - Errors and validation
   - Every error body is `{ error: string }`
   - A db function reports a missing row or a clash by throwing `NotFound` / `Conflict`; a route never branches on it
   - `handleError` also maps Postgres errors: foreign key (23503) to 404, unique (23505) to 409, malformed value (22P02, 22007, 22008) to 400; anything else is a logged 500
-  - Every route that takes input validates through `validate(...)`, so a failure is a 400 `{ error }`; every `:id` uses `idParamSchema`, every day uses `calendarDate`, a week's Monday `weekStartDate`
+  - Every route that takes input validates through `validate(...)`, so a failure is a 400 `{ error }`
+    - Every id in a path must be a UUID, every day uses `calendarDate`, a week's Monday `weekStartDate`
 - Deletes are idempotent: a missing id is still 204
 - Dates cross the wire as strings (`.toISODate()` for a day, `.toISO()` for an instant) and become `DateTime` right after validation
-- A recording's one change is its `transcript`: PATCH `/recordings/:id`, null removes it
 - In production a missing file under `/models/` or `/assets/` is a 404, never `index.html`: the client would cache the page as that file
-- Recording files are removed after the database delete, best effort: a failure leaves an orphan ciphertext file, never a failed request
+- A recording's file is written before its row, and removed after it
+  - A failed removal is logged, never a failed request. It leaves an orphan ciphertext file, and so does a crash between the two steps
 
 ## Flow
 
@@ -48,9 +56,9 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 
 ## Dependencies
 
-- `@journal/common` — the ciphertext check, key-length constants, `settings`
-- `@journal/db` — every query, through `smartClient()` and the table builders
+- `@journal/common` -- the ciphertext check, key-length constants, `settings`
+- `@journal/db` -- every query, through `smartClient()` and the table builders
 
 ## Integration
 
-- `packages/client` — imports `AppType` for its typed RPC calls, nothing else
+- `packages/client` -- imports `AppType` for its typed RPC calls, nothing else

@@ -1,19 +1,22 @@
 # packages/android -- Capacitor Android shell
 
-A WebView that loads the live server's phone mode (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, one native plugin of our own and Capacitor's local notifications.
+A WebView that loads the live server's phone mode (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, two small native plugins of our own and Capacitor's local notifications.
 
 ## Where things live
 
 - `capacitor.config.ts` -- app id and name, `server.url` read from `JOURNAL_URL` at sync time (sync fails if unset)
-- `www/index.html` -- shown when the page never loaded (`server.errorPath`)
-  - The Capacitor bridge is not reliably there: its buttons are plain `journal-shell://` links
+  - Logging is off: a debug build would log every plugin call's data, decrypted audio included
+- `www/index.html` -- the error page (`server.errorPath`), shown when the journal's page fails to load or the server answers it with an error
+  - It has no Capacitor bridge: its buttons are plain `journal-shell://` links
 - `assets/` -- icon sources copied from `packages/client/public/icon.svg`; `yarn workspace @journal/android icons` regenerates the launcher icons
 - `android/` -- the Capacitor-generated Android Studio project, committed
   - Gitignored inside it: build outputs, `local.properties`, and the synced `capacitor.config.json` (holds the real URL) and `assets/public`
-  - `AndroidManifest.xml` -- adds the microphone permissions
-  - `AndroidManifest.xml` also lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
-  - `MainActivity.java` -- adds the back-button handler (Capacitor core has none), registers `JournalShellPlugin`
-  - `JournalShellPlugin.java` -- switches Tailscale on and opens it, saves files, opens a new calendar event
+  - `AndroidManifest.xml` -- adds the microphone permissions, and keeps the app's data out of backups and transfers to a new phone
+    - Lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
+  - `MainActivity.java` -- the Back button (Capacitor core has no handling), the system bars' icons, and registering our plugins
+  - `JournalShellPlugin.java` -- what the page asks of the phone: Tailscale, saving a file, a new calendar event, the screen kept on while recording, bar icons that match the page's theme
+  - `NotificationSettingsPlugin.java` -- opens Android's notification settings for the app
+    - A plugin of its own: the page can tell which plugins an installed app has, not which methods
   - `res/drawable/ic_stat_journal.xml` -- the notification's status bar icon, set as `smallIcon` in the config
   - Excluded from prettier and eslint
 
@@ -24,15 +27,26 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
 3. The owner builds and installs the APK from Android Studio
 4. On launch the WebView loads `server.url`; same origin as the server, so cookie, WebCrypto and IndexedDB key work as in a browser
 
+## Back
+
+- The page is asked first (`window.journalBack`). It has nothing to go back from: the app goes to the background
+- Never the WebView's history: loading a page from before a reload drops unsaved text
+- Never closed: text the server doesn't have yet lives in the page
+
+## System bars
+
+- The page's theme sets the bar icons, light or dark
+- Every page load starts from the phone's theme, which the error page follows
+- Only on Android 15 and later, where the page draws behind the bars
+
 ## Tailscale
 
 - Connect: Tailscale's `AutomationActivity`, falling back to a broadcast to `IPNReceiver` (older versions)
 - Open: its launch intent, or its Play Store page when not installed
-- The web app calls `connectTailscale` / `openTailscale` through `packages/client/src/shell.ts`
 - The error page's links, handled in `shouldOverrideLoad`
   - `connect-tailscale`: connect, poll `/api/health` for about 30s, then load the journal either way
   - `open-tailscale`: open Tailscale
-  - `retry`: load the journal
+  - `retry`: stop the poll, load the journal
 
 ## Saving files
 
@@ -48,28 +62,30 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
 - No calendar permission: the user saves it there
 - No calendar app: the call rejects with a message
 
-## Reminders
+## Notifications
 
-- Scheduled by `@capacitor/local-notifications`, called from `packages/client/src/shell.ts`
+- Reminders and the morning list of todos, both scheduled by `@capacitor/local-notifications`
+  - They share its ids: the morning list has those up to 10, reminders the ones above
 - The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
-- The plugin sets the next week's alarm when one fires, and sets alarms again after a reboot
+- A reminder repeats weekly: the plugin sets the next week's alarm when one fires
+- The plugin sets alarms again after a reboot. A force stop drops them until the app is next opened
 - Channel `reminders` ("Reminders"), high importance, so a notification pops up
   - Android keeps a channel's settings from its first creation: changing them in code needs a new channel id
 - Exact only when the phone already allows exact alarms, otherwise it can be late
-  - The settings screen opens only from the dialog's "Allow exact time"
+  - Android's setting for it opens only from "Allow exact time" on the journal's Settings screen
 - What the plugin does to a notification showing in the shade
   - `schedule` clears the one with the same id
   - `cancel` leaves it there
 - A notification posted under an id that is still showing makes no sound (`setOnlyAlertOnce`)
-- A force stop drops the alarms until the app is next opened
 
 ## Dependencies
 
 - `@capacitor/core`, `@capacitor/android` -- the native runtime and bridge
 - `@capacitor/cli` -- `cap sync`
-- `@capacitor/local-notifications` -- the reminders, listed here so `cap sync` builds its native part
+- `@capacitor/local-notifications` -- listed here so `cap sync` builds its native part
 - `@capacitor/assets` -- launcher icon generation
 
 ## Integration
 
-- `packages/client` -- the app this shell loads at `/journal`; client changes reach the phone on reload, only shell changes need a new APK
+- `packages/client` -- the app this shell loads at `/journal`, and the only caller of the plugins, through its `src/shell.ts`
+  - Client changes reach the phone on reload, only shell changes need a new APK

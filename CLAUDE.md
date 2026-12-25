@@ -1,15 +1,16 @@
 # CLAUDE.md
 
-Journal — a personal journaling app, single user per instance (friends can run their own). Voice recordings, free-form entries, and question prompts organized by day. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
+Journal -- a personal journaling app, single user per instance (friends can run their own). Each day holds a diary page, voice recordings and answers to question prompts, next to todos, habits and a bucket list. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
 
 ## Stack
 
-- Yarn 4 workspaces, node-modules linker. No build step, packages export TS source directly
-- `packages/common` — crypto contract (browser-safe) + env settings (Node-only, `./node`), no internal deps
-- `packages/db` — piqued query layer over Postgres 17 (Docker): `packages/db/CLAUDE.md`. Never hand-edit the live DB, change it with a migration
-- `packages/ui-common` — shared Vue components
-- `packages/server` — Hono RPC backend: `packages/server/CLAUDE.md`
-- `packages/client` — Vite + Vue client: `packages/client/CLAUDE.md`
+- Yarn 4 workspaces, node-modules linker. Packages export TS source directly: only the client is built
+- `packages/common` -- crypto contract (browser-safe) + env settings (Node-only, `./node`), no internal deps
+- `packages/db` -- piqued query layer over Postgres 17 (Docker): `packages/db/CLAUDE.md`. Never hand-edit the live DB, change it with a migration
+- `packages/ui-common` -- shared Vue components
+- `packages/server` -- Hono RPC backend: `packages/server/CLAUDE.md`
+- `packages/client` -- Vite + Vue client: `packages/client/CLAUDE.md`
+- `packages/android` -- the Android app, a Capacitor shell around the client's phone screens: `packages/android/CLAUDE.md`
 - TypeScript 6 everywhere (vue-tsc issues: rollback path in README)
 
 ## Commands
@@ -25,6 +26,8 @@ Journal — a personal journaling app, single user per instance (friends can run
 
 ## Status (update as phases complete)
 
-- Phases 1-4 done (scaffold, DB core, entries, prompts), plus tasks, tags, bucket list
-- Built, awaiting the owner's hands-on check: auth, E2E encryption, voice, hosting, PWA (PLAN.md roadmap)
+- Phases 1-4 done (scaffold, DB core, entries, prompts), plus tasks, tags, bucket list, habits, moods, week notes
+- Built, awaiting the owner's hands-on check
+  - Auth, E2E encryption, voice, hosting, PWA (PLAN.md roadmap)
+  - The phone redesign: on the owner's phone and live journal since 2026-12-25
 - Data model, resolved decisions, rationale: PLAN.md
