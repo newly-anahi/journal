@@ -14,9 +14,15 @@ type JournalShellPlugin = {
   openTailscale(): Promise<void>;
   saveFile(options: SaveFileOptions): Promise<void>;
   blockTime(options: { title: string }): Promise<void>;
+  keepScreenOn(options: { on: boolean }): Promise<void>;
 };
 
+type NotificationSettingsPlugin = { open(): Promise<void> };
+
 const journalShell = registerPlugin<JournalShellPlugin>("JournalShell");
+const notificationSettings = registerPlugin<NotificationSettingsPlugin>(
+  "NotificationSettings",
+);
 
 export const inShell = Capacitor.isNativePlatform();
 
@@ -24,6 +30,9 @@ export const inShell = Capacitor.isNativePlatform();
 // as available too, hence the shell check.
 export const reminderAvailable =
   inShell && Capacitor.isPluginAvailable("LocalNotifications");
+
+export const notificationSettingsAvailable =
+  inShell && Capacitor.isPluginAvailable("NotificationSettings");
 
 const REMINDER_CHANNEL_ID = "reminders";
 // Android's IMPORTANCE_HIGH: pops up on screen.
@@ -63,6 +72,16 @@ export const saveFile = async (filename: string, blob: Blob): Promise<void> => {
 /** The calendar app's new weekly event. Rejects when the phone has no calendar app. */
 export const insertWeeklyEvent = (title: string): Promise<void> => {
   return journalShell.blockTime({ title });
+};
+
+/** Android's notification settings for this app. Rejects when the phone has no such screen. */
+export const openNotificationSettings = (): Promise<void> => {
+  return notificationSettings.open();
+};
+
+export const keepScreenOn = async (on: boolean): Promise<void> => {
+  // An app installed earlier lacks it.
+  await journalShell.keepScreenOn({ on }).catch(() => {});
 };
 
 export const notificationsAllowed = async (): Promise<boolean> => {

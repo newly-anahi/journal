@@ -9,6 +9,8 @@ import android.os.SystemClock;
 import android.provider.CalendarContract;
 import android.provider.DocumentsContract;
 import android.util.Base64;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.Plugin;
@@ -26,7 +28,7 @@ import java.net.URL;
  * Switches Tailscale on for the web app (plugin methods) and for the local
  * error page, which has no bridge and uses journal-shell:// links.
  * Also saves the web app's files, since its WebView can't download them,
- * and opens a new event in the calendar app.
+ * opens a new event in the calendar app and keeps the screen on.
  */
 @CapacitorPlugin(name = "JournalShell")
 public class JournalShellPlugin extends Plugin {
@@ -79,6 +81,21 @@ public class JournalShellPlugin extends Plugin {
         }
 
         call.resolve();
+    }
+
+    @PluginMethod
+    public void keepScreenOn(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+
+        getActivity().runOnUiThread(() -> {
+            Window window = getActivity().getWindow();
+            if (on) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+            call.resolve();
+        });
     }
 
     @PluginMethod

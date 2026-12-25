@@ -11,19 +11,25 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Has to come before super.onCreate, which builds the bridge.
         registerPlugin(JournalShellPlugin.class);
+        registerPlugin(NotificationSettingsPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // Back walks the WebView history and exits only at its first page.
+        // Back goes to the page first, then the WebView history, then the background.
         // Capacitor core has no back handling of its own.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 WebView webView = getBridge().getWebView();
-                if (webView.canGoBack()) {
-                    webView.goBack();
-                } else {
-                    finish();
-                }
+                webView.evaluateJavascript("window.journalBack ? window.journalBack() === true : false", handled -> {
+                    if ("true".equals(handled)) return;
+
+                    if (webView.canGoBack()) {
+                        webView.goBack();
+                    } else {
+                        // Not finish(): text the server doesn't have yet lives in the page.
+                        moveTaskToBack(true);
+                    }
+                });
             }
         });
     }

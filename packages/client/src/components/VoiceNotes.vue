@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { injectRecordings, targetKey } from "../composables/useRecordings";
+import { inShell, keepScreenOn } from "../shell";
 import RecordingItem from "./RecordingItem.vue";
 import UnsentRecordingItem from "./UnsentRecordingItem.vue";
 
@@ -78,7 +79,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="voice-notes">
-    <AudioRecorder ref="recorder" :save="onRecorded" />
+    <AudioRecorder
+      ref="recorder"
+      :save="onRecorded"
+      :recording-changed="inShell ? keepScreenOn : undefined"
+    />
     <Alert v-if="error !== null && isActionTarget">{{ error }}</Alert>
     <UnsentRecordingItem
       v-for="clip in ownUnsent"

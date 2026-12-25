@@ -11,6 +11,8 @@ import Icon from "./Icon.vue";
 const props = defineProps<{
   // A function, not an emit: Vue drops an emit from an unmounted component.
   save: (blob: Blob, mimeType: string, durationMs: number) => unknown;
+  // Every true is followed by a false.
+  recordingChanged?: (isRecording: boolean) => void;
 }>();
 
 // Preference order. iOS Safari can't record webm, so it falls to audio/mp4;
@@ -99,6 +101,7 @@ async function start() {
     const blob = new Blob(chunks, { type: mimeType });
     releaseMicrophone();
     recording.value = false;
+    props.recordingChanged?.(false);
     props.save(blob, mimeType, durationMs);
   };
 
@@ -109,6 +112,7 @@ async function start() {
   }, TICK_MS);
   active.start();
   recording.value = true;
+  props.recordingChanged?.(true);
 }
 
 function stop() {
@@ -122,6 +126,14 @@ function stop() {
 
 // Leaving mid-recording saves the clip: onstop still runs after unmount.
 onBeforeUnmount(stop);
+
+// A page load mid-recording, like Lock's, never reaches onstop.
+function endOnPageHide() {
+  if (recording.value) props.recordingChanged?.(false);
+}
+
+window.addEventListener("pagehide", endOnPageHide);
+onBeforeUnmount(() => window.removeEventListener("pagehide", endOnPageHide));
 
 defineExpose({ stop });
 </script>
