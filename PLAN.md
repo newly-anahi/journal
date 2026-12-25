@@ -113,8 +113,9 @@ Plaintext columns
 - The image build downloads the speech model (needs internet), in a layer of its own
 - Deploy: `ssh`, `git pull`, `docker compose -f docker-compose.prod.yml up -d --build`
 - Backups: nightly `pg_dump` + audio tarball to `backups/` on the VPS
-  - The offsite copy is an unwired hook at the bottom of `scripts/backup.sh`
-  - Safe to store offsite: it is ciphertext apart from dates and ids
+  - `scripts/backup.sh` then uploads every finished backup the bucket lacks to the `journal-offsite` rclone remote (README)
+    - Without the remote the run fails, with the local backup kept
+  - Safe to store offsite: what was written or said is ciphertext
 - First deploy restores a dump of the migrated local DB
 
 ### Laptop (now), VPS later
@@ -129,7 +130,7 @@ Plaintext columns
 - Assumption: the server is down while the laptop sleeps, is closed or is off
   - The phone can't open the app or write then (no offline writing)
   - macOS sleeps with the lid closed unless on power with an external display
-- The laptop holds the only copy until the offsite hook is wired: backups matter more here
+- The laptop holds the only copy until the offsite remote is set up
 - Moving to a VPS later: backup on the laptop, restore on the VPS (the existing runbook); the ts.net URL changes, so the Android app's `server.url` and the PWA install move with it
 
 ## Workspaces
@@ -584,6 +585,10 @@ Later, separate item
 - 2026-12-25: a todo can hold a description and a location, both encrypted
   - A tap on the location opens Google Maps, so Google sees that place only then
   - No address suggestions while typing, which would send every letter to a maps service
+- 2026-12-25: backups are copied to a private Google Cloud Storage bucket with rclone
+  - Google Cloud rather than Google Drive: photos could use the same storage
+  - The key the backups use can add and read but not delete or overwrite, so a backup run can't wipe the copies
+  - The owner's own Google login can, so setup signs it out
 
 ## Noted, not built
 
@@ -594,7 +599,3 @@ Later, separate item
   - Fine at one user
 - A session that expires mid-edit loses the text typed since the last autosave
   - Keeping it would mean plaintext drafts on the device
-
-## Open questions
-
-- Offsite target for nightly backups: not picked

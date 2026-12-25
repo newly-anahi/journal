@@ -232,6 +232,9 @@ Keep the Mac awake: System Settings > Battery (or Energy) > "Prevent automatic s
 
 Nightly backups (launchd, keeps the last 14):
 
+- Until the Google copy is set up (next section), each run ends with "Journal copy to Google failed"
+  - The local backup is still made
+
 ```sh
 mkdir -p backups ~/Library/LaunchAgents    # launchd will not create the log dir
 sed "s|__REPO__|$PWD|g" scripts/com.journal.backup.plist > ~/Library/LaunchAgents/com.journal.backup.plist
@@ -239,8 +242,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.journal.backup.plist
 launchctl kickstart gui/$(id -u)/com.journal.backup    # run once now
 tail backups/backup.log                                 # last run
 ls backups                                              # one dir per backup
-bash scripts/restore.sh backups/<timestamp>             # restore one
 ```
+
+- To restore one, see "Restore a backup"
 
 _Aside: launchd runs a 03:00 job missed while the Mac slept right after it wakes, which cron does not. Remove it with `launchctl bootout gui/$(id -u)/com.journal.backup`._
 
@@ -252,6 +256,147 @@ bash scripts/backup.sh             # here
 ```
 
 - The `ts.net` URL changes, so reinstall the phone app from the new URL
+- Then stop this Mac's stack and nightly job, see "Restore a backup"
+
+### Copy backups to Google Cloud
+
+Once set up, every backup is also copied to a private Google Cloud Storage bucket. Run from the repo root.
+
+1. Install the tools and sign in
+
+```sh
+brew install rclone
+brew install --cask google-cloud-sdk
+gcloud auth login
+```
+
+2. Make a project
+   - Note the id somewhere that isn't the Mac or the phone
+     - A restore on a new machine needs it
+   - Keep this terminal open, the next steps use `$PROJECT`
+
+```sh
+PROJECT=journal-$(openssl rand -hex 4)
+gcloud projects create "$PROJECT"
+echo "$PROJECT"
+```
+
+3. Link billing to that project at https://console.cloud.google.com/billing/projects (a card is needed), then turn on the APIs
+
+```sh
+gcloud services enable storage.googleapis.com iam.googleapis.com --project "$PROJECT"
+```
+
+4. Make the bucket
+
+```sh
+gcloud storage buckets create "gs://$PROJECT-backups" --project "$PROJECT" --location us-east1 \
+  --uniform-bucket-level-access --public-access-prevention \
+  --lifecycle-file scripts/offsite-lifecycle.json
+```
+
+5. Make a key that can add and read, but not delete or overwrite
+   - It lives outside the repo
+
+```sh
+gcloud iam service-accounts create journal-backup --project "$PROJECT"
+gcloud storage buckets add-iam-policy-binding "gs://$PROJECT-backups" \
+  --member "serviceAccount:journal-backup@$PROJECT.iam.gserviceaccount.com" --role roles/storage.objectCreator
+gcloud storage buckets add-iam-policy-binding "gs://$PROJECT-backups" \
+  --member "serviceAccount:journal-backup@$PROJECT.iam.gserviceaccount.com" --role roles/storage.objectViewer
+mkdir -p ~/.config/journal && chmod 700 ~/.config/journal
+gcloud iam service-accounts keys create ~/.config/journal/backup-key.json \
+  --iam-account "journal-backup@$PROJECT.iam.gserviceaccount.com"
+```
+
+6. Point rclone at the bucket
+
+```sh
+rclone config create journal-gcs "google cloud storage" \
+  service_account_file="$HOME/.config/journal/backup-key.json" bucket_policy_only=true no_check_bucket=true
+rclone config create journal-offsite alias remote="journal-gcs:$PROJECT-backups"
+```
+
+7. Test it
+
+```sh
+bash scripts/backup.sh             # ends with "Offsite copies up to date"
+rclone lsf journal-offsite:        # lists every backup in backups/
+```
+
+Then test the alarm:
+
+```sh
+ENV_FILE=/dev/null bash scripts/backup.sh    # fails on purpose, touches no backup: shows "Journal backup failed"
+```
+
+- No notification? System Settings > Notifications > Script Editor, allow it
+
+8. Sign out of Google
+   - That login can delete the bucket, and backups use only the key
+
+```sh
+gcloud auth revoke
+```
+
+Good to know:
+
+- Google can read dates, ids, counts and lengths, like how much you wrote on a day, how long each voice note is, or how many days a week a habit is for
+  - Never what was written or said
+- Whoever holds a copy can try passphrases against it, so it has to be a strong one
+- Lose the passphrase, and nobody can read what you wrote, you included
+- The bucket deletes copies older than 180 days, not the script
+  - If backups stop, the last copies run out too
+- A failed nightly run shows a Mac notification
+  - "Journal backup failed": no backup that night
+  - "Journal copy to Google failed": the backup is on this Mac only
+- A run that never starts shows nothing
+  - Look at `rclone lsf journal-offsite:` now and then
+
+### Restore a backup
+
+- Restoring one from `backups/`? Copy it out first: `mkdir -p ~/journal-restore && cp -R backups/<timestamp> ~/journal-restore/`
+  - A new backup can delete the oldest
+  - Then run the `restore.sh` line below, with no `rclone` lines
+- Restoring replaces the journal with the backup's
+  - If the current data matters, run `bash scripts/backup.sh` first
+
+```sh
+rclone lsf journal-offsite:                 # pick a timestamp
+rclone copy journal-offsite:<timestamp> ~/journal-restore/<timestamp>
+bash scripts/restore.sh ~/journal-restore/<timestamp>
+```
+
+On a new machine:
+
+- It needs the Google login, the project id and the passphrase
+  - Keep all three off the Mac and the phone
+
+1. "Copy backups to Google Cloud", step 1
+2. `PROJECT=<project id>`
+   - `gcloud projects list` shows it
+3. Step 5 of that section, from `mkdir` on
+4. Its step 6
+5. Its step 8, to sign out
+6. "Host on this Mac", steps 1 to 4
+   - New secrets are fine
+   - Don't run setup
+7. Restore, with the commands above
+8. "Host on this Mac", step 5, then log in with your passphrase
+9. "Nightly backups"
+   - Until then nothing backs up this machine, and nothing says so
+
+The old machine:
+
+- Lost or stolen: delete its key in the Google Cloud console
+- Still alive (you moved to a new Mac or a VPS): stop its stack and remove its nightly job
+  - Else it keeps uploading its old journal next to the new one
+
+```sh
+# on the old Mac, from the repo root
+docker compose -f docker-compose.prod.yml --env-file .env.prod stop
+launchctl bootout gui/$(id -u)/com.journal.backup && rm ~/Library/LaunchAgents/com.journal.backup.plist
+```
 
 ## Deploy to a VPS
 
@@ -299,6 +444,7 @@ bash scripts/restore.sh backups/<dir>
 ```
 
 - **Do not run setup after a restore.** The account came over in the backup, so log in
+- **Stop the old host's stack and nightly job**, see "Restore a backup"
 - **Never copy the Docker volume.** `backup.sh` and `restore.sh` are the supported move path
 - **Fresh deploy with no journal to move: run setup right after the first deploy.** Whoever calls setup first owns the instance
 
@@ -324,12 +470,18 @@ Backups (nightly, keeps the last 14):
 
 ```sh
 (crontab -l 2>/dev/null; echo "0 3 * * * cd $HOME/journal && bash scripts/backup.sh >> backups.log 2>&1") | crontab -
-bash scripts/restore.sh backups/<timestamp>   # restore one
 ```
 
-- Backups hold ciphertext apart from dates and ids, so they are safe to copy offsite
-- Offsite copy is a marked hook at the bottom of `scripts/backup.sh`, not wired to any target yet
-- Without `backups/` copied off the VPS, losing the VPS loses everything
+- To restore one, see "Restore a backup"
+- `backup.sh` uploads to Google Cloud, see "Copy backups to Google Cloud". Until that works here, each run fails after the local backup
+  - Bucket already made:
+    1. `sudo apt install rclone`
+    2. `mkdir -p ~/.config/journal && chmod 700 ~/.config/journal`
+    3. Copy the key file from the Mac to the same path, `~/.config/journal/backup-key.json`
+    4. Run step 6 with `PROJECT` set
+  - None yet: do steps 1 to 5 and 8 on the Mac first
+- A failed run there shows only in `backups.log`, there's no notification
+- Without that copy, losing the VPS loses everything
 
 ## Android app
 
