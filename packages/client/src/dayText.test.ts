@@ -33,7 +33,7 @@ beforeEach(async () => {
       server.get(entry_date) ?? written(entry_date, null),
   );
   vi.mocked(api.entry.update).mockImplementation(async (id, body) => {
-    const entry = { id, ...body, body: body.body ?? null };
+    const entry = { ...server.get(id)!, ...body };
     server.set(id, entry);
     return entry;
   });

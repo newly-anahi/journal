@@ -18,6 +18,9 @@ import { sortByName } from "./sort";
 
 const HEALTH_TIMEOUT_MS = 5000;
 const REPLY_TIMEOUT_MS = 15_000;
+// An upload's limit: this, plus a second per this many bytes.
+const UPLOAD_TIMEOUT_MS = 30_000;
+const UPLOAD_BYTES_PER_SECOND = 50_000;
 
 // Typed RPC client; types come from the server's AppType (type-only import).
 // A 401 from any route but /api/auth/* means the session is gone.
@@ -29,7 +32,8 @@ export const setUnauthorizedHandler = (handler: () => void): void => {
 };
 
 // Gives up on a reply that doesn't start in time. Not on a POST: the server may
-// have saved it, and sending it again would add it twice.
+// have saved it, and sending it again would add it twice. A POST that is safe to
+// give up on passes `giveUpAfter`.
 const fetchWithReplyLimit: typeof fetch = async (input, init) => {
   if (init?.method === "POST") return fetch(input, init);
 
@@ -45,6 +49,14 @@ const fetchWithReplyLimit: typeof fetch = async (input, init) => {
   } finally {
     clearTimeout(timer);
   }
+};
+
+// Request options that abort it after `ms`, a reply's body included.
+const giveUpAfter = (ms: number) => {
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), ms);
+
+  return { init: { signal: limit.signal } };
 };
 
 // Rejects only when no response came back at all.
@@ -113,7 +125,7 @@ type CreateEntryBody = Omit<
 };
 
 const entryById = client.entries[":id"];
-export type UpdateEntryBody = InferRequestType<typeof entryById.$put>["json"];
+export type UpdateEntryBody = InferRequestType<typeof entryById.$patch>["json"];
 
 const entryPromptGroups = entryById["prompt-groups"];
 type AddPromptGroupBody = InferRequestType<
@@ -158,6 +170,14 @@ export type Recording = InferResponseType<
   200
 >[number];
 const recordingById = client.recordings[":id"];
+/** A voice note as recorded on this device, before the server has it. */
+export type NewRecording = {
+  id: string;
+  blob: Blob;
+  mimeType: string;
+  durationMs: number;
+  recordedAt: string;
+};
 export type Transcript = InferResponseType<
   typeof client.recordings.transcripts.$get
 >[number];
@@ -368,8 +388,10 @@ export const api = {
       return body.wrappedDek;
     },
 
+    /** Rejects when the server doesn't answer within a few seconds. */
     logout: async (): Promise<void> => {
-      await ok(client.auth.logout.$post());
+      const limit = giveUpAfter(HEALTH_TIMEOUT_MS);
+      await ok(client.auth.logout.$post({}, limit));
     },
   },
 
@@ -386,21 +408,27 @@ export const api = {
       );
       const entryBody = await encryptOptional(body.body);
 
+      // Safe to send again: a date that has an entry returns it.
       const res = await ok(
-        client.entries.$post({ json: { ...body, name, body: entryBody } }),
+        client.entries.$post(
+          { json: { ...body, name, body: entryBody } },
+          giveUpAfter(REPLY_TIMEOUT_MS),
+        ),
       );
       const row = await res.json();
       return decryptEntry(row);
     },
 
     update: async (id: string, body: UpdateEntryBody): Promise<Entry> => {
-      const name = await encrypt(body.name);
+      // Only the fields sent change.
+      const name =
+        body.name === undefined ? undefined : await encrypt(body.name);
       const entryBody = await encryptOptional(body.body);
 
       const res = await ok(
-        entryById.$put({
+        entryById.$patch({
           param: { id },
-          json: { ...body, name, body: entryBody ?? null },
+          json: { ...body, name, body: entryBody },
         }),
       );
       const row = await res.json();
@@ -415,8 +443,12 @@ export const api = {
       id: string,
       body: AddPromptGroupBody,
     ): Promise<PromptResponse[]> => {
+      // Safe to send again: a set the day has returns its rows.
       const res = await ok(
-        entryPromptGroups.$post({ param: { id }, json: body }),
+        entryPromptGroups.$post(
+          { param: { id }, json: body },
+          giveUpAfter(REPLY_TIMEOUT_MS),
+        ),
       );
       const rows = await res.json();
       return decryptAll(rows, decryptPromptResponse);
@@ -547,13 +579,13 @@ export const api = {
       return decryptAll(rows, decryptTranscript);
     },
 
+    // Safe to send again: the server keeps one recording per clip id.
     upload: async (
       entryId: string,
-      blob: Blob,
-      mimeType: string,
-      durationMs: number,
+      clip: NewRecording,
       promptResponseId?: string,
     ): Promise<Recording> => {
+      const { id, blob, mimeType, durationMs, recordedAt } = clip;
       const dek = await requireDek();
       const plaintext = new Uint8Array(await blob.arrayBuffer());
       const encrypted = await encryptBytes(dek, plaintext);
@@ -561,19 +593,25 @@ export const api = {
         type: "application/octet-stream",
       });
 
+      const sendingMs = (audio.size / UPLOAD_BYTES_PER_SECOND) * 1000;
       const res = await ok(
-        entryRecordings.$post({
-          param: { id: entryId },
-          form: {
-            audio,
-            mime_type: mimeType,
-            duration_ms: String(Math.round(durationMs)),
-            // Omitted = a recording of the entry's journal body.
-            ...(promptResponseId === undefined
-              ? {}
-              : { prompt_response_id: promptResponseId }),
+        entryRecordings.$post(
+          {
+            param: { id: entryId },
+            form: {
+              id,
+              recorded_at: recordedAt,
+              audio,
+              mime_type: mimeType,
+              duration_ms: String(Math.round(durationMs)),
+              // Omitted = a recording of the entry's journal body.
+              ...(promptResponseId === undefined
+                ? {}
+                : { prompt_response_id: promptResponseId }),
+            },
           },
-        }),
+          giveUpAfter(UPLOAD_TIMEOUT_MS + sendingMs),
+        ),
       );
       return res.json();
     },

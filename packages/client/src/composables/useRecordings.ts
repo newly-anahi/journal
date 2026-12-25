@@ -11,9 +11,11 @@ import {
   type Ref,
 } from "vue";
 
-import { api, type Recording } from "../api";
+import { api, type NewRecording, type Recording } from "../api";
+import { unreachable } from "../connection";
 import { download } from "../download";
 import { messageOf } from "../errors";
+import { createKeyedQueue } from "../keyedQueue";
 import { recordingFilename } from "../recordingFile";
 import { createReload } from "../reload";
 import { transcribe } from "../transcriber";
@@ -31,15 +33,13 @@ export type RecordingStrip = {
 };
 
 /** A clip the server doesn't have yet, in memory only. */
-export type UnsentRecording = RecordingStrip & {
-  id: string;
-  blob: Blob;
-  mimeType: string;
-  durationMs: number;
-  recordedAt: string;
-  /** Why the last upload failed, null while one is running. */
-  error: string | null;
-};
+export type UnsentRecording = RecordingStrip &
+  NewRecording & {
+    /** Why the last upload failed, null while one is running. */
+    error: string | null;
+    /** Whether the upload running follows a failed one. */
+    resending: boolean;
+  };
 
 // Every entry's unsent clips by id, so leaving the entry doesn't drop one.
 const unsent = shallowReactive(new Map<string, UnsentRecording>());
@@ -47,17 +47,15 @@ const unsent = shallowReactive(new Map<string, UnsentRecording>());
 const lastUploaded = shallowRef<Recording>();
 
 const uploadClip = async (clip: UnsentRecording): Promise<void> => {
-  unsent.set(clip.id, { ...clip, error: null });
+  unsent.set(clip.id, {
+    ...clip,
+    error: null,
+    resending: clip.error !== null,
+  });
 
   try {
     const { entryId, answerId } = await clip.locate();
-    lastUploaded.value = await api.recording.upload(
-      entryId,
-      clip.blob,
-      clip.mimeType,
-      clip.durationMs,
-      answerId,
-    );
+    lastUploaded.value = await api.recording.upload(entryId, clip, answerId);
     unsent.delete(clip.id);
   } catch (e) {
     // Discarded meanwhile: nothing to bring back.
@@ -108,6 +106,27 @@ const retryFailed = async (): Promise<void> => {
   await Promise.all(failed.value.map(sendRecording));
 };
 
+// Failed clips being sent again.
+const resending = computed(() =>
+  [...unsent.values()].filter((clip) => clip.error === null && clip.resending),
+);
+
+// Once the server is reachable: one at a time, in the order recorded.
+const resendFailed = async (): Promise<void> => {
+  for (const { id } of failed.value) {
+    // Deleted while an earlier one was going out: not in the map.
+    const clip = unsent.get(id);
+    if (clip) await sendRecording(clip);
+  }
+};
+
+// A round asked for during another waits for it.
+const resendRounds = createKeyedQueue();
+
+watch(unreachable, (isUnreachable) => {
+  if (!isUnreachable) resendRounds("failed", resendFailed);
+});
+
 // Every strip's: each shows those with its `target`.
 const unsentRecordings = computed(() => [...unsent.values()]);
 
@@ -115,11 +134,18 @@ const unsentRecordings = computed(() => [...unsent.values()]);
 const unsentCount = computed(() => unsent.size);
 
 export function useUnsentRecordings() {
-  return { failed, unsentCount, retryFailed };
+  return { failed, resending, unsentCount, retryFailed };
 }
 
 const discardUnsent = (id: string): void => {
   unsent.delete(id);
+};
+
+// A clip sent late belongs where it was recorded. ISO strings in one zone.
+const byRecordingTime = (list: Recording[]): Recording[] => {
+  return list.sort((a, b) =>
+    (a.created_at ?? "").localeCompare(b.created_at ?? ""),
+  );
 };
 
 // One at a time for the whole app: each run takes around 1 GB of memory.
@@ -178,7 +204,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
 
       // A clip uploaded during the load may be missing from its answer.
       const uploaded = recordings.value.filter((r) => !listedIds.has(r.id));
-      recordings.value = [...listed, ...uploaded];
+      recordings.value = byRecordingTime([...listed, ...uploaded]);
       loaded.value = true;
     } catch (e) {
       fail(e);
@@ -205,7 +231,9 @@ export function useRecordings(entryId: Ref<string | undefined>) {
 
       // The entry's list may have loaded it already.
       const known = recordings.value.some((r) => r.id === uploaded.id);
-      if (!known) recordings.value.push(uploaded);
+      if (known) return;
+
+      recordings.value = byRecordingTime([...recordings.value, uploaded]);
     },
     { flush: "sync" },
   );
@@ -241,6 +269,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       durationMs,
       recordedAt: new Date().toISOString(),
       error: null,
+      resending: false,
     });
   }
 
@@ -335,6 +364,8 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     error.value = null;
     actionKey.value = targetKey(recording.prompt_response_id);
     if (transcription.value?.recordingId === id) cancelTranscription();
+    // Saved, but its reply was lost: sending it again would bring it back.
+    discardUnsent(id);
 
     try {
       await api.recording.remove(id);

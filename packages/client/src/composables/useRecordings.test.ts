@@ -88,9 +88,7 @@ describe("uploading", () => {
 
     expect(api.recording.upload).toHaveBeenLastCalledWith(
       "entry",
-      clip,
-      "audio/webm",
-      1000,
+      expect.objectContaining({ id: unsent.id, blob: clip, durationMs: 1000 }),
       "answer",
     );
     expect(entry.unsentRecordings.value).toEqual([]);
@@ -112,7 +110,7 @@ describe("uploading", () => {
 
     const durations = vi
       .mocked(api.recording.upload)
-      .mock.calls.map((call) => call[3]);
+      .mock.calls.map((call) => call[1].durationMs);
     expect(durations).toEqual([1000, 2000]);
     expect(failed.value).toEqual([]);
   });

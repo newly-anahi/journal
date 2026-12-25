@@ -28,7 +28,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const route = useRoute();
 const router = useRouter();
-const { entries, patchEntry, confirmEntry, removeEntry } = useEntries();
+const { entries, patchEntry, reloadEntries, removeEntry } = useEntries();
 
 const busy = ref(false);
 const message = ref<string | null>(null);
@@ -66,7 +66,7 @@ function commitName() {
 
   const typed = name.value.trim();
   if (typed !== "" && typed !== committedName()) {
-    entryDrafts.schedule(id, { name: typed });
+    entryDrafts.schedule(id, { ...entryDrafts.get(id), name: typed });
   }
   entryDrafts.flush(id);
 }
@@ -127,7 +127,7 @@ async function sendMove(from: string, to: string): Promise<boolean> {
 
     // The server may have applied it, and the reply got lost.
     try {
-      await confirmEntry(id);
+      await reloadEntries();
     } catch {
       message.value = "Can't tell if it moved. Try again";
       return false;

@@ -10,15 +10,19 @@ import {
   Update,
 } from "@journal/db";
 import type { Recording, SmartClient } from "@journal/db";
+import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
-import { NotFound } from "../errors.js";
+import { Conflict, NotFound } from "../errors.js";
 import { storage } from "../storage.js";
 
 // Form fields arrive as strings, so `duration_ms` stays one here and
 // `createRecording` converts it. Nine digits fit the integer column.
 export const uploadRecordingSchema = z.object({
+  // The client's own, so a clip sent again is the same recording.
+  id: z.uuid(),
+  recorded_at: z.iso.datetime(),
   audio: z.instanceof(File, { message: "Must be an uploaded file" }),
   mime_type: z
     .string()
@@ -106,12 +110,19 @@ const lockParentsShared = async (
   if (response.rows.length === 0) throw new NotFound("No such prompt response");
 };
 
-/** A missing entry, or a `prompt_response_id` that isn't a prompt of this entry, is a 404. */
+/**
+ * A missing entry, or a `prompt_response_id` that isn't a prompt of this entry,
+ * is a 404. An `id` already stored for the same entry and prompt returns that
+ * recording as it is; for another, it's a 409.
+ */
 export const createRecording = async (
   entryId: string,
   input: z.infer<typeof uploadRecordingSchema>,
 ): Promise<ReturnType<typeof toApiRecording>> => {
   using client = await smartClient();
+
+  const promptResponseId = input.prompt_response_id ?? null;
+  const recordedAt = DateTime.fromISO(input.recorded_at, { zone: "utc" });
 
   const key = randomUUID();
   const bytes = new Uint8Array(await input.audio.arrayBuffer());
@@ -121,18 +132,37 @@ export const createRecording = async (
     const row = await client.tx(async (tx) => {
       await lockParentsShared(tx, entryId, input.prompt_response_id);
 
-      return Insert(RecordingTable)
+      // The insert decides: a send still committing makes this one wait.
+      const inserted = await Insert(RecordingTable)
         .values({
+          id: input.id,
           entry_id: entryId,
-          prompt_response_id: input.prompt_response_id ?? null,
+          prompt_response_id: promptResponseId,
           path: key,
           mime_type: input.mime_type,
           duration_ms: Number(input.duration_ms),
           transcript: null,
+          created_at: recordedAt,
         })
+        .onConflictDoNothing([RecordingTable.c.id])
         .returning(...RecordingTable.star)
+        .opt(tx);
+      if (inserted !== undefined) return inserted;
+
+      const stored = await Select(...RecordingTable.star)
+        .from(RecordingTable)
+        .where(Op.eq(RecordingTable.c.id, input.id))
         .one(tx);
+      const isRepeat =
+        stored.entry_id === entryId &&
+        stored.prompt_response_id === promptResponseId;
+      if (!isRepeat) throw new Conflict("Another recording has this id");
+
+      return stored;
     });
+    // A repeat: the stored row keeps its first file.
+    if (row.path !== key) await deleteStoredFiles([key]);
+
     return toApiRecording(row);
   } catch (error) {
     await deleteStoredFiles([key]);

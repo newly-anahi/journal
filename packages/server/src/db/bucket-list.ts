@@ -203,19 +203,39 @@ export const deleteBucketListItem = async (id: string): Promise<void> => {
     .execute(client);
 };
 
-/** Logs the item as done on `done_date`. A missing item is a 404. */
+/**
+ * Logs the item as done on `done_date`, once a day: a day already logged returns
+ * its completion. A missing item is a 404.
+ */
 export const createBucketListCompletion = async (
   itemId: string,
   input: z.infer<typeof createBucketListCompletionSchema>,
 ): Promise<ReturnType<typeof toApiBucketListCompletion>> => {
   using client = await smartClient();
-  const row = await Insert(BucketListCompletionTable)
-    .values({
-      bucket_list_item_id: itemId,
-      done_date: calendarDateToDateTime(input.done_date),
-    })
-    .returning(...BucketListCompletionTable.star)
-    .one(client);
+  const doneDate = calendarDateToDateTime(input.done_date);
+
+  const row = await client.tx(async (tx) => {
+    // Locks the item row: two ticks of one day take turns
+    const item = await Select(BucketListItemTable.c.id)
+      .from(BucketListItemTable)
+      .where(Op.eq(BucketListItemTable.c.id, itemId))
+      .forUpdate()
+      .opt(tx);
+    if (item === undefined) throw new NotFound();
+
+    const logged = await Select(...BucketListCompletionTable.star)
+      .from(BucketListCompletionTable)
+      .where(Op.eq(BucketListCompletionTable.c.bucket_list_item_id, itemId))
+      .where(Op.eq(BucketListCompletionTable.c.done_date, doneDate))
+      .many(tx);
+    const first = logged.at(0);
+    if (first !== undefined) return first;
+
+    return Insert(BucketListCompletionTable)
+      .values({ bucket_list_item_id: itemId, done_date: doneDate })
+      .returning(...BucketListCompletionTable.star)
+      .one(tx);
+  });
   return toApiBucketListCompletion(row);
 };
 

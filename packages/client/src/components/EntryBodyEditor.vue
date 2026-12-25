@@ -8,7 +8,7 @@ import {
   TextInput,
 } from "@journal/ui-common";
 import { Download, Trash2 } from "lucide-vue-next";
-import { ref, watch } from "vue";
+import { ref, watch, type Ref } from "vue";
 
 import type { Entry, UpdateEntryBody } from "../api";
 import { useAction } from "../composables/useAction";
@@ -39,10 +39,38 @@ const name = ref(initial.name);
 const entryDate = ref(initial.entry_date);
 const body = ref(initial.body ?? "");
 
-// Full replace (PUT): every field, whichever one changed.
-function snapshot(): UpdateEntryBody {
-  return {
+// Each box saves only its own field, so typing in one can't undo another's.
+function bindBox(
+  box: Ref<string>,
+  field: keyof UpdateEntryBody,
+  saved: () => string,
+) {
+  // Text saved elsewhere replaces the box's, unless some is still unsaved here.
+  watch(saved, (value) => {
+    if (entryDrafts.get(props.entry.id)?.[field] === undefined) {
+      box.value = value;
+    }
+  });
+
+  watch(box, (value) => {
     // "" is a cleared date input: the saved date stands until one is picked.
+    const typed = field === "entry_date" && value === "" ? saved() : value;
+    const draft = entryDrafts.get(props.entry.id);
+    // Text that came from the entry isn't a draft.
+    if (draft?.[field] === undefined && typed === saved()) return;
+
+    schedule({ ...draft, [field]: typed });
+  });
+}
+
+bindBox(name, "name", () => props.entry.name);
+bindBox(entryDate, "entry_date", () => props.entry.entry_date);
+bindBox(body, "body", () => props.entry.body ?? "");
+
+// The entry as the boxes show it.
+function shown(): Entry {
+  return {
+    ...props.entry,
     entry_date:
       entryDate.value === "" ? props.entry.entry_date : entryDate.value,
     name: name.value,
@@ -50,36 +78,8 @@ function snapshot(): UpdateEntryBody {
   };
 }
 
-// Text saved elsewhere replaces the boxes', unless some is still unsaved here.
-watch(
-  [
-    () => props.entry.name,
-    () => props.entry.entry_date,
-    () => props.entry.body,
-  ],
-  ([savedName, savedDate, savedBody]) => {
-    if (entryDrafts.get(props.entry.id) !== undefined) return;
-
-    name.value = savedName;
-    entryDate.value = savedDate;
-    body.value = savedBody ?? "";
-  },
-);
-
-watch([name, entryDate, body], () => {
-  // Text that came from the entry isn't a draft.
-  const isSaved =
-    entryDrafts.get(props.entry.id) === undefined &&
-    name.value === props.entry.name &&
-    entryDate.value === props.entry.entry_date &&
-    body.value === (props.entry.body ?? "");
-  if (!isSaved) schedule(snapshot());
-});
-
 function exportEntry() {
-  return attempt(() =>
-    downloadEntryMarkdown({ ...props.entry, ...snapshot() }),
-  );
+  return attempt(() => downloadEntryMarkdown(shown()));
 }
 
 async function remove() {

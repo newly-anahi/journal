@@ -22,12 +22,17 @@ export const createEntrySchema = z.object({
   body: ciphertext.nullable().optional(),
 });
 
-// Full replace (PUT), not partial (PATCH): every field is always sent.
-export const updateEntrySchema = z.object({
-  entry_date: calendarDate,
-  name: ciphertext,
-  body: ciphertext.nullable(),
-});
+// Partial (PATCH): every field optional, but at least one must be sent.
+export const updateEntrySchema = z
+  .object({
+    entry_date: calendarDate.optional(),
+    name: ciphertext.optional(),
+    body: ciphertext.nullable().optional(),
+  })
+  .refine(
+    (body) => Object.values(body).some((value) => value !== undefined),
+    "Must send at least one of entry_date, name, body",
+  );
 
 // entry_date comes back as a DateTime at UTC midnight of the stored day.
 const toApiEntry = (row: Entry.t) => ({
@@ -80,11 +85,16 @@ export const updateEntry = async (
   input: z.infer<typeof updateEntrySchema>,
 ): Promise<ReturnType<typeof toApiEntry>> => {
   using client = await smartClient();
+  const entryDate =
+    input.entry_date === undefined
+      ? undefined
+      : calendarDateToDateTime(input.entry_date);
+
   const row = await Update(EntryTable)
     .set({
-      entry_date: calendarDateToDateTime(input.entry_date),
-      name: input.name,
-      body: input.body,
+      ...(entryDate !== undefined ? { entry_date: entryDate } : {}),
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.body !== undefined ? { body: input.body } : {}),
     })
     .where(Op.eq(EntryTable.c.id, id))
     .returning(...EntryTable.star)

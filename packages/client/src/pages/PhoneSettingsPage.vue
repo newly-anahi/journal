@@ -159,7 +159,7 @@ async function saveThenLock() {
       <h2>Lock the journal</h2>
       <div class="settings-row">
         <Button :disabled="saving || locking" @click="saveThenLock">
-          {{ saving ? "Saving..." : "Lock" }}
+          {{ saving ? "Saving..." : locking ? "Locking..." : "Lock" }}
         </Button>
       </div>
       <p class="note">You'll need your passphrase again</p>
@@ -169,7 +169,7 @@ async function saveThenLock() {
       <div class="answers">
         <Button @click="asking = false">Cancel</Button>
         <Button variant="danger" :disabled="locking" @click="lockNow">
-          Lock and lose it
+          {{ locking ? "Locking..." : "Lock and lose it" }}
         </Button>
       </div>
     </Modal>

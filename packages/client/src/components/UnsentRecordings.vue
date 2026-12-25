@@ -2,16 +2,22 @@
 import { Button } from "@journal/ui-common";
 
 import { useUnsentRecordings } from "../composables/useRecordings";
-import { unsavedClipsLabel } from "../unsaved";
+import { savingClipsLabel, unsavedClipsLabel } from "../unsaved";
 
-// A strip for every entry's failed voice notes, with one retry for all.
-const { failed, retryFailed } = useUnsentRecordings();
+// A strip for every entry's failed voice notes, with one retry for all. It stays
+// while they are sent again.
+const { failed, resending, retryFailed } = useUnsentRecordings();
 </script>
 
 <template>
-  <div v-if="failed.length > 0" class="unsent-recordings">
-    <p class="label" role="status">{{ unsavedClipsLabel(failed.length) }}</p>
-    <Button @click="retryFailed">Try again</Button>
+  <div v-if="failed.length + resending.length > 0" class="unsent-recordings">
+    <template v-if="failed.length > 0">
+      <p class="label" role="status">{{ unsavedClipsLabel(failed.length) }}</p>
+      <Button @click="retryFailed">Try again</Button>
+    </template>
+    <p v-else class="label" role="status">
+      {{ savingClipsLabel(resending.length) }}
+    </p>
   </div>
 </template>
 

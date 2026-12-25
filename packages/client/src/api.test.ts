@@ -2,7 +2,12 @@
 // too wide it sends a POST twice or cuts a long download.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { generateDek } from "@journal/common";
+
 import { api } from "./api";
+import { getDek } from "./keyStore";
+
+vi.mock("./keyStore", () => ({ getDek: vi.fn() }));
 
 const URL_SENT = "http://journal.test/api/auth/status";
 
@@ -61,13 +66,51 @@ describe("the wait for a reply", () => {
   });
 
   it("leaves a hanging POST waiting", async () => {
+    vi.mocked(getDek).mockResolvedValue(await generateDek());
     vi.stubGlobal("fetch", hang);
     const settled = vi.fn();
 
-    void api.auth.logout().then(settled, settled);
+    void api.task.create({ text: "task" }).then(settled, settled);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(settled).not.toHaveBeenCalled();
+  });
+
+  it("fails a hanging logout", async () => {
+    vi.stubGlobal("fetch", hang);
+
+    const logout = expect(api.auth.logout()).rejects.toThrow(
+      "Can't reach your journal",
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await logout;
+  });
+
+  it("fails a hanging new entry, and a hanging upload", async () => {
+    vi.mocked(getDek).mockResolvedValue(await generateDek());
+    const fetch = vi.fn(hang);
+    vi.stubGlobal("fetch", fetch);
+    const clip = {
+      id: "clip",
+      blob: new Blob(["sound"]),
+      mimeType: "audio/webm",
+      durationMs: 1000,
+      recordedAt: "2026-12-24T10:00:00.000Z",
+    };
+
+    const entry = expect(
+      api.entry.create({ entry_date: "2026-12-24" }),
+    ).rejects.toThrow("Can't reach your journal");
+    const upload = expect(api.recording.upload("entry", clip)).rejects.toThrow(
+      "Can't reach your journal",
+    );
+    // Both are encrypted before they are sent.
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(31_000);
+
+    await entry;
+    await upload;
   });
 
   it("doesn't cut a slow body", async () => {

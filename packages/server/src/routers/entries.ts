@@ -19,7 +19,7 @@ export const entriesRouter = new Hono()
     const entry = await createEntry(c.req.valid("json"));
     return c.json(entry);
   })
-  .put(
+  .patch(
     "/entries/:id",
     validate("param", idParamSchema),
     validate("json", updateEntrySchema),

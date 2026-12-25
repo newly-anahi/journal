@@ -20,11 +20,11 @@ describe("patchEntry", () => {
       body: "old",
     };
     vi.mocked(api.entry.list).mockResolvedValue([before]);
-    vi.mocked(api.entry.update).mockImplementation(async (id, body) => ({
-      id,
-      ...body,
-      body: body.body ?? null,
-    }));
+    let stored = before;
+    vi.mocked(api.entry.update).mockImplementation(async (_id, change) => {
+      stored = { ...stored, ...change };
+      return stored;
+    });
     await loadEntries();
 
     await Promise.all([
