@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Alert, Button, useIsPhone } from "@journal/ui-common";
+import { Alert, Button, useIsPhone, useTheme } from "@journal/ui-common";
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -12,6 +12,7 @@ import { useConnection } from "./composables/useConnection";
 import { useEntries } from "./composables/useEntries";
 import PhoneLayout from "./layouts/PhoneLayout.vue";
 import { restoreClips } from "./restoreClips";
+import { matchSystemBars } from "./shell";
 
 const { unlocked, statusError } = useAuth();
 const { loadEntries } = useEntries();
@@ -19,6 +20,7 @@ const { unreachable } = useConnection();
 const isPhone = useIsPhone();
 const route = useRoute();
 const router = useRouter();
+const { theme } = useTheme();
 
 // Phone: "/entries" is the list, every other signed-in route a screen reached from it.
 // Desktop: the sidebar always shows; "/entries" has an empty main area.
@@ -31,6 +33,9 @@ const showMain = computed(() => !isPhone.value || !isListScreen.value);
 const showBack = computed(
   () => unlocked.value && isPhone.value && !isListScreen.value,
 );
+
+// Here, not the phone layout: login and the boot error show the theme too.
+watch(theme, matchSystemBars, { immediate: true });
 
 // Navigating to the current route again runs the guard, which reloads the status.
 async function retryStatus() {

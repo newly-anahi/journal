@@ -23,6 +23,7 @@ type JournalShellPlugin = {
   saveFile(options: SaveFileOptions): Promise<void>;
   blockTime(options: { title: string }): Promise<void>;
   keepScreenOn(options: { on: boolean }): Promise<void>;
+  matchSystemBars(options: { dark: boolean }): Promise<void>;
 };
 
 type NotificationSettingsPlugin = { open(): Promise<void> };
@@ -92,6 +93,17 @@ export const openNotificationSettings = (): Promise<void> => {
 export const keepScreenOn = async (on: boolean): Promise<void> => {
   // An app installed earlier lacks it.
   await journalShell.keepScreenOn({ on }).catch(() => {});
+};
+
+/** The status and navigation bars' icons, readable over a `theme` page. */
+export const matchSystemBars = async (
+  theme: "light" | "dark",
+): Promise<void> => {
+  if (!inShell) return;
+
+  // An app installed earlier lacks it.
+  const dark = theme === "dark";
+  await journalShell.matchSystemBars({ dark }).catch(() => {});
 };
 
 export const notificationsAllowed = async (): Promise<boolean> => {

@@ -28,7 +28,8 @@ import java.net.URL;
  * Switches Tailscale on for the web app (plugin methods) and for the local
  * error page, which has no bridge and uses journal-shell:// links.
  * Also saves the web app's files, since its WebView can't download them,
- * opens a new event in the calendar app and keeps the screen on.
+ * opens a new event in the calendar app, keeps the screen on and matches the
+ * system bars' icons to the page.
  */
 @CapacitorPlugin(name = "JournalShell")
 public class JournalShellPlugin extends Plugin {
@@ -94,6 +95,16 @@ public class JournalShellPlugin extends Plugin {
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void matchSystemBars(PluginCall call) {
+        boolean dark = call.getBoolean("dark", false);
+
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).matchSystemBars(dark);
             call.resolve();
         });
     }
