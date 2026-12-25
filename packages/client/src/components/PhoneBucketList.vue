@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AddRow, Alert, Button } from "@journal/ui-common";
+import { Alert, Button, Icon, TextInput } from "@journal/ui-common";
+import { Plus } from "lucide-vue-next";
 import { computed, onMounted, ref, shallowReactive } from "vue";
 
 import type { BucketListCompletion, BucketListItem as Item } from "../api";
@@ -22,7 +23,6 @@ const {
   tags,
   loaded,
   loadBucketList,
-  createBucketListItem,
   removeBucketListItem,
   logCompletion,
   unlogCompletion,
@@ -31,11 +31,16 @@ const {
   retryTags,
   newTag,
   addNewTag,
+  newItem,
+  addNewItem,
 } = useBucketList();
 const { error, attempt, attemptOnce } = useAction();
 
+// Apart from `error`: a later load that works leaves nothing to say.
+const { error: loadError, attempt: attemptLoad } = useAction();
+
 onMounted(() => {
-  if (!loaded.value) attempt(loadBucketList);
+  if (!loaded.value) attemptLoad(loadBucketList);
 });
 
 function completionThisDay(item: Item): BucketListCompletion | undefined {
@@ -85,10 +90,6 @@ async function toggle(item: Item) {
   saving.delete(item.id);
 }
 
-function addItem(text: string) {
-  return attempt(() => createBucketListItem(text, []));
-}
-
 function remove(item: Item) {
   return attemptOnce(item.id, () => removeBucketListItem(item.id));
 }
@@ -97,12 +98,30 @@ function remove(item: Item) {
 <template>
   <div class="phone-bucket-list">
     <Alert v-if="error !== null">{{ error }}</Alert>
-    <Button v-if="!loaded && error !== null" @click="attempt(loadBucketList)">
+    <Alert v-if="!loaded && loadError !== null">{{ loadError }}</Alert>
+    <Button
+      v-if="!loaded && loadError !== null"
+      @click="attemptLoad(loadBucketList)"
+    >
       Try again
     </Button>
     <p v-else-if="!loaded" class="note">Loading…</p>
     <template v-else>
-      <AddRow placeholder="Add to the list..." :add="addItem" />
+      <div class="new-item">
+        <TextInput
+          v-model="newItem.text"
+          placeholder="Add to the list..."
+          @keyup.enter="addNewItem"
+        />
+        <Button :disabled="newItem.saving" @click="addNewItem">
+          <Icon :icon="Plus" :size="14" />
+          Add
+        </Button>
+      </div>
+      <PhoneNotSaved
+        v-if="newItem.failed && newItem.text.trim() !== ''"
+        @retry="addNewItem"
+      />
 
       <div class="tag-actions">
         <button type="button" class="link" @click="tagDialog = 'add'">
@@ -171,6 +190,15 @@ function remove(item: Item) {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+.new-item {
+  display: flex;
+  gap: 0.5rem;
+
+  .text-input {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .card {
   @include p.card;

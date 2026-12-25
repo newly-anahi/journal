@@ -5,7 +5,7 @@ import { onBeforeUnmount, ref, watch } from "vue";
 
 import type { Task } from "../api";
 import { useAction } from "../composables/useAction";
-import { taskTextDrafts, useTasks } from "../composables/useTasks";
+import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
 
 // One todo's text, day and delete. Mounted only while open. The text saves when
 // the dialog closes, a day is tapped or the app is hidden.
@@ -13,7 +13,7 @@ const props = defineProps<{ task: Task }>();
 
 const emit = defineEmits<{ close: [] }>();
 
-const { tasks, updateTask, removeTask } = useTasks();
+const { tasks, changeTask, removeTask } = useTasks();
 const { error, attemptOnce } = useAction();
 
 // The text as last committed, saved or not.
@@ -57,10 +57,7 @@ async function pickDay(plannedDate: string | null) {
   const id = props.task.id;
   commitText();
 
-  const saved = await attemptOnce(id, () =>
-    updateTask(id, { planned_date: plannedDate }),
-  );
-  if (saved) emit("close");
+  if (await changeTask(id, { planned_date: plannedDate })) emit("close");
 }
 
 function pickToday() {
@@ -101,6 +98,9 @@ async function remove() {
         />
       </label>
       <Alert v-if="error !== null">{{ error }}</Alert>
+      <Alert v-if="taskChanges.errorOf(task.id) !== null">
+        {{ taskChanges.errorOf(task.id) }}
+      </Alert>
       <Confirm
         title="Delete this task?"
         confirm-label="Delete"

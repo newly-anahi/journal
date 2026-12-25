@@ -20,6 +20,7 @@ const refreshTasks = createReload(tasks, () => api.task.list());
 
 async function reloadTasks() {
   if (loaded.value) await refreshTasks();
+  else await loadTasks();
 }
 
 async function createTask(text: string, plannedDate?: string) {
@@ -42,10 +43,25 @@ export const taskTextDrafts = createDrafts<string>((id, text) =>
   updateTask(id, { text }),
 );
 
+/** Each task's tick and day until the server has them, by task id. */
+export const taskChanges = createDrafts<UpdateTaskBody>(
+  (id, body) => updateTask(id, body),
+  "changes",
+);
+
+/** Sends a tick or a new day, kept until it works. Resolves to whether it did. */
+async function changeTask(id: string, body: UpdateTaskBody) {
+  taskChanges.schedule(id, { ...taskChanges.get(id), ...body });
+  await taskChanges.flush(id);
+
+  return taskChanges.get(id) === undefined;
+}
+
 function removeTask(id: string) {
   return inOrder(id, async () => {
     await api.task.remove(id);
     taskTextDrafts.discard(id);
+    taskChanges.discard(id);
     tasks.value = tasks.value.filter((t) => t.id !== id);
   });
 }
@@ -58,6 +74,7 @@ export function useTasks() {
     reloadTasks,
     createTask,
     updateTask,
+    changeTask,
     removeTask,
   };
 }

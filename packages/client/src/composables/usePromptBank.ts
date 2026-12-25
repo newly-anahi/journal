@@ -2,7 +2,7 @@ import { reactive, ref, shallowReactive } from "vue";
 
 import { api } from "../api";
 import type { BankGroup } from "../dayQuestions";
-import { createDrafts } from "../drafts";
+import { createDrafts, trackBoxes } from "../drafts";
 import { messageOf } from "../errors";
 import { createReload } from "../reload";
 import { sortByName } from "../sort";
@@ -56,6 +56,11 @@ async function createSet(name: string): Promise<string> {
 
 async function removeSet(id: string) {
   await api.promptGroup.remove(id);
+
+  // What was typed for the set goes with it.
+  const set = bank.value.find((g) => g.id === id);
+  set?.prompts.forEach((prompt) => questionTextDrafts.discard(prompt.id));
+  newTexts.delete(id);
   bank.value = bank.value.filter((g) => g.id !== id);
 }
 
@@ -107,7 +112,11 @@ function newTextOf(key: string): NewText {
   return newTexts.get(key)!;
 }
 
-const hasFailed = (key: string) => newTexts.get(key)?.failed ?? false;
+/** Whether the key's box holds text that isn't on its way. */
+const isUnsent = (key: string) => {
+  const box = newTexts.get(key);
+  return box !== undefined && !box.saving && box.text.trim() !== "";
+};
 
 // Undefined when there was nothing to send, or it failed.
 async function sendNew<T>(
@@ -116,6 +125,8 @@ async function sendNew<T>(
 ): Promise<T | undefined> {
   const box = newTextOf(key);
   const sent = box.text.trim();
+  // An emptied box has nothing left to fail.
+  if (sent === "") box.failed = false;
   if (sent === "" || box.saving) return undefined;
 
   box.saving = true;
@@ -142,6 +153,13 @@ function addQuestion(setId: string) {
   return sendNew(setId, (text) => createQuestion(setId, text));
 }
 
+trackBoxes(() =>
+  [...newTexts].map(([key, box]) => ({
+    box,
+    send: () => (key === NEW_SET ? addSet() : addQuestion(key)),
+  })),
+);
+
 export function usePromptBank() {
   return {
     bank,
@@ -149,7 +167,7 @@ export function usePromptBank() {
     error,
     loadPromptBank,
     newTextOf,
-    hasFailed,
+    isUnsent,
     addSet,
     removeSet,
     addQuestion,

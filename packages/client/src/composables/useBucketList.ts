@@ -6,6 +6,7 @@ import {
   type Tag,
   type UpdateBucketListItemBody,
 } from "../api";
+import { trackBoxes, trackUnsaved } from "../drafts";
 import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
 import { sortByName } from "../sort";
@@ -35,6 +36,7 @@ const refreshTags = createReload(tags, () => api.tag.list());
 
 async function reloadBucketList() {
   if (loaded.value) await Promise.all([refreshItems(), refreshTags()]);
+  else await loadBucketList();
 }
 
 async function createBucketListItem(text: string, tagIds: string[]) {
@@ -97,6 +99,18 @@ async function tapTag(itemId: string, tagId: string, tagged: boolean) {
   pendingTags.delete(key);
   if (!saved) failedTags.set(key, tagged);
 }
+
+trackUnsaved({
+  kind: "changes",
+  hasUnsaved: () => pendingTags.size > 0 || failedTags.size > 0,
+  hasFailed: () => failedTags.size > 0,
+  retry: () => {
+    for (const [key, tagged] of [...failedTags]) {
+      const [itemId, tagId] = key.split("/") as [string, string];
+      tapTag(itemId, tagId, tagged);
+    }
+  },
+});
 
 function hasFailedTags(itemId: string): boolean {
   return [...failedTags.keys()].some((key) => key.startsWith(`${itemId}/`));
@@ -194,6 +208,30 @@ async function addNewTag(): Promise<boolean> {
   }
 }
 
+/** The new item's box. Module-level: its text outlives the list. */
+const newItem = reactive({ text: "", saving: false, failed: false });
+
+async function addNewItem() {
+  const sent = newItem.text.trim();
+  if (sent === "" || newItem.saving) return;
+
+  newItem.saving = true;
+  newItem.failed = false;
+  try {
+    await createBucketListItem(sent, []);
+    // More may have been typed meanwhile.
+    if (newItem.text.trim() === sent) newItem.text = "";
+  } catch {
+    newItem.failed = true;
+  }
+  newItem.saving = false;
+}
+
+trackBoxes(() => [
+  { box: newItem, send: addNewItem },
+  { box: newTag, send: addNewTag },
+]);
+
 export function useBucketList() {
   return {
     items,
@@ -209,6 +247,8 @@ export function useBucketList() {
     retryTags,
     newTag,
     addNewTag,
+    newItem,
+    addNewItem,
     removeTag,
     removeBucketListItem,
     logCompletion,

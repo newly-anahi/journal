@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Button, Modal, TextInput } from "@journal/ui-common";
-import { computed, shallowReactive } from "vue";
+import { computed } from "vue";
 
 import { useNewTodo } from "../composables/useNewTodo";
-import { taskTextDrafts, useTasks } from "../composables/useTasks";
+import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
 import { formatDayOfMonth } from "../dates";
 import { newestFirst } from "../todoGroups";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
@@ -13,7 +13,7 @@ const props = defineProps<{ date: string }>();
 
 const emit = defineEmits<{ close: [] }>();
 
-const { tasks, updateTask } = useTasks();
+const { tasks, changeTask } = useTasks();
 const { boxOf, add } = useNewTodo();
 const box = boxOf(props.date);
 
@@ -24,20 +24,12 @@ const undated = computed(() => {
   return open.sort(newestFirst);
 });
 
-// The todos on their way to the day, and those that failed.
-const saving = shallowReactive(new Set<string>());
-const failed = shallowReactive(new Set<string>());
+const isFailed = (id: string) => taskChanges.errorOf(id) !== null;
+const isSaving = (id: string) =>
+  taskChanges.get(id) !== undefined && !isFailed(id);
 
-async function give(id: string) {
-  saving.add(id);
-  failed.delete(id);
-
-  try {
-    await updateTask(id, { planned_date: props.date });
-  } catch {
-    failed.add(id);
-  }
-  saving.delete(id);
+function give(id: string) {
+  return changeTask(id, { planned_date: props.date });
 }
 </script>
 
@@ -63,12 +55,15 @@ async function give(id: string) {
             <button
               type="button"
               class="todo"
-              :disabled="saving.has(task.id)"
+              :disabled="isSaving(task.id)"
               @click="give(task.id)"
             >
               {{ taskTextDrafts.get(task.id) ?? task.text }}
             </button>
-            <PhoneNotSaved v-if="failed.has(task.id)" @retry="give(task.id)" />
+            <PhoneNotSaved
+              v-if="isFailed(task.id)"
+              @retry="taskChanges.flush(task.id)"
+            />
           </div>
         </div>
       </template>

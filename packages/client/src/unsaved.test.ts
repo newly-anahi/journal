@@ -11,16 +11,16 @@ describe("unsavedClipsLabel", () => {
 
 describe("unsavedLockQuestion", () => {
   it("names what would be lost", () => {
-    expect(unsavedLockQuestion(false, 1)).toBe(
+    expect(unsavedLockQuestion(false, false, 1)).toBe(
       "1 voice note isn't saved. Lock and lose it?",
     );
-    expect(unsavedLockQuestion(false, 2)).toBe(
+    expect(unsavedLockQuestion(false, false, 2)).toBe(
       "2 voice notes aren't saved. Lock and lose them?",
     );
-    expect(unsavedLockQuestion(true, 0)).toBe(
+    expect(unsavedLockQuestion(true, false, 0)).toBe(
       "Some text isn't saved. Lock and lose it?",
     );
-    expect(unsavedLockQuestion(true, 1)).toBe(
+    expect(unsavedLockQuestion(true, false, 1)).toBe(
       "Some text and 1 voice note aren't saved. Lock and lose them?",
     );
   });

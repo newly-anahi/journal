@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 
 import { useNewTodo } from "../composables/useNewTodo";
-import { taskTextDrafts, useTasks } from "../composables/useTasks";
+import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
 import { formatDayOfMonth } from "../dates";
 import { daysAhead } from "../weekReview";
 import PhoneAddTodoDialog from "./PhoneAddTodoDialog.vue";
@@ -36,6 +36,10 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
             <PhoneNotSaved
               v-if="taskTextDrafts.errorOf(task.id) !== null"
               @retry="taskTextDrafts.flush(task.id)"
+            />
+            <PhoneNotSaved
+              v-if="taskChanges.errorOf(task.id) !== null"
+              @retry="taskChanges.flush(task.id)"
             />
           </template>
         </div>

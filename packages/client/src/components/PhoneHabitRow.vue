@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
 import type { Habit } from "../api";
-import { useHabits } from "../composables/useHabits";
+import { habitTicks } from "../composables/useHabits";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
@@ -14,24 +14,18 @@ const props = defineProps<{
   note?: string;
 }>();
 
-const { markHabitDone, unmarkHabitDone } = useHabits();
-
-// The tick on its way, and the one that failed.
-const pending = ref<boolean | null>(null);
-const failed = ref<boolean | null>(null);
+const key = computed(() => `${props.habit.id}/${props.date}`);
+// A tick that failed shows as not made, until a retry works.
+const failed = computed(() => habitTicks.errorOf(key.value) !== null);
+// The tick on its way.
+const pending = computed(() =>
+  failed.value ? undefined : habitTicks.get(key.value),
+);
 const checked = computed(() => pending.value ?? props.done);
 
-async function tick(next: boolean) {
-  pending.value = next;
-  failed.value = null;
-
-  const write = next ? markHabitDone : unmarkHabitDone;
-  try {
-    await write(props.habit.id, props.date);
-  } catch {
-    failed.value = next;
-  }
-  pending.value = null;
+function tick(next: boolean) {
+  habitTicks.schedule(key.value, next);
+  return habitTicks.flush(key.value);
 }
 </script>
 
@@ -41,7 +35,7 @@ async function tick(next: boolean) {
       <PhoneTick
         :checked="checked"
         :label="habit.text"
-        :disabled="pending !== null"
+        :disabled="pending !== undefined"
         round
         @change="tick"
       />
@@ -53,7 +47,7 @@ async function tick(next: boolean) {
       </span>
       <small v-if="note !== undefined" class="note">{{ note }}</small>
     </div>
-    <PhoneNotSaved v-if="failed !== null" @retry="tick(failed)" />
+    <PhoneNotSaved v-if="failed" @retry="habitTicks.flush(key)" />
   </div>
 </template>
 

@@ -5,13 +5,13 @@ import { lastRemoved, useEntries } from "./composables/useEntries";
 import { goneSets } from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
 import type { RecordingStrip } from "./composables/useRecordings";
-import { createDrafts, type Drafts } from "./drafts";
+import { createTextDrafts, type TextDrafts } from "./textDrafts";
 
 // The set id of a question that has no set.
 const NO_SET = "other";
 const NO_SET_NAME = "Questions";
 
-const { entries, findEntry, ensureEntry } = useEntries();
+const { entries, findEntry, ensureEntry, reloadEntries } = useEntries();
 
 /** A set of the question bank with its prompts, in their order. */
 export type BankGroup = PromptGroup & { prompts: Prompt[] };
@@ -242,14 +242,6 @@ export const locateAnswer = (key: string): Promise<string> => {
 
 // ============= Typed answers =============
 
-// Keys typed into a box that showed no stored text, each with the text last sent.
-const unseen = new Map<string, string | undefined>();
-
-const forgetAnswer = (key: string): void => {
-  questionDrafts.discard(key);
-  unseen.delete(key);
-};
-
 const storedRow = async (
   key: string,
   id: string,
@@ -261,33 +253,28 @@ const storedRow = async (
 };
 
 /** Typed answers until the server has them, by question key. Write through `typeAnswer`. */
-export const questionDrafts: Drafts<string> = createDrafts(async (key) => {
-  const id = await locateAnswer(key);
-  const row = unseen.has(key) ? await storedRow(key, id) : undefined;
-  // Erased while the question was being stored.
-  const text = questionDrafts.get(key);
-  if (text === undefined) return;
+export const questionDrafts: TextDrafts = createTextDrafts(
+  async (key) => {
+    // The day's page may have been moved or deleted elsewhere.
+    await reloadEntries();
+    // Erased, and no row left to erase: none is made.
+    const typed = questionDrafts.get(key) ?? "";
+    if (knownId(key) === undefined && typed.trim() === "") return undefined;
 
-  // Text written elsewhere and never shown here stays, above what was typed.
-  const stored = row?.response ?? "";
-  if (row && stored.trim() !== "" && stored !== unseen.get(key)) {
-    shareRows([row]);
-    if (text.trim() === "") return forgetAnswer(key);
+    const id = await locateAnswer(key);
+    const row = await storedRow(key, id);
+    if (row) shareRows([row]);
 
-    unseen.delete(key);
-    // The scheduled save sends the two together.
-    questionDrafts.schedule(key, `${stored}\n\n${text}`);
-    return;
-  }
-
-  // A reply can be lost after the server stored the text.
-  if (unseen.has(key)) unseen.set(key, text);
-  const saved = await api.promptResponse.update(id, {
-    response: text.trim() === "" ? null : text,
-  });
-  unseen.delete(key);
-  shareRows([saved]);
-});
+    return row?.response ?? "";
+  },
+  async (key, text) => {
+    const id = await locateAnswer(key);
+    const saved = await api.promptResponse.update(id, {
+      response: text.trim() === "" ? null : text,
+    });
+    shareRows([saved]);
+  },
+);
 
 // What was typed for a deleted page goes with it.
 watch(
@@ -296,7 +283,9 @@ watch(
     if (!entry) return;
 
     for (const key of questionDrafts.keys()) {
-      if (readQuestionKey(key).date === entry.entry_date) forgetAnswer(key);
+      if (readQuestionKey(key).date === entry.entry_date) {
+        questionDrafts.discard(key);
+      }
     }
   },
   { flush: "sync" },
@@ -310,16 +299,10 @@ export const typeAnswer = (
 ): void => {
   // A blank answer alone stores nothing.
   if (text.trim() === "" && knownId(key) === undefined) {
-    return forgetAnswer(key);
+    return questionDrafts.discard(key);
   }
 
-  // With a draft, the box shows that and not the stored answer.
-  if (questionDrafts.get(key) === undefined) {
-    if ((shown ?? "").trim() === "") unseen.set(key, undefined);
-    else unseen.delete(key);
-  }
-
-  questionDrafts.schedule(key, text);
+  questionDrafts.type(key, text, shown ?? "");
 };
 
 /** The strip of a question's clips, stored or not. */

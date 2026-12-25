@@ -6,6 +6,7 @@ import {
   type Habit,
   type UpdateHabitBody,
 } from "../api";
+import { createDrafts } from "../drafts";
 import { createReload } from "../reload";
 
 // Module-level singleton: every HabitList shares one list.
@@ -21,6 +22,7 @@ const refreshHabits = createReload(habits, () => api.habit.list());
 
 async function reloadHabits() {
   if (loaded.value) await refreshHabits();
+  else await loadHabits();
 }
 
 async function createHabit(body: CreateHabitBody) {
@@ -39,6 +41,8 @@ async function updateHabit(id: string, body: UpdateHabitBody) {
 
 async function removeHabit(id: string) {
   await api.habit.remove(id);
+  const ticks = habitTicks.keys().filter((key) => key.startsWith(`${id}/`));
+  ticks.forEach(habitTicks.discard);
   habits.value = habits.value.filter((h) => h.id !== id);
 }
 
@@ -55,6 +59,12 @@ async function unmarkHabitDone(id: string, date: string) {
   const habit = habits.value.find((h) => h.id === id);
   if (habit) habit.done_dates = habit.done_dates.filter((d) => d !== date);
 }
+
+/** Each tick until the server has it, by `habitId/date`. */
+export const habitTicks = createDrafts<boolean>((key, done) => {
+  const [id, date] = key.split("/") as [string, string];
+  return done ? markHabitDone(id, date) : unmarkHabitDone(id, date);
+}, "changes");
 
 export function useHabits() {
   return {

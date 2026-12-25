@@ -23,7 +23,7 @@ const {
   error,
   loadPromptBank,
   addQuestion,
-  hasFailed,
+  isUnsent,
   removeSet,
 } = usePromptBank();
 
@@ -44,7 +44,7 @@ const { error: removeError, attemptOnce } = useAction();
 async function remove() {
   const removed = await attemptOnce(setId, () => removeSet(setId));
   // The reader may have left already.
-  if (removed && route.name === "phone-set") back();
+  if (removed && route.params.id === setId) back();
 }
 </script>
 
@@ -77,7 +77,7 @@ async function remove() {
           <button type="button" class="add" @click="dialog = {}">
             Add a question
           </button>
-          <PhoneNotSaved v-if="hasFailed(setId)" @retry="addQuestion(setId)" />
+          <PhoneNotSaved v-if="isUnsent(setId)" @retry="addQuestion(setId)" />
         </div>
       </div>
 

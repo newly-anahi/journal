@@ -3,20 +3,19 @@ import { addOverlay, Button, TextInput } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 
-import { useTasks } from "../composables/useTasks";
+import { addNewTodo, newTodo, useNewTodo } from "../composables/useNewTodo";
+import { useToday } from "../composables/useToday";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // "Add a todo", opening in place. `isListed` says whether the screen shows one.
 const props = defineProps<{ isListed: (id: string) => boolean }>();
 
-const { createTask } = useTasks();
+// A todo for today that failed from another screen, when today was ahead.
+const { add: addToDay, hasFailed } = useNewTodo();
+const today = useToday();
 
-const open = ref(false);
-// Kept while the box is closed.
-const text = ref("");
-const saving = ref(false);
-// The day picked by an add that failed.
-const failed = ref<{ plannedDate: string | null } | null>(null);
+// Text kept from before shows at once.
+const open = ref(newTodo.text !== "");
 // The last one added isn't listed here.
 const elsewhere = ref(false);
 const box = useTemplateRef("box");
@@ -27,36 +26,27 @@ function close() {
   open.value = false;
 }
 
-watch(open, async (isOpen) => {
-  overlay?.remove();
-  overlay = isOpen ? addOverlay(close) : undefined;
-  elsewhere.value = false;
-  if (!isOpen) return;
+watch(
+  open,
+  async (isOpen, wasOpen) => {
+    overlay?.remove();
+    overlay = isOpen ? addOverlay(close) : undefined;
+    elsewhere.value = false;
+    // Not on mount: kept text mustn't raise the keyboard.
+    if (!isOpen || wasOpen === undefined) return;
 
-  await nextTick();
-  box.value?.querySelector("input")?.focus();
-});
+    await nextTick();
+    box.value?.querySelector("input")?.focus();
+  },
+  { immediate: true },
+);
 
 onUnmounted(() => overlay?.remove());
 
 async function add(plannedDate: string | null) {
-  const sent = text.value.trim();
-  if (sent === "" || saving.value) return;
-
-  saving.value = true;
-  failed.value = null;
   elsewhere.value = false;
-
-  try {
-    const created = await createTask(sent, plannedDate ?? undefined);
-    // More may have been typed meanwhile.
-    if (text.value.trim() === sent) text.value = "";
-
-    elsewhere.value = !props.isListed(created.id);
-  } catch {
-    failed.value = { plannedDate };
-  }
-  saving.value = false;
+  const created = await addNewTodo(plannedDate);
+  if (created) elsewhere.value = !props.isListed(created.id);
 }
 
 function addToday() {
@@ -79,14 +69,20 @@ function addTyped(value: string) {
       <span>Add a todo</span>
     </button>
     <div v-else class="form" @keydown.esc="close">
-      <TextInput v-model="text" aria-label="New todo" @keyup.enter="addToday" />
+      <TextInput
+        v-model="newTodo.text"
+        aria-label="New todo"
+        @keyup.enter="addToday"
+      />
       <p class="label">Add it to</p>
       <div class="choices">
-        <Button variant="accent" :disabled="saving" @click="addToday">
+        <Button variant="accent" :disabled="newTodo.saving" @click="addToday">
           Today
         </Button>
-        <Button :disabled="saving" @click="addTomorrow">Tomorrow</Button>
-        <Button :disabled="saving" @click="add(null)">No date</Button>
+        <Button :disabled="newTodo.saving" @click="addTomorrow"
+          >Tomorrow</Button
+        >
+        <Button :disabled="newTodo.saving" @click="add(null)">No date</Button>
       </div>
       <label class="another">
         Another day
@@ -94,15 +90,19 @@ function addTyped(value: string) {
           model-value=""
           type="date"
           :min="DateTime.now().toISODate()"
-          :disabled="saving"
+          :disabled="newTodo.saving"
           @update:model-value="addTyped"
         />
       </label>
       <p v-if="elsewhere" class="label" role="status">
         Added. It's in All todos
       </p>
-      <PhoneNotSaved v-if="failed" @retry="add(failed.plannedDate)" />
     </div>
+    <PhoneNotSaved
+      v-if="newTodo.failed && newTodo.text.trim() !== ''"
+      @retry="add(newTodo.plannedDate)"
+    />
+    <PhoneNotSaved v-if="hasFailed(today)" @retry="addToDay(today)" />
   </div>
 </template>
 

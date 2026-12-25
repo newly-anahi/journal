@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
 import type { Task } from "../api";
-import { taskTextDrafts, useTasks } from "../composables/useTasks";
+import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
@@ -11,27 +11,26 @@ const props = defineProps<{ task: Task; date: string; note?: string }>();
 
 defineEmits<{ open: [] }>();
 
-const { updateTask } = useTasks();
+const { changeTask } = useTasks();
 
-// The tick on its way, and the one that failed.
-const pending = ref<boolean | null>(null);
-const failed = ref<boolean | null>(null);
-const done = computed(() => pending.value ?? props.task.done_date !== null);
+// A change that failed shows as not made, until a retry works.
+const failed = computed(() => taskChanges.errorOf(props.task.id) !== null);
+// The tick on its way.
+const pending = computed(() =>
+  failed.value ? undefined : taskChanges.get(props.task.id)?.done_date,
+);
+const done = computed(() => {
+  const doneDate =
+    pending.value === undefined ? props.task.done_date : pending.value;
+  return doneDate !== null;
+});
 
 const text = computed(
   () => taskTextDrafts.get(props.task.id) ?? props.task.text,
 );
 
-async function tick(next: boolean) {
-  pending.value = next;
-  failed.value = null;
-
-  try {
-    await updateTask(props.task.id, { done_date: next ? props.date : null });
-  } catch {
-    failed.value = next;
-  }
-  pending.value = null;
+function tick(next: boolean) {
+  return changeTask(props.task.id, { done_date: next ? props.date : null });
 }
 </script>
 
@@ -41,7 +40,7 @@ async function tick(next: boolean) {
       <PhoneTick
         :checked="done"
         :label="text"
-        :disabled="pending !== null"
+        :disabled="pending !== undefined"
         @change="tick"
       />
       <button
@@ -54,7 +53,7 @@ async function tick(next: boolean) {
       </button>
       <small v-if="note !== undefined" class="note">{{ note }}</small>
     </div>
-    <PhoneNotSaved v-if="failed !== null" @retry="tick(failed)" />
+    <PhoneNotSaved v-if="failed" @retry="taskChanges.flush(task.id)" />
     <PhoneNotSaved
       v-if="taskTextDrafts.errorOf(task.id) !== null"
       @retry="taskTextDrafts.flush(task.id)"

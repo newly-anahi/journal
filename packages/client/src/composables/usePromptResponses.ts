@@ -56,10 +56,14 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
       const listed = await list(id);
       if (entryId.value !== id) return;
 
-      // Rows shared during the load may be missing from its answer.
+      // Rows shared during the load may be missing from its answer, or newer.
+      const shared = new Map(responses.value.map((item) => [item.id, item]));
       const listedIds = new Set(listed.map((item) => item.id));
       const added = responses.value.filter((item) => !listedIds.has(item.id));
-      responses.value = [...listed, ...added];
+      responses.value = [
+        ...listed.map((item) => shared.get(item.id) ?? item),
+        ...added,
+      ];
       loaded.value = true;
       lastLoaded.value = { entryId: id, rows: responses.value };
     });

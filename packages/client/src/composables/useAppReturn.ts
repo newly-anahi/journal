@@ -30,13 +30,9 @@ export function trackReturns() {
   const { reloadNotes } = useWeekNotes();
 
   let lastDate = DateTime.now().toISODate();
-  // Something failed to load on the last return.
-  let stale = false;
 
   async function refreshAll() {
-    stale = false;
-
-    const results = await Promise.allSettled([
+    await Promise.allSettled([
       // Renews the session's cookie.
       loadStatus(),
       reloadEntries(),
@@ -46,8 +42,6 @@ export function trackReturns() {
       reloadNotes(),
       ...[...refreshes].map((refresh) => refresh()),
     ]);
-
-    if (results.some((result) => result.status === "rejected")) stale = true;
   }
 
   async function onVisibilityChange() {
@@ -63,7 +57,7 @@ export function trackReturns() {
   }
 
   watch(unreachable, (isUnreachable) => {
-    if (!isUnreachable && stale) refreshAll();
+    if (!isUnreachable) refreshAll();
   });
 
   document.addEventListener("visibilitychange", onVisibilityChange);

@@ -3,7 +3,11 @@
 import { effectScope, ref } from "vue";
 import { expect, it, vi } from "vitest";
 import { api, type PromptResponse } from "../api";
-import { answerDrafts, usePromptResponses } from "./usePromptResponses";
+import {
+  answerDrafts,
+  shareRows,
+  usePromptResponses,
+} from "./usePromptResponses";
 
 vi.mock("../api", () => ({
   api: { promptResponse: { listForEntry: vi.fn(), update: vi.fn() } },
@@ -43,5 +47,22 @@ it("loads the answers only after an unsaved one was sent", async () => {
   await vi.waitFor(() => expect(list?.loaded.value).toBe(true));
 
   expect(list?.responses.value.at(0)?.response).toBe("the walk");
+  scope.stop();
+});
+
+it("keeps a row saved while its list was loading", async () => {
+  const listed = Promise.withResolvers<PromptResponse[]>();
+  vi.mocked(api.promptResponse.listForEntry).mockReturnValue(listed.promise);
+  const scope = effectScope();
+  const list = scope.run(() => usePromptResponses(ref("entry")));
+  await vi.waitFor(() =>
+    expect(api.promptResponse.listForEntry).toHaveBeenCalled(),
+  );
+
+  shareRows([answer("Good, we walked")]);
+  listed.resolve([answer("Good")]);
+  await vi.waitFor(() => expect(list?.loaded.value).toBe(true));
+
+  expect(list?.responses.value.at(0)?.response).toBe("Good, we walked");
   scope.stop();
 });

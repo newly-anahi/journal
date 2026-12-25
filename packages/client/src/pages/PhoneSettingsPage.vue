@@ -7,14 +7,14 @@ import {
   TextInput,
   useTheme,
 } from "@journal/ui-common";
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import PhoneSetList from "../components/PhoneSetList.vue";
 import ReminderList from "../components/ReminderList.vue";
 import { useAction } from "../composables/useAction";
 import { useAuth } from "../composables/useAuth";
 import { useMorningList } from "../composables/useMorningList";
-import { useUnsentRecordings } from "../composables/useRecordings";
+import { sendClipsOf, useUnsentRecordings } from "../composables/useRecordings";
 import { useReminders } from "../composables/useReminders";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
 import { downloadEntriesMarkdown } from "../export";
@@ -66,7 +66,22 @@ const { unsentCount } = useUnsentRecordings();
 const saving = ref(false);
 const locking = ref(false);
 const asking = ref(false);
-const question = ref("");
+
+const hasText = computed(() => hasUnsavedDrafts("text"));
+const hasChanges = computed(() => hasUnsavedDrafts("changes"));
+const isAllSaved = computed(
+  () => !hasText.value && !hasChanges.value && unsentCount.value === 0,
+);
+// Follows what lands while it's up.
+const question = computed(() => {
+  if (isAllSaved.value) return "";
+
+  return unsavedLockQuestion(
+    hasText.value,
+    hasChanges.value,
+    unsentCount.value,
+  );
+});
 
 async function lockNow() {
   if (locking.value) return;
@@ -81,15 +96,22 @@ async function saveThenLock() {
 
   saving.value = true;
   const waited = new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS));
-  await Promise.race([flushDrafts(), waited]);
+  const sent = Promise.all([flushDrafts(), sendClipsOf("")]);
+  await Promise.race([sent, waited]);
   saving.value = false;
 
-  const hasText = hasUnsavedDrafts();
-  if (!hasText && unsentCount.value === 0) return lockNow();
+  if (isAllSaved.value) return lockNow();
 
-  question.value = unsavedLockQuestion(hasText, unsentCount.value);
   asking.value = true;
 }
+
+// The last of it landed: there is nothing left to ask.
+watch(isAllSaved, (isSaved) => {
+  if (!isSaved || !asking.value) return;
+
+  asking.value = false;
+  lockNow();
+});
 </script>
 
 <template>

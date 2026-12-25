@@ -97,8 +97,15 @@ const questionsFailure = computed(() => {
 
   return responses.error.value;
 });
+// Once open, a question stays: its box keeps what it never showed.
+const questionShown = ref(false);
+// A failed load refuses only a question not open yet.
+const isRefused = computed(
+  () => questionsFailure.value !== null && !questionShown.value,
+);
+
 const sets = computed(() => {
-  if (!bank.loaded.value || questionsFailure.value !== null) return [];
+  if (!bank.loaded.value || isRefused.value) return [];
 
   return dayQuestions(responses.responses.value, bank.bank.value, date);
 });
@@ -109,7 +116,7 @@ const openSet = computed(() =>
 // A question with no set to show, like an old link: the day, with its header.
 const isSetGone = computed(() => {
   if (!isQuestion.value || !ready.value) return false;
-  if (questionsFailure.value !== null) return true;
+  if (isRefused.value) return true;
 
   return bank.loaded.value && openSet.value === undefined;
 });
@@ -164,6 +171,17 @@ watch(
   settled,
   (isSettled) => {
     if (isSettled) ready.value = true;
+  },
+  { immediate: true },
+);
+
+watch(isQuestion, (question) => {
+  if (!question) questionShown.value = false;
+});
+watch(
+  () => isQuestion.value && ready.value && openSet.value !== undefined,
+  (isShown) => {
+    if (isShown) questionShown.value = true;
   },
   { immediate: true },
 );

@@ -91,7 +91,9 @@ function goToWeek(weeks: number) {
 }
 
 // Today opens today, whatever day was showing.
+// Week names its week, so midnight doesn't move it.
 function tabLocation(name: string) {
+  if (name === "phone-week") return { name, query: { week: thisWeek.value } };
   if (name !== "phone-day") return { name };
   return { name, params: { date: today.value } };
 }

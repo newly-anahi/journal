@@ -25,6 +25,8 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(api.weekNote.set).mockReset();
+  // A draft's first save reads the stored notes.
+  vi.mocked(api.weekNote.list).mockResolvedValue([]);
 });
 
 afterEach(() => {

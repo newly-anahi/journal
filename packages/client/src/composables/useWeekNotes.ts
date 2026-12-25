@@ -1,17 +1,24 @@
 import { computed, ref } from "vue";
 
 import { api } from "../api";
-import { createDrafts } from "../drafts";
 import { messageOf } from "../errors";
 import { createReload } from "../reload";
+import { createTextDrafts } from "../textDrafts";
 import { useDraft } from "./useDraft";
 
 // Module-level singleton: every week's box shares one map, keyed by Monday.
 const saved = ref(new Map<string, string>());
-const drafts = createDrafts<string>(async (weekStart, text) => {
-  await api.weekNote.set(weekStart, text);
-  saved.value.set(weekStart, text);
-});
+const drafts = createTextDrafts(
+  async (weekStart) => {
+    const text = (await listNotes()).get(weekStart) ?? "";
+    saved.value.set(weekStart, text);
+    return text;
+  },
+  async (weekStart, text) => {
+    await api.weekNote.set(weekStart, text);
+    saved.value.set(weekStart, text);
+  },
+);
 const loaded = ref(false);
 const loadError = ref<string | null>(null);
 let loading: Promise<void> | null = null;
@@ -26,6 +33,7 @@ const refreshNotes = createReload(saved, listNotes);
 
 async function reloadNotes() {
   if (loaded.value) await refreshNotes();
+  else await loadNotes();
 }
 
 async function fetchNotes() {
@@ -57,11 +65,13 @@ export function useWeekNotes() {
 
 /** The box of one week: its text, autosaved. Don't type into it before `loaded`. */
 export function useWeekNoteBox(weekStart: string) {
-  const { error, schedule, flush } = useDraft(drafts, weekStart);
+  const { error, flush } = useDraft(drafts, weekStart);
 
   const text = computed({
     get: () => noteOf(weekStart),
-    set: schedule,
+    set: (typed: string) => {
+      drafts.type(weekStart, typed, saved.value.get(weekStart) ?? "");
+    },
   });
   const pending = computed(() => drafts.get(weekStart) !== undefined);
 

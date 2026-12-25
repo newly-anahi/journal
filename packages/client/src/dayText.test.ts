@@ -72,6 +72,39 @@ describe("a day's typed text", () => {
     });
   });
 
+  it("keeps what the laptop added under a box that showed text", async () => {
+    const entry = written("2026-12-07", "A");
+    await loadEntries();
+    server.set("2026-12-07", { ...entry, body: "A plus laptop" });
+
+    typeDayText("2026-12-07", "A x", "A");
+    await dayDrafts.flush("2026-12-07");
+    await dayDrafts.flush("2026-12-07");
+
+    expect(stored("2026-12-07")).toBe("A x plus laptop");
+  });
+
+  it("makes a new page on its day when the listed one moved", async () => {
+    const entry = written("2026-12-08", "moved");
+    await loadEntries();
+    server.delete("2026-12-08");
+    server.set("2026-12-08", { ...entry, entry_date: "2026-12-09" });
+    vi.mocked(api.entry.create).mockImplementation(async ({ entry_date }) => {
+      const made = { id: "new", entry_date, name: "", body: null };
+      server.set("new", made);
+      return made;
+    });
+
+    typeDayText("2026-12-08", "moved and more", "moved");
+    await dayDrafts.flush("2026-12-08");
+
+    expect(server.get("new")?.body).toBe("moved and more");
+    expect(server.get("2026-12-08")).toMatchObject({
+      entry_date: "2026-12-09",
+      body: "moved",
+    });
+  });
+
   it("keeps what is typed during the merge", async () => {
     const created = Promise.withResolvers<Entry>();
     vi.mocked(api.entry.create).mockReturnValue(created.promise);

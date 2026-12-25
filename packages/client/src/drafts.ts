@@ -6,11 +6,43 @@ import { createKeyedQueue } from "./keyedQueue";
 
 const AUTOSAVE_DELAY_MS = 800;
 
-// One per `createDrafts`.
-const stores: Array<{
-  flushAll: () => Promise<unknown>;
+/** What waits for the server: typed words, or ticks and other changes. */
+export type UnsavedKind = "text" | "changes";
+
+type Store = {
+  kind: UnsavedKind;
   hasUnsaved: () => boolean;
-}> = [];
+  hasFailed: () => boolean;
+  /** Sends again what failed. */
+  retry: () => void;
+  /** Sends what waits, where that needs no tap. */
+  flushAll?: () => Promise<unknown>;
+};
+
+// One per `createDrafts`, and per holder of something unsaved outside one.
+const stores = shallowReactive<Store[]>([]);
+
+/** Counts something kept outside a draft store among the unsaved. */
+export const trackUnsaved = (store: Store): void => {
+  stores.push(store);
+};
+
+type Box = { text: string; saving: boolean; failed: boolean };
+
+/** Counts the text of boxes a button sends, each with how to send it. */
+export const trackBoxes = (
+  boxes: () => Array<{ box: Box; send: () => unknown }>,
+): void => {
+  const waiting = () => boxes().filter(({ box }) => box.text.trim() !== "");
+  const failed = () => waiting().filter(({ box }) => box.failed && !box.saving);
+
+  trackUnsaved({
+    kind: "text",
+    hasUnsaved: () => waiting().length > 0,
+    hasFailed: () => failed().length > 0,
+    retry: () => failed().forEach(({ send }) => send()),
+  });
+};
 
 /**
  * Typed values the server doesn't have yet, one per key, in memory only.
@@ -23,6 +55,7 @@ const stores: Array<{
  */
 export const createDrafts = <T>(
   save: (key: string, value: T) => Promise<unknown>,
+  kind: UnsavedKind = "text",
 ) => {
   const values = shallowReactive(new Map<string, T>());
   const errors = shallowReactive(new Map<string, string>());
@@ -66,12 +99,15 @@ export const createDrafts = <T>(
     errors.delete(key);
   };
 
-  stores.push({
+  trackUnsaved({
+    kind,
+    hasUnsaved: () => values.size > 0,
+    hasFailed: () => errors.size > 0,
+    retry: () => [...errors.keys()].forEach((key) => flush(key)),
     flushAll: () => {
       const keys = [...values.keys()];
       return Promise.all(keys.map((key) => flush(key)));
     },
-    hasUnsaved: () => values.size > 0,
   });
 
   return {
@@ -91,12 +127,25 @@ export type Drafts<T> = ReturnType<typeof createDrafts<T>>;
 
 /** Saves every unsaved value now; resolves once each was tried. Never rejects. */
 export const flushDrafts = async (): Promise<void> => {
-  await Promise.all(stores.map((store) => store.flushAll()));
+  await Promise.all(stores.map((store) => store.flushAll?.()));
 };
 
-/** Whether any typed value is still missing from the server. */
-export const hasUnsavedDrafts = (): boolean => {
-  return stores.some((store) => store.hasUnsaved());
+const ofKind = (kind: UnsavedKind | undefined): Store[] => {
+  return stores.filter((store) => kind === undefined || store.kind === kind);
+};
+
+/** Whether anything typed or changed is still missing from the server. */
+export const hasUnsavedDrafts = (kind?: UnsavedKind): boolean => {
+  return ofKind(kind).some((store) => store.hasUnsaved());
+};
+
+/** Whether sending any of it failed. */
+export const hasFailedDrafts = (kind: UnsavedKind): boolean => {
+  return ofKind(kind).some((store) => store.hasFailed());
+};
+
+export const retryFailedDrafts = (): void => {
+  stores.forEach((store) => store.retry());
 };
 
 watch(unreachable, (isUnreachable) => {
