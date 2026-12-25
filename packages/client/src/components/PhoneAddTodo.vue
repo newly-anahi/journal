@@ -4,13 +4,12 @@ import { DateTime } from "luxon";
 import { nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 
 import { useTasks } from "../composables/useTasks";
-import { dayTodos } from "../dayTodos";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
-// "Add a todo" on the screen of `date`, opening in place.
-const props = defineProps<{ date: string }>();
+// "Add a todo", opening in place. `isListed` says whether the screen shows one.
+const props = defineProps<{ isListed: (id: string) => boolean }>();
 
-const { tasks, createTask } = useTasks();
+const { createTask } = useTasks();
 
 const open = ref(false);
 // Kept while the box is closed.
@@ -18,7 +17,7 @@ const text = ref("");
 const saving = ref(false);
 // The day picked by an add that failed.
 const failed = ref<{ plannedDate: string | null } | null>(null);
-// The last one added isn't in this screen's list.
+// The last one added isn't listed here.
 const elsewhere = ref(false);
 const box = useTemplateRef("box");
 
@@ -53,8 +52,7 @@ async function add(plannedDate: string | null) {
     // More may have been typed meanwhile.
     if (text.value.trim() === sent) text.value = "";
 
-    const shown = dayTodos(tasks.value, props.date, props.date);
-    elsewhere.value = !shown.some((row) => row.task.id === created.id);
+    elsewhere.value = !props.isListed(created.id);
   } catch {
     failed.value = { plannedDate };
   }

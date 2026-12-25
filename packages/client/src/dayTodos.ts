@@ -15,8 +15,8 @@ const carriedFrom = (date: string): string => {
   return day.minus({ days: CARRY_OVER_DAYS }).toISODate()!;
 };
 
-// What a row says about its planned day, seen from `date`.
-const noteFor = (task: Task, date: string): string | undefined => {
+/** What a row says about its planned day, seen from `date`. */
+export const noteFor = (task: Task, date: string): string | undefined => {
   const planned = task.planned_date;
   if (planned === null || planned === date) return undefined;
   if (planned > date) return formatShortDay(planned);

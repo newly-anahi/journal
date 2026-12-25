@@ -6,6 +6,7 @@ import {
   type Tag,
   type UpdateBucketListItemBody,
 } from "../api";
+import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
 import { sortByName } from "../sort";
 
@@ -17,6 +18,9 @@ const loaded = ref(false);
 // Tag creations still in flight, by name: a second request for the same name
 // joins the first instead of creating a duplicate.
 const creatingTags = new Map<string, Promise<Tag>>();
+
+// An item's tag writes each replace its whole set, so they take turns.
+const tagWrites = createKeyedQueue();
 
 async function loadBucketList() {
   [items.value, tags.value] = await Promise.all([
@@ -48,6 +52,19 @@ async function updateBucketListItem(
   const updated = await api.bucketList.update(id, body);
   const index = items.value.findIndex((item) => item.id === id);
   if (index !== -1) items.value[index] = updated;
+}
+
+function setBucketListItemTag(id: string, tagId: string, tagged: boolean) {
+  return tagWrites(id, async () => {
+    // Read now, so it holds the writes queued before this one.
+    const item = items.value.find((i) => i.id === id);
+    if (!item) return;
+
+    const others = item.tag_ids.filter((t) => t !== tagId);
+    await updateBucketListItem(id, {
+      tag_ids: tagged ? [...others, tagId] : others,
+    });
+  });
 }
 
 async function removeBucketListItem(id: string) {
@@ -108,6 +125,7 @@ export function useBucketList() {
     reloadBucketList,
     createBucketListItem,
     updateBucketListItem,
+    setBucketListItemTag,
     removeBucketListItem,
     logCompletion,
     unlogCompletion,

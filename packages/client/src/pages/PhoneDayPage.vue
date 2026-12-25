@@ -49,6 +49,7 @@ const tasksFailure = computed(() =>
   tasksLoaded.value ? null : tasksLoad.error.value,
 );
 const todos = computed(() => dayTodos(tasks.value, date, today));
+const isListed = (id: string) => todos.value.some((row) => row.task.id === id);
 // The todo whose dialog is open.
 const openedId = ref<string | null>(null);
 const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
@@ -235,7 +236,7 @@ watch(isQuestion, async (question) => {
               :note="row.note"
               @open="openedId = row.task.id"
             />
-            <PhoneAddTodo v-if="isToday" :date="date" />
+            <PhoneAddTodo v-if="isToday" :is-listed="isListed" />
           </template>
         </template>
       </PhoneSection>

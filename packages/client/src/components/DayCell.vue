@@ -70,6 +70,11 @@ const label = computed(() => {
     color: var(--color-text-muted);
   }
 
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
   &.today {
     border-color: var(--color-accent);
   }

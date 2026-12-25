@@ -9,8 +9,13 @@ const props = defineProps<{
 
 const emit = defineEmits<{ change: [checked: boolean] }>();
 
+// The box follows `checked` alone, so a tap shows once that changes.
 function onChange(event: Event) {
-  emit("change", (event.target as HTMLInputElement).checked);
+  const input = event.target as HTMLInputElement;
+  const next = input.checked;
+  input.checked = props.checked;
+
+  emit("change", next);
 }
 </script>
 

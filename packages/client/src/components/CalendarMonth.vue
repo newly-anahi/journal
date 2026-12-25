@@ -10,17 +10,11 @@ import {
   formatMonthTitle,
   shiftMonth,
 } from "../calendarMonth";
-import { MOODS, type MoodLevel } from "../mood";
 import DayCell from "./DayCell.vue";
 
 // A month grid, weeks starting Monday. A dot marks a day in `entryDates`, an
-// outline today, a filled cell `shownDate`, a tint a day in `moods`. The parent
-// owns the month.
-const props = defineProps<{
-  entryDates: Set<string>;
-  shownDate: string;
-  moods: Map<string, MoodLevel>;
-}>();
+// outline today. A day after today can't be tapped. The parent owns the month.
+defineProps<{ entryDates: Set<string> }>();
 
 const emit = defineEmits<{ select: [date: string] }>();
 
@@ -31,11 +25,6 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const grid = computed(() => buildMonthGrid(month.value));
 const today = computed(() => DateTime.now().toISODate());
 const isCurrentMonth = computed(() => month.value === currentMonth());
-
-// The neighbouring months' days are faded, too faint for a tint behind them.
-const monthHasMood = computed(() =>
-  grid.value.flat().some((day) => day.inMonth && props.moods.has(day.date)),
-);
 </script>
 
 <template>
@@ -67,19 +56,12 @@ const monthHasMood = computed(() =>
         :date="day.date"
         :written="entryDates.has(day.date)"
         :today="day.date === today"
-        :shown="day.date === shownDate"
+        :shown="false"
         :muted="!day.inMonth"
-        :mood="moods.get(day.date)"
+        :disabled="day.date > today"
         @click="emit('select', day.date)"
       />
     </div>
-
-    <ul v-if="monthHasMood" class="legend" aria-label="Mood colours">
-      <li v-for="mood in MOODS" :key="mood.level">
-        <span class="swatch" :class="`level-${mood.level}`" />
-        {{ mood.label }}
-      </li>
-    </ul>
   </div>
 </template>
 
@@ -115,32 +97,5 @@ const monthHasMood = computed(() =>
   letter-spacing: 0.04em;
   text-align: center;
   color: var(--color-text-muted);
-}
-@for $level from 1 through 5 {
-  .swatch.level-#{$level} {
-    background: var(--color-mood-#{$level});
-  }
-}
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 0.75rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-}
-.swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-sm);
 }
 </style>
