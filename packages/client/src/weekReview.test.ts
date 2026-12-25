@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import type { Habit, Task } from "./api";
 import {
   countWrittenDays,
-  readViewParam,
   reviewedWeek,
   shiftWeek,
   weekDoneTasks,
@@ -28,15 +27,6 @@ const task = (id: string, doneDate: string | null): Task => ({
   done_date: doneDate,
   planned_date: null,
   created_at: "2026-12-24T10:00:00.000Z",
-});
-
-describe("readViewParam", () => {
-  it("reads a known view, else the calendar", () => {
-    expect(readViewParam("week")).toBe("week");
-    expect(readViewParam("list")).toBe("list");
-    expect(readViewParam(undefined)).toBe("calendar");
-    expect(readViewParam("year")).toBe("calendar");
-  });
 });
 
 describe("reviewedWeek", () => {

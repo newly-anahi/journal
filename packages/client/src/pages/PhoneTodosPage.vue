@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import HabitList from "../components/HabitList.vue";
+import PhoneBucketList from "../components/PhoneBucketList.vue";
 import TaskList from "../components/TaskList.vue";
-import { useDateParam } from "../composables/useDateParam";
+import { useToday } from "../composables/useToday";
 
-// Needs no entry: a habit or a task links to a day by date only.
-const date = useDateParam();
+const today = useToday();
 </script>
 
 <template>
   <div class="phone-todos">
-    <HabitList :date="date" />
-    <TaskList :date="date" />
+    <div class="tasks">
+      <TaskList :date="today" />
+    </div>
+    <PhoneBucketList :date="today" />
   </div>
 </template>
 
 <style scoped lang="scss">
 .phone-todos {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
   font-family: var(--font-sans);
+}
+.tasks {
+  padding: 1rem 1rem 0;
 }
 </style>

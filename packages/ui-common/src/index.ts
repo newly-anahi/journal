@@ -18,3 +18,4 @@ export { default as ThemeToggle } from "./components/ThemeToggle.vue";
 export { usePersistedRef } from "./composables/usePersistedRef";
 export { useIsPhone } from "./composables/useIsPhone";
 export { useTheme } from "./composables/useTheme";
+export { addOverlay, closeTop } from "./overlays";

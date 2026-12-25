@@ -2,6 +2,7 @@ import { watch } from "vue";
 
 import { api, type Prompt, type PromptGroup, type PromptResponse } from "./api";
 import { useEntries } from "./composables/useEntries";
+import { goneSets } from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
 import type { RecordingStrip } from "./composables/useRecordings";
 import { createDrafts, type Drafts } from "./drafts";
@@ -94,7 +95,8 @@ export const dayQuestions = (
     response,
   }));
 
-  const sets: DayQuestionSet[] = groups.map((group) => {
+  const present = groups.filter((group) => !goneSets.has(group.id));
+  const sets: DayQuestionSet[] = present.map((group) => {
     const own = stored.filter((q) => q.response.prompt_group_id === group.id);
     if (own.length > 0) {
       return { id: group.id, name: group.name, questions: own };
@@ -113,7 +115,7 @@ export const dayQuestions = (
     return { id: group.id, name: group.name, questions };
   });
 
-  const listed = new Set(groups.map((group) => group.id));
+  const listed = new Set(present.map((group) => group.id));
   const unlisted = stored.filter(
     (q) => !listed.has(q.response.prompt_group_id ?? NO_SET),
   );
@@ -216,6 +218,8 @@ const storeQuestion = async (key: string): Promise<string> => {
       if (isNotFound(e)) forgetDate(question.date);
       throw e;
     }
+    // The entry took the row, so it was the set that was gone.
+    if (question.setId !== NO_SET) goneSets.add(question.setId);
   }
 
   known.set(key, { id: row.id, entryId: row.entry_id });
@@ -238,23 +242,68 @@ export const locateAnswer = (key: string): Promise<string> => {
 
 // ============= Typed answers =============
 
+// Keys typed into a box that showed no stored text, each with the text last sent.
+const unseen = new Map<string, string | undefined>();
+
+const forgetAnswer = (key: string): void => {
+  questionDrafts.discard(key);
+  unseen.delete(key);
+};
+
+const storedRow = async (
+  key: string,
+  id: string,
+): Promise<PromptResponse | undefined> => {
+  const entry = await ensureEntry(readQuestionKey(key).date);
+  const rows = await api.promptResponse.listForEntry(entry.id);
+
+  return rows.find((row) => row.id === id);
+};
+
 /** Typed answers until the server has them, by question key. Write through `typeAnswer`. */
 export const questionDrafts: Drafts<string> = createDrafts(async (key) => {
   const id = await locateAnswer(key);
+  const row = unseen.has(key) ? await storedRow(key, id) : undefined;
   // Erased while the question was being stored.
   const text = questionDrafts.get(key);
   if (text === undefined) return;
 
+  // Text written elsewhere and never shown here stays, above what was typed.
+  const stored = row?.response ?? "";
+  if (row && stored.trim() !== "" && stored !== unseen.get(key)) {
+    shareRows([row]);
+    if (text.trim() === "") return forgetAnswer(key);
+
+    unseen.delete(key);
+    // The scheduled save sends the two together.
+    questionDrafts.schedule(key, `${stored}\n\n${text}`);
+    return;
+  }
+
+  // A reply can be lost after the server stored the text.
+  if (unseen.has(key)) unseen.set(key, text);
   const saved = await api.promptResponse.update(id, {
     response: text.trim() === "" ? null : text,
   });
+  unseen.delete(key);
   shareRows([saved]);
 });
 
-export const typeAnswer = (key: string, text: string): void => {
+/** `shown` is the stored answer the box had, if any. */
+export const typeAnswer = (
+  key: string,
+  text: string,
+  shown?: string | null,
+): void => {
   // A blank answer alone stores nothing.
   if (text.trim() === "" && knownId(key) === undefined) {
-    return questionDrafts.discard(key);
+    return forgetAnswer(key);
+  }
+
+  // With a draft, the box shows that and not the stored answer.
+  if (questionDrafts.get(key) === undefined) {
+    if ((shown ?? "").trim() === "") unseen.set(key, undefined);
+    else unseen.delete(key);
   }
 
   questionDrafts.schedule(key, text);

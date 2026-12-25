@@ -1,0 +1,155 @@
+<script setup lang="ts">
+import { Alert, AudioRecorder, Button, Confirm } from "@journal/ui-common";
+import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
+
+import {
+  injectRecordings,
+  targetKey,
+  type RecordingStrip,
+} from "../composables/useRecordings";
+import { formatClipLength } from "../dates";
+import { inShell, keepScreenOn } from "../shell";
+import PhoneRecordingRow from "./PhoneRecordingRow.vue";
+
+// One strip's clips as rows, then Record. `responseId` picks the saved clips:
+// null the diary's, undefined none yet. `shown` turning false stops recording.
+const props = defineProps<{
+  strip: RecordingStrip;
+  responseId: string | null | undefined;
+  shown: boolean;
+}>();
+
+const {
+  recordings,
+  unsentRecordings,
+  playing,
+  error,
+  actionKey,
+  uploadRecording,
+  sendRecording,
+  discardUnsent,
+  playRecording,
+  downloadRecording,
+  removeRecording,
+  transcription,
+  transcribeRecording,
+  cancelTranscription,
+  removeTranscript,
+} = injectRecordings();
+
+const saved = computed(() =>
+  recordings.value.filter((r) => r.prompt_response_id === props.responseId),
+);
+const unsent = computed(() =>
+  unsentRecordings.value.filter((clip) => clip.target === props.strip.target),
+);
+// `error` is shared by every strip: each shows it after its own action.
+const isActionTarget = computed(
+  () =>
+    props.responseId !== undefined &&
+    actionKey.value === targetKey(props.responseId),
+);
+
+function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
+  return uploadRecording(blob, mimeType, durationMs, props.strip);
+}
+
+const recorder = useTemplateRef("recorder");
+
+watch(
+  () => props.shown,
+  (shown) => {
+    if (!shown) recorder.value?.stop();
+  },
+);
+
+function stopWhenHidden() {
+  if (document.visibilityState === "hidden") recorder.value?.stop();
+}
+
+document.addEventListener("visibilitychange", stopWhenHidden);
+onBeforeUnmount(() => {
+  document.removeEventListener("visibilitychange", stopWhenHidden);
+});
+</script>
+
+<template>
+  <div class="phone-voice-notes">
+    <PhoneRecordingRow
+      v-for="recording in saved"
+      :key="recording.id"
+      :recording="recording"
+      :playing-url="playing?.id === recording.id ? playing?.url : undefined"
+      :transcription="
+        transcription?.recordingId === recording.id ? transcription : undefined
+      "
+      :transcribe-disabled="transcription !== null"
+      @play="playRecording(recording)"
+      @download="downloadRecording(recording)"
+      @remove="removeRecording(recording)"
+      @transcribe="transcribeRecording(recording)"
+      @cancel="cancelTranscription()"
+      @remove-text="removeTranscript(recording)"
+    />
+    <div v-for="clip in unsent" :key="clip.id" class="unsent">
+      <span class="length">{{ formatClipLength(clip.durationMs) }}</span>
+      <span v-if="clip.error === null" class="status">Saving...</span>
+      <template v-else>
+        <span class="status">Not saved.</span>
+        <button type="button" class="link" @click="sendRecording(clip)">
+          Try again
+        </button>
+        <Confirm
+          title="Delete this recording?"
+          message="It was never saved, so the audio will be gone for good."
+          confirm-label="Delete"
+          variant="danger"
+        >
+          <Button variant="danger" @click="discardUnsent(clip.id)">
+            Delete
+          </Button>
+        </Confirm>
+      </template>
+    </div>
+    <Alert v-if="error !== null && isActionTarget">{{ error }}</Alert>
+    <AudioRecorder
+      ref="recorder"
+      class="record"
+      :save="onRecorded"
+      :recording-changed="inShell ? keepScreenOn : undefined"
+    />
+  </div>
+</template>
+
+<style scoped lang="scss">
+@use "../styles/phone" as p;
+
+.phone-voice-notes > :not(:last-child) {
+  border-bottom: 1px solid var(--color-border-soft);
+}
+.unsent {
+  @include p.row;
+}
+.length {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+.status {
+  @include p.note;
+}
+.link {
+  @include p.link;
+}
+.record {
+  justify-content: center;
+  min-height: 48px;
+
+  :deep(.audio-recorder-controls) {
+    justify-content: center;
+  }
+
+  :deep(.button) {
+    border-color: transparent;
+  }
+}
+</style>

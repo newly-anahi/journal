@@ -1,19 +1,13 @@
 <script setup lang="ts">
 import { Alert, AudioRecorder } from "@journal/ui-common";
-import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed } from "vue";
 
 import { injectRecordings, targetKey } from "../composables/useRecordings";
-import { inShell, keepScreenOn } from "../shell";
 import RecordingItem from "./RecordingItem.vue";
 import UnsentRecordingItem from "./UnsentRecordingItem.vue";
 
 // A record button plus the recordings of one target: the entry's body (no promptResponseId) or one prompt's answer.
-// `shown` turning false stops the recording.
-const props = withDefaults(
-  defineProps<{ promptResponseId?: string; shown?: boolean }>(),
-  { promptResponseId: undefined, shown: true },
-);
+const props = defineProps<{ promptResponseId?: string }>();
 
 const {
   recordings,
@@ -53,37 +47,11 @@ const ownUnsent = computed(() =>
 function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
   return uploadRecording(blob, mimeType, durationMs, strip.value);
 }
-
-const route = useRoute();
-const recorder = useTemplateRef("recorder");
-
-watch(
-  () => props.shown,
-  (shown) => {
-    if (!shown) recorder.value?.stop();
-  },
-);
-
-// Phone only: on a laptop, people change tabs while they talk.
-function stopWhenHidden() {
-  if (route.meta.phone === true && document.visibilityState === "hidden") {
-    recorder.value?.stop();
-  }
-}
-
-document.addEventListener("visibilitychange", stopWhenHidden);
-onBeforeUnmount(() => {
-  document.removeEventListener("visibilitychange", stopWhenHidden);
-});
 </script>
 
 <template>
   <div class="voice-notes">
-    <AudioRecorder
-      ref="recorder"
-      :save="onRecorded"
-      :recording-changed="inShell ? keepScreenOn : undefined"
-    />
+    <AudioRecorder :save="onRecorded" />
     <Alert v-if="error !== null && isActionTarget">{{ error }}</Alert>
     <UnsentRecordingItem
       v-for="clip in ownUnsent"

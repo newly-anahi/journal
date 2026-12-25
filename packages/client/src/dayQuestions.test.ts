@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Entry, type PromptResponse } from "./api";
 import { useEntries } from "./composables/useEntries";
+import { goneSets } from "./composables/usePromptBank";
 import {
   dayQuestions,
   questionDrafts,
@@ -14,7 +15,11 @@ import {
 vi.mock("./api", () => ({
   api: {
     entry: { list: vi.fn(), create: vi.fn(), addPromptGroup: vi.fn() },
-    promptResponse: { create: vi.fn(), update: vi.fn() },
+    promptResponse: {
+      create: vi.fn(),
+      update: vi.fn(),
+      listForEntry: vi.fn(),
+    },
   },
 }));
 
@@ -63,8 +68,8 @@ const keys = () => dayQuestions([], bank, DATE)[0]!.questions.map((q) => q.key);
 
 const answers = () => rows.map((r) => [r.prompt_text, r.response]);
 
-const save = async (key: string, text: string) => {
-  typeAnswer(key, text);
+const save = async (key: string, text: string, shown?: string) => {
+  typeAnswer(key, text, shown);
   await questionDrafts.flush(key);
 };
 
@@ -73,6 +78,7 @@ beforeEach(async () => {
   entry = undefined;
   rows = [];
   setDeleted = false;
+  goneSets.clear();
 
   vi.mocked(api.entry.list).mockImplementation(async () =>
     entry ? [entry] : [],
@@ -97,6 +103,9 @@ beforeEach(async () => {
       if (setDeleted && body.prompt_group_id) throw notFound();
       return addRow(entryId, body.prompt_text, body.prompt_group_id ?? null);
     },
+  );
+  vi.mocked(api.promptResponse.listForEntry).mockImplementation(async () =>
+    rows.map((row) => ({ ...row })),
   );
   vi.mocked(api.promptResponse.update).mockImplementation(
     async (id, { response }) => {
@@ -181,5 +190,34 @@ describe("a day's typed answers", () => {
     await save(good!, "again");
 
     expect(answers().at(0)).toEqual(["Good?", "again"]);
+  });
+
+  // An answer written on the laptop, which the phone's box never showed.
+  const answerElsewhere = async (text: string) => {
+    await useEntries().ensureEntry(DATE);
+    addRow(entry!.id, "Good?", "set");
+    rows[0]!.response = text;
+  };
+
+  it("goes under an answer the box never showed", async () => {
+    const [good] = keys();
+    await answerElsewhere("laptop");
+
+    await save(good!, "phone");
+    await questionDrafts.flush(good!);
+
+    expect(answers().at(0)).toEqual(["Good?", "laptop\n\nphone"]);
+  });
+
+  it("merges it once", async () => {
+    const [good] = keys();
+    await answerElsewhere("laptop");
+    await save(good!, "phone");
+    await questionDrafts.flush(good!);
+
+    const shown = rows[0]!.response!;
+    await save(good!, `${shown} more`, shown);
+
+    expect(answers().at(0)).toEqual(["Good?", "laptop\n\nphone more"]);
   });
 });

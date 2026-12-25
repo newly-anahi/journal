@@ -1,73 +1,367 @@
 <script setup lang="ts">
-import { Alert, Button } from "@journal/ui-common";
-import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { DateTime } from "luxon";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
-import PhoneDayEntry from "../components/PhoneDayEntry.vue";
-import StartDay from "../components/StartDay.vue";
+import HabitDialog from "../components/HabitDialog.vue";
+import PhoneAddTodo from "../components/PhoneAddTodo.vue";
+import PhoneDayDiary from "../components/PhoneDayDiary.vue";
+import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
+import PhoneHabitRow from "../components/PhoneHabitRow.vue";
+import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
+import PhoneSection from "../components/PhoneSection.vue";
+import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
+import PhoneTodoRow from "../components/PhoneTodoRow.vue";
+import { useAction } from "../composables/useAction";
+import { onAppReturn } from "../composables/useAppReturn";
 import { useDateParam } from "../composables/useDateParam";
 import { useEntries } from "../composables/useEntries";
-import { useQuietReturn } from "../composables/useQuietReturn";
+import { useHabits } from "../composables/useHabits";
+import { usePromptBank } from "../composables/usePromptBank";
+import { usePromptResponses } from "../composables/usePromptResponses";
+import { provideRecordings } from "../composables/useRecordings";
+import { useTasks } from "../composables/useTasks";
+import { dayHabits } from "../dayHabits";
+import { dayQuestions } from "../dayQuestions";
+import { dayTodos } from "../dayTodos";
+import { onThisDay } from "../onThisDay";
+import PhoneQuestionPage from "./PhoneQuestionPage.vue";
 
-// Parent of the day-scoped tabs. Journal and Questions need the day's entry: a
-// day without one shows StartDay there. Todos and Bucket list link to the day
-// by date only, so they show with or without an entry.
-const { loaded, loadError, loadEntries, findEntry } = useEntries();
-const date = useDateParam();
-const { quiet } = useQuietReturn();
+// One day, keyed by date. A question opens over it, so the day stays as it was.
 const route = useRoute();
-const needsEntry = computed(() => route.meta.needsEntry === true);
-const showStart = ref(false);
-const entry = computed(() => findEntry(date.value));
+const router = useRouter();
+const date = useDateParam().value;
+// Read once: at midnight only the header changes.
+const today = DateTime.now().toISODate();
+const isToday = date === today;
+const isQuestion = computed(() => route.name === "phone-question");
 
-// Decided when the list loads, the day changes or the quiet screen ends (it may
-// have created the entry), not on every list change:
-// StartDay lists the entry before it has attached its groups, and it must stay
-// mounted until it has.
+const { entries, loaded, loadError, loadEntries, findEntry } = useEntries();
+const entryId = computed(() => findEntry(date)?.id);
+
+// ============= To do =============
+
+const { tasks, loaded: tasksLoaded, loadTasks } = useTasks();
+const tasksLoad = useAction();
+if (!tasksLoaded.value) tasksLoad.attempt(loadTasks);
+
+const tasksFailure = computed(() =>
+  tasksLoaded.value ? null : tasksLoad.error.value,
+);
+const todos = computed(() => dayTodos(tasks.value, date, today));
+// The todo whose dialog is open.
+const openedId = ref<string | null>(null);
+const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
+
+// ============= Habits =============
+
+const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
+const habitsLoad = useAction();
+if (!habitsLoaded.value) habitsLoad.attempt(loadHabits);
+
+const habitsFailure = computed(() =>
+  habitsLoaded.value ? null : habitsLoad.error.value,
+);
+const habitRows = computed(() => dayHabits(habits.value, date, today));
+const addingHabit = ref(false);
+
+// ============= Questions and diary =============
+
+const recordings = provideRecordings(entryId);
+const responses = usePromptResponses(entryId);
+const bank = usePromptBank();
+const bankSettled = ref(false);
+bank.loadPromptBank().then(() => {
+  bankSettled.value = true;
+});
+
+// The bank first: answers newer than it could be of a set it lacks.
+onAppReturn(async () => {
+  await bank.loadPromptBank();
+  if (responses.loaded.value) await responses.reload();
+  else await responses.retryLoad();
+});
+onAppReturn(async () => {
+  if (recordings.loaded.value) await recordings.reload();
+  else await recordings.retryLoad();
+});
+
+// Without the answers a box would look empty over a stored one.
+const questionsFailure = computed(() => {
+  if (!bank.loaded.value && bank.error.value !== null) return bank.error.value;
+  if (!loaded.value) return loadError.value;
+  if (entryId.value === undefined || responses.loaded.value) return null;
+
+  return responses.error.value;
+});
+const sets = computed(() => {
+  if (!bank.loaded.value || questionsFailure.value !== null) return [];
+
+  return dayQuestions(responses.responses.value, bank.bank.value, date);
+});
+const openSet = computed(() =>
+  sets.value.find((set) => set.id === route.params.set),
+);
+
+// A question with no set to show, like an old link: the day, with its header.
+const isSetGone = computed(() => {
+  if (!isQuestion.value || !ready.value) return false;
+  if (questionsFailure.value !== null) return true;
+
+  return bank.loaded.value && openSet.value === undefined;
+});
+
+async function retryQuestions() {
+  if (!loaded.value) await loadEntries();
+  await bank.loadPromptBank();
+  await responses.retryLoad();
+}
+
+const diaryFailure = computed(() => (loaded.value ? null : loadError.value));
+const clipsFailure = computed(() =>
+  entryId.value === undefined || recordings.loaded.value
+    ? null
+    : recordings.error.value,
+);
+const pastDays = computed(() => {
+  const entryDates = entries.value.map((e) => e.entry_date);
+  return onThisDay(entryDates, date);
+});
+
+// ============= First load =============
+
+const settled = computed(() => {
+  const todosSettled = tasksLoaded.value || tasksFailure.value !== null;
+  const habitsSettled = habitsLoaded.value || habitsFailure.value !== null;
+
+  const hasAnswers = entryId.value === undefined || responses.loaded.value;
+  const questionsSettled =
+    bankSettled.value &&
+    (questionsFailure.value !== null || (loaded.value && hasAnswers));
+
+  const hasClips =
+    entryId.value === undefined ||
+    recordings.loaded.value ||
+    recordings.error.value !== null;
+  const diarySettled =
+    diaryFailure.value !== null || (loaded.value && hasClips);
+
+  return todosSettled && habitsSettled && questionsSettled && diarySettled;
+});
+
+// Once shown, never back to headings only.
+const ready = ref(false);
 watch(
-  [loaded, date, needsEntry, quiet],
-  () => {
-    showStart.value =
-      needsEntry.value && loaded.value && findEntry(date.value) === undefined;
+  settled,
+  (isSettled) => {
+    if (isSettled) ready.value = true;
   },
   { immediate: true },
 );
+
+watch(
+  isSetGone,
+  (gone) => {
+    if (!gone) return;
+
+    router.replace({
+      name: "phone-day",
+      params: { date },
+      query: route.query,
+    });
+  },
+  { immediate: true },
+);
+
+// A past day with no todos has no To do part, once that's known.
+const showTodos = computed(
+  () =>
+    isToday ||
+    !ready.value ||
+    todos.value.length > 0 ||
+    tasksFailure.value !== null,
+);
+
+// ============= Scroll =============
+
+const scroller = useTemplateRef("scroller");
+let scrollTop = 0;
+
+function onScroll() {
+  if (!isQuestion.value) scrollTop = scroller.value?.scrollTop ?? 0;
+}
+
+watch(isQuestion, async (question) => {
+  if (question) return;
+
+  await nextTick();
+  if (scroller.value) scroller.value.scrollTop = scrollTop;
+});
 </script>
 
 <template>
   <div class="phone-day">
-    <RouterView v-if="!needsEntry" />
-    <div v-else-if="loadError !== null" class="empty-state">
-      <Alert>{{ loadError }}</Alert>
-      <Button @click="loadEntries">Try again</Button>
-    </div>
-    <StartDay
-      v-else-if="showStart"
-      :key="date"
+    <PhoneQuestionPage
+      v-if="isQuestion && ready"
+      :key="String(route.params.set)"
       :date="date"
-      @started="showStart = false"
+      :today="today"
+      :set="openSet"
     />
-    <PhoneDayEntry v-else-if="entry" :key="entry.id" :entry="entry" />
-    <p v-else class="empty-state">Opening…</p>
+    <div
+      v-show="!isQuestion || !ready"
+      ref="scroller"
+      class="day"
+      @scroll.passive="onScroll"
+    >
+      <PhoneSection v-if="showTodos" title="To do">
+        <template v-if="isToday" #link>
+          <RouterLink :to="{ name: 'phone-todos' }" class="link" replace>
+            All todos
+          </RouterLink>
+        </template>
+        <template v-if="ready">
+          <PhoneLoadFailure
+            v-if="tasksFailure !== null"
+            :message="`Todos didn't load: ${tasksFailure}`"
+            @retry="tasksLoad.attempt(loadTasks)"
+          />
+          <template v-else>
+            <PhoneTodoRow
+              v-for="row in todos"
+              :key="row.task.id"
+              :task="row.task"
+              :date="date"
+              :note="row.note"
+              @open="openedId = row.task.id"
+            />
+            <PhoneAddTodo v-if="isToday" :date="date" />
+          </template>
+        </template>
+      </PhoneSection>
+
+      <PhoneSection title="Habits">
+        <template v-if="ready">
+          <PhoneLoadFailure
+            v-if="habitsFailure !== null"
+            :message="`Habits didn't load: ${habitsFailure}`"
+            @retry="habitsLoad.attempt(loadHabits)"
+          />
+          <button
+            v-else-if="habits.length === 0"
+            type="button"
+            class="add-habit"
+            @click="addingHabit = true"
+          >
+            Add a habit
+          </button>
+          <p v-else-if="habitRows.length === 0" class="empty">
+            All done this week
+          </p>
+          <template v-else>
+            <PhoneHabitRow
+              v-for="row in habitRows"
+              :key="row.habit.id"
+              :habit="row.habit"
+              :date="date"
+              :done="row.done"
+              :note="row.note"
+            />
+          </template>
+        </template>
+      </PhoneSection>
+
+      <PhoneSection title="Questions">
+        <template v-if="ready">
+          <PhoneLoadFailure
+            v-if="questionsFailure !== null"
+            :message="`Questions didn't load: ${questionsFailure}`"
+            @retry="retryQuestions"
+          />
+          <p v-else-if="sets.length === 0" class="empty">
+            No question sets yet. Add one on the laptop
+          </p>
+          <PhoneDayQuestions v-else :date="date" :sets="sets" />
+        </template>
+      </PhoneSection>
+
+      <PhoneSection title="Diary">
+        <template v-if="ready">
+          <PhoneLoadFailure
+            v-if="diaryFailure !== null"
+            :message="`The diary didn't load: ${diaryFailure}`"
+            @retry="loadEntries"
+          />
+          <template v-else>
+            <PhoneLoadFailure
+              v-if="clipsFailure !== null"
+              :message="`Voice notes didn't load: ${clipsFailure}`"
+              @retry="recordings.retryLoad"
+            />
+            <PhoneDayDiary :date="date" :shown="!isQuestion" />
+          </template>
+        </template>
+      </PhoneSection>
+
+      <p v-if="ready && pastDays.length > 0" class="on-this-day">
+        <span>On this day:</span>
+        <RouterLink
+          v-for="past in pastDays"
+          :key="past.date"
+          :to="{ name: 'phone-day', params: { date: past.date } }"
+          class="link"
+        >
+          {{ past.label }}
+        </RouterLink>
+      </p>
+    </div>
+
+    <PhoneTodoDialog
+      v-if="opened"
+      :key="opened.id"
+      :task="opened"
+      @close="openedId = null"
+    />
+    <HabitDialog v-if="addingHabit" @close="addingHabit = false" />
   </div>
 </template>
 
 <style scoped lang="scss">
+@use "../styles/phone" as p;
+
 .phone-day {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  flex: 1;
   min-height: 0;
 }
-.empty-state {
+.day {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  align-items: center;
-  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0.75rem 1.5rem;
+  line-height: 1.4;
+}
+.link {
+  @include p.link;
+}
+.add-habit {
+  @include p.link;
+  width: 100%;
+}
+.empty {
+  @include p.note;
   margin: 0;
+  padding-block: 0.75rem;
+}
+.on-this-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  margin: 0.5rem 0 0;
+  padding-inline: 0.25rem;
   color: var(--color-text-muted);
-  font-family: var(--font-sans);
+  font-size: 0.875rem;
 }
 </style>

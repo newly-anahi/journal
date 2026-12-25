@@ -77,7 +77,10 @@ async function unlogCompletion(itemId: string, completionId: string) {
 
 async function createNewTag(name: string): Promise<Tag> {
   const tag = await api.tag.create({ name });
-  tags.value = sortByName([...tags.value, tag]);
+  // A reload may have brought it first.
+  if (!tags.value.some((t) => t.id === tag.id)) {
+    tags.value = sortByName([...tags.value, tag]);
+  }
   return tag;
 }
 

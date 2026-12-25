@@ -32,9 +32,11 @@ beforeEach(async () => {
     async ({ entry_date }) =>
       server.get(entry_date) ?? written(entry_date, null),
   );
-  vi.mocked(api.entry.update).mockImplementation(async (id, body) =>
-    written(id, body.body ?? null),
-  );
+  vi.mocked(api.entry.update).mockImplementation(async (id, body) => {
+    const entry = { id, ...body, body: body.body ?? null };
+    server.set(id, entry);
+    return entry;
+  });
   await loadEntries();
 });
 
@@ -47,11 +49,27 @@ describe("a day's typed text", () => {
     expect(dayDrafts.get("2026-12-01")).toBe("laptop\n\nphone");
 
     await dayDrafts.flush("2026-12-01");
-    typeDayText("2026-12-01", "laptop\n\nphone more");
+    const shown = stored("2026-12-01");
+    typeDayText("2026-12-01", "laptop\n\nphone more", shown);
     await dayDrafts.flush("2026-12-01");
 
     expect(stored("2026-12-01")).toBe("laptop\n\nphone more");
     expect(dayDrafts.get("2026-12-01")).toBeUndefined();
+  });
+
+  it("goes under text a listed, blank entry got elsewhere", async () => {
+    const entry = written("2026-12-06", null);
+    await loadEntries();
+    server.set("2026-12-06", { ...entry, name: "renamed", body: "laptop" });
+
+    typeDayText("2026-12-06", "phone");
+    await dayDrafts.flush("2026-12-06");
+    await dayDrafts.flush("2026-12-06");
+
+    expect(server.get("2026-12-06")).toMatchObject({
+      name: "renamed",
+      body: "laptop\n\nphone",
+    });
   });
 
   it("keeps what is typed during the merge", async () => {
@@ -90,7 +108,7 @@ describe("a day's typed text", () => {
     written("2026-12-05", "laptop");
     await loadEntries();
 
-    typeDayText("2026-12-05", "laptop more");
+    typeDayText("2026-12-05", "laptop more", "laptop");
     await dayDrafts.flush("2026-12-05");
 
     expect(stored("2026-12-05")).toBe("laptop more");

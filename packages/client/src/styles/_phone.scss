@@ -1,0 +1,46 @@
+// The row shapes the phone's screens share.
+@use "@journal/ui-common/responsive" as r;
+
+@mixin card {
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+}
+
+@mixin row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+}
+
+// A button that is only its text.
+@mixin bare {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+// Text that can be tapped.
+@mixin link {
+  @include bare;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: r.$touch-target;
+  min-height: r.$touch-target;
+  color: var(--color-accent-strong);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+@mixin note {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}

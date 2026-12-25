@@ -3,17 +3,9 @@ import { DateTime } from "luxon";
 import type { Habit, Task } from "./api";
 import { countDoneInWeek, weekOf } from "./habitWeek";
 
-export type CalendarView = "calendar" | "list" | "week";
-
 type QueryParam = string | null | Array<string | null> | undefined;
 
 export type HabitRow = { habit: Habit; count: number; reached: boolean };
-
-/** The `?view=` value, the month grid when missing or unknown. */
-export const readViewParam = (param: QueryParam): CalendarView => {
-  const value = [param].flat().at(0);
-  return value === "list" || value === "week" ? value : "calendar";
-};
 
 /** The Monday of the week `date` falls in. */
 export const weekStartOf = (date: string): string => {

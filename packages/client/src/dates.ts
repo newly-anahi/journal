@@ -7,6 +7,7 @@ const WEEKDAY_FORMAT = "cccc";
 const SHORT_WEEKDAY_FORMAT = "ccc";
 const SHORT_DAY_FORMAT = "ccc, LLL d";
 const RANGE_DAY_FORMAT = "LLL d";
+const HEADER_DAY_FORMAT = "ccc d LLL";
 const RECORDING_TIME_FORMAT = "MMM d, h:mm a";
 const VOICE_NOTE_NAME_FORMAT = "yyyy-MM-dd-'voice-note'-HHmm";
 
@@ -72,6 +73,23 @@ export const formatWeekRange = (weekStart: string): string => {
   return `${from}${fromYear} – ${to}, ${last.year}`;
 };
 
+/** "Thu 24 Dec" from a `YYYY-MM-DD` date, with the year when it isn't `today`'s. */
+export const formatHeaderDay = (isoDate: string, today: string): string => {
+  const day = DateTime.fromISO(isoDate, { zone: "utc" });
+  const year = isoDate.slice(0, 4) === today.slice(0, 4) ? "" : " yyyy";
+
+  return day.toFormat(`${HEADER_DAY_FORMAT}${year}`);
+};
+
+/** "1:30" from a length in milliseconds. */
+export const formatClipLength = (durationMs: number): string => {
+  const totalSeconds = Math.round(durationMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+
+  return `${minutes}:${seconds}`;
+};
+
 /** "Jul 19, 3:05 PM · 1:30" in the viewer's zone: when a recording was made, how long it is. */
 export const formatRecordingLabel = (
   isoTimestamp: string,
@@ -79,11 +97,7 @@ export const formatRecordingLabel = (
 ): string => {
   const when = DateTime.fromISO(isoTimestamp).toFormat(RECORDING_TIME_FORMAT);
 
-  const totalSeconds = Math.round(durationMs / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = String(totalSeconds % 60).padStart(2, "0");
-
-  return `${when} · ${minutes}:${seconds}`;
+  return `${when} · ${formatClipLength(durationMs)}`;
 };
 
 /** "2026-07-19-voice-note-1505" in the viewer's zone: a downloaded recording's name. */

@@ -8,6 +8,13 @@ import { createKeyedQueue } from "./keyedQueue";
 import { type Reminder, toNotifications } from "./reminders";
 
 // The only file that talks to the Android shell and its plugins.
+declare global {
+  interface Window {
+    /** What the shell asks on Back. False = nothing left to go back from. */
+    journalBack?: () => boolean;
+  }
+}
+
 type SaveFileOptions = { filename: string; mimeType: string; base64: string };
 
 type JournalShellPlugin = {

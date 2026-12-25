@@ -1,12 +1,4 @@
-import {
-  inject,
-  provide,
-  ref,
-  shallowRef,
-  watch,
-  type InjectionKey,
-  type Ref,
-} from "vue";
+import { ref, shallowRef, watch, type Ref } from "vue";
 
 import { api, type PromptResponse } from "../api";
 import { createDrafts, flushDrafts } from "../drafts";
@@ -57,26 +49,33 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
       ? Promise.resolve([])
       : api.promptResponse.listForEntry(id);
 
+  async function load(id: string) {
+    await attempt(async () => {
+      // An answer still being saved would be missing from the loaded list.
+      await flushDrafts();
+      const listed = await list(id);
+      if (entryId.value !== id) return;
+
+      // Rows shared during the load may be missing from its answer.
+      const listedIds = new Set(listed.map((item) => item.id));
+      const added = responses.value.filter((item) => !listedIds.has(item.id));
+      responses.value = [...listed, ...added];
+      loaded.value = true;
+      lastLoaded.value = { entryId: id, rows: responses.value };
+    });
+  }
+
+  /** The first load again, after it failed. */
+  async function retryLoad() {
+    if (entryId.value !== undefined) await load(entryId.value);
+  }
+
   watch(
     entryId,
     (id) => {
       responses.value = [];
       loaded.value = false;
-      if (id === undefined) return;
-
-      attempt(async () => {
-        // An answer still being saved would be missing from the loaded list.
-        await flushDrafts();
-        const listed = await list(id);
-        if (entryId.value !== id) return;
-
-        // Rows shared during the load may be missing from its answer.
-        const listedIds = new Set(listed.map((item) => item.id));
-        const added = responses.value.filter((item) => !listedIds.has(item.id));
-        responses.value = [...listed, ...added];
-        loaded.value = true;
-        lastLoaded.value = { entryId: id, rows: responses.value };
-      });
+      if (id !== undefined) load(id);
     },
     { immediate: true },
   );
@@ -128,7 +127,10 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
       const created = await api.promptResponse.create(requireEntryId(), {
         prompt_text: text,
       });
-      responses.value.push(created);
+      // A reload may have brought it first.
+      if (!responses.value.some((item) => item.id === created.id)) {
+        responses.value.push(created);
+      }
     });
   }
 
@@ -159,32 +161,9 @@ export function usePromptResponses(entryId: Ref<string | undefined>) {
     error,
     attempt,
     reload,
+    retryLoad,
     addPrompt,
     addGroups,
     removePrompt,
   };
-}
-
-export type EntryPromptResponses = ReturnType<typeof usePromptResponses>;
-
-const promptResponsesKey: InjectionKey<EntryPromptResponses> = Symbol(
-  "entryPromptResponses",
-);
-
-// PhoneDayEntry provides one entry's responses, so switching tabs doesn't reload them.
-export function providePromptResponses(
-  entryId: Ref<string | undefined>,
-): EntryPromptResponses {
-  const promptResponses = usePromptResponses(entryId);
-  provide(promptResponsesKey, promptResponses);
-
-  return promptResponses;
-}
-
-export function injectPromptResponses(): EntryPromptResponses {
-  const promptResponses = inject(promptResponsesKey);
-  if (!promptResponses) {
-    throw new Error("The questions tab needs PhoneDayEntry's responses");
-  }
-  return promptResponses;
 }

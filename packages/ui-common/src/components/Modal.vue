@@ -1,30 +1,44 @@
 <script setup lang="ts">
 import { onUnmounted, watch } from "vue";
 
+import { addOverlay } from "../overlays";
+
 const open = defineModel<boolean>({ required: true });
 
+// Set while the modal is open.
+let overlay: ReturnType<typeof addOverlay> | undefined;
+let opener: HTMLElement | null = null;
+
+function close() {
+  open.value = false;
+}
+
+// Escape closes only what's on top.
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape") open.value = false;
+  if (e.key === "Escape" && overlay?.isTop()) close();
+}
+
+function show() {
+  opener = document.activeElement as HTMLElement | null;
+  overlay = addOverlay(close);
+  document.body.style.overflow = "hidden";
+  window.addEventListener("keydown", onKeydown);
+}
+
+function hide() {
+  if (!overlay) return;
+
+  overlay.remove();
+  overlay = undefined;
+  document.body.style.overflow = "";
+  window.removeEventListener("keydown", onKeydown);
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
 }
 
 // Listener + body scroll lock only exist while the modal is actually open.
-watch(
-  open,
-  (isOpen) => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    if (isOpen) {
-      window.addEventListener("keydown", onKeydown);
-    } else {
-      window.removeEventListener("keydown", onKeydown);
-    }
-  },
-  { immediate: true },
-);
+watch(open, (isOpen) => (isOpen ? show() : hide()), { immediate: true });
 
-onUnmounted(() => {
-  document.body.style.overflow = "";
-  window.removeEventListener("keydown", onKeydown);
-});
+onUnmounted(hide);
 </script>
 
 <template>

@@ -3,14 +3,15 @@ import { AddRow, Alert, Button } from "@journal/ui-common";
 import { computed, onMounted } from "vue";
 
 import type { BucketListCompletion, BucketListItem as Item } from "../api";
-import BucketListItem from "../components/BucketListItem.vue";
+import BucketListItem from "./BucketListItem.vue";
 import { useAction } from "../composables/useAction";
 import { useBucketList } from "../composables/useBucketList";
-import { useDateParam } from "../composables/useDateParam";
 
 // Needs no entry: a completion links to a day by its done_date. An item stays
-// on the list after being done, so "done" means done on this day. Tags are
+// on the list after being done, so "done" means done on `date`. Tags are
 // laptop-only: no chips, no filter.
+const props = defineProps<{ date: string }>();
+
 const {
   items,
   loaded,
@@ -21,18 +22,17 @@ const {
   unlogCompletion,
 } = useBucketList();
 const { error, attempt, attemptOnce } = useAction();
-const date = useDateParam();
 
 onMounted(() => {
   if (!loaded.value) attempt(loadBucketList);
 });
 
 function completionThisDay(item: Item): BucketListCompletion | undefined {
-  return item.completions.find((c) => c.done_date === date.value);
+  return item.completions.find((c) => c.done_date === props.date);
 }
 
 function previousCount(item: Item): number {
-  return item.completions.filter((c) => c.done_date !== date.value).length;
+  return item.completions.filter((c) => c.done_date !== props.date).length;
 }
 
 const open = computed(() =>
@@ -44,7 +44,7 @@ const doneThisDay = computed(() =>
 
 // A second tap while the first is saving would log the day twice.
 function logThisDay(item: Item) {
-  return attemptOnce(item.id, () => logCompletion(item.id, date.value));
+  return attemptOnce(item.id, () => logCompletion(item.id, props.date));
 }
 
 function unlogThisDay(item: Item) {
@@ -64,7 +64,7 @@ function remove(item: Item) {
 </script>
 
 <template>
-  <div class="phone-bucket">
+  <div class="phone-bucket-list">
     <Alert v-if="error !== null">{{ error }}</Alert>
     <Button v-if="!loaded && error !== null" @click="attempt(loadBucketList)">
       Try again
@@ -105,7 +105,7 @@ function remove(item: Item) {
 </template>
 
 <style scoped lang="scss">
-.phone-bucket {
+.phone-bucket-list {
   display: flex;
   flex-direction: column;
   gap: 1rem;

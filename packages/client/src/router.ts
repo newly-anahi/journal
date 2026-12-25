@@ -1,19 +1,18 @@
 import { DateTime } from "luxon";
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouteLocation } from "vue-router";
 
 import { useAuth } from "./composables/useAuth";
 import { messageOf } from "./errors";
+import { dayFromParam } from "./phoneRoutes";
 import DayPage from "./pages/DayPage.vue";
 import EntriesPage from "./pages/EntriesPage.vue";
 import EntryPage from "./pages/EntryPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
-import PhoneBucketPage from "./pages/PhoneBucketPage.vue";
-import PhoneCalendarPage from "./pages/PhoneCalendarPage.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
-import PhoneJournalPage from "./pages/PhoneJournalPage.vue";
-import PhoneQuestionsPage from "./pages/PhoneQuestionsPage.vue";
+import PhonePastPage from "./pages/PhonePastPage.vue";
 import PhoneSettingsPage from "./pages/PhoneSettingsPage.vue";
 import PhoneTodosPage from "./pages/PhoneTodosPage.vue";
+import PhoneWeekPage from "./pages/PhoneWeekPage.vue";
 import PromptsPage from "./pages/PromptsPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
 
@@ -25,8 +24,6 @@ declare module "vue-router" {
     listScreen?: boolean;
     // Phone journal mode: rendered in PhoneLayout instead of the sidebar layout.
     phone?: boolean;
-    // A phone day tab that reads the day's entry: a day without one shows StartDay instead.
-    needsEntry?: boolean;
   }
 }
 
@@ -48,14 +45,26 @@ export const router = createRouter({
       path: "/journal",
       name: "phone-home",
       redirect: () => ({
-        name: "phone-entry",
+        name: "phone-day",
         params: { date: DateTime.now().toISODate() },
       }),
     },
     {
-      path: "/journal/calendar",
-      name: "phone-calendar",
-      component: PhoneCalendarPage,
+      path: "/journal/week",
+      name: "phone-week",
+      component: PhoneWeekPage,
+      meta: { phone: true },
+    },
+    {
+      path: "/journal/todos",
+      name: "phone-todos",
+      component: PhoneTodosPage,
+      meta: { phone: true },
+    },
+    {
+      path: "/journal/past",
+      name: "phone-past",
+      component: PhonePastPage,
       meta: { phone: true },
     },
     {
@@ -65,28 +74,26 @@ export const router = createRouter({
       meta: { phone: true },
     },
     {
-      // Parent of the day-scoped tabs; it shows StartDay for a day with no entry.
       path: "/journal/:date",
+      name: "phone-day",
       component: PhoneDayPage,
       meta: { phone: true },
-      children: [
-        { path: "", redirect: { name: "phone-entry" } },
-        {
-          path: "entry",
-          name: "phone-entry",
-          component: PhoneJournalPage,
-          meta: { needsEntry: true },
-        },
-        {
-          path: "questions/:index?",
-          name: "phone-questions",
-          component: PhoneQuestionsPage,
-          meta: { needsEntry: true },
-        },
-        { path: "todos", name: "phone-todos", component: PhoneTodosPage },
-        { path: "bucket", name: "phone-bucket", component: PhoneBucketPage },
-      ],
     },
+    {
+      path: "/journal/:date/questions/:set/:index?",
+      name: "phone-question",
+      component: PhoneDayPage,
+      meta: { phone: true },
+    },
+    // Addresses from before the day was one screen.
+    { path: "/journal/calendar", redirect: { name: "phone-past" } },
+    ...["entry", "todos", "bucket", "questions"].map((tab) => ({
+      path: `/journal/:date/${tab}`,
+      redirect: (to: RouteLocation) => ({
+        name: "phone-day",
+        params: { date: to.params.date },
+      }),
+    })),
     {
       path: "/entries",
       name: "entries",
@@ -115,6 +122,12 @@ export const router = createRouter({
 // keep it current (a sign-in or lock ends in a router push or a page load).
 // A failed status load lets the navigation through: App shows the retry screen.
 router.beforeEach(async (to) => {
+  if (to.name === "phone-day" || to.name === "phone-question") {
+    const param = [to.params.date].flat().at(0) ?? "";
+    const date = dayFromParam(param, DateTime.now().toISODate());
+    if (date !== param) return { name: "phone-day", params: { date } };
+  }
+
   const { status, statusError, unlocked, loadStatus } = useAuth();
 
   if (status.value === null) {

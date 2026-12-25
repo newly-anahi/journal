@@ -18,9 +18,7 @@ import { downloadEntryMarkdown } from "../export";
 import MoodPicker from "./MoodPicker.vue";
 import VoiceNotes from "./VoiceNotes.vue";
 
-// `bodyOnly` hides name, date, export and delete: the phone edits the body alone.
-// The hidden fields keep the entry's values, so the full-replace save is unchanged.
-const props = defineProps<{ entry: Entry; bodyOnly?: boolean }>();
+const props = defineProps<{ entry: Entry }>();
 
 const emit = defineEmits<{ deleted: [] }>();
 
@@ -92,7 +90,7 @@ async function remove() {
 
 <template>
   <section class="body-editor">
-    <header v-if="!bodyOnly">
+    <header>
       <TextInput
         v-model="name"
         variant="heading"

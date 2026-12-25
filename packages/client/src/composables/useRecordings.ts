@@ -109,6 +109,8 @@ export const targetKey = (promptResponseId: string | null | undefined) => {
 // entry id, and empties itself when it goes.
 export function useRecordings(entryId: Ref<string | undefined>) {
   const recordings = ref<Recording[]>([]);
+  // True once the entry's list loaded.
+  const loaded = ref(false);
   const playing = ref<Playing | null>(null);
   const error = ref<string | null>(null);
   // The target whose action produced `error`.
@@ -143,12 +145,18 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       // A clip uploaded during the load may be missing from its answer.
       const uploaded = recordings.value.filter((r) => !listedIds.has(r.id));
       recordings.value = [...listed, ...uploaded];
+      loaded.value = true;
     } catch (e) {
       fail(e);
     }
   }
 
   const reload = createReload(recordings, () => list(entryId.value));
+
+  /** The first load again, after it failed. */
+  async function retryLoad() {
+    if (entryId.value !== undefined) await loadRecordings(entryId.value);
+  }
 
   function stopOwnTranscription() {
     if (ownAbort !== undefined && ownAbort === transcriptionAbort) {
@@ -307,6 +315,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     entryId,
     (id) => {
       recordings.value = [];
+      loaded.value = false;
       error.value = null;
       stopPlaying();
       stopOwnTranscription();
@@ -322,6 +331,8 @@ export function useRecordings(entryId: Ref<string | undefined>) {
 
   return {
     recordings,
+    loaded,
+    retryLoad,
     unsentRecordings,
     playing,
     error,
@@ -345,7 +356,7 @@ export type EntryRecordings = ReturnType<typeof useRecordings>;
 
 const recordingsKey: InjectionKey<EntryRecordings> = Symbol("entryRecordings");
 
-// EntryDetail provides one entry's recordings; every VoiceNotes under it reads them.
+// One entry's recordings, provided once for every strip under it.
 export function provideRecordings(
   entryId: Ref<string | undefined>,
 ): EntryRecordings {
