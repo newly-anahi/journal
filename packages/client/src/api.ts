@@ -17,6 +17,7 @@ import { parseMood, type MoodLevel } from "./mood";
 import { sortByName } from "./sort";
 
 const HEALTH_TIMEOUT_MS = 5000;
+const REPLY_TIMEOUT_MS = 15_000;
 
 // Typed RPC client; types come from the server's AppType (type-only import).
 // A 401 from any route but /api/auth/* means the session is gone.
@@ -27,10 +28,29 @@ export const setUnauthorizedHandler = (handler: () => void): void => {
   onUnauthorized = handler;
 };
 
-// `fetch` rejects only when no response came back at all.
+// Gives up on a reply that doesn't start in time. Not on a POST: the server may
+// have saved it, and sending it again would add it twice.
+const fetchWithReplyLimit: typeof fetch = async (input, init) => {
+  if (init?.method === "POST") return fetch(input, init);
+
+  const limit = new AbortController();
+  // Cleared with the reply's headers, so a long download isn't cut.
+  const timer = setTimeout(() => limit.abort(), REPLY_TIMEOUT_MS);
+  const signal = init?.signal
+    ? AbortSignal.any([init.signal, limit.signal])
+    : limit.signal;
+
+  try {
+    return await fetch(input, { ...init, signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// Rejects only when no response came back at all.
 const fetchOrMarkUnreachable: typeof fetch = async (input, init) => {
   try {
-    const res = await fetch(input, init);
+    const res = await fetchWithReplyLimit(input, init);
     markReachable();
     return res;
   } catch (e) {
