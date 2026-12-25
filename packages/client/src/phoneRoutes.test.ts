@@ -19,6 +19,12 @@ describe("backStep", () => {
   const step = (place: PhonePlace, hasBefore = true) =>
     backStep(place, TODAY, hasBefore);
 
+  it("returns from the question sets, to Settings with nothing before", () => {
+    expect(step({ name: "phone-set" })).toBe("previous");
+    expect(step({ name: "phone-sets" }, false)).toBe("settings");
+    expect(step({ name: "phone-set" }, false)).toBe("settings");
+  });
+
   it("returns from a question, Settings, and a day opened from a tab", () => {
     const question = { name: "phone-question", date: "2026-12-01" };
     const opened = { name: "phone-day", date: TODAY, from: "week" };

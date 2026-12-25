@@ -13,6 +13,7 @@ import { useDateParam } from "../composables/useDateParam";
 import { useKeyboardOpen } from "../composables/useKeyboardOpen";
 import { trackMorningList } from "../composables/useMorningList";
 import { usePhoneBack } from "../composables/usePhoneBack";
+import { usePromptBank } from "../composables/usePromptBank";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekDays } from "../dates";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
@@ -46,11 +47,22 @@ const isDay = computed(() => route.name === "phone-day");
 const isWeek = computed(() => route.name === "phone-week");
 const isSettings = computed(() => route.name === "phone-settings");
 const isQuestion = computed(() => route.name === "phone-question");
+
+// The screens opened over a tab: a Back header and no tabs.
+const { bank } = usePromptBank();
+const overTitle = computed(() => {
+  if (isSettings.value) return "Settings";
+  if (route.name === "phone-sets") return "Question sets";
+  if (route.name !== "phone-set") return undefined;
+
+  return bank.value.find((set) => set.id === route.params.id)?.name ?? "";
+});
 const title = computed(
   () => tabs.find((tab) => tab.name === route.name)?.label,
 );
 const showTabs = computed(
-  () => !isSettings.value && !isQuestion.value && !keyboardOpen.value,
+  () =>
+    overTitle.value === undefined && !isQuestion.value && !keyboardOpen.value,
 );
 
 const dayTitle = computed(() => {
@@ -102,11 +114,11 @@ function goToDay(days: number) {
     <UnsentRecordings />
     <!-- A question has its own header. -->
     <header v-if="!isQuestion" class="top-bar">
-      <template v-if="isSettings">
+      <template v-if="overTitle !== undefined">
         <IconButton aria-label="Back" @click="back">
           <Icon :icon="ChevronLeft" :size="20" />
         </IconButton>
-        <h1 class="title">Settings</h1>
+        <h1 class="title">{{ overTitle }}</h1>
       </template>
       <template v-else>
         <template v-if="isDay">

@@ -21,14 +21,18 @@ export type PhonePlace = {
 
 /**
  * Where Back goes with nothing open on top: the previous page, the question's
- * day, today, or the app to the background.
+ * day, today, Settings, or the app to the background.
  */
 export const backStep = (
   place: PhonePlace,
   today: string,
   hasBefore: boolean,
-): "previous" | "day" | "today" | "background" => {
+): "previous" | "day" | "today" | "settings" | "background" => {
   if (place.name === "phone-question") return hasBefore ? "previous" : "day";
+
+  if (place.name === "phone-sets" || place.name === "phone-set") {
+    return hasBefore ? "previous" : "settings";
+  }
 
   const fromTab = place.from === "past" || place.from === "week";
   if (

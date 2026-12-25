@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import HabitDialog from "../components/HabitDialog.vue";
+import PhoneAddSet from "../components/PhoneAddSet.vue";
 import PhoneAddTodo from "../components/PhoneAddTodo.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
@@ -273,15 +274,18 @@ watch(isQuestion, async (question) => {
       </PhoneSection>
 
       <PhoneSection title="Questions">
+        <template #link>
+          <RouterLink :to="{ name: 'phone-sets' }" class="link">
+            Edit sets
+          </RouterLink>
+        </template>
         <template v-if="ready">
           <PhoneLoadFailure
             v-if="questionsFailure !== null"
             :message="`Questions didn't load: ${questionsFailure}`"
             @retry="retryQuestions"
           />
-          <p v-else-if="sets.length === 0" class="empty">
-            No question sets yet. Add one on the laptop
-          </p>
+          <PhoneAddSet v-else-if="sets.length === 0" />
           <PhoneDayQuestions v-else :date="date" :sets="sets" />
         </template>
       </PhoneSection>
