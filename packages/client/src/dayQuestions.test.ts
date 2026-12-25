@@ -30,6 +30,7 @@ const bank: BankGroup[] = [
     id: "set",
     name: "Evening",
     description: null,
+    days: [],
     prompts: ["Good?", "Bad?"].map((text, position) => ({
       id: text,
       group_id: "set",
@@ -64,7 +65,8 @@ const addRow = (entryId: string, text: string, setId: string | null) => {
   return row;
 };
 
-const keys = () => dayQuestions([], bank, DATE)[0]!.questions.map((q) => q.key);
+const keys = () =>
+  dayQuestions([], bank, DATE).others[0]!.questions.map((q) => q.key);
 
 const answers = () => rows.map((r) => [r.prompt_text, r.response]);
 
@@ -219,5 +221,49 @@ describe("a day's typed answers", () => {
     await save(good!, `${shown} more`, shown);
 
     expect(answers().at(0)).toEqual(["Good?", "laptop\n\nphone more"]);
+  });
+});
+
+describe("a day's sets", () => {
+  // DATE is a Thursday.
+  const set = (name: string, days: number[]): BankGroup => ({
+    id: name,
+    name,
+    description: null,
+    days,
+    prompts: [{ id: name, group_id: name, position: 1, text: "Good?" }],
+  });
+  const groups = [
+    set("answered", [1]),
+    set("picked", [4]),
+    set("both", [4, 5]),
+    set("neither", []),
+  ];
+  const row = (setId: string): PromptResponse => ({
+    id: setId,
+    entry_id: "entry",
+    prompt_text: "Good?",
+    response: "walk",
+    prompt_group_id: setId,
+  });
+  const names = (list: Array<{ name: string }>) => list.map((s) => s.name);
+
+  it("are those answered or picked for its weekday, the rest others", () => {
+    const rows = [row("answered"), row("both")];
+
+    const day = dayQuestions(rows, groups, DATE);
+
+    expect(names(day.sets)).toEqual(["answered", "picked", "both"]);
+    expect(names(day.others)).toEqual(["neither"]);
+  });
+
+  it("include one with an answer not saved yet", () => {
+    const [key] = dayQuestions([], groups, DATE)
+      .others.at(-1)!
+      .questions.map((q) => q.key);
+
+    const day = dayQuestions([], groups, DATE, [key!]);
+
+    expect(names(day.sets)).toEqual(["picked", "both", "neither"]);
   });
 });

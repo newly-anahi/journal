@@ -7,6 +7,7 @@ import { useRoute } from "vue-router";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneNotSaved from "../components/PhoneNotSaved.vue";
 import PhoneSetBox from "../components/PhoneSetBox.vue";
+import PhoneSetDays from "../components/PhoneSetDays.vue";
 import PhoneSetQuestion from "../components/PhoneSetQuestion.vue";
 import { useAction } from "../composables/useAction";
 import { onAppReturn } from "../composables/useAppReturn";
@@ -84,6 +85,7 @@ async function remove() {
         label="Set name"
         heading
       />
+      <PhoneSetDays :set="set" />
       <p class="note">
         Days where you've started this set keep the old wording, and don't get
         new questions

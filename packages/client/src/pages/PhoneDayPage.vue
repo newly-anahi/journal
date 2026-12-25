@@ -20,7 +20,7 @@ import { useDateParam } from "../composables/useDateParam";
 import { useEntries } from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
-import { usePromptBank } from "../composables/usePromptBank";
+import { shownSetDays, usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
 import { provideRecordings } from "../composables/useRecordings";
 import { useTasks } from "../composables/useTasks";
@@ -129,17 +129,25 @@ const isRefused = computed(
   () => questionsFailure.value !== null && !questionShown.value,
 );
 
-const sets = computed(() => {
-  if (!bank.loaded.value || isRefused.value) return [];
+const questions = computed(() => {
+  if (!bank.loaded.value || isRefused.value) return { sets: [], others: [] };
 
-  return dayQuestions(responses.responses.value, bank.bank.value, date);
+  const unsent = recordings.unsentRecordings.value.map((clip) => clip.target);
+  return dayQuestions(responses.responses.value, bank.bank.value, date, unsent);
 });
-// A set with no questions has none to open.
-const openSet = computed(() =>
-  sets.value.find(
-    (set) => set.id === route.params.set && set.questions.length > 0,
-  ),
+// Whether no set has a weekday picked, so none shows by itself.
+const isDayless = computed(() =>
+  bank.bank.value.every((set) => shownSetDays(set).length === 0),
 );
+// A set with no questions has none to open.
+const openSet = computed(() => {
+  const { sets, others } = questions.value;
+
+  // One of the others can be open: nothing of it is stored yet.
+  return [...sets, ...others].find(
+    (set) => set.id === route.params.set && set.questions.length > 0,
+  );
+});
 
 // A question with no set to show, like an old link: the day, with its header.
 const isSetGone = computed(() => {
@@ -351,8 +359,18 @@ watch(isQuestion, async (question) => {
             "
             :retry="retryQuestions"
           />
-          <PhoneAddSet v-else-if="sets.length === 0" />
-          <PhoneDayQuestions v-else :date="date" :sets="sets" />
+          <PhoneAddSet
+            v-else-if="
+              questions.sets.length === 0 && questions.others.length === 0
+            "
+          />
+          <PhoneDayQuestions
+            v-else
+            :date="date"
+            :sets="questions.sets"
+            :others="questions.others"
+            :dayless="isDayless"
+          />
         </template>
       </PhoneSection>
 

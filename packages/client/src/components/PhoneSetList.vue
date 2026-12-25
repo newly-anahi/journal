@@ -2,7 +2,12 @@
 import { useRouter } from "vue-router";
 
 import { onAppReturn } from "../composables/useAppReturn";
-import { shownSetName, usePromptBank } from "../composables/usePromptBank";
+import {
+  shownSetDays,
+  shownSetName,
+  usePromptBank,
+} from "../composables/usePromptBank";
+import { formatWeekdays } from "../dates";
 import PhoneAddSet from "./PhoneAddSet.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
@@ -17,6 +22,10 @@ function countLabel(count: number): string {
   if (count === 0) return "No questions yet";
 
   return count === 1 ? "1 question" : `${count} questions`;
+}
+
+function daysLabel(days: number[]): string {
+  return days.length === 0 ? "Only when you add it" : formatWeekdays(days);
 }
 
 function open(id: string) {
@@ -41,7 +50,10 @@ function open(id: string) {
         class="set"
         @click="open(set.id)"
       >
-        <span class="name">{{ shownSetName(set) }}</span>
+        <span class="name">
+          {{ shownSetName(set) }}
+          <small class="days">{{ daysLabel(shownSetDays(set)) }}</small>
+        </span>
         <small class="count">{{ countLabel(set.prompts.length) }}</small>
         <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>
@@ -66,7 +78,12 @@ function open(id: string) {
 .name {
   flex: 1;
   min-width: 0;
+  padding-block: 0.5rem;
   overflow-wrap: anywhere;
+}
+.days {
+  @include p.note;
+  display: block;
 }
 .count {
   @include p.note;

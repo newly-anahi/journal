@@ -497,7 +497,9 @@ export const api = {
       const description = await encryptOptional(body.description);
 
       const res = await ok(
-        client["prompt-groups"].$post({ json: { name, description } }),
+        client["prompt-groups"].$post({
+          json: { name, description, days: body.days },
+        }),
       );
       const row = await res.json();
       return decryptPromptGroup(row);
@@ -511,7 +513,7 @@ export const api = {
         body.name === undefined ? undefined : await encrypt(body.name);
 
       const res = await ok(
-        promptGroupById.$patch({ param: { id }, json: { name } }),
+        promptGroupById.$patch({ param: { id }, json: { ...body, name } }),
       );
       const row = await res.json();
       return decryptPromptGroup(row);

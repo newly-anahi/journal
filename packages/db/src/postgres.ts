@@ -32,6 +32,8 @@ export namespace PromptGroup {
         "name": string;
         /** Client-side ciphertext, never readable by the server. */
         "description": string | null;
+        /** ISO weekdays the set shows on, 1 Monday to 7 Sunday. Empty = only when asked for. */
+        "days": number[];
     };
     
     export const spec = {
@@ -40,6 +42,7 @@ export namespace PromptGroup {
             ["id", String],
             ["name", String],
             ["description", String],
+            ["days", { "kind": "array", "spec": Number }],
         ] as const,
     };
 }

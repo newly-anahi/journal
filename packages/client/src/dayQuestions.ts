@@ -1,8 +1,13 @@
+import { DateTime } from "luxon";
 import { watch } from "vue";
 
 import { api, type Prompt, type PromptGroup, type PromptResponse } from "./api";
 import { lastRemoved, useEntries } from "./composables/useEntries";
-import { goneSets, shownSetName } from "./composables/usePromptBank";
+import {
+  goneSets,
+  shownSetDays,
+  shownSetName,
+} from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
 import type { RecordingStrip } from "./composables/useRecordings";
 import { createTextDrafts, type TextDrafts } from "./textDrafts";
@@ -82,12 +87,19 @@ const rowKeys = (date: string, rows: PromptResponse[]): string[] => {
 
 // ============= The day's sets =============
 
-/** The sets the screen of `date` shows: the bank's, then the questions of no listed set. */
+/**
+ * The bank's sets split for `date`, with the questions of no listed set last.
+ *
+ * `sets` are the day's: those with a stored row, an answer waiting to be saved
+ * (typed, or a voice note named in `unsent`) or the weekday picked. `others`
+ * are the rest, none of their questions stored.
+ */
 export const dayQuestions = (
   responses: PromptResponse[],
   groups: BankGroup[],
   date: string,
-): DayQuestionSet[] => {
+  unsent: string[] = [],
+): { sets: DayQuestionSet[]; others: DayQuestionSet[] } => {
   const keys = rowKeys(date, responses);
   const stored = responses.map((response, index) => ({
     key: keys[index]!,
@@ -119,10 +131,24 @@ export const dayQuestions = (
   const unlisted = stored.filter(
     (q) => !listed.has(q.response.prompt_group_id ?? NO_SET),
   );
-  sets.push({ id: NO_SET, name: NO_SET_NAME, questions: unlisted });
 
-  // A bank set with no questions yet is still listed, unlike the unlisted rows'.
-  return sets.filter((set) => set.id !== NO_SET || set.questions.length > 0);
+  const weekday = DateTime.fromISO(date, { zone: "utc" }).weekday;
+  const picked = new Set(
+    present.filter((g) => shownSetDays(g).includes(weekday)).map((g) => g.id),
+  );
+  const isWaiting = (key: string) =>
+    questionDrafts.get(key) !== undefined || unsent.includes(key);
+  const isOfDay = (set: DayQuestionSet) =>
+    picked.has(set.id) ||
+    set.questions.some((q) => q.response !== undefined || isWaiting(q.key));
+
+  const others = sets.filter((set) => !isOfDay(set));
+  const ofDay = sets.filter(isOfDay);
+  if (unlisted.length > 0) {
+    ofDay.push({ id: NO_SET, name: NO_SET_NAME, questions: unlisted });
+  }
+
+  return { sets: ofDay, others };
 };
 
 // ============= Answer rows =============

@@ -66,31 +66,48 @@ async function removeSet(id: string) {
   set?.prompts.forEach((prompt) => questionTextDrafts.discard(prompt.id));
   dropNewQuestions(id);
   setNameDrafts.discard(id);
+  setDayDrafts.discard(id);
   bank.value = bank.value.filter((g) => g.id !== id);
 }
 
-async function renameSet(id: string, name: string) {
-  let renamed;
+async function changeSet(
+  id: string,
+  change: { name?: string; days?: number[] },
+) {
+  let changed;
   try {
-    renamed = await api.promptGroup.update(id, { name: name.trim() });
+    changed = await api.promptGroup.update(id, change);
   } catch (e) {
     if (!isGone(e)) throw e;
 
-    // Deleted elsewhere: the name is dropped and the bank says why.
+    // Deleted elsewhere: the change is dropped and the bank says why.
     await loadPromptBank();
     return;
   }
 
-  const sets = bank.value.map((g) => (g.id === id ? { ...g, ...renamed } : g));
+  const sets = bank.value.map((g) => (g.id === id ? { ...g, ...changed } : g));
   bank.value = sortByName(sets);
 }
 
 /** Each set's new name until the server has it, by set id. */
-export const setNameDrafts = createDrafts<string>(renameSet);
+export const setNameDrafts = createDrafts<string>((id, name) =>
+  changeSet(id, { name: name.trim() }),
+);
+
+/** Each set's new weekdays until the server has them, by set id. */
+export const setDayDrafts = createDrafts<number[]>(
+  (id, days) => changeSet(id, { days }),
+  "changes",
+);
 
 /** The set's name as typed, saved or not. */
 export const shownSetName = (set: { id: string; name: string }): string => {
   return setNameDrafts.get(set.id) ?? set.name;
+};
+
+/** The set's weekdays as picked, saved or not. */
+export const shownSetDays = (set: { id: string; days: number[] }): number[] => {
+  return setDayDrafts.get(set.id) ?? set.days;
 };
 
 async function createQuestion(setId: string, text: string) {

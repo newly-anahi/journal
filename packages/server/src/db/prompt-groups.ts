@@ -13,15 +13,24 @@ import { z } from "zod";
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
 
+// Stored in order, each once.
+const weekdays = z
+  .array(z.number().int().min(1).max(7))
+  .transform((days) => [...new Set(days)].sort((a, b) => a - b));
+
 export const createPromptGroupSchema = z.object({
   name: ciphertext,
   description: ciphertext.nullable().optional(),
+  days: weekdays.optional(),
 });
 
 // Partial (PATCH): a field left out stays as it is.
 export const updatePromptGroupSchema = z
-  .object({ name: ciphertext.optional() })
-  .refine((body) => body.name !== undefined, "Must send name");
+  .object({ name: ciphertext.optional(), days: weekdays.optional() })
+  .refine(
+    (body) => body.name !== undefined || body.days !== undefined,
+    "Must send at least one of name, days",
+  );
 
 export const listPromptGroups = async (): Promise<PromptGroup.t[]> => {
   using client = await smartClient();
@@ -35,7 +44,11 @@ export const createPromptGroup = async (
 ): Promise<PromptGroup.t> => {
   using client = await smartClient();
   return await Insert(PromptGroupTable)
-    .values({ name: input.name, description: input.description ?? null })
+    .values({
+      name: input.name,
+      description: input.description ?? null,
+      days: input.days ?? [],
+    })
     .returning(...PromptGroupTable.star)
     .one(client);
 };
@@ -46,7 +59,10 @@ export const updatePromptGroup = async (
 ): Promise<PromptGroup.t> => {
   using client = await smartClient();
   const row = await Update(PromptGroupTable)
-    .set({ ...(input.name !== undefined ? { name: input.name } : {}) })
+    .set({
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.days !== undefined ? { days: input.days } : {}),
+    })
     .where(Op.eq(PromptGroupTable.c.id, id))
     .returning(...PromptGroupTable.star)
     .opt(client);

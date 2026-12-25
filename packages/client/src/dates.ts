@@ -58,6 +58,12 @@ export const formatIsoWeekday = (day: number): string => {
   return DateTime.utc(2026, 6, day).toFormat(SHORT_WEEKDAY_FORMAT);
 };
 
+/** "Monday" from an ISO weekday. */
+export const formatLongIsoWeekday = (day: number): string => {
+  // June 2026 starts on a Monday, so the day of the month is the weekday.
+  return DateTime.utc(2026, 6, day).toFormat(WEEKDAY_FORMAT);
+};
+
 /** "21-27 Dec" from a week's Monday. A second month, or a year that isn't `today`'s, is spelled out. */
 export const formatWeekDays = (weekStart: string, today: string): string => {
   const first = DateTime.fromISO(weekStart, { zone: "utc" });

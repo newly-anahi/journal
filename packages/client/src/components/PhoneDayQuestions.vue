@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { injectRecordings } from "../composables/useRecordings";
@@ -9,9 +9,18 @@ import {
   type DayQuestionSet,
 } from "../dayQuestions";
 import { paramFromSlideIndex } from "../questionPager";
+import PhoneAddRow from "./PhoneAddRow.vue";
+import PhoneOtherSetsDialog from "./PhoneOtherSetsDialog.vue";
 
-// A row per set of the day, opening its questions.
-const props = defineProps<{ date: string; sets: DayQuestionSet[] }>();
+// A row per set of the day, opening its questions, then "Another set".
+const props = defineProps<{
+  date: string;
+  sets: DayQuestionSet[];
+  /** The sets the day doesn't show. */
+  others: DayQuestionSet[];
+  /** No set has a weekday picked. */
+  dayless: boolean;
+}>();
 
 const route = useRoute();
 const router = useRouter();
@@ -58,6 +67,13 @@ const rows = computed(() =>
   props.sets.map((set) => ({ set, status: statusOf(set) })),
 );
 
+const choosing = ref(false);
+
+function pick(set: DayQuestionSet) {
+  choosing.value = false;
+  open(set);
+}
+
 // At the first that failed, else the first still unanswered.
 function open(set: DayQuestionSet) {
   // Nothing to answer: its page is where questions are added.
@@ -91,6 +107,23 @@ function open(set: DayQuestionSet) {
     <small class="status">{{ row.status }}</small>
     <span class="chevron" aria-hidden="true">&#8250;</span>
   </button>
+  <template v-if="others.length > 0">
+    <RouterLink
+      v-if="dayless"
+      :to="{ name: 'phone-lists', query: { list: 'questions' } }"
+      class="pick-days"
+      replace
+    >
+      Pick days for your sets
+    </RouterLink>
+    <PhoneAddRow label="Another set" @add="choosing = true" />
+  </template>
+  <PhoneOtherSetsDialog
+    v-if="choosing"
+    :sets="others"
+    @pick="pick"
+    @close="choosing = false"
+  />
 </template>
 
 <style scoped lang="scss">
@@ -115,5 +148,8 @@ function open(set: DayQuestionSet) {
 }
 .chevron {
   @include p.chevron;
+}
+.pick-days {
+  @include p.link;
 }
 </style>
