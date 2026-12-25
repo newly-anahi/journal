@@ -10,3 +10,21 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
 }
+
+// Android's own highlight is a blue box that stays while a dialog opens over it.
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active:not(:disabled),
+a:active:not(:disabled) {
+  opacity: 0.6;
+}
+
+// Closing a dialog moves focus back, and a touch screen needs no ring.
+@media (hover: none) {
+  button:focus-visible,
+  a:focus-visible {
+    outline: none;
+  }
+}

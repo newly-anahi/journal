@@ -1,7 +1,7 @@
 // Guards which day opens and where Back goes: a wrong one shows no error.
 import { describe, expect, it } from "vitest";
 
-import { backStep, dayFromParam, type PhonePlace } from "./phoneRoutes";
+import { backStep, dayFromParam, litTab, type PhonePlace } from "./phoneRoutes";
 
 const TODAY = "2026-12-24";
 
@@ -40,5 +40,33 @@ describe("backStep", () => {
     expect(step({ name: "phone-past" })).toBe("today");
     expect(step({ name: "phone-day", date: "2026-12-23" })).toBe("today");
     expect(step({ name: "phone-day", date: TODAY })).toBe("background");
+  });
+});
+
+describe("litTab", () => {
+  const lit = (date: string, from?: string) =>
+    litTab({ name: "phone-day", date, from }, TODAY);
+
+  it("lights Today on today, however it was reached", () => {
+    expect([lit(TODAY), lit(TODAY, "past")]).toEqual([
+      "phone-day",
+      "phone-day",
+    ]);
+  });
+
+  it("keeps the tab a day was opened from, arrows included", () => {
+    // The arrows keep `from`, so another date is the same case.
+    expect([lit("2026-12-03", "past"), lit("2026-12-04", "past")]).toEqual([
+      "phone-past",
+      "phone-past",
+    ]);
+    expect([lit("2026-12-21", "week"), lit("2026-12-22", "week")]).toEqual([
+      "phone-week",
+      "phone-week",
+    ]);
+  });
+
+  it("lights none on a past day reached with the arrows from today", () => {
+    expect(lit("2026-12-23")).toBeNull();
   });
 });

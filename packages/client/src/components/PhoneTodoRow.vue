@@ -57,12 +57,15 @@ function tick(next: boolean) {
         :class="{ done }"
         @click="$emit('open')"
       >
-        <span class="title">{{ text }}</span>
-        <span v-if="details.description.trim() !== ''" class="description">
-          {{ details.description.trim() }}
+        <span class="body">
+          <span class="title">{{ text }}</span>
+          <span v-if="details.description.trim() !== ''" class="description">
+            {{ details.description.trim() }}
+          </span>
         </span>
+        <small v-if="note !== undefined" class="note">{{ note }}</small>
+        <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>
-      <small v-if="note !== undefined" class="note">{{ note }}</small>
     </div>
     <MapLink
       v-if="details.location.trim() !== ''"
@@ -94,6 +97,9 @@ function tick(next: boolean) {
 }
 .text {
   @include p.bare;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -102,6 +108,10 @@ function tick(next: boolean) {
   &.done {
     color: var(--color-text-muted);
   }
+}
+.body {
+  flex: 1;
+  min-width: 0;
 }
 // The line-through is on the title alone: a child can't undo its parent's.
 .title,
@@ -127,5 +137,8 @@ function tick(next: boolean) {
 .note {
   @include p.note;
   flex-shrink: 0;
+}
+.chevron {
+  @include p.chevron;
 }
 </style>

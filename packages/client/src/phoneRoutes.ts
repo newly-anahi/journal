@@ -45,3 +45,20 @@ export const backStep = (
   const onToday = place.name === "phone-day" && place.date === today;
   return onToday ? "background" : "today";
 };
+
+/**
+ * The tab lit on a screen, by its route name. A past day lights the tab it was
+ * opened from, and none when it was reached from Today.
+ */
+export const litTab = (place: PhonePlace, today: string): string | null => {
+  const { name, date, from } = place;
+  if (name === "phone-day") {
+    if (date === today) return "phone-day";
+    if (from === "past") return "phone-past";
+    return from === "week" ? "phone-week" : null;
+  }
+
+  const isTab =
+    name === "phone-week" || name === "phone-todos" || name === "phone-past";
+  return isTab ? name : null;
+};

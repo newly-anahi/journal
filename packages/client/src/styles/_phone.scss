@@ -40,6 +40,13 @@
   text-decoration: none;
 }
 
+// The mark at the end of a row that opens something.
+@mixin chevron {
+  flex-shrink: 0;
+  color: var(--color-accent-strong);
+  font-size: 1.25rem;
+}
+
 @mixin note {
   color: var(--color-text-muted);
   font-size: 0.8125rem;

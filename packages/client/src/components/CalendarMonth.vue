@@ -13,7 +13,8 @@ import {
 import DayCell from "./DayCell.vue";
 
 // A month grid, weeks starting Monday. A dot marks a day in `entryDates`, an
-// outline today. A day after today can't be tapped. The parent owns the month.
+// outline today. A day after today can't be tapped, nor a later month opened.
+// The parent owns the month.
 defineProps<{ entryDates: Set<string> }>();
 
 const emit = defineEmits<{ select: [date: string] }>();
@@ -37,11 +38,15 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
         <Icon :icon="ChevronLeft" :size="20" />
       </IconButton>
       <h2 class="month-title">{{ formatMonthTitle(month) }}</h2>
-      <IconButton aria-label="Next month" @click="month = shiftMonth(month, 1)">
+      <IconButton
+        aria-label="Next month"
+        :disabled="month >= currentMonth()"
+        @click="month = shiftMonth(month, 1)"
+      >
         <Icon :icon="ChevronRight" :size="20" />
       </IconButton>
       <Button :disabled="isCurrentMonth" @click="month = currentMonth()">
-        Today
+        This month
       </Button>
     </div>
 

@@ -68,7 +68,7 @@ const label = computed(() => {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--color-accent-strong);
   visibility: hidden;
 
   &.visible {

@@ -72,8 +72,7 @@ function open(id: string) {
   @include p.note;
 }
 .chevron {
-  color: var(--color-accent-strong);
-  font-size: 1.25rem;
+  @include p.chevron;
 }
 .note {
   @include p.note;

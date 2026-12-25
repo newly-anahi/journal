@@ -64,12 +64,15 @@ const label = computed(() => {
         :aria-label="label"
         @click="$emit('open')"
       >
-        {{ item.text }}
-        <small v-if="tagNames.length > 0" class="below">
-          {{ tagNames.join(", ") }}
-        </small>
-        <small v-if="before !== ''" class="below">{{ before }}</small>
-        <small v-if="saving" class="below" role="status">Saving...</small>
+        <span class="body">
+          {{ item.text }}
+          <small v-if="tagNames.length > 0" class="below">
+            {{ tagNames.join(", ") }}
+          </small>
+          <small v-if="before !== ''" class="below">{{ before }}</small>
+          <small v-if="saving" class="below" role="status">Saving...</small>
+        </span>
+        <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>
       <Confirm
         title="Delete this item?"
@@ -103,6 +106,9 @@ const label = computed(() => {
 }
 .text {
   @include p.bare;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -111,8 +117,17 @@ const label = computed(() => {
 
   &.done {
     color: var(--color-text-muted);
-    text-decoration: line-through;
   }
+}
+.body {
+  flex: 1;
+  min-width: 0;
+}
+.done .body {
+  text-decoration: line-through;
+}
+.chevron {
+  @include p.chevron;
 }
 .below {
   @include p.note;

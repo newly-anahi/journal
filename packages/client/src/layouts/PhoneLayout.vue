@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { closeTop, Icon, IconButton } from "@journal/ui-common";
-import { ChevronLeft, ChevronRight } from "lucide-vue-next";
+import {
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  Cog,
+  History,
+  ListChecks,
+  Sun,
+} from "lucide-vue-next";
 import { DateTime } from "luxon";
 import { computed, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -16,6 +24,7 @@ import { usePhoneBack } from "../composables/usePhoneBack";
 import { usePromptBank } from "../composables/usePromptBank";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekDays } from "../dates";
+import { litTab } from "../phoneRoutes";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
 // The phone app's frame: a header, the routed screen, the tabs.
@@ -37,11 +46,19 @@ onBeforeUnmount(() => {
 });
 
 const tabs = [
-  { name: "phone-day", label: "Today" },
-  { name: "phone-week", label: "Week" },
-  { name: "phone-todos", label: "Todos" },
-  { name: "phone-past", label: "Past" },
+  { name: "phone-day", label: "Today", icon: Sun },
+  { name: "phone-week", label: "Week", icon: CalendarRange },
+  { name: "phone-todos", label: "Todos", icon: ListChecks },
+  { name: "phone-past", label: "Past", icon: History },
 ];
+const lit = computed(() => {
+  const place = {
+    name: route.name,
+    date: date.value,
+    from: route.query.from,
+  };
+  return litTab(place, today.value);
+});
 
 const isDay = computed(() => route.name === "phone-day");
 const isWeek = computed(() => route.name === "phone-week");
@@ -152,8 +169,12 @@ function goToDay(days: number) {
           </IconButton>
         </template>
         <h1 v-else class="title">{{ title }}</h1>
-        <RouterLink :to="{ name: 'phone-settings' }" class="settings-link">
-          Settings
+        <RouterLink
+          :to="{ name: 'phone-settings' }"
+          class="settings-link"
+          aria-label="Settings"
+        >
+          <Icon :icon="Cog" :size="20" />
         </RouterLink>
       </template>
     </header>
@@ -170,9 +191,10 @@ function goToDay(days: number) {
         :to="tabLocation(tab.name)"
         replace
         class="tab"
-        :class="{ active: route.name === tab.name }"
-        :aria-current="route.name === tab.name ? 'page' : undefined"
+        :class="{ active: lit === tab.name }"
+        :aria-current="lit === tab.name ? 'page' : undefined"
       >
+        <Icon :icon="tab.icon" :size="20" />
         {{ tab.label }}
       </RouterLink>
     </nav>
@@ -215,7 +237,7 @@ function goToDay(days: number) {
 }
 .settings-link {
   @include p.link;
-  padding-inline: 0.5rem;
+  justify-content: center;
 }
 .connection-banner {
   flex-shrink: 0;
@@ -244,8 +266,10 @@ function goToDay(days: number) {
 .tab {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.125rem;
   min-height: 54px;
   color: var(--color-text-muted);
   font-size: 0.875rem;

@@ -114,7 +114,6 @@ function open(set: DayQuestionSet) {
   @include p.note;
 }
 .chevron {
-  color: var(--color-accent-strong);
-  font-size: 1.25rem;
+  @include p.chevron;
 }
 </style>
