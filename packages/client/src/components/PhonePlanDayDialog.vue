@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Button, Modal, TextInput } from "@journal/ui-common";
-import { computed } from "vue";
+import { Button, Modal } from "@journal/ui-common";
+import { computed, ref } from "vue";
 
-import { useNewTodo } from "../composables/useNewTodo";
-import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
+import { taskChanges, useTasks } from "../composables/useTasks";
 import { formatDayOfMonth } from "../dates";
 import { newestFirst } from "../todoGroups";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
+import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 
 // Adds a todo to one day: a new one, or one with no date. Mounted only while open.
 const props = defineProps<{ date: string }>();
@@ -14,8 +14,9 @@ const props = defineProps<{ date: string }>();
 const emit = defineEmits<{ close: [] }>();
 
 const { tasks, changeTask } = useTasks();
-const { boxOf, add } = useNewTodo();
-const box = boxOf(props.date);
+
+// Whether the dialog for a new todo is open over this one.
+const adding = ref(false);
 
 const undated = computed(() => {
   const open = tasks.value.filter(
@@ -35,19 +36,9 @@ function give(id: string) {
 
 <template>
   <Modal :model-value="true" @update:model-value="emit('close')">
-    <div class="phone-add-todo-dialog">
+    <div class="phone-plan-day-dialog">
       <p class="heading">Add a todo for {{ formatDayOfMonth(date) }}</p>
-      <div class="new">
-        <TextInput
-          v-model="box.text"
-          aria-label="New todo"
-          @keyup.enter="add(date)"
-        />
-        <Button variant="accent" :disabled="box.saving" @click="add(date)">
-          {{ box.saving ? "Saving..." : "Add" }}
-        </Button>
-      </div>
-      <PhoneNotSaved v-if="box.failed" @retry="add(date)" />
+      <Button @click="adding = true">New todo</Button>
       <template v-if="undated.length > 0">
         <p class="label">No date</p>
         <div class="undated">
@@ -58,7 +49,7 @@ function give(id: string) {
               :disabled="isSaving(task.id)"
               @click="give(task.id)"
             >
-              {{ taskTextDrafts.get(task.id) ?? task.text }}
+              {{ task.text }}
             </button>
             <small v-if="isSaving(task.id)" role="status">Saving...</small>
             <PhoneNotSaved
@@ -71,6 +62,7 @@ function give(id: string) {
       <Button @click="emit('close')">Done</Button>
     </div>
   </Modal>
+  <PhoneTodoDialog v-if="adding" :day="date" @close="adding = false" />
 </template>
 
 <style scoped lang="scss">
@@ -78,7 +70,7 @@ function give(id: string) {
 @use "../styles/phone" as p;
 
 // The modal is teleported out of the phone layout, so sizes are set here.
-.phone-add-todo-dialog {
+.phone-plan-day-dialog {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -87,20 +79,9 @@ function give(id: string) {
   .button {
     min-height: r.$touch-target;
   }
-
-  .text-input {
-    flex: 1;
-    min-width: 0;
-    min-height: r.$touch-target;
-    font-size: 16px;
-  }
 }
 .heading {
   margin: 0;
-}
-.new {
-  display: flex;
-  gap: 0.5rem;
 }
 .label {
   @include p.note;

@@ -1,33 +1,45 @@
 <script setup lang="ts">
-import { Button, Modal, TextInput } from "@journal/ui-common";
+import { FormDialog, TextInput } from "@journal/ui-common";
+import { ref } from "vue";
 
-import { NEW_SET, usePromptBank } from "../composables/usePromptBank";
-import PhoneNotSaved from "./PhoneNotSaved.vue";
+import { useAction } from "../composables/useAction";
+import { usePromptBank } from "../composables/usePromptBank";
 
 // A new set's name. Mounted only while open; closing adds nothing.
 const emit = defineEmits<{ close: []; added: [id: string] }>();
 
-const { newTextOf, addSet } = usePromptBank();
-const box = newTextOf(NEW_SET);
+const { createSet } = usePromptBank();
+const { error, attemptOnce } = useAction();
+
+const name = ref("");
+const saving = ref(false);
 
 // A dialog closed meanwhile emits nothing, so nobody is moved.
-async function add() {
-  const id = await addSet();
+async function save() {
+  let id: string | undefined;
+
+  saving.value = true;
+  await attemptOnce("new", async () => {
+    id = await createSet(name.value.trim());
+  });
+  saving.value = false;
   if (id !== undefined) emit("added", id);
 }
 </script>
 
 <template>
-  <Modal :model-value="true" @update:model-value="emit('close')">
+  <FormDialog
+    title="New set"
+    :saving="saving"
+    :can-save="name.trim() !== ''"
+    :error="error"
+    @save="save"
+    @close="emit('close')"
+  >
     <div class="phone-new-set-dialog">
-      <TextInput v-model="box.text" aria-label="Set name" @keyup.enter="add" />
-      <PhoneNotSaved v-if="box.failed" @retry="add" />
-      <Button variant="accent" :disabled="box.saving" @click="add">
-        {{ box.saving ? "Saving..." : "Add" }}
-      </Button>
-      <Button @click="emit('close')">Done</Button>
+      <TextInput v-model="name" aria-label="Set name" />
     </div>
-  </Modal>
+  </FormDialog>
 </template>
 
 <style scoped lang="scss">
@@ -37,13 +49,6 @@ async function add() {
 .phone-new-set-dialog {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  color: var(--color-text);
-
-  .button {
-    justify-content: center;
-    min-height: r.$touch-target;
-  }
 
   .text-input {
     min-width: 0;

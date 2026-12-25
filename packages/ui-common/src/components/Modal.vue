@@ -4,6 +4,8 @@ import { onUnmounted, watch } from "vue";
 import { addOverlay } from "../overlays";
 
 const open = defineModel<boolean>({ required: true });
+// The dialog's accessible name.
+defineProps<{ label?: string }>();
 
 // Set while the modal is open.
 let overlay: ReturnType<typeof addOverlay> | undefined;
@@ -44,7 +46,12 @@ onUnmounted(hide);
 <template>
   <Teleport to="body">
     <div v-if="open" class="modal-backdrop" @click.self="open = false">
-      <div class="modal-panel" role="dialog" aria-modal="true">
+      <div
+        class="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="label"
+      >
         <slot />
       </div>
     </div>

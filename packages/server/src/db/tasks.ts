@@ -9,15 +9,20 @@ import {
 } from "@journal/db";
 import type { Task } from "@journal/db";
 import type { DateTime } from "luxon";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
 import { calendarDate, calendarDateToDateTime } from "../validators.js";
 
+// `id` is the client's own, so a create can be sent again.
 export const createTaskSchema = z.object({
+  id: z.uuid().optional(),
   text: ciphertext,
   planned_date: calendarDate.nullable().optional(),
+  description: ciphertext.nullable().optional(),
+  location: ciphertext.nullable().optional(),
 });
 
 // Partial (PATCH): a field left out stays as it is. `done_date` is the day
@@ -73,14 +78,22 @@ export const listTasks = async (): Promise<
   return [...notDone, ...done].map(toApiTask);
 };
 
+/** Creates the task, or replaces these fields on the one with its id. */
 export const createTask = async (
   input: z.infer<typeof createTaskSchema>,
 ): Promise<ReturnType<typeof toApiTask>> => {
   using client = await smartClient();
-  const plannedDate = toDateColumn(input.planned_date) ?? null;
+  const id = input.id ?? randomUUID();
+  const fields = {
+    text: input.text,
+    planned_date: toDateColumn(input.planned_date) ?? null,
+    description: input.description ?? null,
+    location: input.location ?? null,
+  };
 
   const row = await Insert(TaskTable)
-    .values({ text: input.text, done_date: null, planned_date: plannedDate })
+    .values({ id, done_date: null, ...fields })
+    .onConflictDoUpdate([TaskTable.c.id], fields)
     .returning(...TaskTable.star)
     .one(client);
   return toApiTask(row);

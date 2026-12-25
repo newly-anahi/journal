@@ -1,3 +1,4 @@
+import { hasOverlay } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { onScopeDispose, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -48,7 +49,8 @@ export function trackReturns() {
     if (document.visibilityState !== "visible") return;
 
     const date = DateTime.now().toISODate();
-    if (date !== lastDate) {
+    // Something open keeps its screen: a later return moves.
+    if (date !== lastDate && !hasOverlay()) {
       lastDate = date;
       await router.replace({ name: "phone-home" });
     }

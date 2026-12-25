@@ -3,13 +3,14 @@ import { DateTime } from "luxon";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import type { Task } from "../api";
 import HabitDialog from "../components/HabitDialog.vue";
 import PhoneAddSet from "../components/PhoneAddSet.vue";
-import PhoneAddTodo from "../components/PhoneAddTodo.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
 import PhoneHabitRow from "../components/PhoneHabitRow.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
+import PhoneNewTodoRow from "../components/PhoneNewTodoRow.vue";
 import PhonePageDialog from "../components/PhonePageDialog.vue";
 import PhoneSection from "../components/PhoneSection.vue";
 import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
@@ -52,9 +53,8 @@ const tasksFailure = computed(() =>
 );
 const todos = computed(() => dayTodos(tasks.value, date, today));
 const isListed = (id: string) => todos.value.some((row) => row.task.id === id);
-// The todo whose dialog is open.
-const openedId = ref<string | null>(null);
-const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
+// The todo as opened: one deleted meanwhile keeps its dialog.
+const opened = ref<Task | null>(null);
 
 // ============= Habits =============
 
@@ -278,9 +278,9 @@ watch(isQuestion, async (question) => {
               :task="row.task"
               :date="date"
               :note="row.note"
-              @open="openedId = row.task.id"
+              @open="opened = row.task"
             />
-            <PhoneAddTodo v-if="isToday" :is-listed="isListed" />
+            <PhoneNewTodoRow v-if="isToday" :is-listed="isListed" />
           </template>
         </template>
       </PhoneSection>
@@ -379,7 +379,7 @@ watch(isQuestion, async (question) => {
       v-if="opened"
       :key="opened.id"
       :task="opened"
-      @close="openedId = null"
+      @close="opened = null"
     />
     <HabitDialog v-if="addingHabit" @close="addingHabit = false" />
     <PhonePageDialog

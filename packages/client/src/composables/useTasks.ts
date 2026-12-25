@@ -1,6 +1,11 @@
 import { ref, shallowReactive } from "vue";
 
-import { api, type Task, type UpdateTaskBody } from "../api";
+import {
+  api,
+  type CreateTaskBody,
+  type Task,
+  type UpdateTaskBody,
+} from "../api";
 import { createDrafts, trackUnsaved } from "../drafts";
 import { isGone } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
@@ -24,10 +29,14 @@ async function reloadTasks() {
   else await loadTasks();
 }
 
-async function createTask(text: string, plannedDate?: string) {
-  const created = await api.task.create({ text, planned_date: plannedDate });
-  // A reload may have brought it first.
-  if (!tasks.value.some((t) => t.id === created.id)) tasks.value.push(created);
+async function createTask(body: CreateTaskBody) {
+  const created = await api.task.create(body);
+
+  // A reload, or an earlier send, may have listed it.
+  const index = tasks.value.findIndex((t) => t.id === created.id);
+  if (index === -1) tasks.value.push(created);
+  else tasks.value[index] = created;
+
   return created;
 }
 
@@ -64,7 +73,7 @@ export const taskChanges = createDrafts<UpdateTaskBody>(
 export type TaskDetails = Pick<UpdateTaskBody, "description" | "location">;
 
 // Not trimmed otherwise: that would eat a space while typing pauses mid-sentence.
-const blankToNull = (value: string | null | undefined) =>
+export const blankToNull = (value: string | null | undefined) =>
   value?.trim() === "" ? null : value;
 
 /** Each task's edited description and location until the server has them, by task id. */
@@ -92,6 +101,27 @@ async function changeTask(id: string, body: UpdateTaskBody) {
   await taskChanges.flush(id);
 
   return taskChanges.get(id) === undefined;
+}
+
+/** The task with its ticks and days still waiting. */
+function latestTask(task: Task): Task {
+  return { ...task, ...taskChanges.get(task.id) };
+}
+
+/** Sends `changed` with what waits, at once. A failure keeps what was waiting. */
+async function saveTask(id: string, changed: UpdateTaskBody) {
+  const waiting = taskChanges.get(id);
+  // Nothing old is left to send over this later.
+  taskChanges.discard(id);
+
+  try {
+    await updateTask(id, { ...waiting, ...changed });
+  } catch (e) {
+    if (waiting) {
+      taskChanges.schedule(id, { ...waiting, ...taskChanges.get(id) });
+    }
+    throw e;
+  }
 }
 
 // The deletes that failed, by task id. Only a tap sends one again.
@@ -132,6 +162,8 @@ export function useTasks() {
     reloadTasks,
     createTask,
     updateTask,
+    latestTask,
+    saveTask,
     changeTask,
     removeTask,
     retryRemove,

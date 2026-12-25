@@ -107,10 +107,7 @@ async function removeQuestion(id: string) {
 
 type NewText = { text: string; saving: boolean; failed: boolean };
 
-/** The box of a new set's name. A new question's box is its set's id. */
-export const NEW_SET = "new-set";
-
-// Module-level: a box's text outlives its dialog.
+// A new question's box, by set id. Module-level: its text outlives its screen.
 const newTexts = reactive(new Map<string, NewText>());
 
 function newTextOf(key: string): NewText {
@@ -152,11 +149,6 @@ async function sendNew<T>(
   }
 }
 
-/** Adds the set named in its box, and resolves to its id. */
-function addSet() {
-  return sendNew(NEW_SET, createSet);
-}
-
 function addQuestion(setId: string) {
   return sendNew(setId, (text) => createQuestion(setId, text));
 }
@@ -164,7 +156,7 @@ function addQuestion(setId: string) {
 trackBoxes(() =>
   [...newTexts].map(([key, box]) => ({
     box,
-    send: () => (key === NEW_SET ? addSet() : addQuestion(key)),
+    send: () => addQuestion(key),
   })),
 );
 
@@ -176,7 +168,7 @@ export function usePromptBank() {
     loadPromptBank,
     newTextOf,
     isUnsent,
-    addSet,
+    createSet,
     removeSet,
     addQuestion,
     removeQuestion,

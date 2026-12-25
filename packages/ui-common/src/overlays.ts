@@ -17,6 +17,11 @@ export const addOverlay = (close: () => void) => {
   };
 };
 
+/** Whether anything is open on top. */
+export const hasOverlay = (): boolean => {
+  return overlays.length > 0;
+};
+
 /** Closes what was opened last, and says whether anything was open. */
 export const closeTop = (): boolean => {
   const top = overlays.at(-1);

@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { useNewTodo } from "../composables/useNewTodo";
-import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
+import type { Task } from "../api";
+import { taskChanges, useTasks } from "../composables/useTasks";
 import { formatDayOfMonth } from "../dates";
 import { daysAhead } from "../weekReview";
-import PhoneAddTodoDialog from "./PhoneAddTodoDialog.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
+import PhonePlanDayDialog from "./PhonePlanDayDialog.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 
 // The seven days from tomorrow, each with its open todos.
 const props = defineProps<{ today: string }>();
 
 const { tasks, retryRemove, isDeleteFailed } = useTasks();
-const { add, hasFailed } = useNewTodo();
 
 // One given a day from "+ Add" that failed is still undated, so no day lists
 // it: shown under the day it was meant for.
@@ -33,8 +32,8 @@ const days = computed(() =>
 
 // The day being added to, and the todo whose dialog is open.
 const addingTo = ref<string | null>(null);
-const openedId = ref<string | null>(null);
-const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
+// The todo as opened: one deleted meanwhile keeps its dialog.
+const opened = ref<Task | null>(null);
 </script>
 
 <template>
@@ -44,13 +43,9 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
         <small class="date">{{ formatDayOfMonth(day.date) }}</small>
         <div class="todos">
           <template v-for="task in day.tasks" :key="task.id">
-            <button type="button" class="todo" @click="openedId = task.id">
-              {{ taskTextDrafts.get(task.id) ?? task.text }}
+            <button type="button" class="todo" @click="opened = task">
+              {{ task.text }}
             </button>
-            <PhoneNotSaved
-              v-if="taskTextDrafts.errorOf(task.id) !== null"
-              @retry="taskTextDrafts.flush(task.id)"
-            />
             <PhoneNotSaved
               v-if="taskChanges.errorOf(task.id) !== null"
               @retry="taskChanges.flush(task.id)"
@@ -71,10 +66,9 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
           + Add
         </button>
       </div>
-      <PhoneNotSaved v-if="hasFailed(day.date)" @retry="add(day.date)" />
     </div>
 
-    <PhoneAddTodoDialog
+    <PhonePlanDayDialog
       v-if="addingTo !== null"
       :key="addingTo"
       :date="addingTo"
@@ -84,7 +78,7 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
       v-if="opened"
       :key="opened.id"
       :task="opened"
-      @close="openedId = null"
+      @close="opened = null"
     />
   </div>
 </template>

@@ -1,5 +1,6 @@
 import "@journal/ui-common/styles";
 
+import { hasOverlay } from "@journal/ui-common";
 import { createApp } from "vue";
 
 import { setUnauthorizedHandler } from "./api";
@@ -34,7 +35,10 @@ document.addEventListener("visibilitychange", () => {
 
 if (reminderAvailable) {
   // "phone-home" reads today's date at the time of the tap.
-  onReminderTap(() => router.push({ name: "phone-home" }));
+  // Something open keeps its screen.
+  onReminderTap(() => {
+    if (!hasOverlay()) router.push({ name: "phone-home" });
+  });
   restoreReminders();
   // Android's settings may have changed while the app was away.
   document.addEventListener("visibilitychange", () => {

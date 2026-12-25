@@ -91,7 +91,7 @@ function toggle(task: Task, done: boolean) {
 }
 
 function addTask(text: string) {
-  return attempt(() => createTask(text));
+  return attempt(() => createTask({ text }));
 }
 
 function remove(task: Task) {

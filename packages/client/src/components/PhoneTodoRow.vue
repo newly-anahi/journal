@@ -2,13 +2,7 @@
 import { computed } from "vue";
 
 import type { Task } from "../api";
-import {
-  detailsOf,
-  taskChanges,
-  taskDetailsDrafts,
-  taskTextDrafts,
-  useTasks,
-} from "../composables/useTasks";
+import { taskChanges, useTasks } from "../composables/useTasks";
 import MapLink from "./MapLink.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
@@ -32,10 +26,8 @@ const done = computed(() => {
   return doneDate !== null;
 });
 
-const text = computed(
-  () => taskTextDrafts.get(props.task.id) ?? props.task.text,
-);
-const details = computed(() => detailsOf(props.task));
+const description = computed(() => props.task.description?.trim() ?? "");
+const location = computed(() => props.task.location?.trim() ?? "");
 
 function tick(next: boolean) {
   return changeTask(props.task.id, { done_date: next ? props.date : null });
@@ -47,7 +39,7 @@ function tick(next: boolean) {
     <div class="line">
       <PhoneTick
         :checked="done"
-        :label="text"
+        :label="task.text"
         :disabled="pending !== undefined"
         @change="tick"
       />
@@ -58,32 +50,21 @@ function tick(next: boolean) {
         @click="$emit('open')"
       >
         <span class="body">
-          <span class="title">{{ text }}</span>
-          <span v-if="details.description.trim() !== ''" class="description">
-            {{ details.description.trim() }}
+          <span class="title">{{ task.text }}</span>
+          <span v-if="description !== ''" class="description">
+            {{ description }}
           </span>
         </span>
         <small v-if="note !== undefined" class="note">{{ note }}</small>
         <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>
     </div>
-    <MapLink
-      v-if="details.location.trim() !== ''"
-      :location="details.location"
-    />
+    <MapLink v-if="location !== ''" :location="location" />
     <PhoneNotSaved v-if="failed" @retry="taskChanges.flush(task.id)" />
     <PhoneNotSaved
       v-if="isDeleteFailed(task.id)"
       message="Not deleted."
       @retry="retryRemove(task.id)"
-    />
-    <PhoneNotSaved
-      v-if="taskTextDrafts.errorOf(task.id) !== null"
-      @retry="taskTextDrafts.flush(task.id)"
-    />
-    <PhoneNotSaved
-      v-if="taskDetailsDrafts.errorOf(task.id) !== null"
-      @retry="taskDetailsDrafts.flush(task.id)"
     />
   </div>
 </template>

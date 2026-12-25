@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import {
-  Alert,
   Button,
   Confirm,
-  Modal,
+  FormDialog,
   TagChip,
   TextInput,
 } from "@journal/ui-common";
@@ -33,7 +32,6 @@ const saving = ref(false);
 
 async function save() {
   const text = name.value.trim();
-  if (text === "" || saving.value) return;
 
   const smallest = minimum.value.trim();
   const body = {
@@ -62,19 +60,20 @@ async function remove(id: string) {
 </script>
 
 <template>
-  <Modal :model-value="true" @update:model-value="emit('close')">
-    <div class="habit-form">
-      <TextInput
-        v-model="name"
-        placeholder="Name"
-        aria-label="Habit name"
-        @keyup.enter="save"
-      />
+  <FormDialog
+    :title="habit ? 'Edit habit' : 'New habit'"
+    :saving="saving"
+    :can-save="name.trim() !== ''"
+    :error="error"
+    @save="save"
+    @close="emit('close')"
+  >
+    <div class="habit-dialog">
+      <TextInput v-model="name" placeholder="Name" aria-label="Habit name" />
       <span class="field-label">Smallest version that counts (optional)</span>
       <TextInput
         v-model="minimum"
         aria-label="Smallest version that counts (optional)"
-        @keyup.enter="save"
       />
       <span class="field-label">Days per week</span>
       <div class="days" role="group" aria-label="Days per week">
@@ -95,43 +94,30 @@ async function remove(id: string) {
       >
         Block time
       </Button>
-      <Alert v-if="error !== null">{{ error }}</Alert>
-      <div class="actions">
-        <Confirm
-          v-if="habit"
-          title="Delete this habit?"
-          message="Its history is deleted too."
-          confirm-label="Delete"
-          variant="danger"
-        >
-          <Button class="delete" variant="danger" @click="remove(habit.id)">
-            Delete
-          </Button>
-        </Confirm>
-        <Button @click="emit('close')">Cancel</Button>
-        <Button
-          variant="accent"
-          :disabled="saving || name.trim() === ''"
-          @click="save"
-        >
-          {{ saving ? "Saving..." : "Save" }}
-        </Button>
-      </div>
     </div>
-  </Modal>
+    <template v-if="habit" #delete>
+      <Confirm
+        title="Delete this habit?"
+        message="Its history is deleted too."
+        confirm-label="Delete"
+        variant="danger"
+      >
+        <Button variant="danger" @click="remove(habit.id)">Delete</Button>
+      </Confirm>
+    </template>
+  </FormDialog>
 </template>
 
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
 
 // The modal is teleported out of the phone layout, so sizes are set here.
-.habit-form {
+.habit-dialog {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  color: var(--color-text);
 }
-.habit-form .text-input {
+.habit-dialog .text-input {
   min-height: r.$touch-target;
   font-size: 16px;
 }
@@ -153,19 +139,6 @@ async function remove(id: string) {
     min-height: r.$touch-target;
     padding: 0;
     font-size: 0.875rem;
-  }
-}
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-
-  .button {
-    min-height: r.$touch-target;
-  }
-
-  .delete {
-    margin-right: auto;
   }
 }
 </style>

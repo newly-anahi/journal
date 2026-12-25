@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import type { Task } from "../api";
 import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { noteFor } from "../dayTodos";
 import { todoGroups } from "../todoGroups";
-import PhoneAddTodo from "./PhoneAddTodo.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
+import PhoneNewTodoRow from "./PhoneNewTodoRow.vue";
 import PhoneSection from "./PhoneSection.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 import PhoneTodoRow from "./PhoneTodoRow.vue";
@@ -34,9 +35,8 @@ const hasOpen = computed(() => tasks.value.some((t) => t.done_date === null));
 // Every open todo is listed.
 const isListed = () => true;
 
-// The todo whose dialog is open.
-const openedId = ref<string | null>(null);
-const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
+// The todo as opened: one deleted meanwhile keeps its dialog.
+const opened = ref<Task | null>(null);
 </script>
 
 <template>
@@ -49,7 +49,7 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
     <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
       <div class="add">
-        <PhoneAddTodo :is-listed="isListed" />
+        <PhoneNewTodoRow :is-listed="isListed" />
       </div>
       <p v-if="!hasOpen" class="note">Nothing to do</p>
       <PhoneSection
@@ -63,7 +63,7 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
           :task="task"
           :date="today"
           :note="noteFor(task, today)"
-          @open="openedId = task.id"
+          @open="opened = task"
         />
       </PhoneSection>
     </template>
@@ -71,7 +71,7 @@ const opened = computed(() => tasks.value.find((t) => t.id === openedId.value));
       v-if="opened"
       :key="opened.id"
       :task="opened"
-      @close="openedId = null"
+      @close="opened = null"
     />
   </div>
 </template>

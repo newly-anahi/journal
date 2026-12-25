@@ -183,7 +183,9 @@ export type Transcript = InferResponseType<
 >[number];
 
 export type Task = InferResponseType<typeof client.tasks.$get>[number];
-type CreateTaskBody = InferRequestType<typeof client.tasks.$post>["json"];
+export type CreateTaskBody = InferRequestType<
+  typeof client.tasks.$post
+>["json"];
 const taskById = client.tasks[":id"];
 export type UpdateTaskBody = InferRequestType<typeof taskById.$patch>["json"];
 
@@ -663,11 +665,18 @@ export const api = {
 
     create: async (body: CreateTaskBody): Promise<Task> => {
       const text = await encrypt(body.text);
+      const description = await encryptOptional(body.description);
+      const location = await encryptOptional(body.location);
+
+      // With an id it's safe to send again. Without one it would add twice.
+      const options =
+        body.id === undefined ? undefined : giveUpAfter(REPLY_TIMEOUT_MS);
 
       const res = await ok(
-        client.tasks.$post({
-          json: { text, planned_date: body.planned_date },
-        }),
+        client.tasks.$post(
+          { json: { ...body, text, description, location } },
+          options,
+        ),
       );
       const row = await res.json();
       return decryptTask(row);

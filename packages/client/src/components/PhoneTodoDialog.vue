@@ -1,119 +1,213 @@
 <script setup lang="ts">
-import { Alert, Button, Confirm, Modal, TextInput } from "@journal/ui-common";
+import {
+  Button,
+  Confirm,
+  FormDialog,
+  TextArea,
+  TextInput,
+} from "@journal/ui-common";
 import { DateTime } from "luxon";
-import { onBeforeUnmount, ref, watch } from "vue";
+import { onMounted, ref, useTemplateRef } from "vue";
 
-import type { Task } from "../api";
+import type { Task, UpdateTaskBody } from "../api";
 import { useAction } from "../composables/useAction";
-import { taskChanges, taskTextDrafts, useTasks } from "../composables/useTasks";
-import TaskDetailsFields from "./TaskDetailsFields.vue";
+import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
+import { isGone } from "../errors";
+import MapLink from "./MapLink.vue";
 
-// One todo's text, description, location, day and delete. Mounted only while
-// open. The text saves when the dialog closes, a day is tapped or the app is
-// hidden. TaskDetailsFields saves the description and location.
-const props = defineProps<{ task: Task }>();
+type DayChoice = "today" | "tomorrow" | "other" | "none";
 
-const emit = defineEmits<{ close: [] }>();
+const DAY_CHOICES: { value: DayChoice; label: string }[] = [
+  { value: "today", label: "Today" },
+  { value: "tomorrow", label: "Tomorrow" },
+  { value: "other", label: "Another day" },
+  { value: "none", label: "No date" },
+];
 
-const { tasks, changeTask, removeTask } = useTasks();
+// A todo to edit, or none and the day a new one starts on.
+// Mounted only while open.
+const props = defineProps<{ task?: Task; day?: string }>();
+
+const emit = defineEmits<{ close: []; added: [task: Task] }>();
+
+const { createTask, latestTask, saveTask, removeTask } = useTasks();
 const { error, attemptOnce } = useAction();
 
-// The text as last committed, saved or not.
-function committedText() {
-  return taskTextDrafts.get(props.task.id) ?? props.task.text;
+// Made once, so a create sent again is the same todo.
+const id = props.task?.id ?? crypto.randomUUID();
+const start = props.task === undefined ? undefined : latestTask(props.task);
+
+const dayFromNow = (days: number): string => {
+  return DateTime.now().plus({ days }).toISODate();
+};
+
+const choiceOf = (day: string | null): DayChoice => {
+  if (day === null) return "none";
+  if (day === dayFromNow(0)) return "today";
+
+  return day === dayFromNow(1) ? "tomorrow" : "other";
+};
+
+const startDay =
+  start === undefined ? (props.day ?? dayFromNow(0)) : start.planned_date;
+
+const text = ref(start?.text ?? "");
+const description = ref(start?.description ?? "");
+const location = ref(start?.location ?? "");
+const showDescription = ref(description.value !== "");
+const showLocation = ref(location.value !== "");
+
+// ============= Day =============
+
+const choice = ref(choiceOf(startDay));
+// The date itself, so midnight can't change what gets saved. "" for none.
+const date = ref(startDay ?? "");
+
+function pick(next: DayChoice) {
+  choice.value = next;
+
+  if (next === "today") date.value = dayFromNow(0);
+  else if (next === "tomorrow") date.value = dayFromNow(1);
+  else date.value = "";
 }
 
-const draft = ref(committedText());
+// ============= Saving =============
 
-// A reload can change the text. An edited box is left alone.
-watch(
-  () => props.task.text,
-  (text, previous) => {
-    if (draft.value === previous) draft.value = text;
-  },
-);
-
-function commitText() {
-  const id = props.task.id;
-  // Deleted: its text has nowhere to go.
-  if (!tasks.value.some((t) => t.id === id)) return;
-
-  const text = draft.value.trim();
-  const committed = committedText();
-  if (text !== "" && text !== committed) taskTextDrafts.schedule(id, text);
-  taskTextDrafts.flush(id);
+function fields() {
+  return {
+    text: text.value.trim(),
+    planned_date: choice.value === "none" ? null : date.value,
+    description: blankToNull(description.value),
+    location: blankToNull(location.value),
+  };
 }
 
-// Android can end a hidden app without closing the dialog.
-function commitWhenHidden() {
-  if (document.visibilityState === "hidden") commitText();
+const initial = fields();
+
+function changes(): UpdateTaskBody {
+  const now = fields();
+  const changed: UpdateTaskBody = {};
+
+  if (now.text !== initial.text) changed.text = now.text;
+  if (now.planned_date !== initial.planned_date) {
+    changed.planned_date = now.planned_date;
+  }
+  if (now.description !== initial.description) {
+    changed.description = now.description;
+  }
+  if (now.location !== initial.location) changed.location = now.location;
+
+  return changed;
 }
 
-document.addEventListener("visibilitychange", commitWhenHidden);
-onBeforeUnmount(() => {
-  document.removeEventListener("visibilitychange", commitWhenHidden);
-  commitText();
-});
-
-async function pickDay(plannedDate: string | null) {
-  const id = props.task.id;
-  commitText();
-
-  if (await changeTask(id, { planned_date: plannedDate })) emit("close");
+async function create() {
+  const created = await createTask({ id, ...fields() });
+  emit("added", created);
 }
 
-function pickToday() {
-  return pickDay(DateTime.now().toISODate());
+async function edit() {
+  const changed = changes();
+  const hasNothing = Object.keys(changed).length === 0;
+  if (hasNothing && taskChanges.get(id) === undefined) return;
+
+  try {
+    await saveTask(id, changed);
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    throw new Error("This todo was deleted.", { cause: e });
+  }
 }
 
-function pickTomorrow() {
-  return pickDay(DateTime.now().plus({ days: 1 }).toISODate());
-}
+const saving = ref(false);
 
-// Bumped to show the stored day again: the box keeps what was picked.
-const dateBox = ref(0);
-
-// Cleared means no date.
-async function pickTyped(value: string) {
-  await pickDay(value === "" ? null : value);
-  dateBox.value++;
+async function save() {
+  saving.value = true;
+  const saved = await attemptOnce(id, props.task ? edit : create);
+  saving.value = false;
+  if (saved) emit("close");
 }
 
 async function remove() {
-  const id = props.task.id;
   const removed = await attemptOnce(id, () => removeTask(id));
   if (removed) emit("close");
 }
+
+// A new todo starts in its box.
+const textField = useTemplateRef("textField");
+onMounted(() => {
+  if (!props.task) textField.value?.querySelector("input")?.focus();
+});
 </script>
 
 <template>
-  <Modal :model-value="true" @update:model-value="emit('close')">
+  <FormDialog
+    :title="task ? 'Edit todo' : 'New todo'"
+    :saving="saving"
+    :can-save="text.trim() !== '' && (choice !== 'other' || date !== '')"
+    :error="error"
+    @save="save"
+    @close="emit('close')"
+  >
     <div class="phone-todo-dialog">
-      <TextInput
-        v-model="draft"
-        aria-label="Todo"
-        @keyup.enter="emit('close')"
-      />
-      <TaskDetailsFields :task="task" />
-      <div class="choices">
-        <Button @click="pickToday">Today</Button>
-        <Button @click="pickTomorrow">Tomorrow</Button>
-        <Button @click="pickDay(null)">No date</Button>
+      <div ref="textField">
+        <TextInput v-model="text" aria-label="Todo" />
       </div>
-      <label class="another">
-        Another day
-        <TextInput
-          :key="dateBox"
-          :model-value="task.planned_date ?? ''"
-          type="date"
-          :min="DateTime.now().toISODate()"
-          @update:model-value="pickTyped"
-        />
+
+      <label v-if="showDescription" class="field">
+        Description
+        <TextArea v-model="description" rows="4" />
       </label>
-      <Alert v-if="error !== null">{{ error }}</Alert>
-      <Alert v-if="taskChanges.errorOf(task.id) !== null">
-        {{ taskChanges.errorOf(task.id) }}
-      </Alert>
+      <button
+        v-else
+        type="button"
+        class="unfold"
+        @click="showDescription = true"
+      >
+        + Description
+      </button>
+
+      <template v-if="showLocation">
+        <label class="field">
+          Location
+          <TextInput
+            v-model="location"
+            placeholder="Address, place or maps link"
+          />
+        </label>
+        <MapLink v-if="location.trim() !== ''" :location="location" />
+      </template>
+      <button v-else type="button" class="unfold" @click="showLocation = true">
+        + Location
+      </button>
+
+      <fieldset class="day">
+        <legend>Day</legend>
+        <div class="choices">
+          <label
+            v-for="option in DAY_CHOICES"
+            :key="option.value"
+            class="choice"
+            :class="{ chosen: choice === option.value }"
+          >
+            <input
+              type="radio"
+              name="day"
+              :checked="choice === option.value"
+              @change="pick(option.value)"
+            />
+            {{ option.label }}
+          </label>
+        </div>
+      </fieldset>
+      <TextInput
+        v-if="choice === 'other'"
+        v-model="date"
+        type="date"
+        aria-label="Another day"
+      />
+    </div>
+    <template v-if="task" #delete>
       <Confirm
         title="Delete this todo?"
         confirm-label="Delete"
@@ -121,44 +215,82 @@ async function remove() {
       >
         <Button variant="danger" @click="remove">Delete</Button>
       </Confirm>
-      <Button variant="accent" @click="emit('close')">Done</Button>
-    </div>
-  </Modal>
+    </template>
+  </FormDialog>
 </template>
 
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
+@use "../styles/phone" as p;
 
 // The modal is teleported out of the phone layout, so sizes are set here.
 .phone-todo-dialog {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  color: var(--color-text);
 
-  .button {
-    justify-content: center;
-    min-height: r.$touch-target;
-  }
-
-  .text-input {
+  .text-input,
+  .text-area {
+    width: 100%;
     min-width: 0;
     min-height: r.$touch-target;
+    box-sizing: border-box;
     font-size: 16px;
+  }
+
+  .text-area {
+    padding: 0.5rem;
+    font-family: var(--font-sans);
+  }
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+.unfold {
+  @include p.link;
+  align-self: flex-start;
+}
+.map-link {
+  min-height: r.$touch-target;
+}
+.day {
+  margin: 0;
+  padding: 0;
+  border: none;
+
+  legend {
+    padding: 0 0 0.5rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
   }
 }
 .choices {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 0.5rem;
 }
-.another {
+.choice {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: r.$touch-target;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
 
-  .text-input {
-    flex: 1;
+  &.chosen {
+    border-color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  input {
+    margin: 0;
+    accent-color: var(--color-accent);
   }
 }
 </style>

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import type { Task } from "../api";
-import { taskTextDrafts, useTasks } from "../composables/useTasks";
+import { useTasks } from "../composables/useTasks";
 import { weekDoneTasks } from "../weekReview";
 
 // The todos done in one week: one line, or one per row.
@@ -12,8 +11,7 @@ const props = defineProps<{ week: string; isThisWeek: boolean }>();
 const { tasks } = useTasks();
 
 const done = computed(() => weekDoneTasks(tasks.value, props.week));
-const textOf = (task: Task) => taskTextDrafts.get(task.id) ?? task.text;
-const line = computed(() => done.value.map(textOf).join(", "));
+const line = computed(() => done.value.map((t) => t.text).join(", "));
 
 const listed = ref(false);
 </script>
@@ -38,7 +36,7 @@ const listed = ref(false);
       </div>
       <template v-if="listed">
         <p v-for="task in done" :key="task.id" class="todo">
-          {{ textOf(task) }}
+          {{ task.text }}
         </p>
       </template>
     </template>
