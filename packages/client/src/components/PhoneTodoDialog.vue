@@ -7,9 +7,10 @@ import {
   TextInput,
 } from "@journal/ui-common";
 import { DateTime } from "luxon";
-import { onMounted, ref, useTemplateRef } from "vue";
+import { nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 
 import type { Task, UpdateTaskBody } from "../api";
+import { type ChecklistItem, serializeChecklist } from "../checklist";
 import { useAction } from "../composables/useAction";
 import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
 import { isGone } from "../errors";
@@ -57,6 +58,54 @@ const location = ref(start?.location ?? "");
 const showDescription = ref(description.value !== "");
 const showLocation = ref(location.value !== "");
 
+// ============= Checklist =============
+
+type ItemBox = ChecklistItem & { key: number };
+
+let lastKey = 0;
+const boxOf = (item: ChecklistItem): ItemBox => {
+  return { ...item, key: ++lastKey };
+};
+const emptyBox = (): ItemBox => {
+  return boxOf({ text: "", done: false });
+};
+
+const boxes = ref((start?.checklist ?? []).map(boxOf));
+const showChecklist = ref(boxes.value.length > 0);
+const itemList = useTemplateRef("itemList");
+
+// An empty box always waits at the end.
+watch(
+  () => boxes.value.at(-1)?.text,
+  (last) => {
+    if (last !== "") boxes.value.push(emptyBox());
+  },
+  { immediate: true },
+);
+
+async function addBelow(event: KeyboardEvent, index: number) {
+  if (event.isComposing) return;
+  event.preventDefault();
+
+  const next = boxes.value.at(index + 1);
+  // The waiting box has nothing to add below it.
+  if (next === undefined && boxes.value[index]?.text === "") return;
+  if (next?.text !== "") boxes.value.splice(index + 1, 0, emptyBox());
+
+  await nextTick();
+  const inputs = itemList.value?.querySelectorAll<HTMLInputElement>("input");
+  inputs?.[index + 1]?.focus();
+}
+
+// Blank ones are left out.
+function filledItems(): ChecklistItem[] {
+  const items = boxes.value.map(({ text, done }) => ({
+    text: text.trim(),
+    done,
+  }));
+  return items.filter((item) => item.text !== "");
+}
+
 // ============= Day =============
 
 const choice = ref(choiceOf(startDay));
@@ -79,6 +128,7 @@ function fields() {
     planned_date: choice.value === "none" ? null : date.value,
     description: blankToNull(description.value),
     location: blankToNull(location.value),
+    checklist: filledItems(),
   };
 }
 
@@ -96,6 +146,11 @@ function changes(): UpdateTaskBody {
     changed.description = now.description;
   }
   if (now.location !== initial.location) changed.location = now.location;
+  if (
+    serializeChecklist(now.checklist) !== serializeChecklist(initial.checklist)
+  ) {
+    changed.checklist = now.checklist;
+  }
 
   return changed;
 }
@@ -181,6 +236,31 @@ onMounted(() => {
         + Location
       </button>
 
+      <fieldset v-if="showChecklist" class="checklist">
+        <legend>Checklist</legend>
+        <div ref="itemList" class="boxes">
+          <div v-for="(box, index) in boxes" :key="box.key" class="box">
+            <TextInput
+              v-model="box.text"
+              :aria-label="`Item ${index + 1}`"
+              @keydown.enter.stop="addBelow($event, index)"
+            />
+            <button
+              v-if="index < boxes.length - 1"
+              type="button"
+              class="cross"
+              :aria-label="`Remove item ${index + 1}`"
+              @click="boxes.splice(index, 1)"
+            >
+              &#215;
+            </button>
+          </div>
+        </div>
+      </fieldset>
+      <button v-else type="button" class="unfold" @click="showChecklist = true">
+        + Checklist
+      </button>
+
       <fieldset class="day">
         <legend>Day</legend>
         <div class="choices">
@@ -257,6 +337,7 @@ onMounted(() => {
 .map-link {
   min-height: r.$touch-target;
 }
+.checklist,
 .day {
   margin: 0;
   padding: 0;
@@ -267,6 +348,21 @@ onMounted(() => {
     font-size: 0.875rem;
     color: var(--color-text-muted);
   }
+}
+.boxes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cross {
+  @include p.link;
+  justify-content: center;
+  font-size: 1.25rem;
 }
 .choices {
   display: grid;

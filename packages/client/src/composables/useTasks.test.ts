@@ -18,6 +18,7 @@ const task: Task = {
   planned_date: null,
   description: null,
   location: null,
+  checklist: [],
   created_at: "2026-11-01T00:00:00.000Z",
 };
 

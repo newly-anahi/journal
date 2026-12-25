@@ -28,6 +28,7 @@ const task = (id: string, doneDate: string | null): Task => ({
   planned_date: null,
   description: null,
   location: null,
+  checklist: [],
   created_at: "2026-12-24T10:00:00.000Z",
 });
 

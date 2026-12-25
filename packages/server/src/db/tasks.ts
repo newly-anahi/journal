@@ -23,12 +23,13 @@ export const createTaskSchema = z.object({
   planned_date: calendarDate.nullable().optional(),
   description: ciphertext.nullable().optional(),
   location: ciphertext.nullable().optional(),
+  checklist: ciphertext.nullable().optional(),
 });
 
 // Partial (PATCH): a field left out stays as it is. `done_date` is the day
 // the task was done, or null to mark it not done. `planned_date` is the day
-// picked for it, or null for any time. `description` and `location` are null for
-// none.
+// picked for it, or null for any time. `description`, `location` and
+// `checklist` are null for none.
 export const updateTaskSchema = z
   .object({
     text: ciphertext.optional(),
@@ -36,10 +37,11 @@ export const updateTaskSchema = z
     planned_date: calendarDate.nullable().optional(),
     description: ciphertext.nullable().optional(),
     location: ciphertext.nullable().optional(),
+    checklist: ciphertext.nullable().optional(),
   })
   .refine(
     (body) => Object.values(body).some((value) => value !== undefined),
-    "Must send at least one of text, done_date, planned_date, description, location",
+    "Must send at least one of text, done_date, planned_date, description, location, checklist",
   );
 
 // Undefined (left out) and null (cleared) pass through.
@@ -57,6 +59,7 @@ const toApiTask = (row: Task.t) => ({
   planned_date: row.planned_date === null ? null : row.planned_date.toISODate(),
   description: row.description,
   location: row.location,
+  checklist: row.checklist,
   created_at: row.created_at.toISO(),
 });
 
@@ -89,6 +92,7 @@ export const createTask = async (
     planned_date: toDateColumn(input.planned_date) ?? null,
     description: input.description ?? null,
     location: input.location ?? null,
+    checklist: input.checklist ?? null,
   };
 
   const row = await Insert(TaskTable)
@@ -116,6 +120,7 @@ export const updateTask = async (
         ? { description: input.description }
         : {}),
       ...(input.location !== undefined ? { location: input.location } : {}),
+      ...(input.checklist !== undefined ? { checklist: input.checklist } : {}),
     })
     .where(Op.eq(TaskTable.c.id, id))
     .returning(...TaskTable.star)

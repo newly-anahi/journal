@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import type { Task } from "../api";
 import { taskChanges, useTasks } from "../composables/useTasks";
@@ -12,7 +12,7 @@ const props = defineProps<{ task: Task; date: string; note?: string }>();
 
 defineEmits<{ open: [] }>();
 
-const { changeTask, retryRemove, isDeleteFailed } = useTasks();
+const { changeTask, latestTask, retryRemove, isDeleteFailed } = useTasks();
 
 // A change that failed shows as not made, until a retry works.
 const failed = computed(() => taskChanges.errorOf(props.task.id) !== null);
@@ -31,6 +31,22 @@ const location = computed(() => props.task.location?.trim() ?? "");
 
 function tick(next: boolean) {
   return changeTask(props.task.id, { done_date: next ? props.date : null });
+}
+
+// ============= Checklist =============
+
+const checklist = computed(() => latestTask(props.task).checklist);
+const doneCount = computed(
+  () => checklist.value.filter((item) => item.done).length,
+);
+const expanded = ref(false);
+
+// Made from the list with any tick still on its way.
+function tickItem(index: number, done: boolean) {
+  const items = latestTask(props.task).checklist.map((item, i) =>
+    i === index ? { ...item, done } : item,
+  );
+  return changeTask(props.task.id, { checklist: items });
 }
 </script>
 
@@ -59,6 +75,28 @@ function tick(next: boolean) {
         <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>
     </div>
+    <template v-if="checklist.length > 0">
+      <button
+        type="button"
+        class="count"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        {{ doneCount }} of {{ checklist.length }}
+      </button>
+      <ul v-if="expanded" class="items">
+        <li v-for="(item, index) in checklist" :key="index" class="item">
+          <PhoneTick
+            :checked="item.done"
+            :label="item.text"
+            @change="tickItem(index, $event)"
+          />
+          <span class="item-text" :class="{ done: item.done }">
+            {{ item.text }}
+          </span>
+        </li>
+      </ul>
+    </template>
     <MapLink v-if="location !== ''" :location="location" />
     <PhoneNotSaved v-if="failed" @retry="taskChanges.flush(task.id)" />
     <PhoneNotSaved
@@ -112,8 +150,32 @@ function tick(next: boolean) {
   @include p.note;
 }
 // Starts where the text does: past the tick, its margins and the row's gap.
-.map-link {
+.map-link,
+.count,
+.items {
   margin-left: calc(#{r.$touch-target} - 0.75rem);
+}
+.count {
+  @include p.link;
+  display: flex;
+}
+.items {
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  @include p.row;
+}
+.item-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  &.done {
+    color: var(--color-text-muted);
+    text-decoration: line-through;
+  }
 }
 .note {
   @include p.note;

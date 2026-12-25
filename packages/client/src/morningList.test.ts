@@ -23,6 +23,7 @@ const task = (
     planned_date: plannedDate,
     description: null,
     location: null,
+    checklist: [],
     created_at,
   };
 };

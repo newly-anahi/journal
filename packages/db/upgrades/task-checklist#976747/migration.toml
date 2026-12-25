@@ -1,0 +1,3 @@
+version = "task-checklist#976747"
+isolatedTx = false
+parents = [ "task-details#6c7714" ]

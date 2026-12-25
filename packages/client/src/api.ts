@@ -10,6 +10,11 @@ import {
 } from "@journal/common";
 import type { AppType } from "@journal/server";
 
+import {
+  type ChecklistItem,
+  parseChecklist,
+  serializeChecklist,
+} from "./checklist";
 import { markReachable, markUnreachable } from "./connection";
 import { formatDisplayDate } from "./dates";
 import { getDek } from "./keyStore";
@@ -182,12 +187,18 @@ export type Transcript = InferResponseType<
   typeof client.recordings.transcripts.$get
 >[number];
 
-export type Task = InferResponseType<typeof client.tasks.$get>[number];
-export type CreateTaskBody = InferRequestType<
-  typeof client.tasks.$post
->["json"];
+// A checklist crosses the wire as one encrypted string, a list past this file.
+type WithChecklist<T> = Omit<T, "checklist"> & { checklist?: ChecklistItem[] };
+
+type TaskRow = InferResponseType<typeof client.tasks.$get>[number];
+export type Task = Omit<TaskRow, "checklist"> & { checklist: ChecklistItem[] };
+export type CreateTaskBody = WithChecklist<
+  InferRequestType<typeof client.tasks.$post>["json"]
+>;
 const taskById = client.tasks[":id"];
-export type UpdateTaskBody = InferRequestType<typeof taskById.$patch>["json"];
+export type UpdateTaskBody = WithChecklist<
+  InferRequestType<typeof taskById.$patch>["json"]
+>;
 
 export type BucketListItem = InferResponseType<
   (typeof client)["bucket-list"]["$get"]
@@ -304,12 +315,28 @@ const decryptTranscript = async (row: Transcript): Promise<Transcript> => {
   return { ...row, transcript: await decrypt(row.transcript) };
 };
 
-const decryptTask = async (task: Task): Promise<Task> => {
+// An empty list is stored as none.
+const encryptChecklist = async (
+  items: ChecklistItem[] | undefined,
+): Promise<string | null | undefined> => {
+  if (items === undefined) return undefined;
+
+  return items.length === 0 ? null : encrypt(serializeChecklist(items));
+};
+
+const decryptChecklist = async (
+  value: string | null,
+): Promise<ChecklistItem[]> => {
+  return value === null ? [] : parseChecklist(await decrypt(value));
+};
+
+const decryptTask = async (task: TaskRow): Promise<Task> => {
   return {
     ...task,
     text: await decrypt(task.text),
     description: await decryptNullable(task.description),
     location: await decryptNullable(task.location),
+    checklist: await decryptChecklist(task.checklist),
   };
 };
 
@@ -667,6 +694,7 @@ export const api = {
       const text = await encrypt(body.text);
       const description = await encryptOptional(body.description);
       const location = await encryptOptional(body.location);
+      const checklist = await encryptChecklist(body.checklist);
 
       // With an id it's safe to send again. Without one it would add twice.
       const options =
@@ -674,7 +702,7 @@ export const api = {
 
       const res = await ok(
         client.tasks.$post(
-          { json: { ...body, text, description, location } },
+          { json: { ...body, text, description, location, checklist } },
           options,
         ),
       );
@@ -686,11 +714,18 @@ export const api = {
       const text = await encryptOptional(body.text);
       const description = await encryptOptional(body.description);
       const location = await encryptOptional(body.location);
+      const checklist = await encryptChecklist(body.checklist);
 
       const res = await ok(
         taskById.$patch({
           param: { id },
-          json: { ...body, text: text ?? undefined, description, location },
+          json: {
+            ...body,
+            text: text ?? undefined,
+            description,
+            location,
+            checklist,
+          },
         }),
       );
       const row = await res.json();

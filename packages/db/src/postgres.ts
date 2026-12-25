@@ -170,6 +170,8 @@ export namespace Task {
         "description": string | null;
         /** Where it happens: an address, a place name or a maps link, NULL = none. Client-side ciphertext. */
         "location": string | null;
+        /** Items to tick off, each a text and whether it's done, NULL = none. Client-side ciphertext. */
+        "checklist": string | null;
     };
     
     export const spec = {
@@ -182,6 +184,7 @@ export namespace Task {
             ["planned_date", Date],
             ["description", String],
             ["location", String],
+            ["checklist", String],
         ] as const,
     };
 }
