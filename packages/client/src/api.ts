@@ -149,6 +149,9 @@ type CreatePromptGroupBody = InferRequestType<
   (typeof client)["prompt-groups"]["$post"]
 >["json"];
 const promptGroupById = client["prompt-groups"][":id"];
+type UpdatePromptGroupBody = InferRequestType<
+  typeof promptGroupById.$patch
+>["json"];
 
 export type Prompt = InferResponseType<typeof client.prompts.$get>[number];
 type CreatePromptBody = InferRequestType<typeof client.prompts.$post>["json"];
@@ -495,6 +498,20 @@ export const api = {
 
       const res = await ok(
         client["prompt-groups"].$post({ json: { name, description } }),
+      );
+      const row = await res.json();
+      return decryptPromptGroup(row);
+    },
+
+    update: async (
+      id: string,
+      body: UpdatePromptGroupBody,
+    ): Promise<PromptGroup> => {
+      const name =
+        body.name === undefined ? undefined : await encrypt(body.name);
+
+      const res = await ok(
+        promptGroupById.$patch({ param: { id }, json: { name } }),
       );
       const row = await res.json();
       return decryptPromptGroup(row);

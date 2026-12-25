@@ -2,7 +2,7 @@
 import { useRouter } from "vue-router";
 
 import { onAppReturn } from "../composables/useAppReturn";
-import { usePromptBank } from "../composables/usePromptBank";
+import { shownSetName, usePromptBank } from "../composables/usePromptBank";
 import PhoneAddSet from "./PhoneAddSet.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
@@ -41,7 +41,7 @@ function open(id: string) {
         class="set"
         @click="open(set.id)"
       >
-        <span class="name">{{ set.name }}</span>
+        <span class="name">{{ shownSetName(set) }}</span>
         <small class="count">{{ countLabel(set.prompts.length) }}</small>
         <span class="chevron" aria-hidden="true">&#8250;</span>
       </button>

@@ -37,6 +37,11 @@ async function loadPromptBank(): Promise<void> {
     loaded.value = true;
     error.value = null;
     goneSets.clear();
+
+    // A deleted set's typed questions can't be reached again.
+    for (const setId of newQuestions.keys()) {
+      if (!bank.value.some((g) => g.id === setId)) dropNewQuestions(setId);
+    }
   } catch (e) {
     error.value = messageOf(e);
   }
@@ -59,9 +64,34 @@ async function removeSet(id: string) {
   // What was typed for the set goes with it.
   const set = bank.value.find((g) => g.id === id);
   set?.prompts.forEach((prompt) => questionTextDrafts.discard(prompt.id));
-  newTexts.delete(id);
+  dropNewQuestions(id);
+  setNameDrafts.discard(id);
   bank.value = bank.value.filter((g) => g.id !== id);
 }
+
+async function renameSet(id: string, name: string) {
+  let renamed;
+  try {
+    renamed = await api.promptGroup.update(id, { name: name.trim() });
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    // Deleted elsewhere: the name is dropped and the bank says why.
+    await loadPromptBank();
+    return;
+  }
+
+  const sets = bank.value.map((g) => (g.id === id ? { ...g, ...renamed } : g));
+  bank.value = sortByName(sets);
+}
+
+/** Each set's new name until the server has it, by set id. */
+export const setNameDrafts = createDrafts<string>(renameSet);
+
+/** The set's name as typed, saved or not. */
+export const shownSetName = (set: { id: string; name: string }): string => {
+  return setNameDrafts.get(set.id) ?? set.name;
+};
 
 async function createQuestion(setId: string, text: string) {
   const prompt = await api.prompt.create({ group_id: setId, text });
@@ -76,7 +106,7 @@ async function createQuestion(setId: string, text: string) {
 async function rewordQuestion(id: string, text: string) {
   let prompt;
   try {
-    prompt = await api.prompt.update(id, { text });
+    prompt = await api.prompt.update(id, { text: text.trim() });
   } catch (e) {
     if (!isGone(e)) throw e;
 
@@ -103,61 +133,96 @@ async function removeQuestion(id: string) {
   }
 }
 
-// ============= New sets and questions =============
+// ============= New questions =============
 
-type NewText = { text: string; saving: boolean; failed: boolean };
+type NewQuestion = { key: number; text: string; failed: boolean };
 
-// A new question's box, by set id. Module-level: its text outlives its screen.
-const newTexts = reactive(new Map<string, NewText>());
-
-function newTextOf(key: string): NewText {
-  if (!newTexts.has(key)) {
-    newTexts.set(key, { text: "", saving: false, failed: false });
-  }
-  return newTexts.get(key)!;
-}
-
-/** Whether the key's box holds text that isn't on its way. */
-const isUnsent = (key: string) => {
-  const box = newTexts.get(key);
-  return box !== undefined && !box.saving && box.text.trim() !== "";
+type NewQuestions = {
+  /** What's in the box, not added yet. */
+  text: string;
+  /** Added and not stored yet, in the order typed. */
+  waiting: NewQuestion[];
+  sending: boolean;
 };
 
-// Undefined when there was nothing to send, or it failed.
-async function sendNew<T>(
-  key: string,
-  create: (text: string) => Promise<T>,
-): Promise<T | undefined> {
-  const box = newTextOf(key);
-  const sent = box.text.trim();
-  // An emptied box has nothing left to fail.
-  if (sent === "") box.failed = false;
-  if (sent === "" || box.saving) return undefined;
+// By set id. Module-level: they outlive the screen.
+const newQuestions = reactive(new Map<string, NewQuestions>());
+let lastKey = 0;
 
-  box.saving = true;
-  box.failed = false;
-  try {
-    const created = await create(sent);
-    // More may have been typed meanwhile.
-    if (box.text.trim() === sent) box.text = "";
-    return created;
-  } catch {
-    box.failed = true;
-    return undefined;
-  } finally {
-    box.saving = false;
+function newQuestionsOf(setId: string): NewQuestions {
+  if (!newQuestions.has(setId)) {
+    newQuestions.set(setId, { text: "", waiting: [], sending: false });
   }
+  return newQuestions.get(setId)!;
 }
 
-function addQuestion(setId: string) {
-  return sendNew(setId, (text) => createQuestion(setId, text));
+// One at a time, so the set keeps the order. A failed one holds back the rest.
+async function sendWaiting(setId: string) {
+  const queue = newQuestionsOf(setId);
+  if (queue.sending) return;
+
+  queue.sending = true;
+  let next = queue.waiting.at(0);
+  while (next) {
+    next.failed = false;
+    try {
+      await createQuestion(setId, next.text);
+    } catch (e) {
+      if (!isGone(e)) {
+        next.failed = true;
+        break;
+      }
+
+      // Emptied, not removed: the page holds it until the bank loads.
+      Object.assign(queue, { text: "", waiting: [], sending: false });
+      await loadPromptBank();
+      return;
+    }
+    queue.waiting.shift();
+    next = queue.waiting.at(0);
+  }
+  queue.sending = false;
+}
+
+/** Takes the box's text as the set's next question. Resolves at once while others are being sent. */
+async function addQuestion(setId: string) {
+  const queue = newQuestionsOf(setId);
+  const text = queue.text.trim();
+  if (text === "") return;
+
+  queue.text = "";
+  queue.waiting.push({ key: ++lastKey, text, failed: false });
+  // A failed one waits for its retry.
+  if (!queue.waiting.at(0)?.failed) await sendWaiting(setId);
+}
+
+/** Drops the question that failed, and sends the ones behind it. */
+async function dropFailedQuestion(setId: string) {
+  const queue = newQuestionsOf(setId);
+  if (!queue.waiting.at(0)?.failed) return;
+
+  queue.waiting.shift();
+  await sendWaiting(setId);
+}
+
+function dropNewQuestions(setId: string) {
+  // A send under way reads the list again after its reply.
+  const queue = newQuestions.get(setId);
+  if (queue) queue.waiting = [];
+  newQuestions.delete(setId);
 }
 
 trackBoxes(() =>
-  [...newTexts].map(([key, box]) => ({
-    box,
-    send: () => addQuestion(key),
-  })),
+  [...newQuestions].flatMap(([setId, { text, waiting }]) => {
+    const send = () => sendWaiting(setId);
+    const typed = { box: { text, saving: false, failed: false }, send };
+    const added = waiting.map((question) => ({
+      box: { text: question.text, saving: false, failed: question.failed },
+      send,
+    }));
+
+    return [typed, ...added];
+  }),
 );
 
 export function usePromptBank() {
@@ -166,11 +231,12 @@ export function usePromptBank() {
     loaded,
     error,
     loadPromptBank,
-    newTextOf,
-    isUnsent,
+    newQuestionsOf,
     createSet,
     removeSet,
     addQuestion,
+    sendWaiting,
+    dropFailedQuestion,
     removeQuestion,
   };
 }

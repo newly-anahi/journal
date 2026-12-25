@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { Button, Confirm } from "@journal/ui-common";
-import { computed, ref } from "vue";
+import { Button, Confirm, Icon, IconButton } from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
+import { computed, ref, useTemplateRef } from "vue";
 import { useRoute } from "vue-router";
 
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneNotSaved from "../components/PhoneNotSaved.vue";
-import PhoneQuestionDialog from "../components/PhoneQuestionDialog.vue";
+import PhoneSetBox from "../components/PhoneSetBox.vue";
+import PhoneSetQuestion from "../components/PhoneSetQuestion.vue";
 import { useAction } from "../composables/useAction";
 import { onAppReturn } from "../composables/useAppReturn";
 import { usePhoneBack } from "../composables/usePhoneBack";
-import {
-  questionTextDrafts,
-  usePromptBank,
-} from "../composables/usePromptBank";
+import { setNameDrafts, usePromptBank } from "../composables/usePromptBank";
+import { oneLine } from "../setBox";
 
-// One set's questions. A tap on one opens its dialog.
+// One set's editor: its name, its questions and a box for the next one.
 const route = useRoute();
 const back = usePhoneBack();
 const {
@@ -22,8 +22,10 @@ const {
   loaded,
   error,
   loadPromptBank,
+  newQuestionsOf,
   addQuestion,
-  isUnsent,
+  sendWaiting,
+  dropFailedQuestion,
   removeSet,
 } = usePromptBank();
 
@@ -33,11 +35,22 @@ onAppReturn(loadPromptBank);
 const setId = String(route.params.id);
 const set = computed(() => bank.value.find((s) => s.id === setId));
 
-// The open dialog: without a question id it adds one.
-const dialog = ref<{ questionId?: string } | null>(null);
-const opened = computed(() =>
-  set.value?.prompts.find((p) => p.id === dialog.value?.questionId),
-);
+// ============= New questions =============
+
+const added = newQuestionsOf(setId);
+const field = useTemplateRef("field");
+
+function onInput(event: Event) {
+  added.text = oneLine((event.target as HTMLTextAreaElement).value);
+}
+
+// The cursor stays, for the next one.
+function add() {
+  field.value?.focus();
+  return addQuestion(setId);
+}
+
+// ============= Delete =============
 
 const { error: removeError, attemptOnce } = useAction();
 
@@ -64,27 +77,56 @@ async function remove() {
     <p v-else-if="!loaded" class="note">Loading...</p>
     <p v-else-if="!set" class="note">This set was deleted</p>
     <template v-else>
-      <div class="card">
-        <p v-if="set.prompts.length === 0" class="empty">No questions yet</p>
-        <div v-for="prompt in set.prompts" :key="prompt.id">
-          <button
-            type="button"
-            class="question"
-            @click="dialog = { questionId: prompt.id }"
+      <PhoneSetBox
+        :id="setId"
+        :drafts="setNameDrafts"
+        :stored="set.name"
+        label="Set name"
+        heading
+      />
+      <p class="note">
+        Days where you've started this set keep the old wording, and don't get
+        new questions
+      </p>
+      <PhoneSetQuestion
+        v-for="(prompt, index) in set.prompts"
+        :key="prompt.id"
+        :question="prompt"
+        :number="index + 1"
+      />
+      <div v-for="(question, index) in added.waiting" :key="question.key">
+        <div class="line">
+          <p class="waiting" :class="{ failed: question.failed }">
+            {{ question.text }}
+          </p>
+          <IconButton
+            v-if="question.failed"
+            class="bin"
+            variant="danger"
+            :aria-label="`Delete question ${set.prompts.length + index + 1}`"
+            @click="dropFailedQuestion(setId)"
           >
-            {{ questionTextDrafts.get(prompt.id) ?? prompt.text }}
-          </button>
-          <PhoneNotSaved
-            v-if="questionTextDrafts.errorOf(prompt.id) !== null"
-            @retry="questionTextDrafts.flush(prompt.id)"
-          />
+            <Icon :icon="Trash2" :size="18" />
+          </IconButton>
         </div>
-        <div>
-          <button type="button" class="add" @click="dialog = {}">
-            Add a question
-          </button>
-          <PhoneNotSaved v-if="isUnsent(setId)" @retry="addQuestion(setId)" />
-        </div>
+        <PhoneNotSaved v-if="question.failed" @retry="sendWaiting(setId)" />
+      </div>
+      <div class="line">
+        <textarea
+          ref="field"
+          class="box"
+          rows="1"
+          enterkeyhint="enter"
+          :value="added.text"
+          aria-label="New question"
+          placeholder="New question"
+          @input="onInput"
+          @keydown.enter.prevent="add"
+        />
+        <!-- A press that doesn't take the cursor from the box. -->
+        <Button variant="accent" class="add" @mousedown.prevent @click="add">
+          Add
+        </Button>
       </div>
 
       <p v-if="removing" class="note" role="status">Deleting...</p>
@@ -104,14 +146,6 @@ async function remove() {
         </Button>
       </Confirm>
     </template>
-
-    <PhoneQuestionDialog
-      v-if="dialog && (dialog.questionId === undefined || opened)"
-      :key="dialog.questionId ?? 'new'"
-      :set-id="setId"
-      :question="opened"
-      @close="dialog = null"
-    />
   </div>
 </template>
 
@@ -126,22 +160,33 @@ async function remove() {
   padding: 0.5rem 0.75rem 1.5rem;
   line-height: 1.4;
 }
-.card {
-  @include p.card;
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.box {
+  @include p.box;
+  flex: 1;
+}
+.waiting {
+  @include p.box;
+  flex: 1;
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
 
-  > :not(:last-child) {
-    border-bottom: 1px solid var(--color-border-soft);
+  &.failed {
+    color: var(--color-text);
   }
 }
-.question {
-  @include p.bare;
-  width: 100%;
-  min-height: 48px;
-  overflow-wrap: anywhere;
+// Level with a box of one line.
+.bin {
+  margin-top: 0.125rem;
 }
 .add {
-  @include p.link;
-  width: 100%;
+  flex-shrink: 0;
+  min-height: 48px;
 }
 .delete {
   align-self: center;
@@ -150,10 +195,5 @@ async function remove() {
 .note {
   @include p.note;
   margin: 0;
-}
-.empty {
-  @include p.note;
-  margin: 0;
-  padding-block: 0.75rem;
 }
 </style>

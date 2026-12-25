@@ -21,7 +21,6 @@ import { useDateParam } from "../composables/useDateParam";
 import { useKeyboardOpen } from "../composables/useKeyboardOpen";
 import { trackMorningList } from "../composables/useMorningList";
 import { usePhoneBack } from "../composables/usePhoneBack";
-import { usePromptBank } from "../composables/usePromptBank";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekDays } from "../dates";
 import { litTab } from "../phoneRoutes";
@@ -66,12 +65,9 @@ const isSettings = computed(() => route.name === "phone-settings");
 const isQuestion = computed(() => route.name === "phone-question");
 
 // The screens opened over a tab: a Back header and no tabs.
-const { bank } = usePromptBank();
 const overTitle = computed(() => {
   if (isSettings.value) return "Settings";
-  if (route.name !== "phone-set") return undefined;
-
-  return bank.value.find((set) => set.id === route.params.id)?.name ?? "";
+  return route.name === "phone-set" ? "Question set" : undefined;
 });
 const title = computed(
   () => tabs.find((tab) => tab.name === route.name)?.label,

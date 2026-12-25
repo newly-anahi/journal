@@ -5,6 +5,8 @@ import {
   createPromptGroupSchema,
   deletePromptGroup,
   listPromptGroups,
+  updatePromptGroup,
+  updatePromptGroupSchema,
 } from "../db/prompt-groups.js";
 import { idParamSchema, validate } from "../validators.js";
 
@@ -19,6 +21,18 @@ export const promptGroupsRouter = new Hono()
     async (c) => {
       const group = await createPromptGroup(c.req.valid("json"));
       return c.json(group, 201);
+    },
+  )
+  .patch(
+    "/prompt-groups/:id",
+    validate("param", idParamSchema),
+    validate("json", updatePromptGroupSchema),
+    async (c) => {
+      const group = await updatePromptGroup(
+        c.req.valid("param").id,
+        c.req.valid("json"),
+      );
+      return c.json(group);
     },
   )
   .delete("/prompt-groups/:id", validate("param", idParamSchema), async (c) => {
