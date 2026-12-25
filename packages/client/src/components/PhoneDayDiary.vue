@@ -2,8 +2,9 @@
 import { computed } from "vue";
 
 import { useDraft } from "../composables/useDraft";
-import { useEntries } from "../composables/useEntries";
+import { entryDrafts, useEntries } from "../composables/useEntries";
 import { dayDrafts, diaryStrip, typeDayText } from "../dayText";
+import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneSaveStatus from "./PhoneSaveStatus.vue";
 import PhoneVoiceNotes from "./PhoneVoiceNotes.vue";
 
@@ -41,6 +42,12 @@ function onInput(event: Event) {
       :failed="error !== null"
       :stored="entry !== undefined"
       @retry="flush"
+    />
+    <!-- A rename that failed after its dialog closed. -->
+    <PhoneNotSaved
+      v-if="entry && entryDrafts.errorOf(entry.id) !== null"
+      message="Name not saved."
+      @retry="entryDrafts.flush(entry.id)"
     />
     <PhoneVoiceNotes :strip="strip" :response-id="null" :shown="shown" />
   </div>

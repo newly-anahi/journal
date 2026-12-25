@@ -5,7 +5,7 @@ import { lastRemoved, useEntries } from "./composables/useEntries";
 import type { RecordingStrip } from "./composables/useRecordings";
 import { createDrafts, type Drafts } from "./drafts";
 
-const { findEntry, ensureEntry, updateEntry, upsertEntry } = useEntries();
+const { findEntry, ensureEntry, patchEntry, upsertEntry } = useEntries();
 
 // Dates typed into a box that showed no text, each with the text last sent.
 const unseen = new Map<string, string | undefined>();
@@ -43,11 +43,7 @@ export const dayDrafts: Drafts<string> = createDrafts(async (date) => {
 
   // A reply can be lost after the server stored the text.
   if (unseen.has(date)) unseen.set(date, text);
-  await updateEntry(entry.id, {
-    entry_date: entry.entry_date,
-    name: entry.name,
-    body: text,
-  });
+  await patchEntry(entry.id, { body: text });
   unseen.delete(date);
 });
 

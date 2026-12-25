@@ -1,50 +1,16 @@
 <script setup lang="ts">
 import { Modal, TagChip } from "@journal/ui-common";
-import { shallowReactive } from "vue";
 
 import type { BucketListItem } from "../api";
 import { useBucketList } from "../composables/useBucketList";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // One bucket list item's tags, each tap saved. Mounted only while open.
-const props = defineProps<{ item: BucketListItem }>();
+defineProps<{ item: BucketListItem }>();
 
 const emit = defineEmits<{ close: [] }>();
 
-const { tags, setBucketListItemTag } = useBucketList();
-
-// The taps on their way, and the ones that failed: tag id to whether tagged.
-const pending = shallowReactive(new Map<string, { tagged: boolean }>());
-const failed = shallowReactive(new Map<string, boolean>());
-
-function isTagged(tagId: string): boolean {
-  return pending.get(tagId)?.tagged ?? props.item.tag_ids.includes(tagId);
-}
-
-async function save(tagId: string, tagged: boolean) {
-  const tap = { tagged };
-  pending.set(tagId, tap);
-  failed.delete(tagId);
-
-  let saved = true;
-  try {
-    await setBucketListItemTag(props.item.id, tagId, tagged);
-  } catch {
-    saved = false;
-  }
-
-  // A later tap on this tag decides what shows.
-  if (pending.get(tagId) !== tap) return;
-
-  pending.delete(tagId);
-  if (!saved) failed.set(tagId, tagged);
-}
-
-function retry() {
-  for (const [tagId, tagged] of [...failed]) {
-    save(tagId, tagged);
-  }
-}
+const { tags, isTagged, tapTag, hasFailedTags, retryTags } = useBucketList();
 </script>
 
 <template>
@@ -56,14 +22,17 @@ function retry() {
         <TagChip
           v-for="tag in tags"
           :key="tag.id"
-          :active="isTagged(tag.id)"
-          :aria-pressed="isTagged(tag.id)"
-          @click="save(tag.id, !isTagged(tag.id))"
+          :active="isTagged(item, tag.id)"
+          :aria-pressed="isTagged(item, tag.id)"
+          @click="tapTag(item.id, tag.id, !isTagged(item, tag.id))"
         >
           {{ tag.name }}
         </TagChip>
       </div>
-      <PhoneNotSaved v-if="failed.size > 0" @retry="retry" />
+      <PhoneNotSaved
+        v-if="hasFailedTags(item.id)"
+        @retry="retryTags(item.id)"
+      />
     </div>
   </Modal>
 </template>

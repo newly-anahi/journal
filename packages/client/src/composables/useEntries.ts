@@ -3,6 +3,7 @@ import { ref, shallowRef } from "vue";
 import { api, type Entry, type UpdateEntryBody } from "../api";
 import { createDrafts } from "../drafts";
 import { messageOf } from "../errors";
+import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
 
 // Module-level singleton: every reader shares one entries list.
@@ -96,8 +97,48 @@ async function updateEntry(id: string, body: UpdateEntryBody) {
   upsertEntry(saved);
 }
 
+export type EntryChange = Partial<UpdateEntryBody>;
+
+const entryWrites = createKeyedQueue();
+
+// Entries whose move may or may not have reached the server.
+const unconfirmed = new Set<string>();
+
+/** Loads the entries after a move of `id` failed. Until a load works, its writes wait. */
+async function confirmEntry(id: string) {
+  entries.value = sortByDateDesc(await api.entry.list());
+  unconfirmed.delete(id);
+}
+
+/**
+ * Saves some of a listed entry's fields, keeping the rest as last stored. One
+ * entry's writes take turns, so two of them can't undo each other.
+ */
+function patchEntry(id: string, change: EntryChange) {
+  return entryWrites(id, async () => {
+    // Else the write could send the old date and move the entry back.
+    if (unconfirmed.has(id)) await confirmEntry(id);
+
+    // Read now, so it holds the writes queued before this one.
+    const entry = entries.value.find((e) => e.id === id);
+    if (!entry) throw new Error("This page was deleted");
+
+    const { entry_date, name, body } = entry;
+    try {
+      await updateEntry(id, { entry_date, name, body, ...change });
+    } catch (e) {
+      // A lost reply leaves a move unknown; a 409 refused it. Marked in the
+      // queue, so the next write already sees it.
+      const moves = (change.entry_date ?? entry_date) !== entry_date;
+      const refused = e instanceof Error && "status" in e && e.status === 409;
+      if (moves && !refused) unconfirmed.add(id);
+      throw e;
+    }
+  });
+}
+
 /** Each entry's typed name, date and body until the server has them, by entry id. */
-export const entryDrafts = createDrafts(updateEntry);
+export const entryDrafts = createDrafts<EntryChange>(patchEntry);
 
 async function removeEntry(id: string) {
   await api.entry.remove(id);
@@ -117,7 +158,8 @@ export function useEntries() {
     findEntry,
     createEntry,
     ensureEntry,
-    updateEntry,
+    patchEntry,
+    confirmEntry,
     removeEntry,
   };
 }

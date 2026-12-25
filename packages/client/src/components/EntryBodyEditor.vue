@@ -34,7 +34,7 @@ const {
 // shared list changes only after a save succeeds. An entry's body is nullable
 // in the DB (a fresh entry starts with null), but the textarea deals in
 // strings, so empty stands in for null.
-const initial = entryDrafts.get(props.entry.id) ?? props.entry;
+const initial = { ...props.entry, ...entryDrafts.get(props.entry.id) };
 const name = ref(initial.name);
 const entryDate = ref(initial.entry_date);
 const body = ref(initial.body ?? "");

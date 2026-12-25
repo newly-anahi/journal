@@ -46,7 +46,7 @@ const unsent = shallowReactive(new Map<string, UnsentRecording>());
 // The latest clip uploaded, for the entries on screen.
 const lastUploaded = shallowRef<Recording>();
 
-const sendRecording = async (clip: UnsentRecording): Promise<void> => {
+const uploadClip = async (clip: UnsentRecording): Promise<void> => {
   unsent.set(clip.id, { ...clip, error: null });
 
   try {
@@ -60,8 +60,42 @@ const sendRecording = async (clip: UnsentRecording): Promise<void> => {
     );
     unsent.delete(clip.id);
   } catch (e) {
-    unsent.set(clip.id, { ...clip, error: messageOf(e) });
+    // Discarded meanwhile: nothing to bring back.
+    if (unsent.has(clip.id)) {
+      unsent.set(clip.id, { ...clip, error: messageOf(e) });
+    }
   }
+};
+
+// The uploads running, by clip id.
+const sending = new Map<string, Promise<void>>();
+
+const sendRecording = (clip: UnsentRecording): Promise<void> => {
+  const running = sending.get(clip.id);
+  if (running) return running;
+
+  const sent = uploadClip(clip).finally(() => sending.delete(clip.id));
+  sending.set(clip.id, sent);
+  return sent;
+};
+
+const clipsUnder = (prefix: string): UnsentRecording[] => {
+  return [...unsent.values()].filter((clip) => clip.target.startsWith(prefix));
+};
+
+/**
+ * Sends every waiting clip whose target starts with `prefix`, and waits for
+ * them. Resolves to how many are still unsaved.
+ */
+export const sendClipsOf = async (prefix: string): Promise<number> => {
+  await Promise.all(clipsUnder(prefix).map(sendRecording));
+
+  return clipsUnder(prefix).length;
+};
+
+/** Drops the waiting clips whose target starts with `prefix`, for good. */
+export const discardClipsOf = (prefix: string): void => {
+  clipsUnder(prefix).forEach((clip) => unsent.delete(clip.id));
 };
 
 // Every entry's clips whose last upload failed.

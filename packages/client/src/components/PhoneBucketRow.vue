@@ -1,64 +1,89 @@
 <script setup lang="ts">
 import { Confirm, Icon, IconButton } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
+import { computed } from "vue";
 
 import type { BucketListItem } from "../api";
+import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
 // One bucket list item: a tick for today, its text opens its tags. Emits intent,
 // owns no data.
 // previousCount, when above zero, notes the completions on other days.
-defineProps<{
+const props = defineProps<{
   item: BucketListItem;
   done: boolean;
   previousCount: number;
   saving: boolean;
   tagNames: string[];
+  /** A tag tap failed. */
+  failed: boolean;
 }>();
 
-defineEmits<{ toggle: []; remove: []; open: [] }>();
+defineEmits<{ toggle: []; remove: []; open: []; retry: [] }>();
+
+const before = computed(() => {
+  if (props.previousCount === 0) return "";
+
+  const times = props.previousCount === 1 ? "time" : "times";
+  return `Done ${props.previousCount} ${times} before`;
+});
+
+// The name replaces the button's content for a screen reader, so it says it all.
+const label = computed(() => {
+  const parts = [
+    `Tags for ${props.item.text}`,
+    props.tagNames.join(", "),
+    before.value,
+  ];
+  return parts.filter((part) => part !== "").join(". ");
+});
 </script>
 
 <template>
   <div class="phone-bucket-row">
-    <PhoneTick
-      :checked="done"
-      :label="item.text"
-      :disabled="saving"
-      @change="$emit('toggle')"
-    />
-    <button
-      type="button"
-      class="text"
-      :class="{ done }"
-      :aria-label="`Tags for ${item.text}`"
-      @click="$emit('open')"
-    >
-      {{ item.text }}
-      <small v-if="tagNames.length > 0" class="below">
-        {{ tagNames.join(", ") }}
-      </small>
-      <small v-if="previousCount > 0" class="below">
-        Done {{ previousCount }} {{ previousCount === 1 ? "time" : "times" }}
-        before
-      </small>
-    </button>
-    <Confirm title="Delete this item?" confirm-label="Delete" variant="danger">
-      <IconButton
-        variant="danger"
-        :aria-label="`Delete ${item.text}`"
-        @click="$emit('remove')"
+    <div class="line">
+      <PhoneTick
+        :checked="done"
+        :label="item.text"
+        :disabled="saving"
+        @change="$emit('toggle')"
+      />
+      <button
+        type="button"
+        class="text"
+        :class="{ done }"
+        :aria-label="label"
+        @click="$emit('open')"
       >
-        <Icon :icon="Trash2" :size="15" />
-      </IconButton>
-    </Confirm>
+        {{ item.text }}
+        <small v-if="tagNames.length > 0" class="below">
+          {{ tagNames.join(", ") }}
+        </small>
+        <small v-if="before !== ''" class="below">{{ before }}</small>
+      </button>
+      <Confirm
+        title="Delete this item?"
+        confirm-label="Delete"
+        variant="danger"
+      >
+        <IconButton
+          variant="danger"
+          :aria-label="`Delete ${item.text}`"
+          @click="$emit('remove')"
+        >
+          <Icon :icon="Trash2" :size="15" />
+        </IconButton>
+      </Confirm>
+    </div>
+    <PhoneNotSaved v-if="failed" @retry="$emit('retry')" />
   </div>
 </template>
 
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.phone-bucket-row {
+.line {
   @include p.row;
 }
 .text {

@@ -77,6 +77,8 @@ export const createDrafts = <T>(
   return {
     /** The unsaved value, `undefined` once the server has it. */
     get: (key: string): T | undefined => values.get(key),
+    /** The keys with an unsaved value. */
+    keys: (): string[] => [...values.keys()],
     /** Why the last save failed, `null` when it didn't. */
     errorOf: (key: string): string | null => errors.get(key) ?? null,
     schedule,

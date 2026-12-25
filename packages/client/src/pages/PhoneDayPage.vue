@@ -10,6 +10,7 @@ import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
 import PhoneHabitRow from "../components/PhoneHabitRow.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
+import PhonePageDialog from "../components/PhonePageDialog.vue";
 import PhoneSection from "../components/PhoneSection.vue";
 import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
 import PhoneTodoRow from "../components/PhoneTodoRow.vue";
@@ -129,6 +130,12 @@ const pastDays = computed(() => {
   const entryDates = entries.value.map((e) => e.entry_date);
   return onThisDay(entryDates, date);
 });
+
+// The page whose options are open. By id: a move takes it off this date.
+const optionsId = ref<string | null>(null);
+const options = computed(() =>
+  entries.value.find((e) => e.id === optionsId.value),
+);
 
 // ============= First load =============
 
@@ -291,6 +298,11 @@ watch(isQuestion, async (question) => {
       </PhoneSection>
 
       <PhoneSection title="Diary">
+        <template v-if="ready && entryId !== undefined" #link>
+          <button type="button" class="link" @click="optionsId = entryId">
+            Page options
+          </button>
+        </template>
         <template v-if="ready">
           <PhoneLoadFailure
             v-if="diaryFailure !== null"
@@ -303,7 +315,11 @@ watch(isQuestion, async (question) => {
               :message="`Voice notes didn't load: ${clipsFailure}`"
               @retry="recordings.retryLoad"
             />
-            <PhoneDayDiary :date="date" :shown="!isQuestion" />
+            <!-- Options open stops a recording, so it saves first. -->
+            <PhoneDayDiary
+              :date="date"
+              :shown="!isQuestion && options === undefined"
+            />
           </template>
         </template>
       </PhoneSection>
@@ -328,6 +344,12 @@ watch(isQuestion, async (question) => {
       @close="openedId = null"
     />
     <HabitDialog v-if="addingHabit" @close="addingHabit = false" />
+    <PhonePageDialog
+      v-if="options"
+      :key="options.id"
+      :entry="options"
+      @close="optionsId = null"
+    />
   </div>
 </template>
 

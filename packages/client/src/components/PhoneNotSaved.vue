@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// Under what failed to save.
+// Under what failed to save, or to delete.
+withDefaults(defineProps<{ message?: string }>(), { message: "Not saved." });
+
 defineEmits<{ retry: [] }>();
 </script>
 
 <template>
   <p class="phone-not-saved" role="status">
-    <span>Not saved.</span>
+    <span>{{ message }}</span>
     <button type="button" class="retry" @click="$emit('retry')">
       Try again
     </button>

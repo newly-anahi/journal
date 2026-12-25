@@ -1,7 +1,7 @@
 import { watch } from "vue";
 
 import { api, type Prompt, type PromptGroup, type PromptResponse } from "./api";
-import { useEntries } from "./composables/useEntries";
+import { lastRemoved, useEntries } from "./composables/useEntries";
 import { goneSets } from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
 import type { RecordingStrip } from "./composables/useRecordings";
@@ -288,6 +288,19 @@ export const questionDrafts: Drafts<string> = createDrafts(async (key) => {
   unseen.delete(key);
   shareRows([saved]);
 });
+
+// What was typed for a deleted page goes with it.
+watch(
+  lastRemoved,
+  (entry) => {
+    if (!entry) return;
+
+    for (const key of questionDrafts.keys()) {
+      if (readQuestionKey(key).date === entry.entry_date) forgetAnswer(key);
+    }
+  },
+  { flush: "sync" },
+);
 
 /** `shown` is the stored answer the box had, if any. */
 export const typeAnswer = (

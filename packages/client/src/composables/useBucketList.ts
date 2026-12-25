@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { reactive, ref, shallowReactive } from "vue";
 
 import {
   api,
@@ -67,6 +67,48 @@ function setBucketListItemTag(id: string, tagId: string, tagged: boolean) {
   });
 }
 
+// The tag taps on their way, and those that failed: `itemId/tagId` to whether
+// tagged. Module-level: a tap outlives its dialog.
+const pendingTags = shallowReactive(new Map<string, { tagged: boolean }>());
+const failedTags = shallowReactive(new Map<string, boolean>());
+
+/** Whether the item has the tag, counting a tap still on its way. */
+function isTagged(item: BucketListItem, tagId: string): boolean {
+  const pending = pendingTags.get(`${item.id}/${tagId}`);
+  return pending?.tagged ?? item.tag_ids.includes(tagId);
+}
+
+async function tapTag(itemId: string, tagId: string, tagged: boolean) {
+  const key = `${itemId}/${tagId}`;
+  const tap = { tagged };
+  pendingTags.set(key, tap);
+  failedTags.delete(key);
+
+  let saved = true;
+  try {
+    await setBucketListItemTag(itemId, tagId, tagged);
+  } catch {
+    saved = false;
+  }
+
+  // A later tap on this tag decides what shows.
+  if (pendingTags.get(key) !== tap) return;
+
+  pendingTags.delete(key);
+  if (!saved) failedTags.set(key, tagged);
+}
+
+function hasFailedTags(itemId: string): boolean {
+  return [...failedTags.keys()].some((key) => key.startsWith(`${itemId}/`));
+}
+
+function retryTags(itemId: string) {
+  for (const [key, tagged] of [...failedTags]) {
+    const [item, tagId] = key.split("/");
+    if (item === itemId) tapTag(itemId, tagId!, tagged);
+  }
+}
+
 async function removeBucketListItem(id: string) {
   await api.bucketList.remove(id);
   items.value = items.value.filter((item) => item.id !== id);
@@ -101,6 +143,22 @@ async function createNewTag(name: string): Promise<Tag> {
   return tag;
 }
 
+/** Deletes the tag, which takes it off every item. */
+async function removeTag(id: string) {
+  await api.tag.remove(id);
+
+  tags.value = tags.value.filter((tag) => tag.id !== id);
+  for (const item of items.value) {
+    item.tag_ids = item.tag_ids.filter((tagId) => tagId !== id);
+  }
+  for (const key of failedTags.keys()) {
+    if (key.endsWith(`/${id}`)) failedTags.delete(key);
+  }
+}
+
+/** The new tag's name box. Module-level: its text outlives the dialog. */
+const newTag = reactive({ text: "", saving: false, failed: false });
+
 // The server can't enforce unique names over ciphertext, so the loaded
 // (decrypted) list is checked here. Two devices creating the same new tag at
 // once can still both win; the duplicate is harmless.
@@ -116,6 +174,26 @@ async function createTag(name: string): Promise<Tag> {
   return created;
 }
 
+// Resolves to whether the box's tag was added.
+async function addNewTag(): Promise<boolean> {
+  const sent = newTag.text.trim();
+  if (sent === "" || newTag.saving) return false;
+
+  newTag.saving = true;
+  newTag.failed = false;
+  try {
+    await createTag(sent);
+    // More may have been typed meanwhile.
+    if (newTag.text.trim() === sent) newTag.text = "";
+    return true;
+  } catch {
+    newTag.failed = true;
+    return false;
+  } finally {
+    newTag.saving = false;
+  }
+}
+
 export function useBucketList() {
   return {
     items,
@@ -125,7 +203,13 @@ export function useBucketList() {
     reloadBucketList,
     createBucketListItem,
     updateBucketListItem,
-    setBucketListItemTag,
+    isTagged,
+    tapTag,
+    hasFailedTags,
+    retryTags,
+    newTag,
+    addNewTag,
+    removeTag,
     removeBucketListItem,
     logCompletion,
     unlogCompletion,

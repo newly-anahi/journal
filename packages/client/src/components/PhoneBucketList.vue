@@ -7,6 +7,9 @@ import { useAction } from "../composables/useAction";
 import { useBucketList } from "../composables/useBucketList";
 import { useToday } from "../composables/useToday";
 import PhoneBucketRow from "./PhoneBucketRow.vue";
+import PhoneEditTagsDialog from "./PhoneEditTagsDialog.vue";
+import PhoneNewTagDialog from "./PhoneNewTagDialog.vue";
+import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneSection from "./PhoneSection.vue";
 import PhoneTagsDialog from "./PhoneTagsDialog.vue";
 
@@ -23,6 +26,11 @@ const {
   removeBucketListItem,
   logCompletion,
   unlogCompletion,
+  isTagged,
+  hasFailedTags,
+  retryTags,
+  newTag,
+  addNewTag,
 } = useBucketList();
 const { error, attempt, attemptOnce } = useAction();
 
@@ -46,9 +54,12 @@ const doneThisDay = computed(() =>
 );
 
 function tagNames(item: Item): string[] {
-  const tagged = tags.value.filter((tag) => item.tag_ids.includes(tag.id));
+  const tagged = tags.value.filter((tag) => isTagged(item, tag.id));
   return tagged.map((tag) => tag.name);
 }
+
+// The tag dialog that's up.
+const tagDialog = ref<"add" | "edit" | null>(null);
 
 // The item whose tags dialog is up.
 const openedId = ref<string | null>(null);
@@ -93,6 +104,16 @@ function remove(item: Item) {
     <template v-else>
       <AddRow placeholder="Add to the list..." :add="addItem" />
 
+      <div class="tag-actions">
+        <button type="button" class="link" @click="tagDialog = 'add'">
+          Add a tag
+        </button>
+        <button type="button" class="link" @click="tagDialog = 'edit'">
+          Edit tags
+        </button>
+      </div>
+      <PhoneNotSaved v-if="newTag.failed" @retry="addNewTag" />
+
       <p v-if="open.length === 0" class="note">Nothing left on the list.</p>
       <div v-else class="card">
         <PhoneBucketRow
@@ -103,6 +124,8 @@ function remove(item: Item) {
           :previous-count="previousCount(item)"
           :saving="saving.has(item.id)"
           :tag-names="tagNames(item)"
+          :failed="hasFailedTags(item.id)"
+          @retry="retryTags(item.id)"
           @toggle="toggle(item)"
           @remove="remove(item)"
           @open="openedId = item.id"
@@ -118,6 +141,8 @@ function remove(item: Item) {
           :previous-count="previousCount(item)"
           :saving="saving.has(item.id)"
           :tag-names="tagNames(item)"
+          :failed="hasFailedTags(item.id)"
+          @retry="retryTags(item.id)"
           @toggle="toggle(item)"
           @remove="remove(item)"
           @open="openedId = item.id"
@@ -129,6 +154,11 @@ function remove(item: Item) {
         :key="opened.id"
         :item="opened"
         @close="openedId = null"
+      />
+      <PhoneNewTagDialog v-if="tagDialog === 'add'" @close="tagDialog = null" />
+      <PhoneEditTagsDialog
+        v-if="tagDialog === 'edit'"
+        @close="tagDialog = null"
       />
     </template>
   </div>
@@ -148,6 +178,13 @@ function remove(item: Item) {
   > :not(:last-child) {
     border-bottom: 1px solid var(--color-border-soft);
   }
+}
+.tag-actions {
+  display: flex;
+  gap: 1rem;
+}
+.link {
+  @include p.link;
 }
 .note {
   @include p.note;
