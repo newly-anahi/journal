@@ -28,7 +28,7 @@ const opened = ref<Lesson | null>(null);
   <div class="phone-lesson-list">
     <PhoneLoadFailure
       v-if="!loaded && loadError !== null"
-      :message="`The list didn't load: ${loadError}`"
+      :message="`Lessons didn't load: ${loadError}`"
       :retry="() => load(loadLessons)"
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
@@ -74,5 +74,6 @@ const opened = ref<Lesson | null>(null);
 .note {
   @include p.note;
   margin: 0;
+  padding: 0.75rem 0.25rem 0;
 }
 </style>

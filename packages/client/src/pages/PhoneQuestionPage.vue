@@ -211,10 +211,8 @@ function step(delta: number) {
   display: flex;
   gap: 0.5rem;
   margin-top: 0.75rem;
-
-  .button {
-    flex: 1;
-    justify-content: center;
-  }
+}
+.next {
+  margin-left: auto;
 }
 </style>

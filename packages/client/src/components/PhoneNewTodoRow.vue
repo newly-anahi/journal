@@ -7,7 +7,11 @@ import { formatDayOfMonth } from "../dates";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 
 // "Add a todo". `isListed` says whether the screen shows one.
-const props = defineProps<{ isListed: (id: string) => boolean }>();
+// `day` is the one a new todo starts on, else today.
+const props = defineProps<{
+  isListed: (id: string) => boolean;
+  day?: string;
+}>();
 
 const adding = ref(false);
 // Where the last one went, when it isn't listed here.
@@ -34,7 +38,12 @@ function onAdded(task: Task) {
     <p v-if="elsewhere !== null" class="elsewhere" role="status">
       {{ elsewhere }}
     </p>
-    <PhoneTodoDialog v-if="adding" @close="adding = false" @added="onAdded" />
+    <PhoneTodoDialog
+      v-if="adding"
+      :day="day"
+      @close="adding = false"
+      @added="onAdded"
+    />
   </div>
 </template>
 

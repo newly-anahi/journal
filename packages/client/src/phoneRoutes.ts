@@ -15,14 +15,14 @@ export type PhonePlace = {
   name: unknown;
   /** The route's day, on a day or a question. */
   date?: string;
-  /** The tab a day was opened from, or "day" on a list opened from one. */
+  /** The tab a day was opened from, or what opened a list. */
   from?: unknown;
 };
 
 /**
  * Where Back goes with nothing open on top: the previous page, the question's
  * day, today, the question sets in Lists, or the app to the background.
- * Lists goes to the previous page only when a day opened it.
+ * Lists goes to the previous page only when a day or a week opened it.
  */
 export const backStep = (
   place: PhonePlace,
@@ -36,9 +36,9 @@ export const backStep = (
   }
 
   const fromTab = place.from === "past" || place.from === "week";
-  const fromDay = place.name === "phone-lists" && place.from === "day";
+  const opened = place.from === "day" || place.from === "week";
   if (
-    fromDay ||
+    (place.name === "phone-lists" && opened) ||
     place.name === "phone-settings" ||
     (place.name === "phone-day" && fromTab)
   ) {

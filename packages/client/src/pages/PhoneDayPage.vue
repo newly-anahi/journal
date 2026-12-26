@@ -147,6 +147,16 @@ const pastDays = computed(() => {
   return onThisDay(entryDates, date);
 });
 
+// ============= Export =============
+
+const diary = useTemplateRef("diary");
+
+// A recording still running goes into the file too.
+async function saveDay() {
+  await diary.value?.stopRecording();
+  return savePage(date, entry.value?.id ?? "");
+}
+
 // ============= Lesson =============
 
 const { lessons, loaded: lessonsLoaded, loadLessons } = useLessons();
@@ -343,7 +353,7 @@ watch(isQuestion, async (question) => {
             :message="`The diary didn't load: ${diaryFailure}`"
             :retry="loadEntries"
           />
-          <PhoneDayDiary v-else :date="date" :shown="!isQuestion" />
+          <PhoneDayDiary v-else ref="diary" :date="date" :shown="!isQuestion" />
         </template>
       </Section>
 
@@ -367,7 +377,7 @@ watch(isQuestion, async (question) => {
         v-if="ready"
         label="Export this day"
         :range="{ kind: 'day', date }"
-        :save="() => savePage(date, entry?.id ?? '')"
+        :save="saveDay"
       />
     </PhoneScreen>
 

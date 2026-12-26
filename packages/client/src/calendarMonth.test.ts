@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildMonthGrid,
   favoriteEntries,
-  monthEntries,
   readMonthParam,
   shiftMonth,
 } from "./calendarMonth";
@@ -81,28 +80,13 @@ describe("month params", () => {
   });
 });
 
-describe("monthEntries", () => {
+describe("favoriteEntries' lines", () => {
   const entry = (entry_date: string, body: string | null = null) => ({
     entry_date,
     body,
   });
   const lineOf = (body: string | null) =>
-    monthEntries([entry("2026-12-01", body)], "2026-12")[0]!.line?.text;
-
-  it("takes the month's days, newest first", () => {
-    const entries = [
-      entry("2026-12-02"),
-      entry("2026-11-30"),
-      entry("2026-12-31"),
-      entry("2025-12-15"),
-    ];
-
-    const days = monthEntries(entries, "2026-12").map(
-      (r) => r.entry.entry_date,
-    );
-
-    expect(days).toEqual(["2026-12-31", "2026-12-02"]);
-  });
+    favoriteEntries([entry("2026-12-01", body)], () => true)[0]!.line?.text;
 
   it("gives the first line with text, without its marks", () => {
     expect(lineOf("\n---\n## A walk\nmore")).toBe("A walk");

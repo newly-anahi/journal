@@ -103,7 +103,7 @@ onMounted(() => {
   >
     <div class="phone-bucket-dialog">
       <div ref="textField">
-        <TextInput v-model="text" aria-label="Item" />
+        <TextInput v-model="text" placeholder="Item" aria-label="Item" />
       </div>
       <PhoneDetailsFields
         v-model:description="description"

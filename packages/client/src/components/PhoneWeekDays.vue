@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import { ListRow } from "@journal/ui-common";
 import { computed } from "vue";
+import { useRouter } from "vue-router";
 
-import { useEntries } from "../composables/useEntries";
+import { isFavorite, useEntries } from "../composables/useEntries";
 import { useTasks } from "../composables/useTasks";
-import { formatDayOfMonth, formatHeaderDay } from "../dates";
+import { formatDayOfMonth } from "../dates";
 import { weekDays } from "../weekReview";
+import FavoriteMark from "./FavoriteMark.vue";
 
-// The week's days so far: the todos done on each, and whether it has a page.
+// The week's days so far, each opening: its done todos and whether it has a page.
 // Todos or pages not loaded are left out.
 const props = defineProps<{ week: string; today: string }>();
 
+const router = useRouter();
 const { tasks } = useTasks();
 const { findEntry } = useEntries();
 
@@ -17,65 +21,64 @@ const days = computed(() =>
   weekDays(tasks.value, props.week, props.today).map((day) => ({
     ...day,
     written: findEntry(day.date) !== undefined,
+    favorite: isFavorite(day.date),
   })),
 );
+
+function open(date: string) {
+  const query = { from: "week" };
+  return router.push({ name: "phone-day", params: { date }, query });
+}
 </script>
 
 <template>
   <div class="phone-week-days">
-    <div v-for="day in days" :key="day.date" class="day">
-      <RouterLink
-        :to="{
-          name: 'phone-day',
-          params: { date: day.date },
-          query: { from: 'week' },
-        }"
-        :aria-label="formatHeaderDay(day.date, today)"
-        class="link"
-      >
-        {{ day.date === today ? "Today" : formatDayOfMonth(day.date) }}
-      </RouterLink>
-      <ul class="done">
-        <li v-for="task in day.done" :key="task.id">
+    <ListRow v-for="day in days" :key="day.date" opens @open="open(day.date)">
+      {{ day.date === today ? "Today" : formatDayOfMonth(day.date) }}
+      <template v-if="day.done.length > 0" #below>
+        <span v-for="task in day.done" :key="task.id" class="done">
           <span aria-hidden="true">&#10003;</span>
           {{ task.text }}
-        </li>
-      </ul>
-      <span v-if="day.written" class="written">diary</span>
-    </div>
+        </span>
+      </template>
+      <template v-if="day.written || day.favorite" #note>
+        <span class="marks">
+          <span v-if="day.favorite" role="img" aria-label="favorite">
+            <FavoriteMark filled :size="14" />
+          </span>
+          <span
+            v-if="day.written"
+            class="written"
+            role="img"
+            aria-label="has a page"
+          />
+        </span>
+      </template>
+    </ListRow>
   </div>
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .phone-week-days > :not(:last-child) {
   border-bottom: 1px solid var(--color-border-soft);
 }
-.day {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-.link {
-  @include p.link;
-  width: 3.5rem;
-}
 .done {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0.75rem 0 0;
-  list-style: none;
-  overflow-wrap: anywhere;
-
-  li {
-    padding-bottom: 0.5rem;
-  }
+  color: var(--color-text);
+  font-size: 0.875rem;
+}
+.marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+// A picture that only says something, so not rose.
+.marks .favorite-mark {
+  color: var(--color-flower);
 }
 .written {
-  @include p.note;
-  flex-shrink: 0;
-  padding-top: 0.75rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-flower);
 }
 </style>

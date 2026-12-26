@@ -100,15 +100,7 @@ const listPages = <T extends Page>(pages: T[]): ListedPage<T>[] => {
   });
 };
 
-/** The month's entries, newest first, each with its diary's first line if any. */
-export const monthEntries = <T extends Page>(
-  entries: T[],
-  month: string,
-): ListedPage<T>[] => {
-  return listPages(entries.filter((e) => e.entry_date.startsWith(`${month}-`)));
-};
-
-/** Every entry `isMarked` picks, listed as `monthEntries` lists them. */
+/** Every entry `isMarked` picks, newest first, each with its diary's first line. */
 export const favoriteEntries = <T extends Page>(
   entries: T[],
   isMarked: (entry: T) => boolean,

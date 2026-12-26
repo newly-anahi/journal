@@ -207,7 +207,7 @@ onMounted(() => {
   >
     <div class="phone-todo-dialog">
       <div ref="textField">
-        <TextInput v-model="text" aria-label="Todo" />
+        <TextInput v-model="text" placeholder="Todo" aria-label="Todo" />
       </div>
 
       <Field label="Day" group>
@@ -242,18 +242,18 @@ onMounted(() => {
             <span v-else class="no-tick" />
             <TextInput
               v-model="box.text"
+              :placeholder="index < boxes.length - 1 ? '' : 'Item'"
               :aria-label="`Item ${index + 1}`"
               @keydown.enter.stop="addBelow($event, index)"
             />
-            <button
+            <IconButton
               v-if="index < boxes.length - 1"
-              type="button"
-              class="cross"
-              :aria-label="`Remove item ${index + 1}`"
+              variant="danger"
+              :aria-label="`Delete item ${index + 1}`"
               @click="boxes.splice(index, 1)"
             >
-              &#215;
-            </button>
+              <Icon :icon="Trash2" :size="18" />
+            </IconButton>
           </div>
         </div>
       </Field>
@@ -274,7 +274,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
-@use "../styles/phone" as p;
 
 // The modal is teleported out of the phone layout, so sizes are set here.
 .phone-todo-dialog {
@@ -304,10 +303,5 @@ onMounted(() => {
 .no-tick {
   flex-shrink: 0;
   width: calc(#{r.$touch-target} - 1.5rem);
-}
-.cross {
-  @include p.link;
-  justify-content: center;
-  font-size: 1.25rem;
 }
 </style>

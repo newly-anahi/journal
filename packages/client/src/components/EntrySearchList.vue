@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Section, TextInput } from "@journal/ui-common";
+import { Icon, Section, TextInput } from "@journal/ui-common";
+import { Search } from "lucide-vue-next";
 import { computed, onMounted } from "vue";
 
 import type { Entry } from "../api";
@@ -14,6 +15,8 @@ import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 const props = defineProps<{ entries: Entry[] }>();
 
 const emit = defineEmits<{ select: [date: string] }>();
+
+const NAME = "Search everything you've written";
 
 const query = defineModel<string>("query", { required: true });
 const searching = computed(() => query.value.trim() !== "");
@@ -59,12 +62,15 @@ const searchedAll = computed(
 
 <template>
   <div class="entry-search-list">
-    <TextInput
-      v-model="query"
-      placeholder="Search"
-      aria-label="Search"
-      @focus="onFocus"
-    />
+    <div class="search">
+      <Icon :icon="Search" :size="18" class="magnifier" />
+      <TextInput
+        v-model="query"
+        :placeholder="NAME"
+        :aria-label="NAME"
+        @focus="onFocus"
+      />
+    </div>
 
     <template v-if="searching">
       <p v-if="answersPending" class="status" role="status">
@@ -86,7 +92,7 @@ const searchedAll = computed(
 
       <Section v-if="results.length > 0 || searchedAll" class="results">
         <p v-if="results.length === 0" class="empty">
-          {{ entries.length === 0 ? "No entries yet." : "No entries match." }}
+          {{ entries.length === 0 ? "No entries yet" : "No entries match" }}
         </p>
         <PhoneEntryRow
           v-for="{ entry, line } in results"
@@ -109,9 +115,23 @@ const searchedAll = computed(
   gap: 0.25rem;
 
   .text-input {
+    width: 100%;
     min-height: 44px;
+    padding-left: 2rem;
     font-size: 16px;
   }
+}
+.search {
+  position: relative;
+}
+// Over the box's left padding: a tap on it reaches the box.
+.magnifier {
+  position: absolute;
+  top: 50%;
+  left: 0.5rem;
+  transform: translateY(-50%);
+  color: var(--color-flower);
+  pointer-events: none;
 }
 .status {
   @include p.note;

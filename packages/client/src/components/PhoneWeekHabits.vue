@@ -3,12 +3,12 @@ import { computed } from "vue";
 
 import { useHabits } from "../composables/useHabits";
 import { formatShortWeekday } from "../dates";
-import { weekOf, type SlotState } from "../habitWeek";
+import { weekOf } from "../habitWeek";
 import { sortHabits } from "../sort";
-import { weekHabits, type HabitRow } from "../weekReview";
-import HabitSlot from "./HabitSlot.vue";
+import { weekHabits } from "../weekReview";
+import HabitWeek from "./HabitWeek.vue";
 
-// The habits of one week, a slot per day under its letter.
+// The habits of one week, each day's shape under its letter.
 const props = defineProps<{
   week: string;
   isThisWeek: boolean;
@@ -19,43 +19,13 @@ const { habits } = useHabits();
 
 const days = computed(() =>
   weekOf(props.week).map((date) => {
-    const name = formatShortWeekday(date);
-    return { date, name, letter: name.slice(0, 1) };
+    return { date, letter: formatShortWeekday(date).slice(0, 1) };
   }),
 );
 
-const slotState = (row: HabitRow, date: string): SlotState => {
-  if (!row.days.includes(date)) return "empty";
-
-  return row.met ? "met" : "partial";
-};
-
-// "Run, done Mon, Wed, Thu, goal met".
-const readOut = (row: HabitRow): string => {
-  const done = days.value.filter((day) => row.days.includes(day.date));
-  const names = done.map((day) => day.name).join(", ");
-  const said = done.length === 0 ? "not done" : `done ${names}`;
-
-  return [row.habit.text, said, ...(row.met ? ["goal met"] : [])].join(", ");
-};
-
-const rows = computed(() => {
-  const listed = weekHabits(
-    sortHabits(habits.value),
-    props.week,
-    props.isThisWeek,
-  );
-
-  return listed.map((row) => ({
-    id: row.habit.id,
-    text: row.habit.text,
-    label: readOut(row),
-    slots: days.value.map(({ date }) => ({
-      date,
-      state: slotState(row, date),
-    })),
-  }));
-});
+const rows = computed(() =>
+  weekHabits(sortHabits(habits.value), props.week, props.isThisWeek),
+);
 </script>
 
 <template>
@@ -63,9 +33,8 @@ const rows = computed(() => {
     <p v-if="habits.length === 0" class="empty">
       No habits yet
       <RouterLink
-        :to="{ name: 'phone-lists', query: { list: 'habits' } }"
+        :to="{ name: 'phone-lists', query: { list: 'habits', from: 'week' } }"
         class="link"
-        replace
       >
         Add one
       </RouterLink>
@@ -74,30 +43,22 @@ const rows = computed(() => {
       {{ isThisWeek ? "Nothing yet" : "Nothing" }}
     </p>
     <template v-else>
-      <div class="habit letters" aria-hidden="true">
+      <div class="habit" aria-hidden="true">
         <span />
-        <span
-          v-for="day in days"
-          :key="day.date"
-          class="letter"
-          :class="{ today: day.date === today }"
-        >
-          {{ day.letter }}
+        <span class="letters">
+          <span
+            v-for="day in days"
+            :key="day.date"
+            class="letter"
+            :class="{ today: day.date === today }"
+          >
+            {{ day.letter }}
+          </span>
         </span>
       </div>
-      <div
-        v-for="row in rows"
-        :key="row.id"
-        class="habit"
-        role="img"
-        :aria-label="row.label"
-      >
-        <span class="name">{{ row.text }}</span>
-        <HabitSlot
-          v-for="slot in row.slots"
-          :key="slot.date"
-          :state="slot.state"
-        />
+      <div v-for="row in rows" :key="row.habit.id" class="habit">
+        <span class="name">{{ row.habit.text }}</span>
+        <HabitWeek :habit="row.habit" :date="week" />
       </div>
     </template>
   </div>
@@ -112,10 +73,18 @@ const rows = computed(() => {
 // One grid for every row, so the slots line up under the letters.
 .habit {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(7, 1rem);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   min-height: 32px;
+}
+// Spaced as `HabitWeek`'s shapes, a letter as wide as one.
+.letters {
+  display: flex;
+  gap: 0.5rem;
+}
+.habit .habit-week {
+  padding-top: 0;
 }
 .name {
   padding-block: 0.25rem;
@@ -123,6 +92,7 @@ const rows = computed(() => {
 }
 .letter {
   @include p.note;
+  width: 1rem;
   text-align: center;
 
   &.today {

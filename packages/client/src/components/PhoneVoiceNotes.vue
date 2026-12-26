@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Alert, AudioRecorder, Button, Confirm } from "@journal/ui-common";
+import {
+  Alert,
+  AudioRecorder,
+  Confirm,
+  Icon,
+  IconButton,
+  ListRow,
+} from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
 import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
 
 import {
@@ -71,6 +79,13 @@ function stopWhenHidden() {
   if (document.visibilityState === "hidden") recorder.value?.stop();
 }
 
+/** Stops a running recording, resolving once its clip is on its way. */
+async function stopRecording() {
+  await recorder.value?.stop();
+}
+
+defineExpose({ stopRecording });
+
 document.addEventListener("visibilitychange", stopWhenHidden);
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", stopWhenHidden);
@@ -101,11 +116,12 @@ onBeforeUnmount(() => {
       @cancel="cancelTranscription()"
       @remove-text="removeTranscript(recording)"
     />
-    <div v-for="clip in unsent" :key="clip.id" class="unsent">
+    <ListRow v-for="clip in unsent" :key="clip.id">
       <span class="length">{{ formatClipLength(clip.durationMs) }}</span>
-      <span v-if="clip.error === null" class="status">Saving...</span>
-      <template v-else>
-        <span class="status">Not saved.</span>
+      <template #below>
+        <span>{{ clip.error === null ? "Saving..." : "Not saved." }}</span>
+      </template>
+      <template v-if="clip.error !== null" #end>
         <button type="button" class="link" @click="sendRecording(clip)">
           Try again
         </button>
@@ -115,12 +131,16 @@ onBeforeUnmount(() => {
           confirm-label="Delete"
           variant="danger"
         >
-          <Button variant="danger" @click="discardUnsent(clip.id)">
-            Delete
-          </Button>
+          <IconButton
+            variant="danger"
+            aria-label="Delete"
+            @click="discardUnsent(clip.id)"
+          >
+            <Icon :icon="Trash2" :size="18" />
+          </IconButton>
         </Confirm>
       </template>
-    </div>
+    </ListRow>
     <Alert v-if="error !== null && isActionTarget">{{ error }}</Alert>
     <AudioRecorder
       ref="recorder"
@@ -137,15 +157,8 @@ onBeforeUnmount(() => {
 .phone-voice-notes > :not(:last-child) {
   border-bottom: 1px solid var(--color-border-soft);
 }
-.unsent {
-  @include p.row;
-}
 .length {
-  flex: 1;
   font-variant-numeric: tabular-nums;
-}
-.status {
-  @include p.note;
 }
 .link {
   @include p.link;

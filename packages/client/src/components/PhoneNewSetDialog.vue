@@ -37,7 +37,7 @@ async function save() {
     @close="emit('close')"
   >
     <div class="phone-new-set-dialog">
-      <TextInput v-model="name" aria-label="Set name" />
+      <TextInput v-model="name" placeholder="Name" aria-label="Set name" />
     </div>
   </FormDialog>
 </template>

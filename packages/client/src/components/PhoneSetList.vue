@@ -55,6 +55,6 @@ function open(id: string) {
 .note {
   @include p.note;
   margin: 0;
-  padding-block: 0.75rem;
+  padding: 0.75rem 0.25rem 0;
 }
 </style>

@@ -194,5 +194,6 @@ async function remove() {
 .note {
   @include p.note;
   margin: 0;
+  padding: 0.75rem 0.25rem 0;
 }
 </style>

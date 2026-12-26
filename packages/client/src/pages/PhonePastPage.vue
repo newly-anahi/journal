@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Chip, Section } from "@journal/ui-common";
+import { Section } from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import {
   currentMonth,
   favoriteEntries,
-  monthEntries,
   readMonthParam,
 } from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
@@ -24,9 +23,9 @@ const route = useRoute();
 const router = useRouter();
 const { entries, loaded, loadError, loadEntries, findEntry } = useEntries();
 
-// The query, month and list live in the URL (`?q=walk&month=2026-12`,
-// `?list=favorites`), so Back from a day brings them back.
-function replaceQuery(next: { q?: string; month?: string; list?: string }) {
+// The query and month live in the URL (`?q=walk&month=2026-12`), so Back from a
+// day brings them back.
+function replaceQuery(next: { q?: string; month?: string }) {
   router.replace({ name: "phone-past", query: { ...route.query, ...next } });
 }
 
@@ -62,18 +61,8 @@ const favoriteDates = computed(
   () => new Set(entries.value.map((e) => e.entry_date).filter(isFavorite)),
 );
 
-const showsFavorites = computed(() => route.query.list === "favorites");
-const listed = computed(() => {
-  if (showsFavorites.value) {
-    return favoriteEntries(entries.value, (e) => isFavorite(e.entry_date));
-  }
-
-  return monthEntries(entries.value, month.value);
-});
-const emptyText = computed(() =>
-  showsFavorites.value
-    ? "Hold a day in the calendar, or tap the flower on it, to keep it here"
-    : "Nothing written this month",
+const favorites = computed(() =>
+  favoriteEntries(entries.value, (e) => isFavorite(e.entry_date)),
 );
 
 function hold(date: string) {
@@ -112,26 +101,13 @@ function openDay(date: string) {
             @hold="hold"
           />
         </Section>
-        <div class="switch" role="group" aria-label="Days listed">
-          <Chip
-            :active="!showsFavorites"
-            :aria-pressed="!showsFavorites"
-            @click="replaceQuery({ list: undefined })"
-          >
-            This month
-          </Chip>
-          <Chip
-            :active="showsFavorites"
-            :aria-pressed="showsFavorites"
-            @click="replaceQuery({ list: 'favorites' })"
-          >
-            Favorites
-          </Chip>
-        </div>
-        <Section>
-          <p v-if="listed.length === 0" class="empty">{{ emptyText }}</p>
+        <Section title="Favorites">
+          <p v-if="favorites.length === 0" class="empty">
+            Hold a day in the calendar, or tap the flower by its date, to keep
+            it here
+          </p>
           <PhoneEntryRow
-            v-for="{ entry, line } in listed"
+            v-for="{ entry, line } in favorites"
             :key="entry.id"
             :entry="entry"
             :line="line"
@@ -154,12 +130,6 @@ function openDay(date: string) {
 .month {
   padding-block: 0.5rem;
 }
-.switch {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-}
 .empty {
   @include p.note;
   margin: 0;
@@ -168,5 +138,6 @@ function openDay(date: string) {
 .note {
   @include p.note;
   margin: 0;
+  padding: 0.75rem 0.25rem 0;
 }
 </style>

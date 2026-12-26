@@ -35,11 +35,12 @@ describe("backStep", () => {
     expect(step(opened, false)).toBe("today");
   });
 
-  it("returns from a list a day opened, not from one a tab did", () => {
+  it("returns from a list a screen opened, not from one a tab did", () => {
     const opened = { name: "phone-lists", from: "day" };
 
     expect(step(opened)).toBe("previous");
     expect(step(opened, false)).toBe("today");
+    expect(step({ name: "phone-lists", from: "week" })).toBe("previous");
     expect(step({ name: "phone-lists" })).toBe("today");
   });
 

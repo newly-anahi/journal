@@ -76,7 +76,12 @@ onMounted(() => {
     @close="emit('close')"
   >
     <div class="phone-lesson-dialog">
-      <GrowingText ref="box" v-model="text" aria-label="Lesson" />
+      <GrowingText
+        ref="box"
+        v-model="text"
+        placeholder="Lesson"
+        aria-label="Lesson"
+      />
     </div>
     <template v-if="lesson" #delete>
       <Confirm

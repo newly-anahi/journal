@@ -43,6 +43,10 @@ const day = computed(() => formatDisplayDate(props.entry.entry_date));
   font-weight: 600;
   font-size: 0.875rem;
 }
+// A picture that only says something, so not rose.
+.day .favorite-mark {
+  color: var(--color-flower);
+}
 .name {
   color: var(--color-text);
   font-size: 0.875rem;

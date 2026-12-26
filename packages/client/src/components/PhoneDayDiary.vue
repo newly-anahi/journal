@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { GrowingText } from "@journal/ui-common";
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
 
 import { useDraft } from "../composables/useDraft";
 import { useEntries } from "../composables/useEntries";
@@ -24,6 +24,14 @@ const text = computed(
 function onInput(typed: string) {
   typeDayText(props.date, typed, entry.value?.body);
 }
+
+const notes = useTemplateRef("notes");
+
+async function stopRecording() {
+  await notes.value?.stopRecording();
+}
+
+defineExpose({ stopRecording });
 </script>
 
 <template>
@@ -45,7 +53,12 @@ function onInput(typed: string) {
       :stored="entry !== undefined"
       @retry="flush"
     />
-    <PhoneVoiceNotes :strip="strip" :response-id="null" :shown="shown" />
+    <PhoneVoiceNotes
+      ref="notes"
+      :strip="strip"
+      :response-id="null"
+      :shown="shown"
+    />
   </div>
 </template>
 

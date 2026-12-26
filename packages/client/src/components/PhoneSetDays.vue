@@ -21,9 +21,7 @@ function choose(days: number[]) {
     <Field label="Show on" group>
       <WeekdayPicker :model-value="picked" @update:model-value="choose" />
     </Field>
-    <span v-if="picked.length === 0" class="label">
-      Shows only when you add it
-    </span>
+    <span v-if="picked.length === 0" class="label"> Only when you add it </span>
     <PhoneNotSaved
       v-if="setDayDrafts.errorOf(set.id) !== null"
       @retry="setDayDrafts.flush(set.id)"

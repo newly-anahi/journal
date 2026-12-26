@@ -16,21 +16,24 @@ defineProps<{ state: SlotState }>();
   justify-content: center;
   box-sizing: border-box;
   flex-shrink: 0;
+  // Round whatever the row's height: never stretched.
+  align-self: center;
+  aspect-ratio: 1;
   width: 1rem;
   height: 1rem;
-  border: 2px solid var(--color-accent);
+  border: 2px solid var(--color-flower);
   border-radius: 50%;
 
   &.partial {
     background: linear-gradient(
       to top,
-      var(--color-accent) 50%,
+      var(--color-flower) 50%,
       transparent 50%
     );
   }
 
   &.met {
-    background: var(--color-accent);
+    background: var(--color-flower);
   }
 
   &.none {
@@ -40,7 +43,7 @@ defineProps<{ state: SlotState }>();
       content: "";
       width: 0.5rem;
       height: 2px;
-      background: var(--color-accent);
+      background: var(--color-flower);
       opacity: 0.4;
     }
   }

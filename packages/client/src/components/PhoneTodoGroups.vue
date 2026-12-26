@@ -6,8 +6,8 @@ import type { Task } from "../api";
 import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
-import { noteFor } from "../dayTodos";
 import { todoGroups } from "../todoGroups";
+import { listNote } from "../weekReview";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhoneNewTodoRow from "./PhoneNewTodoRow.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
@@ -58,7 +58,7 @@ const opened = ref<Task | null>(null);
           :key="task.id"
           :task="task"
           :date="today"
-          :note="noteFor(task, today)"
+          :note="listNote(task, today)"
           @open="opened = task"
         />
       </Section>

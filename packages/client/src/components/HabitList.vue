@@ -9,7 +9,7 @@ import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
 import { isActiveOrDone } from "../dayHabits";
 import { formatWeekday } from "../dates";
-import { countDoneInWeek, weekOf } from "../habitWeek";
+import { countDoneInWeek, weekAsked, weekOf } from "../habitWeek";
 import HabitDialog from "./HabitDialog.vue";
 
 // Loads its own data and shows its own errors, apart from whatever it sits above.
@@ -35,8 +35,10 @@ const rows = computed(() => {
   return listed.map((habit) => {
     const count = countDoneInWeek(habit.done_dates, props.date);
     const done = habit.done_dates.includes(props.date);
+    // That week's own number, today's for one not asked then.
+    const asked = weekAsked(habit, props.date) ?? habit.times_per_week;
 
-    return { habit, count, done };
+    return { habit, count, done, asked };
   });
 });
 
@@ -91,11 +93,8 @@ function block(habit: Habit) {
             {{ row.habit.minimum }}
           </span>
         </button>
-        <span
-          class="habit-count"
-          :class="{ reached: row.count >= row.habit.times_per_week }"
-        >
-          {{ row.count }} of {{ row.habit.times_per_week }}
+        <span class="habit-count" :class="{ reached: row.count >= row.asked }">
+          {{ row.count }} of {{ row.asked }}
           <span class="visually-hidden">this week</span>
         </span>
         <IconButton

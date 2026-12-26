@@ -1,9 +1,10 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
-import { doneOn } from "./dayTodos";
+import { formatDayOfMonth } from "./dates";
+import { doneOn, noteFor } from "./dayTodos";
 import { isWeekMet, weekAsked, weekOf } from "./habitWeek";
-import { latestDay, newestFirst, oldestFirst } from "./todoGroups";
+import { todoGroups } from "./todoGroups";
 
 type QueryParam = string | null | Array<string | null> | undefined;
 
@@ -70,25 +71,35 @@ export const weekDays = (tasks: Task[], weekStart: string, today: string) => {
   });
 };
 
-/** Open tasks planned before `today`, latest first, then those with no day. */
-export const waitingTasks = (tasks: Task[], today: string): Task[] => {
-  const open = tasks.filter((task) => task.done_date === null);
-  const gone = open.filter(
-    (task) => task.planned_date !== null && task.planned_date < today,
-  );
-  const undated = open.filter((task) => task.planned_date === null);
-
-  return [...gone.sort(latestDay), ...undated.sort(newestFirst)];
+// The last of the seven days after `today`.
+const lastAhead = (today: string): string => {
+  const day = DateTime.fromISO(today, { zone: "utc" });
+  return day.plus({ days: DAYS_AHEAD }).toISODate()!;
 };
 
-/** The seven days after `today`, each with its open tasks. */
-export const daysAhead = (tasks: Task[], today: string) => {
-  const start = DateTime.fromISO(today, { zone: "utc" });
-  const open = tasks.filter((task) => task.done_date === null);
+/**
+ * The tasks planned on the seven days after `today`, soonest day first, those
+ * done today too.
+ */
+export const comingUp = (tasks: Task[], today: string): Task[] => {
+  const last = lastAhead(today);
+  const ahead = todoGroups(tasks, today).comingUp;
 
-  return Array.from({ length: DAYS_AHEAD }, (_, offset) => {
-    const date = start.plus({ days: offset + 1 }).toISODate()!;
-    const planned = open.filter((task) => task.planned_date === date);
-    return { date, tasks: planned.sort(oldestFirst) };
-  });
+  return ahead.filter((task) => task.planned_date! <= last);
+};
+
+/**
+ * What a row of a list by day says about its day: "Tomorrow" or "Sun 27" within
+ * the seven days ahead, else as `noteFor`.
+ */
+export const listNote = (task: Task, today: string): string | undefined => {
+  const planned = task.planned_date;
+  if (planned === null || planned <= today || planned > lastAhead(today)) {
+    return noteFor(task, today);
+  }
+
+  const day = DateTime.fromISO(today, { zone: "utc" });
+  const tomorrow = day.plus({ days: 1 }).toISODate();
+
+  return planned === tomorrow ? "Tomorrow" : formatDayOfMonth(planned);
 };

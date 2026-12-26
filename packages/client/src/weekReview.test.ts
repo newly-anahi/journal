@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Habit, Task } from "./api";
 import {
-  daysAhead,
+  comingUp,
   reviewedWeek,
   shiftWeek,
   weekDays,
@@ -142,25 +142,23 @@ describe("weekDays", () => {
   });
 });
 
-describe("daysAhead", () => {
-  it("lists open tasks on the seven days from tomorrow", () => {
+describe("comingUp", () => {
+  it("lists the seven days from tomorrow, soonest first, done today too", () => {
     const planned = (id: string, date: string, done: string | null = null) => ({
       ...task(id, done),
       planned_date: date,
     });
     const tasks = [
       planned("today", TODAY),
-      planned("tomorrow", "2026-12-25"),
-      planned("done", "2026-12-25", TODAY),
       planned("seventh", "2026-12-31"),
+      planned("tomorrow", "2026-12-25"),
+      planned("ticked", "2026-12-26", TODAY),
+      planned("done", "2026-12-25", "2026-12-23"),
       planned("eighth", "2027-01-01"),
     ];
 
-    const days = daysAhead(tasks, TODAY);
+    const listed = comingUp(tasks, TODAY).map((t) => t.id);
 
-    expect(days.map((day) => day.date).at(0)).toBe("2026-12-25");
-    expect(days).toHaveLength(7);
-    const listed = days.flatMap((day) => day.tasks.map((t) => t.id));
-    expect(listed).toEqual(["tomorrow", "seventh"]);
+    expect(listed).toEqual(["tomorrow", "ticked", "seventh"]);
   });
 });

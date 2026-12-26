@@ -144,14 +144,6 @@ watch(week, () => {
       />
     </PhoneWeekNote>
 
-    <ExportButton
-      v-if="ready"
-      :key="week"
-      label="Export this week"
-      :range="{ kind: 'week', start: week }"
-      :save="() => saveWeek(week)"
-    />
-
     <Section v-if="isThisWeek" title="Coming up">
       <template v-if="ready">
         <PhoneLoadFailure
@@ -162,14 +154,31 @@ watch(week, () => {
         <PhoneWeekAhead v-else-if="tasksLoaded" :today="today" />
       </template>
     </Section>
+
+    <ExportButton
+      v-if="ready"
+      :key="week"
+      label="Export this week"
+      :range="{ kind: 'week', start: week }"
+      :save="() => saveWeek(week)"
+    />
   </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
+.export-button {
+  margin-top: 1rem;
+}
+// Padded and sized as next week's box, so one line sits centered.
 .last-note {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
   margin: 0;
   padding-block: 0.75rem;
   font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

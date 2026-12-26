@@ -41,7 +41,7 @@ const opened = ref<Item | null>(null);
   <div class="phone-bucket-list">
     <PhoneLoadFailure
       v-if="!loaded && loadError !== null"
-      :message="`The list didn't load: ${loadError}`"
+      :message="`The bucket list didn't load: ${loadError}`"
       :retry="() => load(loadBucketList)"
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
@@ -56,7 +56,7 @@ const opened = ref<Item | null>(null);
           @open="opened = item"
         />
       </Section>
-      <p v-if="open.length === 0" class="note">Nothing left on the list.</p>
+      <p v-if="open.length === 0" class="note">Nothing left on the list</p>
 
       <Section v-if="doneThisDay.length > 0" title="Done today">
         <PhoneBucketRow
@@ -90,5 +90,6 @@ const opened = ref<Item | null>(null);
 .note {
   @include p.note;
   margin: 0;
+  padding: 0.75rem 0.25rem 0;
 }
 </style>
