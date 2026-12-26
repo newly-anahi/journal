@@ -10,9 +10,10 @@ import {
   formatMonthTitle,
   shiftMonth,
 } from "../calendarMonth";
+import { formatIsoWeekday, WEEKDAYS_SHOWN } from "../dates";
 import DayCell from "./DayCell.vue";
 
-// A month grid, weeks starting Monday. A dot marks a day in `entryDates`, an
+// A month grid, weeks starting Sunday. A dot marks a day in `entryDates`, an
 // outline today. A day after today can't be tapped, nor a later month opened.
 // The parent owns the month.
 defineProps<{ entryDates: Set<string> }>();
@@ -21,7 +22,7 @@ const emit = defineEmits<{ select: [date: string] }>();
 
 const month = defineModel<string>("month", { required: true });
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = WEEKDAYS_SHOWN.map(formatIsoWeekday);
 
 const grid = computed(() => buildMonthGrid(month.value));
 const today = computed(() => DateTime.now().toISODate());

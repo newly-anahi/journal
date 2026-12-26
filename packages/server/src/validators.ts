@@ -18,27 +18,32 @@ export const calendarDateToDateTime = (date: string): DateTime => {
 };
 
 // Piped: a refine chained on `calendarDate` would also run on a non-date, and luxon throws there.
-/** The Monday a week starts on, as `YYYY-MM-DD`. */
+/** The Sunday a week starts on, as `YYYY-MM-DD`. */
 export const weekStartDate = calendarDate.pipe(
   z
     .string()
     .refine(
-      (date) => calendarDateToDateTime(date).weekday === 1,
-      "Must be a Monday",
+      (date) => calendarDateToDateTime(date).weekday === 7,
+      "Must be a Sunday",
     ),
 );
+
+// Not luxon's `startOf("week")`, which is Monday.
+const sundayOf = (day: DateTime): DateTime => {
+  return day.minus({ days: day.weekday % 7 });
+};
 
 // A day either side: near midnight a phone's date isn't the server's UTC one.
 const isAroundToday = (weekStart: string): boolean => {
   const today = DateTime.utc().startOf("day");
   const weeks = [-1, 0, 1].map((days) =>
-    today.plus({ days }).startOf("week").toISODate(),
+    sundayOf(today.plus({ days })).toISODate(),
   );
 
   return weeks.includes(weekStart);
 };
 
-/** The Monday of a week that can be opened: the one holding about today. */
+/** The Sunday of a week that can be opened: the one holding about today. */
 export const openWeekStart = weekStartDate.pipe(
   z.string().refine(isAroundToday, "Not the current week"),
 );

@@ -44,9 +44,9 @@ describe("calendarDate", () => {
 });
 
 describe("weekStartDate", () => {
-  it("accepts a Monday only", () => {
-    expect(weekStartDate.safeParse("2026-12-21").success).toBe(true);
-    expect(weekStartDate.safeParse("2026-12-22").success).toBe(false);
+  it("accepts a Sunday only", () => {
+    expect(weekStartDate.safeParse("2026-12-20").success).toBe(true);
+    expect(weekStartDate.safeParse("2026-12-21").success).toBe(false);
   });
 
   // A throw here would be a 500 instead of a 400.

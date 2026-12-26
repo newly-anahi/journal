@@ -10,7 +10,7 @@ import { computed, ref } from "vue";
 
 import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
-import { formatIsoWeekday } from "../dates";
+import { formatIsoWeekday, WEEKDAYS_SHOWN } from "../dates";
 import {
   ALL_DAYS,
   isTime,
@@ -92,7 +92,7 @@ function remove(id: number) {
       <TextInput v-model="time" type="time" aria-label="Time" />
       <div class="days" role="group" aria-label="Days">
         <Chip
-          v-for="day in ALL_DAYS"
+          v-for="day in WEEKDAYS_SHOWN"
           :key="day"
           :active="days.includes(day)"
           :aria-pressed="days.includes(day)"

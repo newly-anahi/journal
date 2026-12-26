@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 
 import type { FoundLine } from "./entrySearch";
+import { weekOf } from "./habitWeek";
 
 const MONTH_FORMAT = "yyyy-MM";
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
@@ -45,16 +46,16 @@ export const formatMonthTitle = (month: string): string => {
 };
 
 /**
- * The month as rows of 7 days, weeks starting Monday (ISO). The first and last
+ * The month as rows of 7 days, weeks starting Sunday. The first and last
  * rows are padded with the neighbouring months' days (`inMonth: false`), so
  * the grid has 4 to 6 rows, never an empty one.
  */
 export const buildMonthGrid = (month: string): CalendarDay[][] => {
   const first = monthStart(month);
 
-  // ISO weekday: Monday is 1, Sunday is 7.
-  const leadingDays = first.weekday - 1;
-  const gridStart = first.minus({ days: leadingDays });
+  const sunday = weekOf(first.toISODate()!)[0]!;
+  const gridStart = DateTime.fromISO(sunday, { zone: "utc" });
+  const leadingDays = first.diff(gridStart, "days").days;
   const weekCount = Math.ceil(
     (leadingDays + first.daysInMonth!) / DAYS_PER_WEEK,
   );

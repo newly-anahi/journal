@@ -52,7 +52,7 @@ const INSERT_ACTIVE_HABITS = `
 `;
 
 /**
- * Gives the week of Monday `start` a row per active habit, and every week missed
+ * Gives the week of Sunday `start` a row per active habit, and every week missed
  * since the latest one with habits too. A week before that one is left as it is,
  * and so is every row there already. Run it in a transaction.
  */
@@ -100,7 +100,7 @@ const DELETE_HABIT_WEEK = `
     AND habit_week.habit_id = $2::uuid
 `;
 
-/** Makes the week of Monday `start` ask for the habit as it now is. */
+/** Makes the week of Sunday `start` ask for the habit as it now is. */
 export const matchHabitWeek = async (
   client: SmartClient,
   start: string,

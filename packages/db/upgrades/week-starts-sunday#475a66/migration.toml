@@ -1,0 +1,3 @@
+version = "week-starts-sunday#475a66"
+isolatedTx = false
+parents = [ "week#325536" ]

@@ -7,6 +7,8 @@ const WEEKDAY_FORMAT = "cccc";
 const SHORT_WEEKDAY_FORMAT = "ccc";
 const SHORT_DAY_FORMAT = "ccc, LLL d";
 const FULL_DAY_FORMAT = "cccc d LLLL yyyy";
+/** ISO weekdays in the order shown, Sunday first. Stored ones stay ISO. */
+export const WEEKDAYS_SHOWN = [7, 1, 2, 3, 4, 5, 6];
 const HEADER_DAY_FORMAT = "ccc d LLL";
 const DAY_OF_MONTH_FORMAT = "ccc d";
 const RECORDING_TIME_FORMAT = "MMM d, h:mm a";
@@ -43,11 +45,11 @@ export const formatShortDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(SHORT_DAY_FORMAT);
 };
 
-/** "Every day" or "Mon, Wed" from ISO weekdays, Monday 1. */
+/** "Every day" or "Sun, Wed" from ISO weekdays, Monday 1. */
 export const formatWeekdays = (days: number[]): string => {
   if (days.length === 7) return "Every day";
 
-  const sorted = [...days].sort((a, b) => a - b);
+  const sorted = WEEKDAYS_SHOWN.filter((day) => days.includes(day));
   const names = sorted.map((day) => formatIsoWeekday(day));
 
   return names.join(", ");
@@ -70,7 +72,7 @@ export const formatFullDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(FULL_DAY_FORMAT);
 };
 
-/** "Week of 21 to 27 December 2026" from its Monday, a second month or year spelled out. */
+/** "Week of 21 to 27 December 2026" from its Sunday, a second month or year spelled out. */
 export const formatWeekTitle = (weekStart: string): string => {
   const first = DateTime.fromISO(weekStart, { zone: "utc" });
   const last = first.plus({ days: 6 });
@@ -82,7 +84,7 @@ export const formatWeekTitle = (weekStart: string): string => {
   return `Week of ${from} to ${last.toFormat("d LLLL yyyy")}`;
 };
 
-/** "21-27 Dec" from a week's Monday. A second month, or a year that isn't `today`'s, is spelled out. */
+/** "20-26 Dec" from a week's Sunday. A second month, or a year that isn't `today`'s, is spelled out. */
 export const formatWeekDays = (weekStart: string, today: string): string => {
   const first = DateTime.fromISO(weekStart, { zone: "utc" });
   const last = first.plus({ days: 6 });

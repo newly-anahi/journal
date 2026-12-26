@@ -3,8 +3,11 @@ import { Chip } from "@journal/ui-common";
 import { computed } from "vue";
 
 import { setDayDrafts, shownSetDays } from "../composables/usePromptBank";
-import { formatIsoWeekday, formatLongIsoWeekday } from "../dates";
-import { ALL_DAYS } from "../notifications";
+import {
+  formatIsoWeekday,
+  formatLongIsoWeekday,
+  WEEKDAYS_SHOWN,
+} from "../dates";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // The weekdays a set shows on. A tap shows before the server answers.
@@ -27,7 +30,7 @@ function toggle(day: number) {
     <span class="label">Show on</span>
     <div class="days" role="group" aria-label="Show on">
       <Chip
-        v-for="day in ALL_DAYS"
+        v-for="day in WEEKDAYS_SHOWN"
         :key="day"
         :active="picked.includes(day)"
         :aria-pressed="picked.includes(day)"

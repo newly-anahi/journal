@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 import { useHabits } from "../composables/useHabits";
-import { formatIsoWeekday } from "../dates";
+import { formatShortWeekday } from "../dates";
 import { weekOf, type SlotState } from "../habitWeek";
 import { sortHabits } from "../sort";
 import { weekHabits, type HabitRow } from "../weekReview";
@@ -18,8 +18,8 @@ const props = defineProps<{
 const { habits } = useHabits();
 
 const days = computed(() =>
-  weekOf(props.week).map((date, index) => {
-    const name = formatIsoWeekday(index + 1);
+  weekOf(props.week).map((date) => {
+    const name = formatShortWeekday(date);
     return { date, name, letter: name.slice(0, 1) };
   }),
 );

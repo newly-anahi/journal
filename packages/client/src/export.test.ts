@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Habit, Task } from "./api";
 import { buildExport, type ExportData, type ExportRange } from "./export";
 
-const week: ExportRange = { kind: "week", start: "2026-12-21" };
+const week: ExportRange = { kind: "week", start: "2026-12-20" };
 
 const data = (fields: Partial<ExportData>): ExportData => ({
   pages: [],
@@ -54,7 +54,7 @@ const run: Habit = {
   times_per_week: 3,
   active: true,
   done_dates: ["2026-12-21", "2026-12-23"],
-  weeks: [{ start_date: "2026-12-21", times_per_week: 3 }],
+  weeks: [{ start_date: "2026-12-20", times_per_week: 3 }],
 };
 
 describe("buildExport", () => {
@@ -64,14 +64,14 @@ describe("buildExport", () => {
         tasks: [task("Post", "2026-12-25"), task("Call", "2026-12-22")],
         moods: [{ mood_date: "2026-12-22", level: 4 }],
         habits: [run],
-        notes: [{ week_start: "2026-12-21", text: "Sleep" }],
+        notes: [{ week_start: "2026-12-20", text: "Sleep" }],
       }),
       week,
     );
 
     expect(markdown).toBe(
       [
-        "# Week of 21 to 27 December 2026",
+        "# Week of 20 to 26 December 2026",
         "## Tuesday 22 December 2026",
         "Mood: Good",
         "### Todos done",
@@ -154,11 +154,11 @@ describe("buildExport", () => {
     const tasks = [task("Call", "2026-12-30")];
     const markdown = buildExport(data({ tasks }), {
       kind: "week",
-      start: "2026-12-28",
+      start: "2026-12-27",
     });
 
     expect(markdown).toContain(
-      "# Week of 28 December 2026 to 3 January 2027\n",
+      "# Week of 27 December 2026 to 2 January 2027\n",
     );
   });
 });

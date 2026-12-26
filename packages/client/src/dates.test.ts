@@ -34,14 +34,14 @@ describe("formatWeekDays", () => {
   const TODAY = "2026-12-24";
 
   it("names the month once inside one month", () => {
-    expect(formatWeekDays("2026-12-21", TODAY)).toBe("21-27 Dec");
+    expect(formatWeekDays("2026-12-20", TODAY)).toBe("20-26 Dec");
   });
 
   it("names both months across months", () => {
-    expect(formatWeekDays("2026-11-30", TODAY)).toBe("30 Nov-6 Dec");
+    expect(formatWeekDays("2026-11-29", TODAY)).toBe("29 Nov-5 Dec");
   });
 
   it("names both years across years", () => {
-    expect(formatWeekDays("2026-12-28", TODAY)).toBe("28 Dec 2026-3 Jan 2027");
+    expect(formatWeekDays("2026-12-27", TODAY)).toBe("27 Dec 2026-2 Jan 2027");
   });
 });

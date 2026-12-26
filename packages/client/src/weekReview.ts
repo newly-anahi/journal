@@ -10,13 +10,13 @@ export type HabitRow = { habit: Habit; days: string[]; met: boolean };
 
 const DAYS_AHEAD = 7;
 
-/** The Monday of the week `date` falls in. */
+/** The Sunday of the week `date` falls in. */
 export const weekStartOf = (date: string): string => {
   return weekOf(date)[0]!;
 };
 
 /**
- * The Monday of the week to review: the `?week=` value when it is a Monday not
+ * The Sunday of the week to review: the `?week=` value when it is a Sunday not
  * after this week, otherwise this week.
  */
 export const reviewedWeek = (param: QueryParam, today: string): string => {
@@ -24,16 +24,16 @@ export const reviewedWeek = (param: QueryParam, today: string): string => {
 
   // `YYYY-MM-DD` strings sort like the days they name.
   const value = [param].flat().at(0) ?? "";
-  const isMonday =
-    DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).weekday === 1;
+  const isSunday =
+    DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).weekday === 7;
 
-  return isMonday && value <= thisWeek ? value : thisWeek;
+  return isSunday && value <= thisWeek ? value : thisWeek;
 };
 
-/** A week's Monday moved by whole weeks. */
+/** A week's Sunday moved by whole weeks. */
 export const shiftWeek = (weekStart: string, weeks: number): string => {
-  const monday = DateTime.fromISO(weekStart, { zone: "utc" });
-  return monday.plus({ weeks }).toISODate()!;
+  const sunday = DateTime.fromISO(weekStart, { zone: "utc" });
+  return sunday.plus({ weeks }).toISODate()!;
 };
 
 /**

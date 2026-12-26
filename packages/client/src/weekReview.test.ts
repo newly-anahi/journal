@@ -10,7 +10,7 @@ import {
   weekHabits,
 } from "./weekReview";
 
-// A Thursday, in the week of Monday 2026-12-21.
+// A Thursday, in the week of Sunday 2026-12-20.
 const TODAY = "2026-12-24";
 
 const habit = (id: string, doneDates: string[]): Habit => ({
@@ -35,22 +35,22 @@ const task = (id: string, doneDate: string | null): Task => ({
 });
 
 describe("reviewedWeek", () => {
-  it("takes the URL's Monday", () => {
-    expect(reviewedWeek("2026-12-07", TODAY)).toBe("2026-12-07");
+  it("takes the URL's Sunday", () => {
+    expect(reviewedWeek("2026-12-06", TODAY)).toBe("2026-12-06");
   });
 
-  it.each([undefined, "junk", "2026-13-01", "2026-12-08", "2026-12-28"])(
+  it.each([undefined, "junk", "2026-13-01", "2026-12-07", "2026-12-27"])(
     "falls back to this week for %s",
     (param) => {
-      expect(reviewedWeek(param, TODAY)).toBe("2026-12-21");
+      expect(reviewedWeek(param, TODAY)).toBe("2026-12-20");
     },
   );
 });
 
 describe("shiftWeek", () => {
   it("crosses a year", () => {
-    expect(shiftWeek("2026-12-28", 1)).toBe("2027-01-04");
-    expect(shiftWeek("2027-01-04", -1)).toBe("2026-12-28");
+    expect(shiftWeek("2026-12-27", 1)).toBe("2027-01-03");
+    expect(shiftWeek("2027-01-03", -1)).toBe("2026-12-27");
   });
 });
 
@@ -61,7 +61,7 @@ describe("weekHabits", () => {
   ];
 
   it("lists every habit in the current week", () => {
-    const rows = weekHabits(habits, "2026-12-21", true);
+    const rows = weekHabits(habits, "2026-12-20", true);
 
     expect(rows.map((row) => [row.habit.id, row.days])).toEqual([
       ["twice", ["2026-12-21", "2026-12-23"]],
@@ -70,7 +70,7 @@ describe("weekHabits", () => {
   });
 
   it("lists only done habits in a week that asked for none", () => {
-    const rows = weekHabits(habits, "2026-12-21", false);
+    const rows = weekHabits(habits, "2026-12-20", false);
 
     expect(rows.map((row) => row.habit.id)).toEqual(["twice"]);
   });
@@ -79,10 +79,10 @@ describe("weekHabits", () => {
     const asked = {
       ...habit("asked", []),
       active: false,
-      weeks: [{ start_date: "2026-12-14", times_per_week: 2 }],
+      weeks: [{ start_date: "2026-12-13", times_per_week: 2 }],
     };
 
-    const rows = weekHabits([asked, habit("new", [])], "2026-12-14", false);
+    const rows = weekHabits([asked, habit("new", [])], "2026-12-13", false);
 
     expect(rows.map((row) => row.habit.id)).toEqual(["asked"]);
   });
@@ -93,7 +93,7 @@ describe("weekHabits", () => {
       { ...habit("not", []), active: false },
     ];
 
-    const rows = weekHabits(stopped, "2026-12-21", true);
+    const rows = weekHabits(stopped, "2026-12-20", true);
 
     expect(rows.map((row) => row.habit.id)).toEqual(["done"]);
   });
@@ -102,9 +102,9 @@ describe("weekHabits", () => {
 describe("weekHabits, met", () => {
   const met = (doneDates: string[], weeks: Habit["weeks"]) => {
     const habits = [{ ...habit("habit", doneDates), weeks }];
-    return weekHabits(habits, "2026-12-14", false).at(0)?.met;
+    return weekHabits(habits, "2026-12-13", false).at(0)?.met;
   };
-  const asked = [{ start_date: "2026-12-14", times_per_week: 2 }];
+  const asked = [{ start_date: "2026-12-13", times_per_week: 2 }];
 
   it("goes by the number a past week asked for", () => {
     expect(met(["2026-12-14", "2026-12-15"], asked)).toBe(true);
@@ -125,14 +125,15 @@ describe("weekDays", () => {
     const tasks = [
       task("monday", "2026-12-21"),
       task("open", null),
-      task("before", "2026-12-20"),
+      task("before", "2026-12-19"),
       task("also monday", "2026-12-21"),
     ];
 
-    const days = weekDays(tasks, "2026-12-21", TODAY);
+    const days = weekDays(tasks, "2026-12-20", TODAY);
 
     expect(days.map((day) => day.date).at(-1)).toBe(TODAY);
     expect(days.map((day) => day.done.map((t) => t.id))).toEqual([
+      [],
       ["monday", "also monday"],
       [],
       [],

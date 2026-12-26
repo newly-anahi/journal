@@ -332,7 +332,7 @@ export namespace Week {
     
     export type t = {
         "id": string;
-        /** The Monday it starts on -- a calendar date, not an instant. */
+        /** The Sunday it starts on -- a calendar date, not an instant. */
         "start_date": DateTime;
         /** What to change after it, NULL = none. Client-side ciphertext. */
         "note": string | null;

@@ -13,14 +13,14 @@ type Asked = Pick<Habit, "done_dates" | "weeks">;
  */
 export type SlotState = "met" | "partial" | "empty" | "none";
 
-/** The `YYYY-MM-DD` days, Monday to Sunday, of the week `date` falls in. */
+/** The `YYYY-MM-DD` days, Sunday to Saturday, of the week `date` falls in. */
 export const weekOf = (date: string): string[] => {
-  // ISO week: starts on Monday.
-  const monday = DateTime.fromISO(date, { zone: "utc" }).startOf("week");
+  const day = DateTime.fromISO(date, { zone: "utc" });
+  // Not luxon's `startOf("week")`, which is Monday.
+  const sunday = day.minus({ days: day.weekday % 7 });
 
   return Array.from({ length: DAYS_PER_WEEK }, (_, offset) => {
-    const day = monday.plus({ days: offset });
-    return day.toISODate()!;
+    return sunday.plus({ days: offset }).toISODate()!;
   });
 };
 
@@ -60,10 +60,10 @@ const weekState = (habit: Asked, date: string): SlotState => {
  */
 export const habitWeeks = (habit: Asked, today: string) => {
   const thisStart = weekOf(today)[0]!;
-  const monday = DateTime.fromISO(thisStart, { zone: "utc" });
+  const sunday = DateTime.fromISO(thisStart, { zone: "utc" });
   const weeks = Array.from({ length: SHOWN_WEEKS }, (_, index) => {
     const ago = SHOWN_WEEKS - 1 - index;
-    const start = monday.minus({ weeks: ago }).toISODate()!;
+    const start = sunday.minus({ weeks: ago }).toISODate()!;
     return { start, state: weekState(habit, start) };
   });
 

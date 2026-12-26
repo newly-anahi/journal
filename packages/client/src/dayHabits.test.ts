@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Habit } from "./api";
 import { dayHabits, isActiveOrDone } from "./dayHabits";
 
-// A Thursday, its week Dec 21 to 27.
+// A Thursday, its week Dec 20 to 26.
 const TODAY = "2026-12-24";
 
 const habit = (timesPerWeek: number, doneDates: string[]): Habit => ({
@@ -21,8 +21,8 @@ const rows = (h: Habit, date = TODAY) => dayHabits([h], date, TODAY);
 
 describe("dayHabits", () => {
   it("says how many more while enough days are left", () => {
-    expect(rows(habit(4, [])).at(0)?.note).toBe("4 more this week");
-    expect(rows(habit(4, [TODAY])).at(0)?.note).toBe("3 more this week");
+    expect(rows(habit(3, [])).at(0)?.note).toBe("3 more this week");
+    expect(rows(habit(3, [TODAY])).at(0)?.note).toBe("2 more this week");
   });
 
   it("lists the days done once the target is out of reach", () => {
@@ -53,14 +53,14 @@ describe("a stopped habit", () => {
   });
 
   it("shows today only when ticked today", () => {
-    const asked = [{ start_date: "2026-12-21", times_per_week: 7 }];
+    const asked = [{ start_date: "2026-12-20", times_per_week: 7 }];
 
     expect(rows(stopped([], asked))).toEqual([]);
     expect(rows(stopped([TODAY]))).toHaveLength(1);
   });
 
   it("shows another day when done on it or asked by its week", () => {
-    const asked = [{ start_date: "2026-12-14", times_per_week: 7 }];
+    const asked = [{ start_date: "2026-12-13", times_per_week: 7 }];
 
     expect(rows(stopped([], asked), "2026-12-18")).toHaveLength(1);
     expect(rows(stopped(["2026-12-10"]), "2026-12-10")).toHaveLength(1);

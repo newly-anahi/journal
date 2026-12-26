@@ -138,15 +138,15 @@ describe("planListed", () => {
     expect(first).toMatchObject({ title, body });
   });
 
-  it("leaves a habit out from the day its week is met until Monday", () => {
+  it("leaves a habit out from the day its week is met until Sunday", () => {
     const list = [notification({ habitIds: ["Run"] })];
     const run = habit("Run", {
       times_per_week: 1,
       done_dates: ["2026-12-23"],
-      weeks: [{ start_date: "2026-12-21", times_per_week: 1 }],
+      weeks: [{ start_date: "2026-12-20", times_per_week: 1 }],
     });
 
-    expect(dates(planListed(list, [], [run], early))[0]).toBe("2026-12-28");
+    expect(dates(planListed(list, [], [run], early))[0]).toBe("2026-12-27");
   });
 
   it("asks a week not opened yet for the habit's number now", () => {
@@ -159,7 +159,7 @@ describe("planListed", () => {
     const days = dates(planListed(list, [], [run], early));
 
     expect(days).not.toContain("2026-12-29");
-    expect(days).toContain("2027-01-04");
+    expect(days).toContain("2027-01-03");
   });
 
   it("never lists a stopped or deleted habit", () => {

@@ -6,9 +6,9 @@ import { createReload } from "../reload";
 import { createTextDrafts } from "../textDrafts";
 import { useDraft } from "./useDraft";
 
-// Module-level singleton: every week's box shares one map, keyed by Monday.
+// Module-level singleton: every week's box shares one map, keyed by Sunday.
 const saved = ref(new Map<string, string>());
-/** Each week's typed note until the server has it, by Monday. */
+/** Each week's typed note until the server has it, by Sunday. */
 export const noteDrafts = createTextDrafts(
   async (weekStart) => {
     const text = (await listNotes()).get(weekStart) ?? "";

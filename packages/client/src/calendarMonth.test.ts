@@ -1,4 +1,4 @@
-// Guards the grid's alignment: a wrong Monday offset or week count would put a
+// Guards the grid's alignment: a wrong Sunday offset or week count would put a
 // day under the wrong weekday, or drop one, with no error.
 import { describe, expect, it } from "vitest";
 import {
@@ -11,34 +11,34 @@ import {
 const flatten = (month: string) => buildMonthGrid(month).flat();
 
 describe("buildMonthGrid", () => {
-  it("starts weeks on Monday and pads with the previous month", () => {
-    // November 2026 starts on a Sunday: six leading days from October.
-    const grid = buildMonthGrid("2026-11");
+  it("starts weeks on Sunday and pads with the previous month", () => {
+    // December 2026 starts on a Tuesday: two leading days from November.
+    const grid = buildMonthGrid("2026-12");
 
-    expect(grid[0]?.[0]?.date).toBe("2026-10-26");
-    expect(grid[0]?.[6]).toMatchObject({ date: "2026-11-01", inMonth: true });
-    expect(grid[0]?.slice(0, 6).every((d) => !d.inMonth)).toBe(true);
-    expect(grid).toHaveLength(6);
+    expect(grid[0]?.[0]?.date).toBe("2026-11-29");
+    expect(grid[0]?.[2]).toMatchObject({ date: "2026-12-01", inMonth: true });
+    expect(grid[0]?.slice(0, 2).every((d) => !d.inMonth)).toBe(true);
+    expect(grid).toHaveLength(5);
   });
 
-  it("needs no leading padding when the month starts on Monday", () => {
-    // June 2026 starts on a Monday and has 30 days: five rows, two trailing days.
-    const grid = buildMonthGrid("2026-06");
+  it("needs no leading padding when the month starts on Sunday", () => {
+    // November 2026 starts on a Sunday and has 30 days: five rows, five trailing.
+    const grid = buildMonthGrid("2026-11");
 
-    expect(grid[0]?.[0]).toMatchObject({ date: "2026-06-01", inMonth: true });
+    expect(grid[0]?.[0]).toMatchObject({ date: "2026-11-01", inMonth: true });
     expect(grid).toHaveLength(5);
     expect(grid.at(-1)?.at(-1)).toMatchObject({
-      date: "2026-07-05",
+      date: "2026-12-05",
       inMonth: false,
     });
   });
 
-  it("fits a 28-day February starting on Monday in four rows", () => {
-    // February 2027 starts on a Monday.
-    const grid = buildMonthGrid("2027-02");
+  it("fits a 28-day February starting on Sunday in four rows", () => {
+    // February 2026 starts on a Sunday.
+    const grid = buildMonthGrid("2026-02");
 
     expect(grid).toHaveLength(4);
-    expect(flatten("2027-02").every((d) => d.inMonth)).toBe(true);
+    expect(flatten("2026-02").every((d) => d.inMonth)).toBe(true);
   });
 
   it("includes the 29th in a leap February", () => {
