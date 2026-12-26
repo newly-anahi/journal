@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, watch } from "vue";
 
-import { addOverlay } from "../overlays";
+import { addOverlay, hasOverlay } from "../overlays";
 
 const open = defineModel<boolean>({ required: true });
 // The dialog's heading, and its accessible name.
@@ -32,7 +32,8 @@ function hide() {
 
   overlay.remove();
   overlay = undefined;
-  document.body.style.overflow = "";
+  // A dialog under this one keeps the page still.
+  if (!hasOverlay()) document.body.style.overflow = "";
   window.removeEventListener("keydown", onKeydown);
   if (opener?.isConnected) opener.focus({ preventScroll: true });
 }
