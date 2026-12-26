@@ -31,7 +31,7 @@ export const lessonOf = <T extends Dated>(
   const since = (id: string): string => lastShown.get(id) ?? "";
   let shown: T | undefined;
   for (let day = first; day <= date; day = nextDay(day)) {
-    // It counts from the day after, except the first ever added.
+    // It counts from the day after, except those added on the very first day.
     const counted = added.filter((row) => row.on < day || row.on === first);
 
     const next = counted.reduce((oldest, row) =>

@@ -4,8 +4,8 @@ import { onUnmounted, watch } from "vue";
 import { addOverlay } from "../overlays";
 
 const open = defineModel<boolean>({ required: true });
-// The dialog's accessible name.
-defineProps<{ label?: string }>();
+// The dialog's heading, and its accessible name.
+defineProps<{ title?: string }>();
 
 // Set while the modal is open.
 let overlay: ReturnType<typeof addOverlay> | undefined;
@@ -50,8 +50,9 @@ onUnmounted(hide);
         class="modal-panel"
         role="dialog"
         aria-modal="true"
-        :aria-label="label"
+        :aria-label="title"
       >
+        <h2 v-if="title !== undefined" class="modal-title">{{ title }}</h2>
         <slot />
       </div>
     </div>
@@ -84,5 +85,12 @@ onUnmounted(hide);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
     font-family: var(--font-sans);
   }
+}
+.modal-title {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 </style>

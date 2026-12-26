@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { IconButton, ListRow, Section } from "@journal/ui-common";
 import { DateTime } from "luxon";
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Lesson } from "../api";
@@ -35,6 +42,9 @@ import { lessonOf } from "../lessons";
 import { onThisDay } from "../onThisDay";
 import { savePage } from "../pageSave";
 import PhoneQuestionPage from "./PhoneQuestionPage.vue";
+
+// A faster load says nothing, so the word never flashes.
+const LOADING_AFTER_MS = 400;
 
 // One day, keyed by date. A question opens over it, so the day stays as it was.
 const route = useRoute();
@@ -241,6 +251,10 @@ watch(
   { immediate: true },
 );
 
+const isSlow = ref(false);
+const slowTimer = setTimeout(() => (isSlow.value = true), LOADING_AFTER_MS);
+onBeforeUnmount(() => clearTimeout(slowTimer));
+
 // ============= Scroll =============
 
 const screen = useTemplateRef("screen");
@@ -271,15 +285,12 @@ watch(isQuestion, async (question) => {
         <RoseIcon
           :name="isFavorite(date) ? 'rose' : 'rose-outline'"
           :size="22"
-          class="mark"
         />
       </IconButton>
     </Teleport>
     <PhoneQuestionPage
       v-if="isQuestion && ready"
       :key="String(route.params.set)"
-      :date="date"
-      :today="today"
       :set="openSet"
     />
     <PhoneScreen
@@ -289,7 +300,11 @@ watch(isQuestion, async (question) => {
       :ready="ready"
       @scroll.passive="onScroll"
     >
-      <PhoneDayName :date="date" />
+      <div class="day-name">
+        <PhoneDayName :date="date" />
+        <!-- Over the name's row, so nothing moves when it goes. -->
+        <p v-if="!ready && isSlow" class="loading" role="status">Loading...</p>
+      </div>
       <PhoneDayTodos
         :date="date"
         :today="today"
@@ -420,9 +435,19 @@ watch(isQuestion, async (question) => {
 .sprig {
   color: var(--color-flower);
 }
-// Rose, as it's tapped.
-.mark {
-  color: var(--color-accent);
+.day-name {
+  position: relative;
+}
+.loading {
+  @include p.note;
+  position: absolute;
+  top: 0;
+  right: 0.25rem;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin: 0;
+  pointer-events: none;
 }
 .export-button {
   margin-top: 1rem;

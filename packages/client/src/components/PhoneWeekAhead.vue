@@ -28,27 +28,19 @@ const opened = ref<Task | null>(null);
 </script>
 
 <template>
-  <div class="phone-week-ahead">
-    <PhoneTodoRow
-      v-for="task in rows"
-      :key="task.id"
-      :task="task"
-      :date="today"
-      :note="listNote(task, today)"
-      @open="opened = task"
-    />
-    <PhoneNewTodoRow :is-listed="isListed" :day="tomorrow" />
-    <PhoneTodoDialog
-      v-if="opened"
-      :key="opened.id"
-      :task="opened"
-      @close="opened = null"
-    />
-  </div>
+  <PhoneTodoRow
+    v-for="task in rows"
+    :key="task.id"
+    :task="task"
+    :date="today"
+    :note="listNote(task, today)"
+    @open="opened = task"
+  />
+  <PhoneNewTodoRow :is-listed="isListed" :day="tomorrow" />
+  <PhoneTodoDialog
+    v-if="opened"
+    :key="opened.id"
+    :task="opened"
+    @close="opened = null"
+  />
 </template>
-
-<style scoped lang="scss">
-.phone-week-ahead > :not(:last-child) {
-  border-bottom: 1px solid var(--color-border-soft);
-}
-</style>

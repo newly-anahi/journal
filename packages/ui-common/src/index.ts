@@ -1,6 +1,7 @@
 export { default as AddInput } from "./components/AddInput.vue";
 export { default as AddRow } from "./components/AddRow.vue";
 export { default as Alert } from "./components/Alert.vue";
+export { default as AskDialog } from "./components/AskDialog.vue";
 export { default as AudioPlayer } from "./components/AudioPlayer.vue";
 export { default as AudioRecorder } from "./components/AudioRecorder.vue";
 export { default as Button } from "./components/Button.vue";

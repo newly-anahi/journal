@@ -17,7 +17,7 @@ const props = defineProps<{ entries: Entry[] }>();
 
 const emit = defineEmits<{ select: [date: string] }>();
 
-const NAME = "Search everything you've written";
+const NAME = "Search diary, answers, voice notes";
 
 const query = defineModel<string>("query", { required: true });
 const searching = computed(() => query.value.trim() !== "");
@@ -108,6 +108,7 @@ const searchedAll = computed(
 </template>
 
 <style scoped lang="scss">
+@use "@journal/ui-common/mixins" as m;
 @use "../styles/phone" as p;
 
 .entry-search-list {
@@ -116,10 +117,8 @@ const searchedAll = computed(
   gap: 0.25rem;
 
   .text-input {
-    width: 100%;
-    min-height: 44px;
+    @include m.box;
     padding-left: 2rem;
-    font-size: 16px;
   }
 }
 .search {

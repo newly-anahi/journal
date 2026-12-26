@@ -82,8 +82,7 @@ export const downloadEntryMarkdown = async (entry: Entry): Promise<void> => {
 
 /**
  * One decrypted markdown file with every entry's text and prompt answers,
- * oldest first. Leaves out recordings, tasks, the bucket list and prompt
- * groups, so it is not a full backup.
+ * oldest first, and nothing else: not a full backup.
  */
 export const downloadEntriesMarkdown = async (): Promise<void> => {
   const entries = await api.entry.list();

@@ -5,8 +5,6 @@ const props = defineProps<{
   opens?: boolean;
   /** Strikes the title through, never the lines below. */
   done?: boolean;
-  /** The button's accessible name, else its text. */
-  label?: string;
 }>();
 
 const emit = defineEmits<{ open: [] }>();
@@ -23,7 +21,6 @@ function onClick() {
       :is="opens ? 'button' : 'div'"
       class="main"
       :type="opens ? 'button' : undefined"
-      :aria-label="opens ? label : undefined"
       @click="onClick"
     >
       <span class="text">
@@ -73,9 +70,10 @@ button.main {
   display: flex;
   flex-direction: column;
 }
+// Wraps inside its half, so the title keeps the other.
 .note {
   @include m.note;
-  flex-shrink: 0;
+  max-width: 50%;
   text-align: right;
 }
 .chevron {

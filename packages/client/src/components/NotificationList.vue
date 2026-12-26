@@ -80,6 +80,12 @@ function setOn(notification: JournalNotification, on: boolean) {
           Open Android's settings
         </Button>
       </div>
+      <ListRow v-if="inexact">
+        Notifications can arrive late
+        <template #end>
+          <Button @click="allowExactAlarms">Allow exact time</Button>
+        </template>
+      </ListRow>
       <ListRow
         v-for="notification in sorted"
         :key="notification.id"
@@ -109,10 +115,6 @@ function setOn(notification: JournalNotification, on: boolean) {
       :message="`Habits didn't load: ${loadError}`"
       :retry="() => load(loadHabits)"
     />
-    <template v-if="inexact">
-      <p class="note">Notifications can arrive late</p>
-      <Button @click="allowExactAlarms">Allow exact time</Button>
-    </template>
 
     <NotificationDialog
       v-if="dialog"
@@ -123,8 +125,6 @@ function setOn(notification: JournalNotification, on: boolean) {
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .notification-list {
   display: flex;
   flex-direction: column;
@@ -141,9 +141,5 @@ function setOn(notification: JournalNotification, on: boolean) {
   align-items: flex-start;
   gap: 0.5rem;
   padding-block: 0.75rem;
-}
-.note {
-  @include p.note;
-  margin: 0;
 }
 </style>

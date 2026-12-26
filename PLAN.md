@@ -58,7 +58,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
     - They are never sent to the server
   - The export file and a downloaded voice note are plaintext wherever they are saved
   - "Block time" on the laptop hands a habit's name to Google Calendar
-  - "Add to calendar" on a phone notification hands its name, time and days to the phone's calendar app
+  - "Save and add to calendar" on a phone notification hands its name, time and days to the phone's calendar app
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -237,6 +237,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - `times_per_week` days, Sunday to Saturday: daily is 7
   - `habit_week` keeps what each week asked for, so a past week shows its goal
   - A stopped habit (`active` false) keeps its history, and no new week asks for it
+    - A week whose number it had reached keeps it
   - `habit_completion` is one row per day done: a day counts once however often it is tapped
   - `minimum` is optional: the smallest version that still counts. Doing it is a full tick, nothing records which version was done
   - No streaks: a missed day resets nothing
@@ -348,9 +349,10 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Tasks and bucket list are tabs of that right pane
 - A day's tasks on the laptop's Task tab: For this day, Anytime, Later, Done this day
   - The phone lists a day's few on Today, and all by day under Lists: Earlier, Today, Coming up, No date
+  - Week lists the seven days after today under Next 7 days
   - A button on each open task picks its day: today, tomorrow, no day, or a date
 - Habits sit at the top of the Task tab: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
-  - On the phone they are on Today, in Week and under Lists. There is no "Block time": a notification's "Add to calendar" makes the event
+  - On the phone they are on Today, in Week and under Lists. There is no "Block time": a notification's "Save and add to calendar" makes the event
   - A habit's minimum, when set, shows under its name
 - Mood: five faces above the entry text and on the start-a-day screen, in the full app only
 - Week: a tab on the phone, with the week's days, habits, tasks done, last week's note and a box for what to change next week
@@ -605,8 +607,8 @@ Later, separate item
   - One box a week for what to change, shown again the following week
   - A past week lists the habits it asked for or saw done, so a new habit isn't in old weeks; no streaks, no failure styling
 - 2026-12-24: several notifications, because deciding what to do is the hard part when tired
-  - One kind: a time, days, and any of typed words, today's todos and habits
-  - Its title is the words, or what it lists, so it can be acted on without opening the app
+  - One kind: a name, a time, days, optional minutes, and any of today's todos and habits
+  - Its title is the name, and what it lists is under it, so it can be acted on without opening the app
   - Nothing mentions a missed day
 - 2026-12-24: a habit can have a minimum, and doing it is a full tick
   - A tired day still counts

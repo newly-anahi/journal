@@ -148,7 +148,7 @@ watch(week, () => {
       />
     </PhoneWeekNote>
 
-    <Section v-if="plansAhead" title="Coming up">
+    <Section v-if="plansAhead" title="Next 7 days">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="tasksFailure !== null"

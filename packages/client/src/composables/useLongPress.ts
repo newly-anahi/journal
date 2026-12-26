@@ -10,12 +10,7 @@ type Point = { clientX: number; clientY: number };
  * Tells a press on one button from a long one, through the button's pointer and
  * click events. A long press never also presses.
  */
-export function useLongPress(on: {
-  /** Whether a long press does anything. */
-  canHold: () => boolean;
-  hold: () => void;
-  press: () => void;
-}) {
+export function useLongPress(on: { hold: () => void; press: () => void }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let start: Point = { clientX: 0, clientY: 0 };
   // The click that ends a long press is swallowed.
@@ -31,7 +26,7 @@ export function useLongPress(on: {
     start = { clientX: e.clientX, clientY: e.clientY };
     timer = setTimeout(() => {
       held = true;
-      if (on.canHold()) on.hold();
+      on.hold();
     }, LONG_PRESS_MS);
   }
 

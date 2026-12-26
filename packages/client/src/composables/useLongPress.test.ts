@@ -5,10 +5,10 @@ import { LONG_PRESS_MS, useLongPress } from "./useLongPress";
 
 const at = (clientX: number) => ({ clientX, clientY: 0, button: 0 });
 
-const pressable = (canHold = true) => {
+const pressable = () => {
   const hold = vi.fn();
   const press = vi.fn();
-  const events = useLongPress({ canHold: () => canHold, hold, press });
+  const events = useLongPress({ hold, press });
 
   return { hold, press, events };
 };
@@ -60,17 +60,5 @@ describe("useLongPress", () => {
     vi.advanceTimersByTime(LONG_PRESS_MS);
 
     expect(hold).not.toHaveBeenCalled();
-  });
-
-  it("neither holds nor presses a day with nothing to hold", () => {
-    const { hold, press, events } = pressable(false);
-
-    events.onPointerDown(at(0));
-    vi.advanceTimersByTime(LONG_PRESS_MS);
-    events.onPointerUp();
-    events.onClick();
-
-    expect(hold).not.toHaveBeenCalled();
-    expect(press).not.toHaveBeenCalled();
   });
 });

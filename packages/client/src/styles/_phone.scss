@@ -3,6 +3,13 @@
 @use "@journal/ui-common/responsive" as r;
 @forward "@journal/ui-common/mixins" show bare, row, note;
 
+// A line where a screen's content will be.
+@mixin screen-note {
+  @include m.note;
+  margin: 0;
+  padding: 0.75rem 0.25rem 0;
+}
+
 // Text that can be tapped.
 @mixin link {
   @include m.bare;

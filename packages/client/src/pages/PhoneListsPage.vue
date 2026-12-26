@@ -7,7 +7,7 @@ import {
   Repeat,
   SquareCheck,
 } from "lucide-vue-next";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import PhoneBucketList from "../components/PhoneBucketList.vue";
@@ -16,11 +16,6 @@ import PhoneLessonList from "../components/PhoneLessonList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
-import { useBucketList } from "../composables/useBucketList";
-import { useHabits } from "../composables/useHabits";
-import { useLessons } from "../composables/useLessons";
-import { usePromptBank } from "../composables/usePromptBank";
-import { useTasks } from "../composables/useTasks";
 
 // The list shown lives in the URL (`?list=bucket`), none for todos.
 const LISTS = [
@@ -38,27 +33,8 @@ const shown = computed(
   () => LISTS.find((list) => list.value === route.query.list)?.value,
 );
 
-// Each list loads itself: this only says when the shown one is in.
-const todos = useTasks();
-const habits = useHabits();
-const bank = usePromptBank();
-const bucket = useBucketList();
-const lessons = useLessons();
-
-const ready = computed(() => {
-  switch (shown.value) {
-    case "habits":
-      return habits.loaded.value;
-    case "questions":
-      return bank.loaded.value;
-    case "bucket":
-      return bucket.loaded.value;
-    case "lessons":
-      return lessons.loaded.value;
-    default:
-      return todos.loaded.value;
-  }
-});
+// Set by the list shown: each loads itself.
+const ready = ref(false);
 
 // Replaces: Back leaves the tab, not the switch, and goes where it would.
 function show(list: string | undefined) {
@@ -76,11 +52,11 @@ function show(list: string | undefined) {
       class="tabs"
       @update:model-value="show"
     />
-    <PhoneHabitList v-if="shown === 'habits'" />
-    <PhoneSetList v-else-if="shown === 'questions'" />
-    <PhoneBucketList v-else-if="shown === 'bucket'" />
-    <PhoneLessonList v-else-if="shown === 'lessons'" />
-    <PhoneTodoGroups v-else />
+    <PhoneHabitList v-if="shown === 'habits'" @ready="ready = true" />
+    <PhoneSetList v-else-if="shown === 'questions'" @ready="ready = true" />
+    <PhoneBucketList v-else-if="shown === 'bucket'" @ready="ready = true" />
+    <PhoneLessonList v-else-if="shown === 'lessons'" @ready="ready = true" />
+    <PhoneTodoGroups v-else @ready="ready = true" />
   </PhoneScreen>
 </template>
 

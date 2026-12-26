@@ -59,7 +59,7 @@ function tick(next: boolean) {
       >
         <span v-if="schedule !== undefined">{{ schedule }}</span>
         <span v-if="habit.minimum !== null">{{ habit.minimum }}</span>
-        <HabitWeek v-if="week" :habit="habit" :date="date" />
+        <HabitWeek v-if="week" :habit="habit" :date="date" :marked="date" />
       </template>
       <template v-if="note !== undefined" #note>{{ note }}</template>
     </ListRow>

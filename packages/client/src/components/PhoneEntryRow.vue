@@ -4,7 +4,8 @@ import { computed } from "vue";
 
 import type { Entry } from "../api";
 import { isFavorite } from "../composables/useEntries";
-import { formatDisplayDate } from "../dates";
+import { useToday } from "../composables/useToday";
+import { formatDisplayDate, formatHeaderDay } from "../dates";
 import type { FoundLine } from "../entrySearch";
 import RoseIcon from "./RoseIcon.vue";
 
@@ -13,7 +14,12 @@ const props = defineProps<{ entry: Entry; line?: FoundLine }>();
 
 defineEmits<{ open: [] }>();
 
-const day = computed(() => formatDisplayDate(props.entry.entry_date));
+const today = useToday();
+const day = computed(() =>
+  formatHeaderDay(props.entry.entry_date, today.value),
+);
+// A page without a name of its own is stored as this.
+const defaultName = computed(() => formatDisplayDate(props.entry.entry_date));
 </script>
 
 <template>
@@ -29,8 +35,10 @@ const day = computed(() => formatDisplayDate(props.entry.entry_date));
         <RoseIcon name="rose" :size="16" />
       </span>
     </span>
-    <template v-if="entry.name !== day || line" #below>
-      <span v-if="entry.name !== day" class="name">{{ entry.name }}</span>
+    <template v-if="entry.name !== defaultName || line" #below>
+      <span v-if="entry.name !== defaultName" class="name">{{
+        entry.name
+      }}</span>
       <span v-if="line?.source !== undefined" class="source">
         {{ line.source }}
       </span>

@@ -31,9 +31,15 @@ withDefaults(defineProps<{ variant?: "default" | "danger" }>(), {
   color: var(--color-text-muted);
   cursor: pointer;
 
+  // Rose, as it's tapped.
   @include r.phone {
     width: r.$touch-target;
     height: r.$touch-target;
+    color: var(--color-accent-strong);
+
+    &.danger {
+      color: var(--color-danger);
+    }
   }
 
   &:disabled {

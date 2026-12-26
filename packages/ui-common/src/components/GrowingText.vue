@@ -44,14 +44,6 @@ defineExpose({
   resize: none;
   field-sizing: content;
 
-  &:focus {
-    outline: none;
-  }
-
-  &:not(.plain):focus {
-    border-color: var(--color-accent);
-  }
-
   &.serif {
     font-family: var(--font-serif);
     font-size: 1.0625rem;

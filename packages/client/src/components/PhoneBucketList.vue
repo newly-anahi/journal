@@ -9,8 +9,9 @@ import { useToday } from "../composables/useToday";
 import { sortBucketItems } from "../sort";
 import PhoneBucketDialog from "./PhoneBucketDialog.vue";
 import PhoneBucketRow from "./PhoneBucketRow.vue";
-import PhoneEmptyNote from "./PhoneEmptyNote.vue";
-import PhoneLoadFailure from "./PhoneLoadFailure.vue";
+import PhoneList from "./PhoneList.vue";
+
+const emit = defineEmits<{ ready: [] }>();
 
 // Needs no entry: a completion links to a day by its done_date. An item stays
 // on the list after being done, so "done" means done today.
@@ -32,50 +33,33 @@ const opened = ref<Item | null>(null);
 </script>
 
 <template>
-  <div class="phone-bucket-list">
-    <PhoneLoadFailure
-      v-if="!loaded && loadError !== null"
-      :message="`The bucket list didn't load: ${loadError}`"
-      :retry="() => load(loadBucketList)"
-    />
-    <p v-else-if="!loaded" class="note">Loading...</p>
-    <template v-else>
-      <Section>
-        <AddRow label="Add an item" @add="adding = true" />
-        <PhoneBucketRow
-          v-for="item in sorted"
-          :key="item.id"
-          :item="item"
-          :date="today"
-          @open="opened = item"
-        />
-      </Section>
-      <PhoneEmptyNote v-if="sorted.length === 0">
-        Nothing left on the list
-      </PhoneEmptyNote>
-
-      <PhoneBucketDialog v-if="adding" @close="adding = false" />
-      <PhoneBucketDialog
-        v-if="opened"
-        :key="opened.id"
-        :item="opened"
-        @close="opened = null"
+  <PhoneList
+    class="phone-bucket-list"
+    :loaded="loaded"
+    :error="loadError"
+    name="The bucket list"
+    :retry="() => load(loadBucketList)"
+    :is-empty="sorted.length === 0"
+    empty="Things you want to do one day. Tick one each time you do it."
+    @ready="emit('ready')"
+  >
+    <Section>
+      <AddRow label="Add an item" @add="adding = true" />
+      <PhoneBucketRow
+        v-for="item in sorted"
+        :key="item.id"
+        :item="item"
+        :date="today"
+        @open="opened = item"
       />
-    </template>
-  </div>
+    </Section>
+
+    <PhoneBucketDialog v-if="adding" @close="adding = false" />
+    <PhoneBucketDialog
+      v-if="opened"
+      :key="opened.id"
+      :item="opened"
+      @close="opened = null"
+    />
+  </PhoneList>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.phone-bucket-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.note {
-  @include p.note;
-  margin: 0;
-  padding: 0.75rem 0.25rem 0;
-}
-</style>

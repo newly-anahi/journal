@@ -7,7 +7,7 @@ import {
   IconButton,
 } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
-import { onMounted, ref, useTemplateRef } from "vue";
+import { ref } from "vue";
 
 import type { Lesson } from "../api";
 import { useAction } from "../composables/useAction";
@@ -58,12 +58,6 @@ async function remove() {
   const removed = await attemptOnce(id, () => removeLesson(id));
   if (removed) emit("close");
 }
-
-// A new lesson starts in its box.
-const box = useTemplateRef("box");
-onMounted(() => {
-  if (!props.lesson) box.value?.focus();
-});
 </script>
 
 <template>
@@ -72,17 +66,11 @@ onMounted(() => {
     :saving="saving"
     :can-save="text.trim() !== ''"
     :error="error"
+    :focus-first="!lesson"
     @save="save"
     @close="emit('close')"
   >
-    <div class="phone-lesson-dialog">
-      <GrowingText
-        ref="box"
-        v-model="text"
-        placeholder="Lesson"
-        aria-label="Lesson"
-      />
-    </div>
+    <GrowingText v-model="text" placeholder="Lesson" aria-label="Lesson" />
     <template v-if="lesson" #delete>
       <Confirm
         title="Delete this lesson?"

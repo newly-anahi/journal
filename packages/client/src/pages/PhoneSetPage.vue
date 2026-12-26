@@ -1,41 +1,32 @@
 <script setup lang="ts">
 import {
-  Button,
+  AddRow,
   Confirm,
-  GrowingText,
   Icon,
   IconButton,
+  ListRow,
+  Section,
 } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
+import type { Prompt } from "../api";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneNotSaved from "../components/PhoneNotSaved.vue";
+import PhoneQuestionDialog from "../components/PhoneQuestionDialog.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
-import PhoneSetBox from "../components/PhoneSetBox.vue";
 import PhoneSetDays from "../components/PhoneSetDays.vue";
-import PhoneSetQuestion from "../components/PhoneSetQuestion.vue";
+import PhoneSetDialog from "../components/PhoneSetDialog.vue";
 import { useAction } from "../composables/useAction";
 import { onAppReturn } from "../composables/useAppReturn";
 import { usePhoneBack } from "../composables/usePhoneBack";
-import { setNameDrafts, usePromptBank } from "../composables/usePromptBank";
-import { oneLine } from "../setBox";
+import { usePromptBank } from "../composables/usePromptBank";
 
-// One set's editor: its name, its questions and a box for the next one.
+// One set's editor: its name, its days and its questions.
 const route = useRoute();
 const back = usePhoneBack();
-const {
-  bank,
-  loaded,
-  error,
-  loadPromptBank,
-  newQuestionsOf,
-  addQuestion,
-  sendWaiting,
-  dropFailedQuestion,
-  removeSet,
-} = usePromptBank();
+const { bank, loaded, error, loadPromptBank, removeSet } = usePromptBank();
 
 loadPromptBank();
 onAppReturn(loadPromptBank);
@@ -43,20 +34,14 @@ onAppReturn(loadPromptBank);
 const setId = String(route.params.id);
 const set = computed(() => bank.value.find((s) => s.id === setId));
 
-// ============= New questions =============
+// ============= Dialogs =============
 
-const added = newQuestionsOf(setId);
-const field = useTemplateRef("field");
-
-function onInput(typed: string) {
-  added.text = oneLine(typed);
-}
-
-// The cursor stays, for the next one.
-function add() {
-  field.value?.focus();
-  return addQuestion(setId);
-}
+// Whether the name's dialog is open.
+const renaming = ref(false);
+// Whether the dialog for a new question is open.
+const adding = ref(false);
+// The question as opened: one deleted meanwhile keeps its dialog.
+const opened = ref<Prompt | null>(null);
 
 // ============= Delete =============
 
@@ -85,59 +70,42 @@ async function remove() {
     <p v-else-if="!loaded" class="note">Loading...</p>
     <p v-else-if="!set" class="note">This set was deleted</p>
     <template v-else>
-      <PhoneSetBox
-        :id="setId"
-        :drafts="setNameDrafts"
-        :stored="set.name"
-        label="Set name"
-        heading
-      />
-      <PhoneSetDays :set="set" />
-      <PhoneSetQuestion
-        v-for="(prompt, index) in set.prompts"
-        :key="prompt.id"
-        :question="prompt"
-        :number="index + 1"
-      />
-      <div v-for="(question, index) in added.waiting" :key="question.id">
-        <div class="line">
-          <p class="waiting" :class="{ failed: question.failed }">
-            {{ question.text }}
-          </p>
-          <IconButton
-            v-if="question.failed"
-            class="bin"
-            variant="danger"
-            :aria-label="`Delete question ${set.prompts.length + index + 1}`"
-            @click="dropFailedQuestion(setId)"
-          >
-            <Icon :icon="Trash2" :size="18" />
-          </IconButton>
-        </div>
-        <PhoneNotSaved v-if="question.failed" @retry="sendWaiting(setId)" />
-      </div>
-      <div class="line">
-        <GrowingText
-          ref="field"
-          :model-value="added.text"
-          class="box"
-          enterkeyhint="enter"
-          aria-label="New question"
-          placeholder="New question"
-          @update:model-value="onInput"
-          @keydown.enter.prevent="add"
-        />
-        <!-- A press that doesn't take the cursor from the box. -->
-        <Button variant="accent" class="add" @mousedown.prevent @click="add">
-          Add
-        </Button>
-      </div>
-
       <p v-if="removing" class="note" role="status">Deleting...</p>
       <PhoneNotSaved
         v-if="removeError !== null"
         message="Not deleted."
         @retry="remove"
+      />
+      <Section>
+        <ListRow opens @open="renaming = true">
+          <span class="name">{{ set.name }}</span>
+        </ListRow>
+      </Section>
+      <PhoneSetDays :set="set" />
+      <Section>
+        <AddRow label="Add a question" @add="adding = true" />
+        <ListRow
+          v-for="prompt in set.prompts"
+          :key="prompt.id"
+          opens
+          @open="opened = prompt"
+        >
+          {{ prompt.text }}
+        </ListRow>
+      </Section>
+
+      <PhoneSetDialog v-if="renaming" :set="set" @close="renaming = false" />
+      <PhoneQuestionDialog
+        v-if="adding"
+        :set-id="setId"
+        @close="adding = false"
+      />
+      <PhoneQuestionDialog
+        v-if="opened"
+        :key="opened.id"
+        :set-id="setId"
+        :question="opened"
+        @close="opened = null"
       />
       <Teleport defer to="#phone-bar-slot">
         <Confirm
@@ -160,7 +128,6 @@ async function remove() {
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/mixins" as m;
 @use "../styles/phone" as p;
 
 .phone-set {
@@ -168,32 +135,13 @@ async function remove() {
   flex-direction: column;
   gap: 1rem;
 }
-.line {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.box {
-  flex: 1;
-}
-.waiting {
-  @include m.box;
-  flex: 1;
-  margin: 0;
-  color: var(--color-text-muted);
+.name {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
   overflow-wrap: anywhere;
-
-  &.failed {
-    color: var(--color-text);
-  }
-}
-.add {
-  flex-shrink: 0;
-  min-height: 48px;
 }
 .note {
-  @include p.note;
-  margin: 0;
-  padding: 0.75rem 0.25rem 0;
+  @include p.screen-note;
 }
 </style>

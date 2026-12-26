@@ -18,7 +18,6 @@ const props = defineProps<{
 const emit = defineEmits<{ press: []; hold: [] }>();
 
 const longPress = useLongPress({
-  canHold: () => true,
   hold: () => emit("hold"),
   press: () => emit("press"),
 });

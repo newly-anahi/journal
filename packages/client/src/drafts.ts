@@ -27,23 +27,6 @@ export const trackUnsaved = (store: Store): void => {
   stores.push(store);
 };
 
-type Box = { text: string; saving: boolean; failed: boolean };
-
-/** Counts the text of boxes a button sends, each with how to send it. */
-export const trackBoxes = (
-  boxes: () => Array<{ box: Box; send: () => unknown }>,
-): void => {
-  const waiting = () => boxes().filter(({ box }) => box.text.trim() !== "");
-  const failed = () => waiting().filter(({ box }) => box.failed && !box.saving);
-
-  trackUnsaved({
-    kind: "text",
-    hasUnsaved: () => waiting().length > 0,
-    hasFailed: () => failed().length > 0,
-    retry: () => failed().forEach(({ send }) => send()),
-  });
-};
-
 /**
  * Typed values the server doesn't have yet, one per key, in memory only.
  *

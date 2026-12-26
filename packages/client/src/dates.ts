@@ -11,7 +11,7 @@ const FULL_DAY_FORMAT = "cccc d LLLL yyyy";
 export const WEEKDAYS_SHOWN = [7, 1, 2, 3, 4, 5, 6];
 const HEADER_DAY_FORMAT = "ccc d LLL";
 const DAY_OF_MONTH_FORMAT = "ccc d";
-const RECORDING_TIME_FORMAT = "MMM d, h:mm a";
+const RECORDING_TIME_FORMAT = "d LLL, HH:mm";
 const VOICE_NOTE_NAME_FORMAT = "yyyy-MM-dd-'voice-note'-HHmm";
 
 /** "July 19, 2026" from a `YYYY-MM-DD` date: an entry's default name and the export. */
@@ -61,12 +61,6 @@ export const formatIsoWeekday = (day: number): string => {
   return DateTime.utc(2026, 6, day).toFormat(SHORT_WEEKDAY_FORMAT);
 };
 
-/** "Monday" from an ISO weekday. */
-export const formatLongIsoWeekday = (day: number): string => {
-  // June 2026 starts on a Monday, so the day of the month is the weekday.
-  return DateTime.utc(2026, 6, day).toFormat(WEEKDAY_FORMAT);
-};
-
 /** "Thursday 24 December 2026" */
 export const formatFullDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(FULL_DAY_FORMAT);
@@ -97,7 +91,7 @@ export const formatWeekDays = (weekStart: string, today: string): string => {
   return `${first.toFormat(fromFormat)}-${last.toFormat(toFormat)}`;
 };
 
-/** "Mon 28" from a `YYYY-MM-DD` date: a day of the week ahead. */
+/** "Mon 28" from a `YYYY-MM-DD` date: a day whose month is clear from the screen. */
 export const formatDayOfMonth = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(
     DAY_OF_MONTH_FORMAT,
@@ -121,7 +115,7 @@ export const formatClipLength = (durationMs: number): string => {
   return `${minutes}:${seconds}`;
 };
 
-/** "Jul 19, 3:05 PM · 1:30" in the viewer's zone: when a recording was made, how long it is. */
+/** "19 Jul, 15:05 · 1:30" in the viewer's zone: when a recording was made, how long it is. */
 export const formatRecordingLabel = (
   isoTimestamp: string,
   durationMs: number,

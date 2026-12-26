@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 
 import type { Task } from "./api";
-import { formatDayOfMonth, formatShortDay, formatShortWeekday } from "./dates";
+import { formatDayOfMonth, formatHeaderDay, formatShortWeekday } from "./dates";
 import { CARRY_OVER_DAYS } from "./taskSections";
 import { latestDay, newestFirst, oldestFirst, soonestDay } from "./todoGroups";
 
@@ -20,11 +20,11 @@ const carriedFrom = (date: string): string => {
 export const noteFor = (task: Task, date: string): string | undefined => {
   const planned = task.planned_date;
   if (planned === null || planned === date) return undefined;
-  if (planned > date) return formatShortDay(planned);
+  if (planned > date) return formatHeaderDay(planned, date);
 
   // A weekday names one day only within the carry-over week.
   return planned < carriedFrom(date)
-    ? `from ${formatShortDay(planned)}`
+    ? `from ${formatHeaderDay(planned, date)}`
     : `from ${formatShortWeekday(planned)}`;
 };
 

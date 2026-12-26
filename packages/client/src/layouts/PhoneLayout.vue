@@ -62,19 +62,20 @@ const lit = computed(() => {
 const isDay = computed(() => route.name === "phone-day");
 const isWeek = computed(() => route.name === "phone-week");
 const isSettings = computed(() => route.name === "phone-settings");
-const isQuestion = computed(() => route.name === "phone-question");
 
 // The screens opened over a tab: a Back header and no tabs.
 const overTitle = computed(() => {
   if (isSettings.value) return "Settings";
+  if (route.name === "phone-question") {
+    return formatHeaderDay(date.value, today.value);
+  }
   return route.name === "phone-set" ? "Question set" : undefined;
 });
 const title = computed(
   () => tabs.find((tab) => tab.name === route.name)?.label,
 );
 const showTabs = computed(
-  () =>
-    overTitle.value === undefined && !isQuestion.value && !keyboardOpen.value,
+  () => overTitle.value === undefined && !keyboardOpen.value,
 );
 
 const dayTitle = computed(() => {
@@ -126,9 +127,8 @@ function goToDay(days: number) {
     <!-- A banner only: a reload or a navigation would lose unsaved text. -->
     <ConnectionHelp v-if="unreachable" class="connection-banner" />
     <UnsentRecordings />
-    <!-- A question has its own header. -->
     <!-- A screen teleports its own buttons into `#phone-bar-slot`. -->
-    <header v-if="!isQuestion" class="top-bar" :class="{ dated: isDay }">
+    <header class="top-bar" :class="{ dated: isDay }">
       <template v-if="overTitle !== undefined">
         <IconButton aria-label="Back" @click="back">
           <Icon :icon="ChevronLeft" :size="20" />

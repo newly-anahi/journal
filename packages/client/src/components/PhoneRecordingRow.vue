@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  AudioPlayer,
-  Button,
-  Confirm,
-  Icon,
-  ListRow,
-  Modal,
-  Section,
-} from "@journal/ui-common";
+import { AudioPlayer, Button, Confirm, Icon, Modal } from "@journal/ui-common";
 import { Download, Eraser, Trash2 } from "lucide-vue-next";
 import {
   computed,
@@ -178,36 +170,26 @@ function remove() {
         {{ open ? "Show less" : "Show more" }}
       </button>
     </template>
-    <Modal v-model="more">
+    <Modal v-model="more" :title="`Voice note, ${length}`">
       <div class="phone-recording-actions">
-        <Section>
-          <ListRow opens @open="download">
-            <span class="action"><Icon :icon="Download" /> Download</span>
-          </ListRow>
-          <ListRow
-            v-if="recording.transcript !== null"
-            opens
-            @open="removeText"
-          >
-            <span class="action"><Icon :icon="Eraser" /> Remove text</span>
-          </ListRow>
-          <Confirm
-            title="Delete this recording?"
-            :message="
-              recording.transcript === null
-                ? 'The audio will be deleted for good.'
-                : 'The audio and its text will be deleted for good.'
-            "
-            confirm-label="Delete"
-            variant="danger"
-          >
-            <ListRow opens @open="remove">
-              <span class="action delete">
-                <Icon :icon="Trash2" /> Delete
-              </span>
-            </ListRow>
-          </Confirm>
-        </Section>
+        <Button @click="download"> <Icon :icon="Download" /> Download </Button>
+        <Button v-if="recording.transcript !== null" @click="removeText">
+          <Icon :icon="Eraser" /> Remove text
+        </Button>
+        <Confirm
+          :title="`Delete the ${length} voice note?`"
+          :message="
+            recording.transcript === null
+              ? 'The audio will be deleted for good.'
+              : 'The audio and its text will be deleted for good.'
+          "
+          confirm-label="Delete"
+          variant="danger"
+        >
+          <Button variant="danger" @click="remove">
+            <Icon :icon="Trash2" /> Delete
+          </Button>
+        </Confirm>
         <div class="foot">
           <Button @click="more = false">Cancel</Button>
         </div>
@@ -230,6 +212,7 @@ function remove() {
   align-items: center;
   gap: 0.75rem;
   min-height: 48px;
+  color: var(--color-accent-strong);
 }
 .length {
   font-variant-numeric: tabular-nums;
@@ -265,14 +248,9 @@ function remove() {
   flex-direction: column;
   gap: 0.75rem;
 }
-.action {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-
-  &.delete {
-    color: var(--color-danger);
-  }
+.phone-recording-actions > .button,
+.confirm-trigger > .button {
+  justify-content: center;
 }
 .foot {
   display: flex;

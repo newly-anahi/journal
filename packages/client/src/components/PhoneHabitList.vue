@@ -11,9 +11,11 @@ import { habitNotifications } from "../notifications";
 import { sortHabits } from "../sort";
 import HabitDialog from "./HabitDialog.vue";
 import PhoneHabitRow from "./PhoneHabitRow.vue";
-import PhoneLoadFailure from "./PhoneLoadFailure.vue";
+import PhoneList from "./PhoneList.vue";
 
 // Every habit, and "Add a habit". A tick counts for today. Stopped ones last.
+const emit = defineEmits<{ ready: [] }>();
+
 const today = useToday();
 const { habits, loaded, loadHabits } = useHabits();
 const { error, load } = useLoad();
@@ -44,40 +46,41 @@ const dialog = ref<{ habit?: Habit } | null>(null);
 </script>
 
 <template>
-  <div class="phone-habit-list">
-    <PhoneLoadFailure
-      v-if="!loaded && error !== null"
-      :message="`Habits didn't load: ${error}`"
-      :retry="() => load(loadHabits)"
-    />
-    <p v-else-if="!loaded" class="note">Loading...</p>
-    <template v-else>
-      <Section>
-        <AddRow label="Add a habit" @add="dialog = {}" />
-        <PhoneHabitRow
-          v-for="habit in active"
-          :key="habit.id"
-          :habit="habit"
-          :date="today"
-          :done="habit.done_dates.includes(today)"
-          :schedule="scheduleOf(habit)"
-          :note="notifiedBy(habit)"
-          @open="dialog = { habit }"
-        />
-      </Section>
-      <Section v-if="stopped.length > 0" title="Stopped">
-        <PhoneHabitRow
-          v-for="habit in stopped"
-          :key="habit.id"
-          :habit="habit"
-          :date="today"
-          :done="false"
-          :schedule="scheduleOf(habit)"
-          stopped
-          @open="dialog = { habit }"
-        />
-      </Section>
-    </template>
+  <PhoneList
+    class="phone-habit-list"
+    :loaded="loaded"
+    :error="error"
+    name="Habits"
+    :retry="() => load(loadHabits)"
+    :is-empty="habits.length === 0"
+    empty="Things you want to do each week. Tick each day you do one."
+    @ready="emit('ready')"
+  >
+    <Section>
+      <AddRow label="Add a habit" @add="dialog = {}" />
+      <PhoneHabitRow
+        v-for="habit in active"
+        :key="habit.id"
+        :habit="habit"
+        :date="today"
+        :done="habit.done_dates.includes(today)"
+        :schedule="scheduleOf(habit)"
+        :note="notifiedBy(habit)"
+        @open="dialog = { habit }"
+      />
+    </Section>
+    <Section v-if="stopped.length > 0" title="Stopped">
+      <PhoneHabitRow
+        v-for="habit in stopped"
+        :key="habit.id"
+        :habit="habit"
+        :date="today"
+        :done="false"
+        :schedule="scheduleOf(habit)"
+        stopped
+        @open="dialog = { habit }"
+      />
+    </Section>
 
     <HabitDialog
       v-if="dialog"
@@ -85,15 +88,5 @@ const dialog = ref<{ habit?: Habit } | null>(null);
       show-weeks
       @close="dialog = null"
     />
-  </div>
+  </PhoneList>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.note {
-  @include p.note;
-  margin: 0;
-  padding: 0.75rem 0.25rem 0;
-}
-</style>

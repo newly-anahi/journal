@@ -165,8 +165,10 @@ onBeforeUnmount(() => {
     justify-content: center;
   }
 
-  :deep(.button) {
+  // Stop keeps its red edge.
+  :deep(.button.default) {
     border-color: transparent;
+    color: var(--color-accent-strong);
   }
 }
 </style>

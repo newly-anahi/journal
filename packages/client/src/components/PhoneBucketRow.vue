@@ -34,13 +34,6 @@ function toggle() {
   bucketTicks.schedule(key.value, !done.value);
   return bucketTicks.flush(key.value);
 }
-
-// The name replaces the button's content for a screen reader, so it says it all.
-const label = computed(() => {
-  const description = props.item.description?.trim() ?? "";
-  const parts = [`Edit ${props.item.text}`, description, before.value];
-  return parts.filter((part) => part !== "").join(". ");
-});
 </script>
 
 <template>
@@ -49,7 +42,6 @@ const label = computed(() => {
       :description="item.description"
       :location="item.location"
       :done="done"
-      :label="label"
       @open="$emit('open')"
     >
       <template #start>

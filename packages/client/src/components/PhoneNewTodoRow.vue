@@ -3,7 +3,8 @@ import { AddRow } from "@journal/ui-common";
 import { ref } from "vue";
 
 import type { Task } from "../api";
-import { formatDayOfMonth } from "../dates";
+import { useToday } from "../composables/useToday";
+import { formatHeaderDay } from "../dates";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 
 // "Add a todo". `isListed` says whether the screen shows one.
@@ -13,6 +14,7 @@ const props = defineProps<{
   day?: string;
 }>();
 
+const today = useToday();
 const adding = ref(false);
 // Where the last one went, when it isn't listed here.
 const elsewhere = ref<string | null>(null);
@@ -27,8 +29,8 @@ function onAdded(task: Task) {
 
   elsewhere.value =
     task.planned_date === null
-      ? "Added with no date, in All todos"
-      : `Added for ${formatDayOfMonth(task.planned_date)}`;
+      ? "Added with no date, in Lists"
+      : `Added for ${formatHeaderDay(task.planned_date, today.value)}`;
 }
 </script>
 

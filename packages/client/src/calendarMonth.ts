@@ -42,9 +42,9 @@ export const shiftMonth = (month: string, months: number): string => {
   return monthStart(month).plus({ months }).toFormat(MONTH_FORMAT);
 };
 
-/** "November 2026" from `YYYY-MM`. */
+/** "Nov 2026" from `YYYY-MM`. */
 export const formatMonthTitle = (month: string): string => {
-  return monthStart(month).toFormat("MMMM yyyy");
+  return monthStart(month).toFormat("MMM yyyy");
 };
 
 /**

@@ -7,11 +7,7 @@ import {
   markAnswered,
   useEntries,
 } from "./composables/useEntries";
-import {
-  goneSets,
-  shownSetDays,
-  shownSetName,
-} from "./composables/usePromptBank";
+import { goneSets, shownSetDays } from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
 import type { RecordingStrip } from "./composables/useRecordings";
 import { createTextDrafts, type TextDrafts } from "./textDrafts";
@@ -115,7 +111,7 @@ export const dayQuestions = (
   const sets: DayQuestionSet[] = present.map((group) => {
     const own = stored.filter((q) => q.response.prompt_group_id === group.id);
     if (own.length > 0) {
-      return { id: group.id, name: shownSetName(group), questions: own };
+      return { id: group.id, name: group.name, questions: own };
     }
 
     const bankKeys = keysFor(
@@ -128,7 +124,7 @@ export const dayQuestions = (
       response: undefined,
     }));
 
-    return { id: group.id, name: shownSetName(group), questions };
+    return { id: group.id, name: group.name, questions };
   });
 
   const listed = new Set(present.map((group) => group.id));

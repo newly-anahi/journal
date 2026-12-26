@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref, useTemplateRef } from "vue";
 
 import Alert from "./Alert.vue";
+import AskDialog from "./AskDialog.vue";
 import Button from "./Button.vue";
 import Modal from "./Modal.vue";
 
@@ -12,6 +13,8 @@ const props = defineProps<{
   saving: boolean;
   canSave: boolean;
   error: string | null;
+  /** The cursor starts in the first box. */
+  focusFirst?: boolean;
 }>();
 
 const emit = defineEmits<{ save: []; close: [] }>();
@@ -19,6 +22,13 @@ const emit = defineEmits<{ save: []; close: [] }>();
 const changed = ref(false);
 // Whether "Discard your changes?" is open.
 const asking = ref(false);
+
+const fields = useTemplateRef("fields");
+onMounted(() => {
+  if (!props.focusFirst) return;
+
+  fields.value?.querySelector<HTMLElement>("input, textarea")?.focus();
+});
 
 // A radio or a tick box: picking one isn't typing.
 const isChoice = (input: HTMLInputElement): boolean => {
@@ -49,10 +59,14 @@ function leave() {
 </script>
 
 <template>
-  <Modal :model-value="true" :label="title" @update:model-value="leave">
+  <Modal :model-value="true" :title="title" @update:model-value="leave">
     <div class="form-dialog">
-      <h2 class="title">{{ title }}</h2>
-      <div class="fields" @input="onInput" @keydown.enter="onEnter">
+      <div
+        ref="fields"
+        class="fields"
+        @input="onInput"
+        @keydown.enter="onEnter"
+      >
         <slot />
       </div>
       <div class="foot">
@@ -70,36 +84,35 @@ function leave() {
       </div>
     </div>
   </Modal>
-  <Modal v-model="asking" label="Discard your changes?">
-    <div class="form-dialog-discard">
-      <h2 class="title">Discard your changes?</h2>
-      <div class="actions">
-        <Button @click="asking = false">Keep editing</Button>
-        <Button variant="danger" @click="emit('close')">Discard</Button>
-      </div>
-    </div>
-  </Modal>
+  <AskDialog
+    v-model="asking"
+    title="Discard your changes?"
+    cancel-label="Keep editing"
+    confirm-label="Discard"
+    variant="danger"
+    @confirm="emit('close')"
+  />
 </template>
 
 <style scoped lang="scss">
+@use "../styles/mixins" as m;
 @use "../styles/responsive" as r;
 
-.form-dialog,
-.form-dialog-discard {
+.form-dialog {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   color: var(--color-text);
 }
-.title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.25rem;
-}
 .fields {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+
+  // The form owns its boxes, at any width.
+  :deep(.text-input) {
+    @include m.box;
+  }
 }
 // Stays in view while the fields scroll.
 // Reaches into Modal's padding, so nothing shows under it.

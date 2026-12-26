@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import {
   Confirm,
+  Field,
   FormDialog,
   Icon,
   IconButton,
   TextInput,
 } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
-import { onMounted, ref, useTemplateRef } from "vue";
+import { ref } from "vue";
 
 import type { BucketListItem, UpdateBucketListItemBody } from "../api";
 import { useAction } from "../composables/useAction";
@@ -84,12 +85,6 @@ async function remove() {
   const removed = await attemptOnce(id, () => removeBucketListItem(id));
   if (removed) emit("close");
 }
-
-// A new item starts in its box.
-const textField = useTemplateRef("textField");
-onMounted(() => {
-  if (!props.item) textField.value?.querySelector("input")?.focus();
-});
 </script>
 
 <template>
@@ -98,18 +93,17 @@ onMounted(() => {
     :saving="saving"
     :can-save="text.trim() !== ''"
     :error="error"
+    :focus-first="!item"
     @save="save"
     @close="emit('close')"
   >
-    <div class="phone-bucket-dialog">
-      <div ref="textField">
-        <TextInput v-model="text" placeholder="Item" aria-label="Item" />
-      </div>
-      <PhoneDetailsFields
-        v-model:description="description"
-        v-model:location="location"
-      />
-    </div>
+    <Field label="Item">
+      <TextInput v-model="text" />
+    </Field>
+    <PhoneDetailsFields
+      v-model:description="description"
+      v-model:location="location"
+    />
     <template v-if="item" #delete>
       <Confirm
         title="Delete this item?"
@@ -123,21 +117,3 @@ onMounted(() => {
     </template>
   </FormDialog>
 </template>
-
-<style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
-
-// The modal is teleported out of the phone layout, so sizes are set here.
-.phone-bucket-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-
-  .text-input {
-    width: 100%;
-    min-width: 0;
-    min-height: r.$touch-target;
-    font-size: 16px;
-  }
-}
-</style>

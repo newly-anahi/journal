@@ -12,10 +12,7 @@ const props = defineProps<{
   range: ExportRange;
   /** Sends what's typed. Resolves to what still isn't saved, in words. */
   save: () => Promise<string[]>;
-  disabled?: boolean;
 }>();
-
-const emit = defineEmits<{ working: [boolean] }>();
 
 const working = ref(false);
 const message = ref<string | null>(null);
@@ -40,7 +37,6 @@ async function run() {
   if (working.value) return;
 
   working.value = true;
-  emit("working", true);
   message.value = null;
   try {
     message.value = await write();
@@ -48,14 +44,13 @@ async function run() {
     message.value = messageOf(e);
   }
   working.value = false;
-  emit("working", false);
 }
 </script>
 
 <template>
   <div class="export-button">
     <div class="line">
-      <Button variant="accent" :disabled="disabled || working" @click="run">
+      <Button variant="accent" :disabled="working" @click="run">
         <Icon :icon="Download" :size="18" />
         {{ working ? "Exporting..." : label }}
       </Button>
@@ -76,16 +71,17 @@ async function run() {
 }
 .line {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: 0.75rem;
 
   .button {
+    flex-shrink: 0;
     min-height: r.$touch-target;
   }
 }
 .note {
   @include p.note;
+  min-width: 0;
   margin: 0;
 }
 </style>

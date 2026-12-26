@@ -46,7 +46,7 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
       >
         <Icon :icon="ChevronRight" :size="20" />
       </IconButton>
-      <Button :disabled="isCurrentMonth" @click="month = currentMonth()">
+      <Button v-if="!isCurrentMonth" @click="month = currentMonth()">
         This month
       </Button>
     </div>

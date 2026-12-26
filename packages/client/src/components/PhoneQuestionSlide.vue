@@ -13,7 +13,11 @@ import PhoneSaveStatus from "./PhoneSaveStatus.vue";
 import PhoneVoiceNotes from "./PhoneVoiceNotes.vue";
 
 // One question, its answer box and clips. Keyed by question key by the parent.
-const props = defineProps<{ question: DayQuestion; shown: boolean }>();
+const props = defineProps<{
+  setName: string;
+  question: DayQuestion;
+  shown: boolean;
+}>();
 
 const { error, flush } = useDraft(questionDrafts, props.question.key);
 const strip = questionStrip(props.question.key);
@@ -41,6 +45,7 @@ function onInput(typed: string) {
 
 <template>
   <div class="phone-question-slide">
+    <p class="set">{{ setName }}</p>
     <h2 class="question">{{ question.text }}</h2>
     <Section>
       <div>
@@ -73,9 +78,17 @@ function onInput(typed: string) {
 </template>
 
 <style scoped lang="scss">
+@use "../styles/phone" as p;
+
+.set {
+  @include p.note;
+  margin: 0;
+  padding: 0.5rem 0.25rem 0;
+  overflow-wrap: anywhere;
+}
 .question {
   margin: 0;
-  padding: 0.5rem 0.25rem 1rem;
+  padding: 0.25rem 0.25rem 1rem;
   font-family: var(--font-serif);
   font-size: 1.4375rem;
   font-weight: 600;

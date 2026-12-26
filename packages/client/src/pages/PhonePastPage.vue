@@ -94,7 +94,7 @@ function openDay(date: string) {
         @select="openDay"
       />
       <template v-if="query.trim() === ''">
-        <Section>
+        <Section class="calendar">
           <CalendarMonth
             v-model:month="month"
             class="month"
@@ -128,14 +128,14 @@ function openDay(date: string) {
 .phone-past {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+}
+.calendar {
+  margin-top: 1rem;
 }
 .month {
   padding-block: 0.5rem;
 }
 .note {
-  @include p.note;
-  margin: 0;
-  padding: 0.75rem 0.25rem 0;
+  @include p.screen-note;
 }
 </style>

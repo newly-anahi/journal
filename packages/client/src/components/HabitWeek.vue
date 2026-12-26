@@ -8,7 +8,12 @@ import { isWeekMet, weekOf, type SlotState } from "../habitWeek";
 import HabitSlot from "./HabitSlot.vue";
 
 // The week `date` falls in as seven drawings, Sunday first.
-const props = defineProps<{ habit: Habit; date: string }>();
+const props = defineProps<{
+  habit: Habit;
+  date: string;
+  /** The day underlined, if the week holds it. */
+  marked?: string;
+}>();
 
 const today = useToday();
 const met = computed(() => isWeekMet(props.habit, props.date));
@@ -34,7 +39,12 @@ const readOut = computed(() => {
 
 <template>
   <span class="habit-week" role="img" :aria-label="readOut">
-    <HabitSlot v-for="day in days" :key="day.date" :state="day.state" />
+    <HabitSlot
+      v-for="day in days"
+      :key="day.date"
+      :state="day.state"
+      :class="{ marked: day.date === marked }"
+    />
   </span>
 </template>
 
@@ -43,5 +53,8 @@ const readOut = computed(() => {
   display: flex;
   gap: 0.25rem;
   padding-top: 0.25rem;
+}
+.marked {
+  box-shadow: 0 2px 0 currentColor;
 }
 </style>

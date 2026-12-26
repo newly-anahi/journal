@@ -10,7 +10,6 @@ const props = defineProps<{
   description: string | null;
   location: string | null;
   done?: boolean;
-  label?: string;
 }>();
 
 defineEmits<{ open: [] }>();
@@ -21,7 +20,7 @@ const place = computed(() => props.location?.trim() ?? "");
 
 <template>
   <div class="phone-details-row">
-    <ListRow opens :done="done" :label="label" @open="$emit('open')">
+    <ListRow opens :done="done" @open="$emit('open')">
       <template #start>
         <slot name="start" />
       </template>

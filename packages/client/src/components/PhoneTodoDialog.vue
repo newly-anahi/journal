@@ -10,7 +10,7 @@ import {
 } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
+import { nextTick, ref, useTemplateRef, watch } from "vue";
 
 import type { Task, UpdateTaskBody } from "../api";
 import { type ChecklistItem, serializeChecklist } from "../checklist";
@@ -188,12 +188,6 @@ async function remove() {
   const removed = await attemptOnce(id, () => removeTask(id));
   if (removed) emit("close");
 }
-
-// A new todo starts in its box.
-const textField = useTemplateRef("textField");
-onMounted(() => {
-  if (!props.task) textField.value?.querySelector("input")?.focus();
-});
 </script>
 
 <template>
@@ -202,62 +196,61 @@ onMounted(() => {
     :saving="saving"
     :can-save="text.trim() !== '' && (choice !== 'other' || date !== '')"
     :error="error"
+    :focus-first="!task"
     @save="save"
     @close="emit('close')"
   >
-    <div class="phone-todo-dialog">
-      <div ref="textField">
-        <TextInput v-model="text" placeholder="Todo" aria-label="Todo" />
-      </div>
+    <Field label="Todo">
+      <TextInput v-model="text" />
+    </Field>
 
-      <Field label="Day" group>
-        <Choice
-          :model-value="choice"
-          :options="DAY_CHOICES"
-          label="Day"
-          @update:model-value="pick"
-        />
-        <TextInput
-          v-if="choice === 'other'"
-          v-model="date"
-          type="date"
-          aria-label="Pick a day"
-        />
-      </Field>
-
-      <PhoneDetailsFields
-        v-model:description="description"
-        v-model:location="location"
+    <Field label="Day" group>
+      <Choice
+        :model-value="choice"
+        :options="DAY_CHOICES"
+        label="Day"
+        @update:model-value="pick"
       />
+      <TextInput
+        v-if="choice === 'other'"
+        v-model="date"
+        type="date"
+        aria-label="Pick a day"
+      />
+    </Field>
 
-      <Field label="Checklist" group>
-        <div ref="itemList" class="boxes">
-          <div v-for="(box, index) in boxes" :key="box.key" class="box">
-            <PhoneTick
-              v-if="index < boxes.length - 1"
-              :checked="box.done"
-              :label="`Item ${index + 1} done`"
-              @change="box.done = $event"
-            />
-            <span v-else class="no-tick" />
-            <TextInput
-              v-model="box.text"
-              :placeholder="index < boxes.length - 1 ? '' : 'Item'"
-              :aria-label="`Item ${index + 1}`"
-              @keydown.enter.stop="addBelow($event, index)"
-            />
-            <IconButton
-              v-if="index < boxes.length - 1"
-              variant="danger"
-              :aria-label="`Delete item ${index + 1}`"
-              @click="boxes.splice(index, 1)"
-            >
-              <Icon :icon="Trash2" :size="18" />
-            </IconButton>
-          </div>
+    <PhoneDetailsFields
+      v-model:description="description"
+      v-model:location="location"
+    />
+
+    <Field label="Checklist" group>
+      <div ref="itemList" class="boxes">
+        <div v-for="(box, index) in boxes" :key="box.key" class="box">
+          <PhoneTick
+            v-if="index < boxes.length - 1"
+            :checked="box.done"
+            :label="`Item ${index + 1} done`"
+            @change="box.done = $event"
+          />
+          <span v-else class="no-tick" />
+          <TextInput
+            v-model="box.text"
+            :placeholder="index < boxes.length - 1 ? '' : 'Item'"
+            :aria-label="`Item ${index + 1}`"
+            @keydown.enter.stop="addBelow($event, index)"
+          />
+          <IconButton
+            v-if="index < boxes.length - 1"
+            variant="danger"
+            :aria-label="`Delete item ${index + 1}`"
+            @click="boxes.splice(index, 1)"
+          >
+            <Icon :icon="Trash2" :size="18" />
+          </IconButton>
         </div>
-      </Field>
-    </div>
+      </div>
+    </Field>
     <template v-if="task" #delete>
       <Confirm
         title="Delete this todo?"
@@ -275,20 +268,6 @@ onMounted(() => {
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
 
-// The modal is teleported out of the phone layout, so sizes are set here.
-.phone-todo-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-
-  .text-input {
-    width: 100%;
-    min-width: 0;
-    min-height: r.$touch-target;
-    box-sizing: border-box;
-    font-size: 16px;
-  }
-}
 .boxes {
   display: flex;
   flex-direction: column;

@@ -33,44 +33,35 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <div class="phone-week-habits">
-    <AddRow
-      v-if="habits.length === 0"
-      label="Add a habit"
-      @add="adding = true"
-    />
-    <p v-else-if="rows.length === 0" class="empty">
-      {{ isThisWeek ? "Nothing yet" : "Nothing" }}
-    </p>
-    <template v-else>
-      <div class="habit" aria-hidden="true">
-        <span />
-        <span class="letters">
-          <span
-            v-for="day in days"
-            :key="day.date"
-            class="letter"
-            :class="{ today: day.date === today }"
-          >
-            {{ day.letter }}
-          </span>
+  <AddRow v-if="habits.length === 0" label="Add a habit" @add="adding = true" />
+  <p v-else-if="rows.length === 0" class="empty">
+    {{ isThisWeek ? "Nothing yet" : "Nothing" }}
+  </p>
+  <template v-else>
+    <div class="habit" aria-hidden="true">
+      <span />
+      <span class="letters">
+        <span
+          v-for="day in days"
+          :key="day.date"
+          class="letter"
+          :class="{ today: day.date === today }"
+        >
+          {{ day.letter }}
         </span>
-      </div>
-      <div v-for="row in rows" :key="row.habit.id" class="habit">
-        <span class="name">{{ row.habit.text }}</span>
-        <HabitWeek :habit="row.habit" :date="week" />
-      </div>
-    </template>
-    <HabitDialog v-if="adding" @close="adding = false" />
-  </div>
+      </span>
+    </div>
+    <div v-for="row in rows" :key="row.habit.id" class="habit">
+      <span class="name">{{ row.habit.text }}</span>
+      <HabitWeek :habit="row.habit" :date="week" :marked="today" />
+    </div>
+  </template>
+  <HabitDialog v-if="adding" @close="adding = false" />
 </template>
 
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.phone-week-habits > :not(:last-child) {
-  border-bottom: 1px solid var(--color-border-soft);
-}
 // One grid for every row, so the slots line up under the letters.
 .habit {
   display: grid;

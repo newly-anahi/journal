@@ -33,33 +33,28 @@ function open(date: string) {
 </script>
 
 <template>
-  <div class="phone-week-days">
-    <ListRow v-for="day in days" :key="day.date" opens @open="open(day.date)">
-      {{ day.date === today ? "Today" : formatDayOfMonth(day.date) }}
-      <template v-if="day.done.length > 0" #below>
-        <span v-for="task in day.done" :key="task.id" class="done">
-          <span aria-hidden="true">&#10003;</span>
-          {{ task.text }}
+  <ListRow v-for="day in days" :key="day.date" opens @open="open(day.date)">
+    {{ day.date === today ? "Today" : formatDayOfMonth(day.date) }}
+    <template v-if="day.done.length > 0" #below>
+      <span v-for="task in day.done" :key="task.id" class="done">
+        <span aria-hidden="true">&#10003;</span>
+        {{ task.text }}
+      </span>
+    </template>
+    <template v-if="day.written || day.favorite" #note>
+      <span class="marks">
+        <span v-if="day.favorite" role="img" aria-label="favorite">
+          <RoseIcon name="rose" :size="16" />
         </span>
-      </template>
-      <template v-if="day.written || day.favorite" #note>
-        <span class="marks">
-          <span v-if="day.favorite" role="img" aria-label="favorite">
-            <RoseIcon name="rose" :size="16" />
-          </span>
-          <span v-if="day.written" role="img" aria-label="has a page">
-            <RoseIcon name="petal" :size="12" />
-          </span>
+        <span v-if="day.written" role="img" aria-label="has a page">
+          <RoseIcon name="petal" :size="12" />
         </span>
-      </template>
-    </ListRow>
-  </div>
+      </span>
+    </template>
+  </ListRow>
 </template>
 
 <style scoped lang="scss">
-.phone-week-days > :not(:last-child) {
-  border-bottom: 1px solid var(--color-border-soft);
-}
 .done {
   color: var(--color-text);
   font-size: 0.875rem;

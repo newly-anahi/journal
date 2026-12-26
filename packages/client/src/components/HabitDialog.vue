@@ -114,37 +114,33 @@ async function remove(id: string) {
     @save="save()"
     @close="emit('close')"
   >
-    <div class="habit-dialog">
-      <TextInput v-model="name" placeholder="Name" aria-label="Habit name" />
-      <Field label="Smallest version that counts" optional>
-        <TextInput v-model="minimum" />
-      </Field>
-      <Field label="Days a week" group>
-        <Choice
-          v-model="timesPerWeek"
-          :options="DAY_CHOICES"
-          label="Days a week"
-        />
-      </Field>
-      <Field v-if="canNotify" label="Notifications" group>
-        <p v-if="choices.length === 0" class="none">
-          Make one in Settings first
-        </p>
-        <div v-else class="pills">
-          <Chip
-            v-for="notification in choices"
-            :key="notification.id"
-            :active="chosen.includes(notification.id)"
-            :aria-pressed="chosen.includes(notification.id)"
-            @click="toggle(notification.id)"
-          >
-            {{ notification.name }} {{ notification.time
-            }}{{ notification.on ? "" : ", off" }}
-          </Chip>
-        </div>
-      </Field>
-      <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
-    </div>
+    <TextInput v-model="name" placeholder="Name" aria-label="Habit name" />
+    <Field label="Smallest version that counts">
+      <TextInput v-model="minimum" />
+    </Field>
+    <Field label="Days a week" group>
+      <Choice
+        v-model="timesPerWeek"
+        :options="DAY_CHOICES"
+        label="Days a week"
+      />
+    </Field>
+    <Field v-if="canNotify" label="Notifications" group>
+      <p v-if="choices.length === 0" class="none">Make one in Settings first</p>
+      <div v-else class="pills">
+        <Chip
+          v-for="notification in choices"
+          :key="notification.id"
+          :active="chosen.includes(notification.id)"
+          :aria-pressed="chosen.includes(notification.id)"
+          @click="toggle(notification.id)"
+        >
+          {{ notification.name }} {{ notification.time
+          }}{{ notification.on ? "" : ", off" }}
+        </Chip>
+      </div>
+    </Field>
+    <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
     <template v-if="habit" #delete>
       <Confirm
         title="Delete this habit?"
@@ -177,19 +173,8 @@ async function remove(id: string) {
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
 @use "../styles/phone" as p;
 
-// The modal is teleported out of the phone layout, so sizes are set here.
-.habit-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.habit-dialog .text-input {
-  min-height: r.$touch-target;
-  font-size: 16px;
-}
 .pills {
   display: flex;
   flex-wrap: wrap;

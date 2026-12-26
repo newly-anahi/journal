@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { Button, Icon, IconButton } from "@journal/ui-common";
-import { ChevronLeft } from "lucide-vue-next";
+import { Button } from "@journal/ui-common";
 import {
   computed,
   nextTick,
@@ -13,7 +12,6 @@ import { useRoute, useRouter } from "vue-router";
 import PhoneQuestionSlide from "../components/PhoneQuestionSlide.vue";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import type { DayQuestionSet } from "../dayQuestions";
-import { formatHeaderDay } from "../dates";
 import {
   paramFromSlideIndex,
   slideIndexAt,
@@ -28,8 +26,6 @@ const hasScrollEnd = "onscrollend" in window;
 // `:index` follows the slide the row settles on, and a route change scrolls
 // to its slide.
 const props = defineProps<{
-  date: string;
-  today: string;
   set: DayQuestionSet | undefined;
 }>();
 
@@ -123,15 +119,6 @@ function step(delta: number) {
 
 <template>
   <div class="phone-question-page">
-    <header class="top">
-      <IconButton aria-label="Back" @click="back">
-        <Icon :icon="ChevronLeft" :size="20" />
-      </IconButton>
-      <h1 class="title">
-        <template v-if="set">{{ set.name }}, </template>
-        {{ formatHeaderDay(date, today) }}
-      </h1>
-    </header>
     <div
       ref="pager"
       class="slides"
@@ -144,7 +131,11 @@ function step(delta: number) {
         class="slide"
         :aria-label="question.text"
       >
-        <PhoneQuestionSlide :question="question" :shown="slide === current" />
+        <PhoneQuestionSlide
+          :set-name="set!.name"
+          :question="question"
+          :shown="slide === current"
+        />
         <div class="steps">
           <Button v-if="slide > 0" @click="step(-1)">Previous</Button>
           <Button
@@ -170,19 +161,6 @@ function step(delta: number) {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.top {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
-}
-.title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
 }
 .slides {
   flex: 1;

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Button, Choice, Modal, Section, useTheme } from "@journal/ui-common";
+import {
+  AskDialog,
+  Button,
+  Choice,
+  ListRow,
+  Section,
+  useTheme,
+} from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 
 import ExportButton from "../components/ExportButton.vue";
@@ -80,86 +87,54 @@ watch(isAllSaved, (isSaved) => {
   <PhoneScreen class="phone-settings">
     <NotificationList v-if="reminderAvailable" />
     <Section title="Journal">
-      <div class="settings-row">
-        <span>Look</span>
-        <Choice
-          :model-value="theme"
-          :options="THEMES"
-          label="Look"
-          class="control theme"
-          @update:model-value="setTheme"
-        />
-      </div>
-      <div class="settings-row">
-        <ExportButton
-          label="Export all pages"
-          :range="{ kind: 'all' }"
-          :save="saveAll"
-        />
-      </div>
-      <div class="settings-row">
-        <span>Lock</span>
-        <Button
-          class="control"
-          :disabled="saving || locking"
-          @click="saveThenLock"
-        >
-          {{ saving ? "Saving..." : locking ? "Locking..." : "Lock" }}
-        </Button>
-        <p class="note">You'll need your passphrase again</p>
-      </div>
+      <ListRow>
+        Look
+        <template #end>
+          <Choice
+            :model-value="theme"
+            :options="THEMES"
+            label="Look"
+            class="theme"
+            @update:model-value="setTheme"
+          />
+        </template>
+      </ListRow>
+      <ExportButton
+        label="Export all pages"
+        :range="{ kind: 'all' }"
+        :save="saveAll"
+      />
+      <ListRow>
+        Lock
+        <template #below>You'll need your passphrase again</template>
+        <template #end>
+          <Button :disabled="saving || locking" @click="saveThenLock">
+            {{ saving ? "Saving..." : locking ? "Locking..." : "Lock" }}
+          </Button>
+        </template>
+      </ListRow>
     </Section>
-    <Modal v-model="asking">
-      <p class="question">{{ question }}</p>
-      <div class="answers">
-        <Button @click="asking = false">Cancel</Button>
-        <Button variant="danger" :disabled="locking" @click="lockNow">
-          {{ locking ? "Locking..." : "Lock and lose it" }}
-        </Button>
-      </div>
-    </Modal>
+    <AskDialog
+      v-model="asking"
+      :title="question"
+      :confirm-label="locking ? 'Locking...' : 'Lock and lose it'"
+      variant="danger"
+      :busy="locking"
+      @confirm="lockNow"
+    />
   </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
-
 .phone-settings {
   display: flex;
   flex-direction: column;
 }
-.settings-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+.export-button {
   padding-block: 0.75rem;
 }
-.control {
-  margin-left: auto;
-}
 .theme {
+  flex-shrink: 0;
   width: 10rem;
-}
-.note {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
-  text-align: right;
-}
-.question {
-  margin: 0 0 1.5rem;
-  color: var(--color-text);
-}
-.answers {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-
-  // The modal is teleported out of the phone layout, so sizes are set here.
-  .button {
-    min-height: r.$touch-target;
-  }
 }
 </style>

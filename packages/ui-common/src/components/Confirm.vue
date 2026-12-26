@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
-import Button from "./Button.vue";
-import Modal from "./Modal.vue";
+import AskDialog from "./AskDialog.vue";
 
 withDefaults(
   defineProps<{
@@ -52,35 +51,18 @@ function confirm() {
   <span ref="triggerEl" class="confirm-trigger" @click.capture="onTriggerClick">
     <slot />
   </span>
-  <Modal v-model="open">
-    <h2 class="confirm-title">{{ title }}</h2>
-    <p v-if="message" class="confirm-message">{{ message }}</p>
-    <div class="confirm-actions">
-      <Button @click="open = false">Cancel</Button>
-      <Button :variant="variant" @click="confirm">{{ confirmLabel }}</Button>
-    </div>
-  </Modal>
+  <AskDialog
+    v-model="open"
+    :title="title"
+    :message="message"
+    :confirm-label="confirmLabel"
+    :variant="variant"
+    @confirm="confirm"
+  />
 </template>
 
 <style scoped lang="scss">
 .confirm-trigger {
   display: contents;
-}
-.confirm-title {
-  font-family: var(--font-serif);
-  font-size: 1.15rem;
-  margin: 0 0 0.5rem;
-  color: var(--color-text);
-}
-.confirm-message {
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
-  margin: 0 0 1.5rem;
-}
-.confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
 }
 </style>

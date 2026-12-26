@@ -14,9 +14,8 @@ const emit = defineEmits<{ pick: [id: string]; close: [] }>();
 </script>
 
 <template>
-  <Modal :model-value="true" :label="title" @update:model-value="emit('close')">
+  <Modal :model-value="true" :title="title" @update:model-value="emit('close')">
     <div class="pick-dialog">
-      <p class="heading">{{ title }}</p>
       <Section>
         <ListRow
           v-for="option in options"
@@ -25,7 +24,7 @@ const emit = defineEmits<{ pick: [id: string]; close: [] }>();
           @open="emit('pick', option.id)"
         >
           {{ option.label }}
-          <template v-if="option.note !== undefined" #note>
+          <template v-if="option.note !== undefined" #below>
             {{ option.note }}
           </template>
         </ListRow>
@@ -45,10 +44,6 @@ const emit = defineEmits<{ pick: [id: string]; close: [] }>();
   flex-direction: column;
   gap: 0.75rem;
   color: var(--color-text);
-}
-.heading {
-  margin: 0;
-  font-weight: 600;
 }
 .actions {
   display: flex;

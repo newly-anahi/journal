@@ -109,49 +109,52 @@ function remove(id: number) {
     @save="save"
     @close="emit('close')"
   >
-    <div class="notification-dialog">
-      <Field label="Name">
-        <TextInput
-          v-model="name"
-          :maxlength="MAX_NAME_LENGTH"
-          placeholder="Morning"
+    <Field label="Name">
+      <TextInput
+        v-model="name"
+        :maxlength="MAX_NAME_LENGTH"
+        placeholder="Morning"
+      />
+    </Field>
+    <Field label="Time">
+      <TextInput v-model="time" type="time" />
+    </Field>
+    <Field label="Time to block, in minutes" group>
+      <Choice v-model="minutes" :options="MINUTE_CHOICES" label="Minutes" />
+      <button
+        v-if="eventTimes !== null"
+        type="button"
+        class="calendar"
+        @click="addToCalendar"
+      >
+        <Icon :icon="Calendar" :size="18" />
+        Save and add to calendar
+      </button>
+    </Field>
+    <Field label="Days" group>
+      <WeekdayPicker v-model="days" aria-label="Days" />
+    </Field>
+    <ListRow>
+      Today's todos
+      <template #end>
+        <Switch
+          :checked="todos"
+          label="Today's todos"
+          @change="todos = $event"
         />
-      </Field>
-      <Field label="Time">
-        <TextInput v-model="time" type="time" />
-      </Field>
-      <Field label="Time to block, in minutes" group>
-        <Choice v-model="minutes" :options="MINUTE_CHOICES" label="Minutes" />
-        <button
-          v-if="eventTimes !== null"
-          type="button"
-          class="calendar"
-          @click="addToCalendar"
-        >
-          <Icon :icon="Calendar" :size="18" />
-          Save and add to calendar
-        </button>
-      </Field>
-      <Field label="Days" group>
-        <WeekdayPicker v-model="days" aria-label="Days" />
-      </Field>
-      <ListRow>
-        Today's todos
-        <template #end>
-          <Switch
-            :checked="todos"
-            label="Today's todos"
-            @change="todos = $event"
-          />
-        </template>
-      </ListRow>
-      <p v-if="habitNames.length > 0" class="habits">
-        Habits: {{ habitNames.join(", ") }}
-      </p>
-    </div>
+      </template>
+    </ListRow>
+    <p v-if="habitNames.length > 0" class="habits">
+      Habits: {{ habitNames.join(", ") }}
+    </p>
     <template v-if="notification" #delete>
       <Confirm
         title="Delete this notification?"
+        :message="
+          habitNames.length > 0
+            ? `No longer reminds you of: ${habitNames.join(', ')}`
+            : ''
+        "
         confirm-label="Delete"
         variant="danger"
       >
@@ -168,19 +171,8 @@ function remove(id: number) {
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
 @use "../styles/phone" as p;
 
-// The modal is teleported out of the phone layout, so sizes are set here.
-.notification-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.notification-dialog .text-input {
-  min-height: r.$touch-target;
-  font-size: 16px;
-}
 .calendar {
   @include p.link;
   align-self: flex-start;
