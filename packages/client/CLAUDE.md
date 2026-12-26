@@ -20,6 +20,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An entry's answers and voice notes load with that entry
 - `layouts/` -- `PhoneLayout`, the frame around every phone screen
 - `components/`, `pages/` -- a name starting with `Phone` is only for the phone's screens
+- `icons/` -- the journal's own drawings, like the rose, shown by `RoseIcon`
 
 ## Flow
 
@@ -36,27 +37,39 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - Four tabs: Today, Week, Lists, Past
   - Settings, a question set and a question open over them, with a Back of their own
-- A day is one screen: to do, habits, questions, a lesson, diary, then links to the same day a month and years ago
-  - Its first line, answer or voice note creates the entry, so looking at a day stores nothing
+- A day is one screen: its name, to do, habits, bucket list, questions, a lesson, diary, then links to the same day a month and years ago
+  - Its first line, name, answer, voice note or favorite mark creates the entry, so looking at a day stores nothing
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
   - Its lesson is worked out from the date, not stored: the one shown longest ago, so all of them come before any repeats
-  - A day with an entry can be marked a favorite
+  - Any day up to today can be a favorite, marked in its top bar
+  - The phone neither moves nor deletes a day
 - Week: last week's note, the habits day by day, the todos done each day, a note for next week, and this week the seven days ahead
   - A past week lists the habits it asked for or that were done in it: a new habit didn't fail in old weeks
 - Lists: todos, habits, question sets, the bucket list and lessons, each added and edited here. A tick counts for today
-- Past: a month grid over that month's days or every favorite, and a search over names, diary, answers and voice texts
-  - A long press on a day with an entry marks it a favorite, or unmarks it
+- Past: a month grid, then every favorite, and a search over names, diary, answers and voice texts
+  - A long press on a day in the grid marks it a favorite, or unmarks it
   - Answers and voice texts load when the search is first used
 - Settings: notifications, theme, export, Lock
 - Exports are markdown files, made on the device
   - From Settings: every diary page with its answers
-  - Of one day or week, from that day's page options or from Week: all it holds, like its todos, habits, mood and voice texts
+  - Of one day or week, at the bottom of its screen: all it holds, like its todos, habits, mood and voice texts
 - Android's Back closes what is open on top, then steps back toward today
+  - A list opened from a day, or a day opened from Week or Past, goes back there, scrolled as it was left
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
 - Each return to the app loads the lists again and renews the session. On a new date it opens today, once no dialog is open
 - Signed out: login leads back to the phone's screens
+
+### What a phone screen is made of
+
+- `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
+  - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
+  - A form: `FormDialog`, `Field` (a label over its control), `GrowingText`, `Choice` (one of a few), `WeekdayPicker`, `Switch`
+  - A pick from a longer list: `PickDialog`
+- A new screen uses them, never a row or card of its own
+- Its top bar buttons are teleported into `PhoneLayout`'s `#phone-bar-slot`
+- Rose means it can be tapped. A picture that only says something is violet (`--color-flower`)
 
 ## Saving
 
@@ -104,14 +117,15 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is per phone, in `localStorage`: the server never knows
-- One kind: a time, weekdays, on/off, and any mix of words, the day's todos and chosen habits
-  - Made in Settings. A habit's own dialog also picks which ones hold it
-- Words alone repeat weekly, for good
+- One kind: a name, a time, weekdays, on/off, and optionally minutes, the day's todos and habits
+  - Made in Settings. Which habits it holds is picked only in each habit's own dialog
+  - One with minutes can be added to the calendar, as a weekly event of that length
+- One with no todos or habits repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes
   - As this phone last knew them: a todo added elsewhere shows after the app is next opened
   - Lock and a lost session take these off the phone: the names are for whoever is unlocked
-- Scheduling an id clears it from the shade: `shell.ts` skips one still showing, unless it's words alone and changed
+- Scheduling an id clears it from the shade: `shell.ts` skips one still showing, unless it's a name alone and changed
 - Android refuses notifications: the list is kept, nothing is scheduled, and Settings says so
 - A tap on one opens today, unless a dialog is open
 - Exact alarms not allowed: Settings says notifications can be late and opens Android's setting on a tap
@@ -127,7 +141,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Done this day: `done_date` is the shown day. A task done on another day isn't listed
 - Carrying over is display only: nothing rewrites `planned_date`
 - The phone adds and edits a whole todo in one dialog. The full app edits its text in the row, its description and location in a details dialog
-  - Only the phone shows a todo's checklist
+  - Only the phone shows a todo's checklist, and a bucket list item's description and location
 - A location opens the https link written in it, else a Google Maps search (`mapsUrl.ts`)
 
 ## Habits
@@ -135,9 +149,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - A tick marks the shown day, and counts toward the Sunday-to-Saturday week of that day
   - `weekOf` gives that week, not luxon's `startOf("week")`: that starts on Monday
 - The server keeps which habits each week asked for and how often. Loading the habits opens the current week there first
+  - A phone clock more than a day off is refused, and the habits load anyway
 - A stopped habit keeps its history, and this week and new ones don't ask for it. Deleting a habit deletes its history
 - A habit's optional minimum shows under its name. Doing the minimum is a normal tick
-- "Block time" only links out: nothing on the calendar comes back
+- "Block time", only in the full app, links out to the calendar: nothing there comes back
 
 ## Mood
 
@@ -152,7 +167,6 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Full app, wide window: sidebar plus the routed page; the entry splits body and panels
 - Full app, narrow window: the entry list is its own screen, every other route is reached from it; the body becomes an "Entry" tab
 - On a phone screen, what can be tapped is at least 44px tall at any window width
-  - Except in Week's "Coming up": a day's second todo and later ones are 32px, since a wrong tap there only opens a dialog
 - PWA: precaches the app shell only, never `/api/*`, never the speech files
 
 ## Dependencies

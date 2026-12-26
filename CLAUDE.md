@@ -30,4 +30,5 @@ Journal -- a personal journaling app, single user per instance (friends can run 
 - Built, awaiting the owner's hands-on check
   - Auth, E2E encryption, voice, hosting, PWA (PLAN.md roadmap)
   - The phone redesign and its second round: on the owner's phone and live journal since 2026-12-25
+  - The phone's third round: every screen built from one shared kit of parts
 - Data model, resolved decisions, rationale: PLAN.md

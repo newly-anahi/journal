@@ -59,13 +59,14 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
 ## Block time
 
 - `blockTime` opens the calendar app's editor on a new weekly event with the given title
+  - Also given a start, a length and weekdays, it fills those in. Without them the user picks the time there
 - No calendar permission: the user saves it there
 - No calendar app: the call rejects with a message
 
 ## Notifications
 
 - The page schedules them through `@capacitor/local-notifications`
-  - One of words alone repeats weekly: the plugin sets the next week's alarm when one fires
+  - One with no todos or habits repeats weekly: the plugin sets the next week's alarm when one fires
   - One that lists todos or habits fires once, on its date: the page schedules up to 14 days ahead
 - The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
 - The plugin sets alarms again after a reboot. A force stop drops them until the app is next opened

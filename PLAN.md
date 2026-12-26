@@ -5,7 +5,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
 - Single user
 - Hosted on a VPS, reachable only over Tailscale
 - End-to-end encrypted: the server never sees plaintext of any free-text column
-- Used on the phone as a PWA
+- Used on the phone through the Android app or as a PWA
 - Under the hood it is a date-organized notes app, one entry per day
 
 ## Stack
@@ -19,7 +19,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
 | Auth            | One user                                     | Passphrase-derived auth key + signed session cookie. See Key design.                                              |
 | Audio           | Client-encrypted blobs on the VPS filesystem | Behind a small `Storage` interface.                                                                               |
 | Hosting         | VPS + Docker Compose + Tailscale serve       | No public ports. `tailscale serve` gives HTTPS on the tailnet.                                                    |
-| Phone           | PWA                                          | Native only if the PWA falls short.                                                                               |
+| Phone           | Android app (Capacitor shell) or PWA         | The shell loads the phone's screens from the server. See `packages/android`.                                      |
 
 ## Threat model
 
@@ -54,10 +54,11 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A compromised phone or browser while unlocked
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
-  - A notification's words, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
+  - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - They are never sent to the server
   - The export file and a downloaded voice note are plaintext wherever they are saved
-  - "Block time" hands a habit's name to the calendar (Google Calendar on the laptop, the phone's calendar app)
+  - "Block time" on the laptop hands a habit's name to Google Calendar
+  - "Add to calendar" on a phone notification hands its name, time and days to the phone's calendar app
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -90,7 +91,7 @@ Encrypted columns
 - `prompt.text`
 - `prompt_group.name`, `prompt_group.description`
 - `task.text`, `task.description`, `task.location`, `task.checklist`
-- `bucket_list_item.text`
+- `bucket_list_item.text`, `bucket_list_item.description`, `bucket_list_item.location`
 - `lesson.text`
 - `habit.text`, `habit.minimum`
 - `mood.value`
@@ -147,6 +148,7 @@ packages/
   ui-common/    @journal/ui-common -- shared Vue components, composables
   server/       @journal/server    -- Hono API (depends: common, db)
   client/       @journal/client    -- Vite + Vue app (depends: common, ui-common, server for AppType)
+  android/      @journal/android   -- Capacitor shell around the client's phone screens
 ```
 
 - Root: `package.json` (workspaces, `volta.node` pin), `.yarnrc.yml`, `tsconfig.base.json` (project references), ESLint + Prettier, `docker-compose.yml`
@@ -187,10 +189,10 @@ entry                  id, entry_date (date, UNIQUE), name, body, favorite, crea
 mood                   mood_date (date, PK), value
 week                   id, start_date (date, UNIQUE, a Sunday), note (null = none)
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
-prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
+prompt_response        id, entry_id, prompt_group_id (null = none), prompt_text, response, created_at, UNIQUE (id, entry_id)
 
 task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), checklist (null = none), created_at
-bucket_list_item       id, text, created_at
+bucket_list_item       id, text, description, location (null = none), created_at
 bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
 habit                  id, text, minimum (null = none), times_per_week (1 to 7), active, created_at
 habit_completion       habit_id (ON DELETE CASCADE), done_date (composite PK)
@@ -213,6 +215,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Prompts
   - Every `prompt` belongs to one `prompt_group`
   - Adding a group to an entry creates one `prompt_response` per prompt
+  - `prompt_response.prompt_group_id` is the set the question came from, NULL if typed onto the entry, older than the column, or its set was deleted
   - `prompt_response.prompt_text` is a snapshot of the wording, not a `prompt_id` FK
     - Editing or deleting a prompt never touches past responses
   - `createPromptResponse` types a one-off prompt straight onto an entry, not from the bank
@@ -242,7 +245,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - An open task follows along for 6 days after its planned day, then lists under Anytime again: display only, in the client
 - Moods
   - `value` is the encrypted level, "1" (rough) to "5" (great), at most one per day
-  - A table of its own, not a column on `entry`: a mood needs no entry, and the entry's full-replace autosave would race with it
+  - A table of its own, not a column on `entry`: a mood needs no entry
 - Weeks
   - Sunday to Saturday, a row each, keyed by its Sunday
   - `note` is what to change after it: an emptied box saves an encrypted empty string
@@ -288,8 +291,8 @@ Exists today
 - `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`, `checklist`: ciphertext, or null for none), DELETE
 - `bucket-list`
   - GET: each item has `completions`
-  - POST (`text`, optional `id`), DELETE
-  - PATCH `/:id`: `text` required
+  - POST (`text`, optional `description`, `location`, `id`), DELETE
+  - PATCH `/:id` (any of `text`, `description`, `location`; a null clears the last two)
   - POST `/:id/completions`: `done_date` required
   - DELETE `/bucket-list-completions/:id`
 - `habits`
@@ -347,12 +350,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - The phone lists a day's few on Today, and all by day under Lists: Earlier, Today, Coming up, No date
   - A button on each open task picks its day: today, tomorrow, no day, or a date
 - Habits sit at the top of the Task tab: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
-  - On the phone they are on Today, in Week and under Lists, with "Block time" in a habit's dialog
+  - On the phone they are on Today, in Week and under Lists. There is no "Block time": a notification's "Add to calendar" makes the event
   - A habit's minimum, when set, shows under its name
-- Coming back: after 3 days away the phone opens on "Welcome back" with one small step, and "Show everything" under it
-- Mood: five faces above the entry text and on the start-a-day screen; the phone Calendar tints each day with its mood
-- Week: a third view of the phone Calendar, with the week's days, habits, tasks done, last week's note and a box for what to change next week
-- On this day: a line on the phone's Journal tab linking to a month ago and to the same day in earlier years
+- Mood: five faces above the entry text and on the start-a-day screen, in the full app only
+- Week: a tab on the phone, with the week's days, habits, tasks done, last week's note and a box for what to change next week
+- On this day: a line at the bottom of a phone day linking to a month ago and to the same day in earlier years
 - The phone app's journal mode lives under `/journal` (see the roadmap)
 - Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
@@ -505,6 +507,22 @@ Next, in branch order
 - `feat/transcribe`: built, awaiting the owner's speed check on the phone
   - A "Transcribe" button on a voice note, English only, run on the device
 
+Then the phone's screens on one shared kit, in branch order
+
+`client/shared-parts` > `db/bucket-details` > `client/named-notifications` > `client/day-from-the-kit` > `client/week-and-past` > `client/roses` > `dev/kit-docs`
+
+Built, awaiting the owner's check on the phone
+
+- One kit: every phone screen uses the same rows, sections, add rows, dialogs and pickers
+- Today: a name for the day, the bucket list, each habit's week, a button that makes the day a favorite, and its export
+- Week: habits drawn day by day, days that open, the coming todos as rows, and its export last
+- Lists: bucket list items hold a description and a location, habits say which notifications they are in
+- Past: a clearer search, the calendar, then Favorites
+- Drawings from seed to rose for habits and marks, each with one meaning
+- `bucket_list_item` gains `description` and `location`
+- A notification has a name, in place of its words, and optional minutes
+- Dropped: page options, planning a day from Week, the month's list in Past
+
 Later, separate item
 
 - DB-backed server tests (`.claude/todo/domain-server.md`)
@@ -519,6 +537,7 @@ Later, separate item
   - `common` holds only genuinely shared hand-written code (crypto, settings)
 - Entries use full-replace PUT, not PATCH
   - One call always sends `entry_date` + `name` + `body`
+  - Since replaced: a PATCH of the fields that changed
   - Opening a day (`/`, Today, the date picker) creates the entry with `name` = the formatted date
 - Schema is three flat relationships, not a polymorphic `entry_item`
   - `entry.body`, `recording.entry_id`, `prompt_response`, plus `recording.prompt_response_id` for a prompt's voice
