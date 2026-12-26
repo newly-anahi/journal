@@ -5,13 +5,12 @@ import { computed, onMounted } from "vue";
 import type { Entry } from "../api";
 import { onAppReturn } from "../composables/useAppReturn";
 import { useSearchTexts } from "../composables/useSearchTexts";
-import { formatDisplayDate } from "../dates";
 import { searchEntries } from "../entrySearch";
+import PhoneEntryRow from "./PhoneEntryRow.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
 // The search box, and with a query the matching days, in the order of `entries`.
-// Each row is the day, the entry's name when it isn't the default date, and the
-// first line that matches.
+// Each row holds the first line that matches.
 const props = defineProps<{ entries: Entry[] }>();
 
 const emit = defineEmits<{ select: [date: string] }>();
@@ -56,11 +55,6 @@ const searchedAll = computed(
     answersError.value === null &&
     voiceError.value === null,
 );
-
-function customName(entry: Entry) {
-  const day = formatDisplayDate(entry.entry_date);
-  return entry.name === day ? "" : entry.name;
-}
 </script>
 
 <template>
@@ -94,22 +88,13 @@ function customName(entry: Entry) {
         <p v-if="results.length === 0" class="empty">
           {{ entries.length === 0 ? "No entries yet." : "No entries match." }}
         </p>
-        <button
+        <PhoneEntryRow
           v-for="{ entry, line } in results"
           :key="entry.id"
-          type="button"
-          class="row"
-          @click="emit('select', entry.entry_date)"
-        >
-          <span class="day">{{ formatDisplayDate(entry.entry_date) }}</span>
-          <span v-if="customName(entry) !== ''" class="name">
-            {{ customName(entry) }}
-          </span>
-          <span v-if="line?.source !== undefined" class="source">
-            {{ line.source }}
-          </span>
-          <span v-if="line" class="preview">{{ line.text }}</span>
-        </button>
+          :entry="entry"
+          :line="line"
+          @open="emit('select', entry.entry_date)"
+        />
       </div>
     </template>
   </div>
@@ -141,34 +126,7 @@ function customName(entry: Entry) {
   margin: 0;
   padding-block: 0.75rem;
 }
-.row {
-  @include p.bare;
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  width: 100%;
-  min-height: 48px;
-  padding-block: 0.5rem;
-
-  &:not(:last-child) {
-    border-bottom: 1px solid var(--color-border-soft);
-  }
-}
-.day {
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-.name {
-  font-size: 0.875rem;
-}
-.source {
-  font-weight: 600;
-}
-.source,
-.preview {
-  @include p.note;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.results > :not(:last-child) {
+  border-bottom: 1px solid var(--color-border-soft);
 }
 </style>

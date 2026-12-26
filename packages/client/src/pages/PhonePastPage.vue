@@ -2,9 +2,10 @@
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { currentMonth, readMonthParam } from "../calendarMonth";
+import { currentMonth, monthEntries, readMonthParam } from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
+import PhoneEntryRow from "../components/PhoneEntryRow.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import { useEntries } from "../composables/useEntries";
 import { useKeptScroll } from "../composables/useKeptScroll";
@@ -47,6 +48,8 @@ const entryDates = computed(
   () => new Set(entries.value.map((e) => e.entry_date)),
 );
 
+const listed = computed(() => monthEntries(entries.value, month.value));
+
 function openDay(date: string) {
   const query = { from: "past" };
   return router.push({ name: "phone-day", params: { date }, query });
@@ -70,13 +73,27 @@ useKeptScroll(scroller);
         :entries="entries"
         @select="openDay"
       />
-      <div v-if="query.trim() === ''" class="month">
-        <CalendarMonth
-          v-model:month="month"
-          :entry-dates="entryDates"
-          @select="openDay"
-        />
-      </div>
+      <template v-if="query.trim() === ''">
+        <div class="month">
+          <CalendarMonth
+            v-model:month="month"
+            :entry-dates="entryDates"
+            @select="openDay"
+          />
+        </div>
+        <div class="days">
+          <p v-if="listed.length === 0" class="empty">
+            Nothing written this month
+          </p>
+          <PhoneEntryRow
+            v-for="{ entry, line } in listed"
+            :key="entry.id"
+            :entry="entry"
+            :line="line"
+            @open="openDay(entry.entry_date)"
+          />
+        </div>
+      </template>
     </template>
   </div>
 </template>
@@ -93,9 +110,20 @@ useKeptScroll(scroller);
   overflow-y: auto;
   padding: 0.5rem 0.75rem 1.5rem;
 }
-.month {
+.month,
+.days {
   @include p.card;
+}
+.month {
   padding-block: 0.5rem;
+}
+.days > :not(:last-child) {
+  border-bottom: 1px solid var(--color-border-soft);
+}
+.empty {
+  @include p.note;
+  margin: 0;
+  padding-block: 0.75rem;
 }
 .note {
   @include p.note;

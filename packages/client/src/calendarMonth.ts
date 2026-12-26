@@ -1,8 +1,12 @@
 import { DateTime } from "luxon";
 
+import type { FoundLine } from "./entrySearch";
+
 const MONTH_FORMAT = "yyyy-MM";
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const DAYS_PER_WEEK = 7;
+// Markdown's marks for a heading, a list, a quote and emphasis.
+const LEADING_MARKS = /^[\s#>*-]+/;
 
 export type CalendarDay = {
   // `YYYY-MM-DD`
@@ -64,5 +68,30 @@ export const buildMonthGrid = (month: string): CalendarDay[][] => {
         inMonth: day.month === first.month,
       };
     });
+  });
+};
+
+// The diary's first line with text, its leading marks left out.
+const firstLine = (body: string): string | undefined => {
+  const lines = body
+    .split("\n")
+    .map((line) => line.replace(LEADING_MARKS, "").trim());
+
+  return lines.find((line) => line !== "");
+};
+
+/** The month's entries, newest first, each with its diary's first line if any. */
+export const monthEntries = <
+  T extends { entry_date: string; body: string | null },
+>(
+  entries: T[],
+  month: string,
+): Array<{ entry: T; line?: FoundLine }> => {
+  const inMonth = entries.filter((e) => e.entry_date.startsWith(`${month}-`));
+  inMonth.sort((a, b) => b.entry_date.localeCompare(a.entry_date));
+
+  return inMonth.map((entry) => {
+    const text = firstLine(entry.body ?? "");
+    return text === undefined ? { entry } : { entry, line: { text } };
   });
 };

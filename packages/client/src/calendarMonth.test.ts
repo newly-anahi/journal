@@ -1,7 +1,12 @@
 // Guards the grid's alignment: a wrong Monday offset or week count would put a
 // day under the wrong weekday, or drop one, with no error.
 import { describe, expect, it } from "vitest";
-import { buildMonthGrid, readMonthParam, shiftMonth } from "./calendarMonth";
+import {
+  buildMonthGrid,
+  monthEntries,
+  readMonthParam,
+  shiftMonth,
+} from "./calendarMonth";
 
 const flatten = (month: string) => buildMonthGrid(month).flat();
 
@@ -72,5 +77,40 @@ describe("month params", () => {
   it("rolls over a year boundary", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+  });
+});
+
+describe("monthEntries", () => {
+  const entry = (entry_date: string, body: string | null = null) => ({
+    entry_date,
+    body,
+  });
+  const lineOf = (body: string | null) =>
+    monthEntries([entry("2026-12-01", body)], "2026-12")[0]!.line?.text;
+
+  it("takes the month's days, newest first", () => {
+    const entries = [
+      entry("2026-12-02"),
+      entry("2026-11-30"),
+      entry("2026-12-31"),
+      entry("2025-12-15"),
+    ];
+
+    const days = monthEntries(entries, "2026-12").map(
+      (r) => r.entry.entry_date,
+    );
+
+    expect(days).toEqual(["2026-12-31", "2026-12-02"]);
+  });
+
+  it("gives the first line with text, without its marks", () => {
+    expect(lineOf("\n---\n## A walk\nmore")).toBe("A walk");
+    expect(lineOf("> - *tired* today")).toBe("tired* today");
+    expect(lineOf("Slept - well")).toBe("Slept - well");
+  });
+
+  it("gives no line for no diary text", () => {
+    expect(lineOf(null)).toBeUndefined();
+    expect(lineOf("  \n# \n")).toBeUndefined();
   });
 });
