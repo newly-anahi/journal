@@ -1,17 +1,17 @@
 <script setup lang="ts">
+import { Section } from "@journal/ui-common";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import PhoneExport from "../components/PhoneExport.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
-import PhoneSection from "../components/PhoneSection.vue";
+import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
 import PhoneWeekDays from "../components/PhoneWeekDays.vue";
 import PhoneWeekHabits from "../components/PhoneWeekHabits.vue";
 import PhoneWeekNote from "../components/PhoneWeekNote.vue";
 import { useEntries } from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
-import { useKeptScroll } from "../composables/useKeptScroll";
 import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
@@ -84,17 +84,17 @@ const showLastNote = computed(
 
 // ============= Scroll =============
 
-const scroller = useTemplateRef("scroller");
-useKeptScroll(scroller);
+const screen = useTemplateRef("screen");
 
 watch(week, () => {
-  if (scroller.value) scroller.value.scrollTop = 0;
+  const scroller = screen.value?.scroller;
+  if (scroller) scroller.scrollTop = 0;
 });
 </script>
 
 <template>
-  <div ref="scroller" class="phone-week">
-    <PhoneSection v-if="showLastNote" title="You wanted to change">
+  <PhoneScreen ref="screen" class="phone-week" :ready="ready">
+    <Section v-if="showLastNote" title="You wanted to change">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="notesFailure !== null"
@@ -103,9 +103,9 @@ watch(week, () => {
         />
         <p v-else class="last-note">{{ lastNote }}</p>
       </template>
-    </PhoneSection>
+    </Section>
 
-    <PhoneSection title="Habits">
+    <Section title="Habits">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="habitsFailure !== null"
@@ -119,9 +119,9 @@ watch(week, () => {
           :today="today"
         />
       </template>
-    </PhoneSection>
+    </Section>
 
-    <PhoneSection title="Days">
+    <Section title="Days">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="tasksFailure !== null"
@@ -135,18 +135,15 @@ watch(week, () => {
         />
         <PhoneWeekDays :week="week" :today="today" />
       </template>
-    </PhoneSection>
+    </Section>
 
-    <PhoneSection title="What to change next week">
-      <template v-if="ready">
-        <PhoneLoadFailure
-          v-if="notesFailure !== null"
-          :message="`Your notes didn't load: ${notesFailure}`"
-          :retry="notes.loadNotes"
-        />
-        <PhoneWeekNote :key="week" :week-start="week" />
-      </template>
-    </PhoneSection>
+    <PhoneWeekNote :key="week" :week-start="week" :ready="ready">
+      <PhoneLoadFailure
+        v-if="notesFailure !== null"
+        :message="`Your notes didn't load: ${notesFailure}`"
+        :retry="notes.loadNotes"
+      />
+    </PhoneWeekNote>
 
     <PhoneExport
       v-if="ready"
@@ -156,7 +153,7 @@ watch(week, () => {
       :save="() => saveWeek(week)"
     />
 
-    <PhoneSection v-if="isThisWeek" title="Coming up">
+    <Section v-if="isThisWeek" title="Coming up">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="tasksFailure !== null"
@@ -165,20 +162,11 @@ watch(week, () => {
         />
         <PhoneWeekAhead v-else-if="tasksLoaded" :today="today" />
       </template>
-    </PhoneSection>
-  </div>
+    </Section>
+  </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.phone-week {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 0.75rem 1.5rem;
-  line-height: 1.4;
-}
 .last-note {
   margin: 0;
   padding-block: 0.75rem;

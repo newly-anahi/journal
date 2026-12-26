@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AddRow } from "@journal/ui-common";
 import { ref } from "vue";
 
 import type { Task } from "../api";
 import { formatDayOfMonth } from "../dates";
-import PhoneAddRow from "./PhoneAddRow.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 
 // "Add a todo". `isListed` says whether the screen shows one.
@@ -30,7 +30,7 @@ function onAdded(task: Task) {
 
 <template>
   <div class="phone-new-todo-row">
-    <PhoneAddRow label="Add a todo" @add="open" />
+    <AddRow label="Add a todo" @add="open" />
     <p v-if="elsewhere !== null" class="elsewhere" role="status">
       {{ elsewhere }}
     </p>

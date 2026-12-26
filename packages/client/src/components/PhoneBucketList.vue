@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AddRow, Section } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import type { BucketListCompletion, BucketListItem as Item } from "../api";
@@ -6,11 +7,9 @@ import { bucketTicks, useBucketList } from "../composables/useBucketList";
 import { useLoad } from "../composables/useLoad";
 import { useToday } from "../composables/useToday";
 import { sortBucketItems } from "../sort";
-import PhoneAddRow from "./PhoneAddRow.vue";
 import PhoneBucketDialog from "./PhoneBucketDialog.vue";
 import PhoneBucketRow from "./PhoneBucketRow.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
-import PhoneSection from "./PhoneSection.vue";
 
 // Needs no entry: a completion links to a day by its done_date. An item stays
 // on the list after being done, so "done" means done today.
@@ -68,8 +67,8 @@ function toggle(item: Item) {
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
-      <div class="card">
-        <PhoneAddRow label="Add an item" @add="adding = true" />
+      <Section>
+        <AddRow label="Add an item" @add="adding = true" />
         <PhoneBucketRow
           v-for="item in open"
           :key="item.id"
@@ -84,10 +83,10 @@ function toggle(item: Item) {
           @remove="retryRemove(item.id)"
           @open="opened = item"
         />
-      </div>
+      </Section>
       <p v-if="open.length === 0" class="note">Nothing left on the list.</p>
 
-      <PhoneSection v-if="doneThisDay.length > 0" title="Done today">
+      <Section v-if="doneThisDay.length > 0" title="Done today">
         <PhoneBucketRow
           v-for="item in doneThisDay"
           :key="item.id"
@@ -102,7 +101,7 @@ function toggle(item: Item) {
           @remove="retryRemove(item.id)"
           @open="opened = item"
         />
-      </PhoneSection>
+      </Section>
 
       <PhoneBucketDialog v-if="adding" @close="adding = false" />
       <PhoneBucketDialog
@@ -122,13 +121,6 @@ function toggle(item: Item) {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-.card {
-  @include p.card;
-
-  > :not(:last-child) {
-    border-bottom: 1px solid var(--color-border-soft);
-  }
 }
 .note {
   @include p.note;

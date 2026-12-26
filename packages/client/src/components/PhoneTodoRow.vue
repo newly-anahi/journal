@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ListRow } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { Task } from "../api";
@@ -52,29 +53,21 @@ function tickItem(index: number, done: boolean) {
 
 <template>
   <div class="phone-todo-row">
-    <div class="line">
-      <PhoneTick
-        :checked="done"
-        :label="task.text"
-        :disabled="pending !== undefined"
-        @change="tick"
-      />
-      <button
-        type="button"
-        class="text"
-        :class="{ done }"
-        @click="$emit('open')"
-      >
-        <span class="body">
-          <span class="title">{{ task.text }}</span>
-          <span v-if="description !== ''" class="description">
-            {{ description }}
-          </span>
-        </span>
-        <small v-if="note !== undefined" class="note">{{ note }}</small>
-        <span class="chevron" aria-hidden="true">&#8250;</span>
-      </button>
-    </div>
+    <ListRow opens :done="done" @open="$emit('open')">
+      <template #start>
+        <PhoneTick
+          :checked="done"
+          :label="task.text"
+          :disabled="pending !== undefined"
+          @change="tick"
+        />
+      </template>
+      {{ task.text }}
+      <template v-if="description !== ''" #below>
+        <span class="description">{{ description }}</span>
+      </template>
+      <template v-if="note !== undefined" #note>{{ note }}</template>
+    </ListRow>
     <template v-if="checklist.length > 0">
       <button
         type="button"
@@ -85,15 +78,17 @@ function tickItem(index: number, done: boolean) {
         {{ doneCount }} of {{ checklist.length }}
       </button>
       <ul v-if="expanded" class="items">
-        <li v-for="(item, index) in checklist" :key="index" class="item">
-          <PhoneTick
-            :checked="item.done"
-            :label="item.text"
-            @change="tickItem(index, $event)"
-          />
-          <span class="item-text" :class="{ done: item.done }">
+        <li v-for="(item, index) in checklist" :key="index">
+          <ListRow :done="item.done">
+            <template #start>
+              <PhoneTick
+                :checked="item.done"
+                :label="item.text"
+                @change="tickItem(index, $event)"
+              />
+            </template>
             {{ item.text }}
-          </span>
+          </ListRow>
         </li>
       </ul>
     </template>
@@ -111,35 +106,6 @@ function tickItem(index: number, done: boolean) {
 @use "@journal/ui-common/responsive" as r;
 @use "../styles/phone" as p;
 
-.line {
-  @include p.row;
-}
-.text {
-  @include p.bare;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  overflow-wrap: anywhere;
-
-  &.done {
-    color: var(--color-text-muted);
-  }
-}
-.body {
-  flex: 1;
-  min-width: 0;
-}
-// The line-through is on the title alone: a child can't undo its parent's.
-.title,
-.description {
-  display: block;
-}
-.done .title {
-  text-decoration: line-through;
-}
 // The first line only, cut with an ellipsis.
 .description {
   display: -webkit-box;
@@ -147,7 +113,6 @@ function tickItem(index: number, done: boolean) {
   -webkit-line-clamp: 1;
   overflow: hidden;
   white-space: pre-line;
-  @include p.note;
 }
 // Starts where the text does: past the tick, its margins and the row's gap.
 .map-link,
@@ -163,25 +128,5 @@ function tickItem(index: number, done: boolean) {
   margin-block: 0;
   padding: 0;
   list-style: none;
-}
-.item {
-  @include p.row;
-}
-.item-text {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-
-  &.done {
-    color: var(--color-text-muted);
-    text-decoration: line-through;
-  }
-}
-.note {
-  @include p.note;
-  flex-shrink: 0;
-}
-.chevron {
-  @include p.chevron;
 }
 </style>

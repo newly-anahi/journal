@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
-// Under a text box. `stored` = the server has something of it.
+// How a text box's save went. `stored` = the server has something of it.
 const props = defineProps<{
   pending: boolean;
   failed: boolean;
@@ -35,7 +35,6 @@ watch(
 
 .phone-save-status {
   @include p.note;
-  min-height: 1.75rem;
   text-align: right;
 }
 </style>

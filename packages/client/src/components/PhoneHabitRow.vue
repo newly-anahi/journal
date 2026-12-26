@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ListRow } from "@journal/ui-common";
 import { computed } from "vue";
 
 import type { Habit } from "../api";
@@ -37,75 +38,23 @@ function tick(next: boolean) {
 
 <template>
   <div class="phone-habit-row">
-    <div class="line">
-      <PhoneTick
-        v-if="!stopped"
-        :checked="checked"
-        :label="habit.text"
-        :disabled="pending !== undefined"
-        round
-        @change="tick"
-      />
-      <button
-        type="button"
-        class="text"
-        :class="{ done: checked && !stopped }"
-        @click="$emit('open')"
-      >
-        <span class="body">
-          {{ habit.text }}
-          <span v-if="schedule !== undefined" class="below">
-            {{ schedule }}
-          </span>
-          <span v-if="habit.minimum !== null" class="below">
-            {{ habit.minimum }}
-          </span>
-        </span>
-        <small v-if="note !== undefined" class="note">{{ note }}</small>
-        <span class="chevron" aria-hidden="true">&#8250;</span>
-      </button>
-    </div>
+    <ListRow opens :done="checked && !stopped" @open="$emit('open')">
+      <template v-if="!stopped" #start>
+        <PhoneTick
+          :checked="checked"
+          :label="habit.text"
+          :disabled="pending !== undefined"
+          round
+          @change="tick"
+        />
+      </template>
+      {{ habit.text }}
+      <template v-if="schedule !== undefined || habit.minimum !== null" #below>
+        <span v-if="schedule !== undefined">{{ schedule }}</span>
+        <span v-if="habit.minimum !== null">{{ habit.minimum }}</span>
+      </template>
+      <template v-if="note !== undefined" #note>{{ note }}</template>
+    </ListRow>
     <PhoneNotSaved v-if="failed" @retry="habitTicks.flush(key)" />
   </div>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.line {
-  @include p.row;
-}
-.text {
-  @include p.bare;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding-block: 0.5rem;
-  overflow-wrap: anywhere;
-
-  &.done {
-    color: var(--color-text-muted);
-  }
-}
-.body {
-  flex: 1;
-  min-width: 0;
-}
-.done .body {
-  text-decoration: line-through;
-}
-.below {
-  @include p.note;
-  display: block;
-}
-.note {
-  @include p.note;
-  text-align: right;
-}
-.chevron {
-  @include p.chevron;
-}
-</style>

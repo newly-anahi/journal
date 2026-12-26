@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AddRow, Section } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
@@ -9,7 +10,6 @@ import { useToday } from "../composables/useToday";
 import { habitTimes } from "../notifications";
 import { sortHabits } from "../sort";
 import HabitDialog from "./HabitDialog.vue";
-import PhoneAddRow from "./PhoneAddRow.vue";
 import PhoneHabitRow from "./PhoneHabitRow.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
@@ -51,8 +51,8 @@ const dialog = ref<{ habit?: Habit } | null>(null);
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
-      <div class="card">
-        <PhoneAddRow label="Add a habit" @add="dialog = {}" />
+      <Section>
+        <AddRow label="Add a habit" @add="dialog = {}" />
         <PhoneHabitRow
           v-for="habit in active"
           :key="habit.id"
@@ -63,22 +63,19 @@ const dialog = ref<{ habit?: Habit } | null>(null);
           :note="timesOf(habit)"
           @open="dialog = { habit }"
         />
-      </div>
-      <template v-if="stopped.length > 0">
-        <h2 class="heading">Stopped</h2>
-        <div class="card">
-          <PhoneHabitRow
-            v-for="habit in stopped"
-            :key="habit.id"
-            :habit="habit"
-            :date="today"
-            :done="false"
-            :schedule="scheduleOf(habit)"
-            stopped
-            @open="dialog = { habit }"
-          />
-        </div>
-      </template>
+      </Section>
+      <Section v-if="stopped.length > 0" title="Stopped">
+        <PhoneHabitRow
+          v-for="habit in stopped"
+          :key="habit.id"
+          :habit="habit"
+          :date="today"
+          :done="false"
+          :schedule="scheduleOf(habit)"
+          stopped
+          @open="dialog = { habit }"
+        />
+      </Section>
     </template>
 
     <HabitDialog
@@ -94,19 +91,6 @@ const dialog = ref<{ habit?: Habit } | null>(null);
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.card {
-  @include p.card;
-
-  > :not(:last-child) {
-    border-bottom: 1px solid var(--color-border-soft);
-  }
-}
-.heading {
-  margin: 1rem 0 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
 .note {
   @include p.note;
   margin: 0;

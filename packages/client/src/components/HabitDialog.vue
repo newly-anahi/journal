@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import {
   Button,
+  Choice,
   Confirm,
+  Field,
   FormDialog,
-  Chip,
+  Icon,
+  IconButton,
   TextInput,
 } from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
@@ -17,7 +21,10 @@ import { isTime, sortByTime } from "../notifications";
 import { reminderAvailable } from "../shell";
 import PhoneHabitWeeks from "./PhoneHabitWeeks.vue";
 
-const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7];
+const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7].map((days) => ({
+  value: days,
+  label: String(days),
+}));
 
 // Mounted only while open, so the drafts start from the habit each time.
 // Without a habit it adds one.
@@ -62,7 +69,8 @@ function notify(habitId: string) {
 
 const saving = ref(false);
 
-async function save() {
+// `active` stops or starts it, saving what's typed too.
+async function save(active?: boolean) {
   const text = name.value.trim();
 
   const smallest = minimum.value.trim();
@@ -78,7 +86,7 @@ async function save() {
   saving.value = true;
   const saved = await attemptOnce(id ?? "new", async () => {
     if (id === undefined) savedId = (await createHabit(body)).id;
-    else await updateHabit(id, body);
+    else await updateHabit(id, { ...body, active });
   });
   saving.value = false;
   if (!saved) return;
@@ -89,12 +97,6 @@ async function save() {
 
 function block(text: string) {
   return attempt(() => blockTime(text));
-}
-
-// Starting again undoes a stop, so neither asks.
-async function setActive(id: string, active: boolean) {
-  const saved = await attemptOnce(id, () => updateHabit(id, { active }));
-  if (saved) emit("close");
 }
 
 async function remove(id: string) {
@@ -112,39 +114,31 @@ async function remove(id: string) {
     :saving="saving"
     :can-save="name.trim() !== ''"
     :error="error"
-    @save="save"
+    @save="save()"
     @close="emit('close')"
   >
     <div class="habit-dialog">
       <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
       <TextInput v-model="name" placeholder="Name" aria-label="Habit name" />
-      <span class="field-label">Smallest version that counts (optional)</span>
-      <TextInput
-        v-model="minimum"
-        aria-label="Smallest version that counts (optional)"
-      />
-      <span class="field-label">Days per week</span>
-      <div class="days" role="group" aria-label="Days per week">
-        <Chip
-          v-for="days in DAY_CHOICES"
-          :key="days"
-          :active="days === timesPerWeek"
-          :aria-pressed="days === timesPerWeek"
-          @click="timesPerWeek = days"
-        >
-          {{ days }}
-        </Chip>
-      </div>
-      <template v-if="canNotify">
-        <span class="field-label">Notify</span>
+      <Field label="Smallest version that counts" optional>
+        <TextInput v-model="minimum" />
+      </Field>
+      <Field label="Days per week" group>
+        <Choice
+          v-model="timesPerWeek"
+          :options="DAY_CHOICES"
+          label="Days per week"
+        />
+      </Field>
+      <Field v-if="canNotify" label="Notify" group>
         <label
           v-for="notification in choices"
           :key="notification.id"
-          class="choice"
+          class="choice-time"
         >
           <input v-model="chosen" type="checkbox" :value="notification.id" />
           {{ notification.time }}
-          <span v-if="!notification.on" class="field-label">off</span>
+          <span v-if="!notification.on" class="off">off</span>
         </label>
         <Button
           v-if="anotherTime === null"
@@ -159,7 +153,7 @@ async function remove(id: string) {
           type="time"
           aria-label="Another time"
         />
-      </template>
+      </Field>
       <Button
         v-if="showBlockTime && habit"
         class="block"
@@ -167,24 +161,30 @@ async function remove(id: string) {
       >
         Block time
       </Button>
-      <template v-if="habit">
-        <Button class="stop" @click="setActive(habit.id, !habit.active)">
-          {{ habit.active ? "Stop this habit" : "Start again" }}
-        </Button>
-        <span class="field-label">
-          Keeps its history. Deleting it doesn't.
-        </span>
-      </template>
     </div>
     <template v-if="habit" #delete>
       <Confirm
         title="Delete this habit?"
-        message="Its history is deleted too."
+        message="Its history is deleted too. Stop it instead to keep it."
         confirm-label="Delete"
         variant="danger"
       >
-        <Button variant="danger" @click="remove(habit.id)">Delete</Button>
+        <IconButton
+          variant="danger"
+          aria-label="Delete"
+          @click="remove(habit.id)"
+        >
+          <Icon :icon="Trash2" :size="20" />
+        </IconButton>
       </Confirm>
+    </template>
+    <template v-if="habit" #action>
+      <Button
+        :disabled="saving || name.trim() === ''"
+        @click="save(!habit.active)"
+      >
+        {{ habit.active ? "Stop" : "Start" }}
+      </Button>
     </template>
   </FormDialog>
 </template>
@@ -202,7 +202,7 @@ async function remove(id: string) {
   min-height: r.$touch-target;
   font-size: 16px;
 }
-.choice {
+.choice-time {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -215,25 +215,12 @@ async function remove(id: string) {
   }
 }
 .another,
-.block,
-.stop {
+.block {
   justify-content: center;
   min-height: r.$touch-target;
 }
-.field-label {
+.off {
   font-size: 0.875rem;
   color: var(--color-text-muted);
-}
-.days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.25rem;
-
-  .chip {
-    justify-content: center;
-    min-height: r.$touch-target;
-    padding: 0;
-    font-size: 0.875rem;
-  }
 }
 </style>

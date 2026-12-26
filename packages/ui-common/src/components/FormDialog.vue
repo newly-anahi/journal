@@ -5,7 +5,8 @@ import Alert from "./Alert.vue";
 import Button from "./Button.vue";
 import Modal from "./Modal.vue";
 
-// A form's title, fields, delete, Cancel and Save. Mounted only while open.
+// A form's title and fields, then one foot: delete, one more action,
+// Cancel and Save. Mounted only while open.
 const props = defineProps<{
   title: string;
   saving: boolean;
@@ -59,8 +60,9 @@ function leave() {
       <div class="foot">
         <Alert v-if="error !== null">{{ error }}</Alert>
         <div class="actions">
-          <div class="delete">
+          <div class="others">
             <slot name="delete" />
+            <slot name="action" />
           </div>
           <Button @click="leave">Cancel</Button>
           <Button variant="accent" :disabled="saving || !canSave" @click="save">
@@ -116,14 +118,23 @@ function leave() {
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 0.25rem;
 
-  .button {
+  // All four fit one row of 280px.
+  :deep(.button) {
+    justify-content: center;
     min-height: r.$touch-target;
+    padding-inline: 0.5rem;
+  }
+
+  :deep(.icon-button) {
+    width: r.$touch-target;
+    height: r.$touch-target;
   }
 }
-.delete {
+.others {
   display: flex;
+  gap: 0.25rem;
   margin-right: auto;
 }
 </style>

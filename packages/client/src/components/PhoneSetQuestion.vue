@@ -32,30 +32,29 @@ async function remove() {
 
 <template>
   <div class="phone-set-question">
-    <div class="line">
-      <PhoneSetBox
-        :id="question.id"
-        class="wording"
-        :drafts="questionTextDrafts"
-        :stored="question.text"
-        :label="`Question ${number}`"
-      />
-      <Confirm
-        title="Delete this question?"
-        message="Days where you've started this set keep it"
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <IconButton
-          class="bin"
+    <PhoneSetBox
+      :id="question.id"
+      :drafts="questionTextDrafts"
+      :stored="question.text"
+      :label="`Question ${number}`"
+    >
+      <template #end>
+        <Confirm
+          title="Delete this question?"
+          message="Days where you've started this set keep it"
+          confirm-label="Delete"
           variant="danger"
-          :aria-label="`Delete question ${number}`"
-          @click="remove"
         >
-          <Icon :icon="Trash2" :size="18" />
-        </IconButton>
-      </Confirm>
-    </div>
+          <IconButton
+            variant="danger"
+            :aria-label="`Delete question ${number}`"
+            @click="remove"
+          >
+            <Icon :icon="Trash2" :size="18" />
+          </IconButton>
+        </Confirm>
+      </template>
+    </PhoneSetBox>
     <p v-if="removing" class="note" role="status">Deleting...</p>
     <PhoneNotSaved
       v-if="error !== null"
@@ -68,18 +67,6 @@ async function remove() {
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.line {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-.wording {
-  flex: 1;
-}
-// Level with a box of one line.
-.bin {
-  margin-top: 0.125rem;
-}
 .note {
   @include p.note;
   margin: 0;

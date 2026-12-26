@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ListRow } from "@journal/ui-common";
 import { computed } from "vue";
 
 import type { BucketListItem } from "../api";
@@ -40,28 +41,21 @@ const label = computed(() => {
 
 <template>
   <div class="phone-bucket-row">
-    <div class="line">
-      <PhoneTick
-        :checked="done"
-        :label="item.text"
-        :disabled="saving"
-        @change="$emit('toggle')"
-      />
-      <button
-        type="button"
-        class="text"
-        :class="{ done }"
-        :aria-label="label"
-        @click="$emit('open')"
-      >
-        <span class="body">
-          {{ item.text }}
-          <small v-if="before !== ''" class="below">{{ before }}</small>
-          <small v-if="saving" class="below" role="status">Saving...</small>
-        </span>
-        <span class="chevron" aria-hidden="true">&#8250;</span>
-      </button>
-    </div>
+    <ListRow opens :done="done" :label="label" @open="$emit('open')">
+      <template #start>
+        <PhoneTick
+          :checked="done"
+          :label="item.text"
+          :disabled="saving"
+          @change="$emit('toggle')"
+        />
+      </template>
+      {{ item.text }}
+      <template v-if="before !== '' || saving" #below>
+        <small v-if="before !== ''">{{ before }}</small>
+        <small v-if="saving" role="status">Saving...</small>
+      </template>
+    </ListRow>
     <PhoneNotSaved v-if="tickFailed" @retry="$emit('retryTick')" />
     <PhoneNotSaved
       v-if="deleteFailed"
@@ -70,40 +64,3 @@ const label = computed(() => {
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.line {
-  @include p.row;
-}
-.text {
-  @include p.bare;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding-block: 0.5rem;
-  overflow-wrap: anywhere;
-
-  &.done {
-    color: var(--color-text-muted);
-  }
-}
-.body {
-  flex: 1;
-  min-width: 0;
-}
-.done .body {
-  text-decoration: line-through;
-}
-.chevron {
-  @include p.chevron;
-}
-.below {
-  @include p.note;
-  display: block;
-}
-</style>

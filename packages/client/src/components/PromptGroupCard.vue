@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AddRow, Confirm, Icon, IconButton } from "@journal/ui-common";
+import { AddInput, Confirm, Icon, IconButton } from "@journal/ui-common";
 import { Trash2, X } from "lucide-vue-next";
 
 import type { Prompt, PromptGroup } from "../api";
@@ -64,7 +64,11 @@ const emit = defineEmits<{
       </li>
     </ul>
 
-    <AddRow class="add-prompt" placeholder="Add a prompt..." :add="addPrompt" />
+    <AddInput
+      class="add-prompt"
+      placeholder="Add a prompt..."
+      :add="addPrompt"
+    />
   </div>
 </template>
 

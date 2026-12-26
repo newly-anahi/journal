@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Button, Confirm, FormDialog, TextInput } from "@journal/ui-common";
+import {
+  Confirm,
+  FormDialog,
+  Icon,
+  IconButton,
+  TextInput,
+} from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
 import { onMounted, ref, useTemplateRef } from "vue";
 
 import type { BucketListItem } from "../api";
@@ -78,7 +85,9 @@ onMounted(() => {
         confirm-label="Delete"
         variant="danger"
       >
-        <Button variant="danger" @click="remove">Delete</Button>
+        <IconButton variant="danger" aria-label="Delete" @click="remove">
+          <Icon :icon="Trash2" :size="20" />
+        </IconButton>
       </Confirm>
     </template>
   </FormDialog>

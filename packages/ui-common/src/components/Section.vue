@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// A part of a screen: its heading, a link at the end of it, its rows on a card.
-defineProps<{ title: string }>();
+// Rows on a card, divided, under an optional heading with a link at its end.
+defineProps<{ title?: string }>();
 </script>
 
 <template>
-  <section class="phone-section">
-    <header class="head">
-      <h2 class="title">{{ title }}</h2>
+  <section class="section">
+    <header v-if="title !== undefined || $slots.link" class="head">
+      <h2 v-if="title !== undefined" class="title">{{ title }}</h2>
       <slot name="link" />
     </header>
     <div class="card">
@@ -16,8 +16,6 @@ defineProps<{ title: string }>();
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .head {
   display: flex;
   align-items: flex-end;
@@ -35,9 +33,13 @@ defineProps<{ title: string }>();
   color: var(--color-text);
 }
 .card {
-  @include p.card;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
 
-  > :slotted(:not(:last-child)) {
+  // Deep: a row from a nested component is divided too.
+  > :deep(*:not(:last-child)) {
     border-bottom: 1px solid var(--color-border-soft);
   }
 }

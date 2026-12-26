@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ListRow, Section } from "@journal/ui-common";
 import { useRouter } from "vue-router";
 
 import { onAppReturn } from "../composables/useAppReturn";
@@ -41,56 +42,20 @@ function open(id: string) {
       :retry="loadPromptBank"
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
-    <template v-else>
+    <Section v-else>
       <PhoneAddSet />
-      <button
-        v-for="set in bank"
-        :key="set.id"
-        type="button"
-        class="set"
-        @click="open(set.id)"
-      >
-        <span class="name">
-          {{ shownSetName(set) }}
-          <small class="days">{{ daysLabel(shownSetDays(set)) }}</small>
-        </span>
-        <small class="count">{{ countLabel(set.prompts.length) }}</small>
-        <span class="chevron" aria-hidden="true">&#8250;</span>
-      </button>
-    </template>
+      <ListRow v-for="set in bank" :key="set.id" opens @open="open(set.id)">
+        {{ shownSetName(set) }}
+        <template #below>{{ daysLabel(shownSetDays(set)) }}</template>
+        <template #note>{{ countLabel(set.prompts.length) }}</template>
+      </ListRow>
+    </Section>
   </div>
 </template>
 
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.phone-set-list {
-  @include p.card;
-
-  > :not(:last-child) {
-    border-bottom: 1px solid var(--color-border-soft);
-  }
-}
-.set {
-  @include p.bare;
-  @include p.row;
-}
-.name {
-  flex: 1;
-  min-width: 0;
-  padding-block: 0.5rem;
-  overflow-wrap: anywhere;
-}
-.days {
-  @include p.note;
-  display: block;
-}
-.count {
-  @include p.note;
-}
-.chevron {
-  @include p.chevron;
-}
 .note {
   @include p.note;
   margin: 0;

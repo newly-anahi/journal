@@ -14,3 +14,45 @@
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
 }
+
+// A button that is only its text.
+@mixin bare {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+// One line of a list.
+@mixin row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+}
+
+@mixin note {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+// A text box's edge.
+@mixin box {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.4;
+}

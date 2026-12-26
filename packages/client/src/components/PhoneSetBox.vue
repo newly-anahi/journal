@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GrowingText } from "@journal/ui-common";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import type { Drafts } from "../drafts";
@@ -28,8 +29,8 @@ function onFocus() {
   atTap = current.value;
 }
 
-function onInput(event: Event) {
-  typed.value = oneLine((event.target as HTMLTextAreaElement).value);
+function onInput(next: string) {
+  typed.value = oneLine(next);
   if (typed.value.trim() !== "") {
     props.drafts.schedule(props.id, typed.value);
   }
@@ -75,18 +76,21 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="phone-set-box">
-    <textarea
-      class="box"
-      :class="{ heading }"
-      rows="1"
-      enterkeyhint="done"
-      :value="typed"
-      :aria-label="label"
-      @focus="onFocus"
-      @input="onInput"
-      @blur="leave"
-      @keydown.enter.prevent="onEnter"
-    />
+    <div class="line">
+      <GrowingText
+        :model-value="typed"
+        class="box"
+        :class="{ heading }"
+        :serif="heading"
+        enterkeyhint="done"
+        :aria-label="label"
+        @update:model-value="onInput"
+        @focus="onFocus"
+        @blur="leave"
+        @keydown.enter.prevent="onEnter"
+      />
+      <slot name="end" />
+    </div>
     <PhoneNotSaved
       v-if="drafts.errorOf(id) !== null"
       @retry="drafts.flush(id)"
@@ -95,18 +99,19 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .phone-set-box {
   min-width: 0;
 }
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .box {
-  @include p.box;
-
-  &.heading {
-    font-family: var(--font-serif);
-    font-size: 1.25rem;
-    font-weight: 600;
-  }
+  flex: 1;
+}
+.phone-set-box textarea.heading {
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 </style>

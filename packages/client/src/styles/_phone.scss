@@ -1,35 +1,11 @@
-// The row shapes the phone's screens share.
+// The text styles the phone's screens share.
+@use "@journal/ui-common/mixins" as m;
 @use "@journal/ui-common/responsive" as r;
-
-@mixin card {
-  padding: 0 0.75rem;
-  border: 1px solid var(--color-border-soft);
-  border-radius: 14px;
-  background: var(--color-surface-raised);
-}
-
-@mixin row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  min-height: 48px;
-}
-
-// A button that is only its text.
-@mixin bare {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
+@forward "@journal/ui-common/mixins" show bare, row, note;
 
 // Text that can be tapped.
 @mixin link {
-  @include bare;
+  @include m.bare;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -38,40 +14,4 @@
   color: var(--color-accent-strong);
   font-size: 0.875rem;
   text-decoration: none;
-}
-
-// The mark at the end of a row that opens something.
-@mixin chevron {
-  flex-shrink: 0;
-  color: var(--color-accent-strong);
-  font-size: 1.25rem;
-}
-
-@mixin note {
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-// A text box that grows with its text. `field-sizing` needs `rows="1"`.
-@mixin box {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 48px;
-  padding: 0.75rem;
-  border: 1px solid var(--color-border-soft);
-  border-radius: 14px;
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 1rem;
-  line-height: 1.4;
-  resize: none;
-  field-sizing: content;
-
-  &:focus {
-    outline: none;
-    border-color: var(--color-accent);
-  }
 }

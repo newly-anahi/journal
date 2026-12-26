@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Button, Confirm, FormDialog } from "@journal/ui-common";
+import {
+  Confirm,
+  FormDialog,
+  GrowingText,
+  Icon,
+  IconButton,
+} from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
 import { onMounted, ref, useTemplateRef } from "vue";
 
 import type { Lesson } from "../api";
@@ -69,13 +76,7 @@ onMounted(() => {
     @close="emit('close')"
   >
     <div class="phone-lesson-dialog">
-      <textarea
-        ref="box"
-        v-model="text"
-        class="box"
-        rows="1"
-        aria-label="Lesson"
-      />
+      <GrowingText ref="box" v-model="text" aria-label="Lesson" />
     </div>
     <template v-if="lesson" #delete>
       <Confirm
@@ -83,16 +84,10 @@ onMounted(() => {
         confirm-label="Delete"
         variant="danger"
       >
-        <Button variant="danger" @click="remove">Delete</Button>
+        <IconButton variant="danger" aria-label="Delete" @click="remove">
+          <Icon :icon="Trash2" :size="20" />
+        </IconButton>
       </Confirm>
     </template>
   </FormDialog>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.box {
-  @include p.box;
-}
-</style>

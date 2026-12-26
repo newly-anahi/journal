@@ -1,28 +1,36 @@
 <script setup lang="ts">
-import { Chip } from "@journal/ui-common";
+import { Choice } from "@journal/ui-common";
+import {
+  Lightbulb,
+  MessageCircleQuestionMark,
+  Mountain,
+  Repeat,
+  SquareCheck,
+} from "lucide-vue-next";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import PhoneBucketList from "../components/PhoneBucketList.vue";
 import PhoneHabitList from "../components/PhoneHabitList.vue";
 import PhoneLessonList from "../components/PhoneLessonList.vue";
+import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
 
 // The list shown lives in the URL (`?list=bucket`), none for todos.
 const LISTS = [
-  { query: undefined, label: "Todos" },
-  { query: "habits", label: "Habits" },
-  { query: "questions", label: "Questions" },
-  { query: "bucket", label: "Bucket list" },
-  { query: "lessons", label: "Lessons" },
+  { value: undefined, label: "Todos", icon: SquareCheck },
+  { value: "habits", label: "Habits", icon: Repeat },
+  { value: "questions", label: "Questions", icon: MessageCircleQuestionMark },
+  { value: "bucket", label: "Bucket", icon: Mountain },
+  { value: "lessons", label: "Lessons", icon: Lightbulb },
 ];
 
 const route = useRoute();
 const router = useRouter();
 
 const shown = computed(
-  () => LISTS.find((list) => list.query === route.query.list)?.query,
+  () => LISTS.find((list) => list.value === route.query.list)?.value,
 );
 
 // Replaces: Back leaves the tab, not the switch.
@@ -32,36 +40,24 @@ function show(list: string | undefined) {
 </script>
 
 <template>
-  <div class="phone-lists">
-    <div class="switch" role="group" aria-label="List">
-      <Chip
-        v-for="list in LISTS"
-        :key="list.label"
-        :active="shown === list.query"
-        :aria-pressed="shown === list.query"
-        @click="show(list.query)"
-      >
-        {{ list.label }}
-      </Chip>
-    </div>
+  <PhoneScreen class="phone-lists">
+    <Choice
+      :model-value="shown"
+      :options="LISTS"
+      label="List"
+      class="tabs"
+      @update:model-value="show"
+    />
     <PhoneHabitList v-if="shown === 'habits'" />
     <PhoneSetList v-else-if="shown === 'questions'" />
     <PhoneBucketList v-else-if="shown === 'bucket'" />
     <PhoneLessonList v-else-if="shown === 'lessons'" />
     <PhoneTodoGroups v-else />
-  </div>
+  </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
-.phone-lists {
-  padding: 0.5rem 0.75rem 1.5rem;
-  line-height: 1.4;
-}
-.switch {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
+.tabs {
   margin-bottom: 0.75rem;
 }
 </style>

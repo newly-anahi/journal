@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TextInput } from "@journal/ui-common";
+import { Section, TextInput } from "@journal/ui-common";
 import { computed, onMounted } from "vue";
 
 import type { Entry } from "../api";
@@ -84,7 +84,7 @@ const searchedAll = computed(
         :retry="voiceTexts.load"
       />
 
-      <div v-if="results.length > 0 || searchedAll" class="results">
+      <Section v-if="results.length > 0 || searchedAll" class="results">
         <p v-if="results.length === 0" class="empty">
           {{ entries.length === 0 ? "No entries yet." : "No entries match." }}
         </p>
@@ -95,7 +95,7 @@ const searchedAll = computed(
           :line="line"
           @open="emit('select', entry.entry_date)"
         />
-      </div>
+      </Section>
     </template>
   </div>
 </template>
@@ -118,15 +118,11 @@ const searchedAll = computed(
   margin: 0;
 }
 .results {
-  @include p.card;
   margin-top: 0.5rem;
 }
 .empty {
   @include p.note;
   margin: 0;
   padding-block: 0.75rem;
-}
-.results > :not(:last-child) {
-  border-bottom: 1px solid var(--color-border-soft);
 }
 </style>

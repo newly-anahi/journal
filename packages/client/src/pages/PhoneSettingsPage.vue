@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { Alert, Button, Modal, Chip, useTheme } from "@journal/ui-common";
+import {
+  Alert,
+  Button,
+  Choice,
+  Modal,
+  Section,
+  useTheme,
+} from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 
 import NotificationList from "../components/NotificationList.vue";
-import PhoneSection from "../components/PhoneSection.vue";
+import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAction } from "../composables/useAction";
 import { useAuth } from "../composables/useAuth";
 import { sendClipsOf, useUnsentRecordings } from "../composables/useRecordings";
@@ -15,6 +22,11 @@ import { unsavedLockQuestion } from "../unsaved";
 const SAVE_WAIT_MS = 5000;
 
 const { theme, setTheme } = useTheme();
+
+const THEMES = [
+  { value: "light" as const, label: "Light" },
+  { value: "dark" as const, label: "Dark" },
+];
 
 // ============= Export =============
 
@@ -86,42 +98,35 @@ watch(isAllSaved, (isSaved) => {
 </script>
 
 <template>
-  <div class="phone-settings">
+  <PhoneScreen class="phone-settings">
     <NotificationList v-if="reminderAvailable" />
-    <PhoneSection title="Appearance">
-      <div class="settings-row" role="group" aria-label="Appearance">
-        <Chip
-          :active="theme === 'light'"
-          :aria-pressed="theme === 'light'"
-          @click="setTheme('light')"
-        >
-          Light
-        </Chip>
-        <Chip
-          :active="theme === 'dark'"
-          :aria-pressed="theme === 'dark'"
-          @click="setTheme('dark')"
-        >
-          Dark
-        </Chip>
+    <Section title="Appearance">
+      <div class="settings-row">
+        <Choice
+          :model-value="theme"
+          :options="THEMES"
+          label="Appearance"
+          class="theme"
+          @update:model-value="setTheme"
+        />
       </div>
-    </PhoneSection>
-    <PhoneSection title="All diary pages">
+    </Section>
+    <Section title="All diary pages">
       <div class="settings-row">
         <Button :disabled="exporting" @click="exportEntries">
           {{ exporting ? "Exporting..." : "Export" }}
         </Button>
       </div>
       <Alert v-if="exportError !== null">{{ exportError }}</Alert>
-    </PhoneSection>
-    <PhoneSection title="Lock the journal">
+    </Section>
+    <Section title="Lock the journal">
       <div class="settings-row">
         <Button :disabled="saving || locking" @click="saveThenLock">
           {{ saving ? "Saving..." : locking ? "Locking..." : "Lock" }}
         </Button>
       </div>
       <p class="note">You'll need your passphrase again</p>
-    </PhoneSection>
+    </Section>
     <Modal v-model="asking">
       <p class="question">{{ question }}</p>
       <div class="answers">
@@ -131,7 +136,7 @@ watch(isAllSaved, (isSaved) => {
         </Button>
       </div>
     </Modal>
-  </div>
+  </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
@@ -140,7 +145,9 @@ watch(isAllSaved, (isSaved) => {
 .phone-settings {
   display: flex;
   flex-direction: column;
-  padding: 0 1rem 1rem;
+}
+.theme {
+  flex: 1;
 }
 .settings-row {
   display: flex;

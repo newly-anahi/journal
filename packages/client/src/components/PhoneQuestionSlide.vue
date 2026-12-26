@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GrowingText, Section } from "@journal/ui-common";
 import { computed, useTemplateRef, watch } from "vue";
 
 import { useDraft } from "../composables/useDraft";
@@ -33,8 +34,7 @@ const text = computed(
     "",
 );
 
-function onInput(event: Event) {
-  const typed = (event.target as HTMLTextAreaElement).value;
+function onInput(typed: string) {
   typeAnswer(props.question.key, typed, props.question.response?.response);
 }
 </script>
@@ -42,34 +42,37 @@ function onInput(event: Event) {
 <template>
   <div class="phone-question-slide">
     <h2 class="question">{{ question.text }}</h2>
-    <div class="card">
-      <textarea
-        ref="box"
-        class="page"
-        :value="text"
-        :aria-label="question.text"
-        placeholder="Type or record"
-        @input="onInput"
-        @blur="flush"
-      />
-      <PhoneSaveStatus
-        :pending="questionDrafts.get(question.key) !== undefined"
-        :failed="error !== null"
-        :stored="question.response !== undefined"
-        @retry="flush"
-      />
-      <PhoneVoiceNotes
-        :strip="strip"
-        :response-id="question.response?.id"
-        :shown="shown"
-      />
-    </div>
+    <Section>
+      <div>
+        <GrowingText
+          ref="box"
+          plain
+          serif
+          class="page"
+          :model-value="text"
+          :aria-label="question.text"
+          placeholder="Type or record"
+          @update:model-value="onInput"
+          @blur="flush"
+        />
+        <PhoneSaveStatus
+          class="status"
+          :pending="questionDrafts.get(question.key) !== undefined"
+          :failed="error !== null"
+          :stored="question.response !== undefined"
+          @retry="flush"
+        />
+        <PhoneVoiceNotes
+          :strip="strip"
+          :response-id="question.response?.id"
+          :shown="shown"
+        />
+      </div>
+    </Section>
   </div>
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .question {
   margin: 0;
   padding: 0.5rem 0.25rem 1rem;
@@ -80,23 +83,11 @@ function onInput(event: Event) {
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
-.card {
-  @include p.card;
-}
-.page {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
+.phone-question-slide textarea.page {
   min-height: 8rem;
-  padding: 0.75rem 0;
-  border: none;
   border-bottom: 1px solid var(--color-border-soft);
-  background: none;
-  color: var(--color-text);
-  font-family: var(--font-serif);
-  font-size: 1.0625rem;
-  line-height: 1.5;
-  resize: none;
-  field-sizing: content;
+}
+.status {
+  min-height: 1.75rem;
 }
 </style>

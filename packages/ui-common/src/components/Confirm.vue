@@ -24,9 +24,10 @@ const triggerEl = ref<HTMLElement | null>(null);
 
 // The first click on the slotted element is intercepted (capture phase, so
 // it never reaches the slot's own listener) and opens the modal instead.
-// Only a confirmed click gets synthetically replayed on it, so the slotted
-// element keeps whatever @click handler it was written with.
+// Only a confirmed click gets synthetically replayed on the button pressed, so
+// it keeps whatever @click handler it was written with.
 let bypass = false;
+let pressed: HTMLElement | null = null;
 
 function onTriggerClick(e: MouseEvent) {
   if (bypass) {
@@ -35,13 +36,15 @@ function onTriggerClick(e: MouseEvent) {
   }
   e.stopPropagation();
   e.preventDefault();
+  pressed = (e.target as Element).closest("button");
   open.value = true;
 }
 
 function confirm() {
   open.value = false;
   bypass = true;
-  (triggerEl.value?.firstElementChild as HTMLElement | null)?.click();
+  const first = triggerEl.value?.firstElementChild as HTMLElement | null;
+  (pressed ?? first)?.click();
 }
 </script>
 

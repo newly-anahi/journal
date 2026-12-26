@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AddRow, Alert, TextInput } from "@journal/ui-common";
+import { AddInput, Alert, TextInput } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import type { BucketListCompletion, BucketListItem } from "../api";
@@ -84,7 +84,11 @@ function remove(id: string) {
       @toggle="logToday"
       @remove="remove"
     />
-    <AddRow class="new-item" placeholder="Add to the list..." :add="addItem" />
+    <AddInput
+      class="new-item"
+      placeholder="Add to the list..."
+      :add="addItem"
+    />
   </section>
 </template>
 

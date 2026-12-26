@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AddRow, ListRow, Section } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import type { Lesson } from "../api";
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
 import { sortNewestFirst } from "../sort";
-import PhoneAddRow from "./PhoneAddRow.vue";
 import PhoneLessonDialog from "./PhoneLessonDialog.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
@@ -33,19 +33,17 @@ const opened = ref<Lesson | null>(null);
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
-      <div class="card">
-        <PhoneAddRow label="Add a lesson" @add="adding = true" />
-        <button
+      <Section>
+        <AddRow label="Add a lesson" @add="adding = true" />
+        <ListRow
           v-for="lesson in sorted"
           :key="lesson.id"
-          type="button"
-          class="lesson"
-          @click="opened = lesson"
+          opens
+          @open="opened = lesson"
         >
           <span class="text">{{ lesson.text }}</span>
-          <span class="chevron" aria-hidden="true">&#8250;</span>
-        </button>
-      </div>
+        </ListRow>
+      </Section>
       <p v-if="sorted.length === 0" class="note">
         Things you've learned and want to remember. One shows up on each day.
       </p>
@@ -69,26 +67,9 @@ const opened = ref<Lesson | null>(null);
   flex-direction: column;
   gap: 0.75rem;
 }
-.card {
-  @include p.card;
-
-  > :not(:last-child) {
-    border-bottom: 1px solid var(--color-border-soft);
-  }
-}
-.lesson {
-  @include p.bare;
-  @include p.row;
-  padding-block: 0.5rem;
-}
 .text {
-  flex: 1;
-  min-width: 0;
+  display: block;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.chevron {
-  @include p.chevron;
 }
 .note {
   @include p.note;

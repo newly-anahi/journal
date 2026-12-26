@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Alert, Button } from "@journal/ui-common";
+import {
+  AddRow,
+  Alert,
+  Button,
+  ListRow,
+  Section,
+  Switch,
+} from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import { useHabits } from "../composables/useHabits";
@@ -18,9 +25,7 @@ import {
 import { notificationSettingsAvailable } from "../shell";
 import { sortHabits } from "../sort";
 import NotificationDialog from "./NotificationDialog.vue";
-import PhoneAddRow from "./PhoneAddRow.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
-import PhoneSection from "./PhoneSection.vue";
 
 const {
   notifications,
@@ -66,43 +71,41 @@ function contentsOf(notification: JournalNotification): string {
 // The open dialog: without a notification it adds one.
 const dialog = ref<{ notification?: JournalNotification } | null>(null);
 
-function setOn(notification: JournalNotification, event: Event) {
-  const { checked } = event.target as HTMLInputElement;
-  saveNotification({ ...notification, on: checked });
+function setOn(notification: JournalNotification, on: boolean) {
+  saveNotification({ ...notification, on });
 }
 </script>
 
 <template>
   <div class="notification-list">
-    <PhoneSection title="Notifications">
+    <Section title="Notifications" class="section-notifications">
       <div v-if="blocked" class="blocked">
         <Alert>Android doesn't allow Journal's notifications</Alert>
         <Button v-if="notificationSettingsAvailable" @click="openSettings">
           Open Android's settings
         </Button>
       </div>
-      <PhoneAddRow label="Add a notification" @add="dialog = {}" />
-      <div v-for="notification in sorted" :key="notification.id" class="row">
-        <button type="button" class="edit" @click="dialog = { notification }">
-          <span class="body">
-            <span class="when">
-              {{ notification.time }} ·
-              {{ formatWeekdays(notification.days) }}
-            </span>
-            {{ contentsOf(notification) }}
-          </span>
-          <span class="chevron" aria-hidden="true">&#8250;</span>
-        </button>
-        <label class="switch">
-          <input
-            type="checkbox"
+      <AddRow label="Add a notification" @add="dialog = {}" />
+      <ListRow
+        v-for="notification in sorted"
+        :key="notification.id"
+        opens
+        @open="dialog = { notification }"
+      >
+        <span class="when">
+          {{ notification.time }} ·
+          {{ formatWeekdays(notification.days) }}
+        </span>
+        {{ contentsOf(notification) }}
+        <template #end>
+          <Switch
             :checked="notification.on"
-            :aria-label="`On: ${notification.time}, ${contentsOf(notification)}`"
+            :label="`On: ${notification.time}, ${contentsOf(notification)}`"
             @change="setOn(notification, $event)"
           />
-        </label>
-      </div>
-    </PhoneSection>
+        </template>
+      </ListRow>
+    </Section>
     <Alert v-if="error !== null">{{ error }}</Alert>
     <PhoneLoadFailure
       v-if="!loaded && loadError !== null"
@@ -126,7 +129,6 @@ function setOn(notification: JournalNotification, event: Event) {
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
 @use "../styles/phone" as p;
 
 .notification-list {
@@ -135,7 +137,7 @@ function setOn(notification: JournalNotification, event: Event) {
   align-items: flex-start;
   gap: 0.5rem;
 
-  .phone-section {
+  .section-notifications {
     align-self: stretch;
   }
 }
@@ -146,43 +148,9 @@ function setOn(notification: JournalNotification, event: Event) {
   gap: 0.5rem;
   padding-block: 0.75rem;
 }
-.row {
-  @include p.row;
-}
-.edit {
-  @include p.bare;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding-block: 0.5rem;
-  overflow-wrap: anywhere;
-}
-.body {
-  flex: 1;
-  min-width: 0;
-}
 .when {
   @include p.note;
   display: block;
-}
-.chevron {
-  @include p.chevron;
-}
-.switch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: r.$touch-target;
-  min-height: r.$touch-target;
-
-  input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--color-accent);
-  }
 }
 .note {
   @include p.note;

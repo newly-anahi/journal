@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import {
-  Button,
-  Chip,
   Confirm,
   FormDialog,
+  Icon,
+  IconButton,
+  ListRow,
+  Switch,
   TextInput,
+  WeekdayPicker,
 } from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 
 import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
-import { formatIsoWeekday, WEEKDAYS_SHOWN } from "../dates";
 import {
   ALL_DAYS,
   isTime,
@@ -54,12 +57,6 @@ const canSave = computed(
     (trimmed.value !== "" || todos.value || hasHabit.value),
 );
 
-function toggleDay(day: number) {
-  days.value = days.value.includes(day)
-    ? days.value.filter((d) => d !== day)
-    : [...days.value, day];
-}
-
 function save() {
   saveNotification({
     id: props.notification?.id,
@@ -90,27 +87,23 @@ function remove(id: number) {
   >
     <div class="notification-dialog">
       <TextInput v-model="time" type="time" aria-label="Time" />
-      <div class="days" role="group" aria-label="Days">
-        <Chip
-          v-for="day in WEEKDAYS_SHOWN"
-          :key="day"
-          :active="days.includes(day)"
-          :aria-pressed="days.includes(day)"
-          @click="toggleDay(day)"
-        >
-          {{ formatIsoWeekday(day) }}
-        </Chip>
-      </div>
+      <WeekdayPicker v-model="days" aria-label="Days" />
       <TextInput
         v-model="words"
         :maxlength="MAX_WORDS_LENGTH"
         placeholder="Words (optional)"
         aria-label="Words"
       />
-      <label class="choice">
-        <input v-model="todos" type="checkbox" />
+      <ListRow>
         Today's todos
-      </label>
+        <template #end>
+          <Switch
+            :checked="todos"
+            label="Today's todos"
+            @change="todos = $event"
+          />
+        </template>
+      </ListRow>
       <label v-for="habit in choices" :key="habit.id" class="choice">
         <input v-model="habitIds" type="checkbox" :value="habit.id" />
         {{ habit.text }}
@@ -126,9 +119,13 @@ function remove(id: number) {
         confirm-label="Delete"
         variant="danger"
       >
-        <Button variant="danger" @click="remove(notification.id)"
-          >Delete</Button
+        <IconButton
+          variant="danger"
+          aria-label="Delete"
+          @click="remove(notification.id)"
         >
+          <Icon :icon="Trash2" :size="20" />
+        </IconButton>
       </Confirm>
     </template>
   </FormDialog>
@@ -146,18 +143,6 @@ function remove(id: number) {
 .notification-dialog .text-input {
   min-height: r.$touch-target;
   font-size: 16px;
-}
-.days {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.25rem;
-
-  .chip {
-    justify-content: center;
-    min-height: r.$touch-target;
-    padding: 0;
-    font-size: 0.875rem;
-  }
 }
 .choice {
   display: flex;

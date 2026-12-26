@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AddRow, Alert, Button, Icon } from "@journal/ui-common";
+import { AddInput, Alert, Button, Icon } from "@journal/ui-common";
 import { Plus } from "lucide-vue-next";
 import { ref, toRef } from "vue";
 
@@ -75,7 +75,7 @@ async function addGroup(groupId: string) {
         :response="item.response"
         @remove="removePrompt(item.id)"
       />
-      <AddRow placeholder="Add a prompt for this entry..." :add="addPrompt" />
+      <AddInput placeholder="Add a prompt for this entry..." :add="addPrompt" />
     </div>
   </section>
 </template>

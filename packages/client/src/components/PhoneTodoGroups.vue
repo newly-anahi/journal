@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Section } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { Task } from "../api";
@@ -9,7 +10,6 @@ import { noteFor } from "../dayTodos";
 import { todoGroups } from "../todoGroups";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhoneNewTodoRow from "./PhoneNewTodoRow.vue";
-import PhoneSection from "./PhoneSection.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 import PhoneTodoRow from "./PhoneTodoRow.vue";
 
@@ -48,15 +48,11 @@ const opened = ref<Task | null>(null);
     />
     <p v-else-if="!loaded" class="note">Loading...</p>
     <template v-else>
-      <div class="add">
+      <Section>
         <PhoneNewTodoRow :is-listed="isListed" />
-      </div>
+      </Section>
       <p v-if="!hasOpen" class="note">Nothing to do</p>
-      <PhoneSection
-        v-for="group in groups"
-        :key="group.title"
-        :title="group.title"
-      >
+      <Section v-for="group in groups" :key="group.title" :title="group.title">
         <PhoneTodoRow
           v-for="task in group.tasks"
           :key="task.id"
@@ -65,7 +61,7 @@ const opened = ref<Task | null>(null);
           :note="noteFor(task, today)"
           @open="opened = task"
         />
-      </PhoneSection>
+      </Section>
     </template>
     <PhoneTodoDialog
       v-if="opened"
@@ -79,9 +75,6 @@ const opened = ref<Task | null>(null);
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.add {
-  @include p.card;
-}
 .note {
   @include p.note;
   margin: 0;

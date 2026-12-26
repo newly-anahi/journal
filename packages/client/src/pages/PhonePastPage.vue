@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Chip } from "@journal/ui-common";
-import { computed, ref, useTemplateRef, watch } from "vue";
+import { Chip, Section } from "@journal/ui-common";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import {
@@ -13,12 +13,12 @@ import CalendarMonth from "../components/CalendarMonth.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
 import PhoneEntryRow from "../components/PhoneEntryRow.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
+import PhoneScreen from "../components/PhoneScreen.vue";
 import {
   isFavorite,
   toggleFavorite,
   useEntries,
 } from "../composables/useEntries";
-import { useKeptScroll } from "../composables/useKeptScroll";
 
 const route = useRoute();
 const router = useRouter();
@@ -85,13 +85,10 @@ function openDay(date: string) {
   const query = { from: "past" };
   return router.push({ name: "phone-day", params: { date }, query });
 }
-
-const scroller = useTemplateRef("scroller");
-useKeptScroll(scroller);
 </script>
 
 <template>
-  <div ref="scroller" class="phone-past">
+  <PhoneScreen class="phone-past" :ready="loaded && loadError === null">
     <PhoneLoadFailure
       v-if="loadError !== null"
       :message="`The diary didn't load: ${loadError}`"
@@ -105,15 +102,16 @@ useKeptScroll(scroller);
         @select="openDay"
       />
       <template v-if="query.trim() === ''">
-        <div class="month">
+        <Section>
           <CalendarMonth
             v-model:month="month"
+            class="month"
             :entry-dates="entryDates"
             :favorite-dates="favoriteDates"
             @select="openDay"
             @hold="hold"
           />
-        </div>
+        </Section>
         <div class="switch" role="group" aria-label="Days listed">
           <Chip
             :active="!showsFavorites"
@@ -130,7 +128,7 @@ useKeptScroll(scroller);
             Favorites
           </Chip>
         </div>
-        <div class="days">
+        <Section>
           <p v-if="listed.length === 0" class="empty">{{ emptyText }}</p>
           <PhoneEntryRow
             v-for="{ entry, line } in listed"
@@ -139,27 +137,19 @@ useKeptScroll(scroller);
             :line="line"
             @open="openDay(entry.entry_date)"
           />
-        </div>
+        </Section>
       </template>
     </template>
-  </div>
+  </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
 .phone-past {
-  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.5rem 0.75rem 1.5rem;
-}
-.month,
-.days {
-  @include p.card;
 }
 .month {
   padding-block: 0.5rem;
@@ -169,9 +159,6 @@ useKeptScroll(scroller);
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
-}
-.days > :not(:last-child) {
-  border-bottom: 1px solid var(--color-border-soft);
 }
 .empty {
   @include p.note;

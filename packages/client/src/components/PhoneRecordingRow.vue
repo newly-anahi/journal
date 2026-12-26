@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { AudioPlayer, Button, Confirm, Modal } from "@journal/ui-common";
+import {
+  AudioPlayer,
+  Button,
+  Confirm,
+  Icon,
+  ListRow,
+  Modal,
+  Section,
+} from "@journal/ui-common";
+import { Download, Eraser, Trash2 } from "lucide-vue-next";
 import {
   computed,
   onBeforeUnmount,
@@ -166,28 +175,42 @@ function remove() {
         :aria-expanded="open"
         @click="open = !open"
       >
-        {{ open ? "Show less" : "Show all" }}
+        {{ open ? "Show less" : "Show more" }}
       </button>
     </template>
     <Modal v-model="more">
       <div class="phone-recording-actions">
-        <Button @click="download">Download</Button>
-        <Button v-if="recording.transcript !== null" @click="removeText">
-          Remove text
-        </Button>
-        <Confirm
-          title="Delete this recording?"
-          :message="
-            recording.transcript === null
-              ? 'The audio will be deleted for good.'
-              : 'The audio and its text will be deleted for good.'
-          "
-          confirm-label="Delete"
-          variant="danger"
-        >
-          <Button variant="danger" @click="remove">Delete</Button>
-        </Confirm>
-        <Button @click="more = false">Done</Button>
+        <Section>
+          <ListRow opens @open="download">
+            <span class="action"><Icon :icon="Download" /> Download</span>
+          </ListRow>
+          <ListRow
+            v-if="recording.transcript !== null"
+            opens
+            @open="removeText"
+          >
+            <span class="action"><Icon :icon="Eraser" /> Remove text</span>
+          </ListRow>
+          <Confirm
+            title="Delete this recording?"
+            :message="
+              recording.transcript === null
+                ? 'The audio will be deleted for good.'
+                : 'The audio and its text will be deleted for good.'
+            "
+            confirm-label="Delete"
+            variant="danger"
+          >
+            <ListRow opens @open="remove">
+              <span class="action delete">
+                <Icon :icon="Trash2" /> Delete
+              </span>
+            </ListRow>
+          </Confirm>
+        </Section>
+        <div class="foot">
+          <Button @click="more = false">Cancel</Button>
+        </div>
       </div>
     </Modal>
   </div>
@@ -240,11 +263,22 @@ function remove() {
 .phone-recording-actions {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.75rem;
+}
+.action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  &.delete {
+    color: var(--color-danger);
+  }
+}
+.foot {
+  display: flex;
+  justify-content: flex-end;
 
   .button {
-    justify-content: center;
-    width: 100%;
     min-height: r.$touch-target;
   }
 }

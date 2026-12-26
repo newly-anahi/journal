@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GrowingText } from "@journal/ui-common";
 import { computed } from "vue";
 
 import { useDraft } from "../composables/useDraft";
@@ -21,23 +22,25 @@ const text = computed(
   () => dayDrafts.get(props.date) ?? entry.value?.body ?? "",
 );
 
-function onInput(event: Event) {
-  const typed = (event.target as HTMLTextAreaElement).value;
+function onInput(typed: string) {
   typeDayText(props.date, typed, entry.value?.body);
 }
 </script>
 
 <template>
   <div class="phone-day-diary">
-    <textarea
+    <GrowingText
+      plain
+      serif
       class="page"
-      :value="text"
+      :model-value="text"
       aria-label="Diary"
       placeholder="Tell me about your day..."
-      @input="onInput"
+      @update:model-value="onInput"
       @blur="flush"
     />
     <PhoneSaveStatus
+      class="status"
       :pending="dayDrafts.get(date) !== undefined"
       :failed="error !== null"
       :stored="entry !== undefined"
@@ -54,20 +57,11 @@ function onInput(event: Event) {
 </template>
 
 <style scoped lang="scss">
-.page {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
+.phone-day-diary textarea.page {
   min-height: 6rem;
-  padding: 0.75rem 0;
-  border: none;
   border-bottom: 1px solid var(--color-border-soft);
-  background: none;
-  color: var(--color-text);
-  font-family: var(--font-serif);
-  font-size: 1.0625rem;
-  line-height: 1.5;
-  resize: none;
-  field-sizing: content;
+}
+.status {
+  min-height: 1.75rem;
 }
 </style>

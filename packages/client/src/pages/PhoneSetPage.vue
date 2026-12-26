@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { Button, Confirm, Icon, IconButton } from "@journal/ui-common";
+import {
+  Button,
+  Confirm,
+  GrowingText,
+  Icon,
+  IconButton,
+} from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
 import { computed, ref, useTemplateRef } from "vue";
 import { useRoute } from "vue-router";
 
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneNotSaved from "../components/PhoneNotSaved.vue";
+import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetBox from "../components/PhoneSetBox.vue";
 import PhoneSetDays from "../components/PhoneSetDays.vue";
 import PhoneSetQuestion from "../components/PhoneSetQuestion.vue";
@@ -41,8 +48,8 @@ const set = computed(() => bank.value.find((s) => s.id === setId));
 const added = newQuestionsOf(setId);
 const field = useTemplateRef("field");
 
-function onInput(event: Event) {
-  added.text = oneLine((event.target as HTMLTextAreaElement).value);
+function onInput(typed: string) {
+  added.text = oneLine(typed);
 }
 
 // The cursor stays, for the next one.
@@ -69,7 +76,7 @@ async function remove() {
 </script>
 
 <template>
-  <div class="phone-set">
+  <PhoneScreen class="phone-set">
     <PhoneLoadFailure
       v-if="!loaded && error !== null"
       :message="`Questions didn't load: ${error}`"
@@ -114,15 +121,14 @@ async function remove() {
         <PhoneNotSaved v-if="question.failed" @retry="sendWaiting(setId)" />
       </div>
       <div class="line">
-        <textarea
+        <GrowingText
           ref="field"
+          :model-value="added.text"
           class="box"
-          rows="1"
           enterkeyhint="enter"
-          :value="added.text"
           aria-label="New question"
           placeholder="New question"
-          @input="onInput"
+          @update:model-value="onInput"
           @keydown.enter.prevent="add"
         />
         <!-- A press that doesn't take the cursor from the box. -->
@@ -148,31 +154,29 @@ async function remove() {
         </Button>
       </Confirm>
     </template>
-  </div>
+  </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
+@use "@journal/ui-common/mixins" as m;
 @use "../styles/phone" as p;
 
 .phone-set {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0.5rem 0.75rem 1.5rem;
-  line-height: 1.4;
 }
 .line {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.5rem;
 }
 .box {
-  @include p.box;
   flex: 1;
 }
 .waiting {
-  @include p.box;
+  @include m.box;
   flex: 1;
   margin: 0;
   color: var(--color-text-muted);
@@ -181,10 +185,6 @@ async function remove() {
   &.failed {
     color: var(--color-text);
   }
-}
-// Level with a box of one line.
-.bin {
-  margin-top: 0.125rem;
 }
 .add {
   flex-shrink: 0;

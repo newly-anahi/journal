@@ -65,7 +65,9 @@ onUnmounted(hide);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  // Clear of the phone's bars and its Back and home buttons.
+  padding: calc(env(safe-area-inset-top) + 3rem) 1rem
+    calc(env(safe-area-inset-bottom) + 3rem);
   background: rgb(0 0 0 / 0.4);
   z-index: 100;
 

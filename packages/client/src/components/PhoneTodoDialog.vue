@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import {
-  Button,
+  Choice,
   Confirm,
+  Field,
   FormDialog,
-  TextArea,
+  GrowingText,
+  Icon,
+  IconButton,
   TextInput,
 } from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
 import { DateTime } from "luxon";
 import { nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 
@@ -21,7 +25,7 @@ type DayChoice = "today" | "tomorrow" | "other" | "none";
 const DAY_CHOICES: { value: DayChoice; label: string }[] = [
   { value: "today", label: "Today" },
   { value: "tomorrow", label: "Tomorrow" },
-  { value: "other", label: "Another day" },
+  { value: "other", label: "Pick a day" },
   { value: "none", label: "No date" },
 ];
 
@@ -55,8 +59,6 @@ const startDay =
 const text = ref(start?.text ?? "");
 const description = ref(start?.description ?? "");
 const location = ref(start?.location ?? "");
-const showDescription = ref(description.value !== "");
-const showLocation = ref(location.value !== "");
 
 // ============= Checklist =============
 
@@ -71,7 +73,6 @@ const emptyBox = (): ItemBox => {
 };
 
 const boxes = ref((start?.checklist ?? []).map(boxOf));
-const showChecklist = ref(boxes.value.length > 0);
 const itemList = useTemplateRef("itemList");
 
 // An empty box always waits at the end.
@@ -209,35 +210,34 @@ onMounted(() => {
         <TextInput v-model="text" aria-label="Todo" />
       </div>
 
-      <label v-if="showDescription" class="field">
-        Description
-        <TextArea v-model="description" rows="4" />
-      </label>
-      <button
-        v-else
-        type="button"
-        class="unfold"
-        @click="showDescription = true"
-      >
-        + Description
-      </button>
+      <Field label="Day" group>
+        <Choice
+          :model-value="choice"
+          :options="DAY_CHOICES"
+          label="Day"
+          @update:model-value="pick"
+        />
+        <TextInput
+          v-if="choice === 'other'"
+          v-model="date"
+          type="date"
+          aria-label="Pick a day"
+        />
+      </Field>
 
-      <template v-if="showLocation">
-        <label class="field">
-          Location
-          <TextInput
-            v-model="location"
-            placeholder="Address, place or maps link"
-          />
-        </label>
-        <MapLink v-if="location.trim() !== ''" :location="location" />
-      </template>
-      <button v-else type="button" class="unfold" @click="showLocation = true">
-        + Location
-      </button>
+      <Field label="Description">
+        <GrowingText v-model="description" />
+      </Field>
 
-      <fieldset v-if="showChecklist" class="checklist">
-        <legend>Checklist</legend>
+      <Field label="Location">
+        <TextInput
+          v-model="location"
+          placeholder="Address, place or maps link"
+        />
+      </Field>
+      <MapLink v-if="location.trim() !== ''" :location="location" />
+
+      <Field label="Checklist" group>
         <div ref="itemList" class="boxes">
           <div v-for="(box, index) in boxes" :key="box.key" class="box">
             <TextInput
@@ -256,36 +256,7 @@ onMounted(() => {
             </button>
           </div>
         </div>
-      </fieldset>
-      <button v-else type="button" class="unfold" @click="showChecklist = true">
-        + Checklist
-      </button>
-
-      <fieldset class="day">
-        <legend>Day</legend>
-        <div class="choices">
-          <label
-            v-for="option in DAY_CHOICES"
-            :key="option.value"
-            class="choice"
-            :class="{ chosen: choice === option.value }"
-          >
-            <input
-              type="radio"
-              name="day"
-              :checked="choice === option.value"
-              @change="pick(option.value)"
-            />
-            {{ option.label }}
-          </label>
-        </div>
-      </fieldset>
-      <TextInput
-        v-if="choice === 'other'"
-        v-model="date"
-        type="date"
-        aria-label="Another day"
-      />
+      </Field>
     </div>
     <template v-if="task" #delete>
       <Confirm
@@ -293,7 +264,9 @@ onMounted(() => {
         confirm-label="Delete"
         variant="danger"
       >
-        <Button variant="danger" @click="remove">Delete</Button>
+        <IconButton variant="danger" aria-label="Delete" @click="remove">
+          <Icon :icon="Trash2" :size="20" />
+        </IconButton>
       </Confirm>
     </template>
   </FormDialog>
@@ -309,45 +282,16 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.75rem;
 
-  .text-input,
-  .text-area {
+  .text-input {
     width: 100%;
     min-width: 0;
     min-height: r.$touch-target;
     box-sizing: border-box;
     font-size: 16px;
   }
-
-  .text-area {
-    padding: 0.5rem;
-    font-family: var(--font-sans);
-  }
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
-}
-.unfold {
-  @include p.link;
-  align-self: flex-start;
 }
 .map-link {
   min-height: r.$touch-target;
-}
-.checklist,
-.day {
-  margin: 0;
-  padding: 0;
-  border: none;
-
-  legend {
-    padding: 0 0 0.5rem;
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-  }
 }
 .boxes {
   display: flex;
@@ -363,30 +307,5 @@ onMounted(() => {
   @include p.link;
   justify-content: center;
   font-size: 1.25rem;
-}
-.choices {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
-}
-.choice {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: r.$touch-target;
-  padding: 0 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-
-  &.chosen {
-    border-color: var(--color-accent);
-    font-weight: 600;
-  }
-
-  input {
-    margin: 0;
-    accent-color: var(--color-accent);
-  }
 }
 </style>

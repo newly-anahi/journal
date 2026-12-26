@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Button, Confirm, FormDialog, TextInput } from "@journal/ui-common";
+import {
+  Confirm,
+  FormDialog,
+  Icon,
+  IconButton,
+  TextInput,
+} from "@journal/ui-common";
+import { Trash2 } from "lucide-vue-next";
 import { DateTime } from "luxon";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -215,13 +222,14 @@ async function remove() {
         confirm-label="Delete"
         variant="danger"
       >
-        <Button
+        <IconButton
           variant="danger"
+          aria-label="Delete"
           :disabled="busy !== null || saving || exporting"
           @click="remove"
         >
-          Delete
-        </Button>
+          <Icon :icon="Trash2" :size="20" />
+        </IconButton>
       </Confirm>
     </template>
   </FormDialog>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Section } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -14,7 +15,7 @@ import PhoneLessonDialog from "../components/PhoneLessonDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneNewTodoRow from "../components/PhoneNewTodoRow.vue";
 import PhonePageDialog from "../components/PhonePageDialog.vue";
-import PhoneSection from "../components/PhoneSection.vue";
+import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
 import PhoneTodoRow from "../components/PhoneTodoRow.vue";
 import { onAppReturn } from "../composables/useAppReturn";
@@ -278,18 +279,19 @@ const showTodos = computed(
 
 // ============= Scroll =============
 
-const scroller = useTemplateRef("scroller");
+const screen = useTemplateRef("screen");
 let scrollTop = 0;
 
 function onScroll() {
-  if (!isQuestion.value) scrollTop = scroller.value?.scrollTop ?? 0;
+  if (!isQuestion.value) scrollTop = screen.value?.scroller?.scrollTop ?? 0;
 }
 
 watch(isQuestion, async (question) => {
   if (question) return;
 
   await nextTick();
-  if (scroller.value) scroller.value.scrollTop = scrollTop;
+  const scroller = screen.value?.scroller;
+  if (scroller) scroller.scrollTop = scrollTop;
 });
 </script>
 
@@ -302,13 +304,14 @@ watch(isQuestion, async (question) => {
       :today="today"
       :set="openSet"
     />
-    <div
+    <PhoneScreen
       v-show="!isQuestion || !ready"
-      ref="scroller"
+      ref="screen"
       class="day"
+      :ready="ready"
       @scroll.passive="onScroll"
     >
-      <PhoneSection v-if="showTodos" title="To do">
+      <Section v-if="showTodos" title="To do">
         <template v-if="isToday" #link>
           <RouterLink :to="{ name: 'phone-lists' }" class="link" replace>
             All todos
@@ -332,9 +335,9 @@ watch(isQuestion, async (question) => {
             <PhoneNewTodoRow v-if="isToday" :is-listed="isListed" />
           </template>
         </template>
-      </PhoneSection>
+      </Section>
 
-      <PhoneSection title="Habits">
+      <Section title="Habits">
         <template v-if="isToday" #link>
           <RouterLink
             :to="{ name: 'phone-lists', query: { list: 'habits' } }"
@@ -373,9 +376,9 @@ watch(isQuestion, async (question) => {
             />
           </template>
         </template>
-      </PhoneSection>
+      </Section>
 
-      <PhoneSection title="Questions">
+      <Section title="Questions">
         <template v-if="isToday" #link>
           <RouterLink
             :to="{ name: 'phone-lists', query: { list: 'questions' } }"
@@ -408,7 +411,7 @@ watch(isQuestion, async (question) => {
             :dayless="isDayless"
           />
         </template>
-      </PhoneSection>
+      </Section>
 
       <button
         v-if="ready && lesson"
@@ -419,7 +422,7 @@ watch(isQuestion, async (question) => {
         {{ lesson.text }}
       </button>
 
-      <PhoneSection title="Diary">
+      <Section title="Diary">
         <template #link>
           <!-- Always as tall as its buttons, so none moves the diary. -->
           <div class="diary-actions">
@@ -452,7 +455,7 @@ watch(isQuestion, async (question) => {
             :shown="!isQuestion && options === undefined"
           />
         </template>
-      </PhoneSection>
+      </Section>
 
       <p v-if="ready && pastDays.length > 0" class="on-this-day">
         <span>On this day:</span>
@@ -469,7 +472,7 @@ watch(isQuestion, async (question) => {
           {{ past.label }}
         </RouterLink>
       </p>
-    </div>
+    </PhoneScreen>
 
     <PhoneTodoDialog
       v-if="opened"
@@ -509,13 +512,6 @@ watch(isQuestion, async (question) => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.day {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 0.75rem 1.5rem;
-  line-height: 1.4;
 }
 .link {
   @include p.link;

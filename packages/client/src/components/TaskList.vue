@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AddRow, Alert, Button } from "@journal/ui-common";
+import { AddInput, Alert, Button } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import type { Task, UpdateTaskBody } from "../api";
@@ -107,7 +107,7 @@ function remove(task: Task) {
     </Button>
     <p v-else-if="!loaded" class="note">Loading…</p>
     <template v-else>
-      <AddRow placeholder="Add a task..." :add="addTask" />
+      <AddInput placeholder="Add a task..." :add="addTask" />
       <p v-if="!hasOpen" class="note">No open tasks.</p>
 
       <section

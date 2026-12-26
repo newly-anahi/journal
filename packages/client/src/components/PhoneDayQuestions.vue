@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AddRow, ListRow, PickDialog } from "@journal/ui-common";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -9,8 +10,6 @@ import {
   type DayQuestionSet,
 } from "../dayQuestions";
 import { paramFromSlideIndex } from "../questionPager";
-import PhoneAddRow from "./PhoneAddRow.vue";
-import PhoneOtherSetsDialog from "./PhoneOtherSetsDialog.vue";
 
 // A row per set of the day, opening its questions, then "Another set".
 const props = defineProps<{
@@ -69,9 +68,15 @@ const rows = computed(() =>
 
 const choosing = ref(false);
 
-function pick(set: DayQuestionSet) {
+const choices = computed(() =>
+  props.others.map((set) => ({ id: set.id, label: set.name })),
+);
+
+function pick(id: string) {
   choosing.value = false;
-  open(set);
+
+  const set = props.others.find((other) => other.id === id);
+  if (set) open(set);
 }
 
 // At the first that failed, else the first still unanswered.
@@ -96,17 +101,10 @@ function open(set: DayQuestionSet) {
 </script>
 
 <template>
-  <button
-    v-for="row in rows"
-    :key="row.set.id"
-    type="button"
-    class="phone-day-questions"
-    @click="open(row.set)"
-  >
-    <span class="name">{{ row.set.name }}</span>
-    <small class="status">{{ row.status }}</small>
-    <span class="chevron" aria-hidden="true">&#8250;</span>
-  </button>
+  <ListRow v-for="row in rows" :key="row.set.id" opens @open="open(row.set)">
+    {{ row.set.name }}
+    <template #note>{{ row.status }}</template>
+  </ListRow>
   <template v-if="others.length > 0">
     <RouterLink
       v-if="dayless"
@@ -116,11 +114,12 @@ function open(set: DayQuestionSet) {
     >
       Pick days for your sets
     </RouterLink>
-    <PhoneAddRow label="Another set" @add="choosing = true" />
+    <AddRow label="Another set" @add="choosing = true" />
   </template>
-  <PhoneOtherSetsDialog
+  <PickDialog
     v-if="choosing"
-    :sets="others"
+    title="Another set"
+    :options="choices"
     @pick="pick"
     @close="choosing = false"
   />
@@ -129,26 +128,6 @@ function open(set: DayQuestionSet) {
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.phone-day-questions {
-  @include p.bare;
-  @include p.row;
-  border-bottom: 1px solid var(--color-border-soft);
-
-  &:last-child {
-    border-bottom: none;
-  }
-}
-.name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.status {
-  @include p.note;
-}
-.chevron {
-  @include p.chevron;
-}
 .pick-days {
   @include p.link;
 }
