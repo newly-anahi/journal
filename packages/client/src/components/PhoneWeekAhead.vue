@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 import type { Task } from "../api";
 import { taskChanges, useTasks } from "../composables/useTasks";
 import { formatDayOfMonth } from "../dates";
-import { daysAhead } from "../weekReview";
+import { daysAhead, waitingTasks } from "../weekReview";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhonePlanDayDialog from "./PhonePlanDayDialog.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
@@ -14,26 +14,21 @@ const props = defineProps<{ today: string }>();
 
 const { tasks, retryRemove, isDeleteFailed } = useTasks();
 
-// One given a day from "+ Add" that failed is still undated, so no day lists
-// it: shown under the day it was meant for.
-const failedFor = (date: string) =>
-  tasks.value.filter(
-    (t) =>
-      t.planned_date === null &&
-      taskChanges.errorOf(t.id) !== null &&
-      taskChanges.get(t.id)?.planned_date === date,
-  );
-const days = computed(() =>
-  daysAhead(tasks.value, props.today).map((day) => ({
-    ...day,
-    tasks: [...day.tasks, ...failedFor(day.date)],
-  })),
-);
+const days = computed(() => daysAhead(tasks.value, props.today));
 
 // The day being added to, and the todo whose dialog is open.
 const addingTo = ref<string | null>(null);
 // The todo as opened: one deleted meanwhile keeps its dialog.
 const opened = ref<Task | null>(null);
+// The day of a new todo, when none waits for a day.
+const newOn = ref<string | null>(null);
+
+function add(date: string) {
+  const waits = waitingTasks(tasks.value, props.today).length > 0;
+
+  if (waits) addingTo.value = date;
+  else newOn.value = date;
+}
 </script>
 
 <template>
@@ -61,9 +56,9 @@ const opened = ref<Task | null>(null);
           type="button"
           class="add"
           :aria-label="`Add a todo for ${formatDayOfMonth(day.date)}`"
-          @click="addingTo = day.date"
+          @click="add(day.date)"
         >
-          + Add
+          +
         </button>
       </div>
     </div>
@@ -73,6 +68,12 @@ const opened = ref<Task | null>(null);
       :key="addingTo"
       :date="addingTo"
       @close="addingTo = null"
+    />
+    <PhoneTodoDialog
+      v-if="newOn !== null"
+      :key="newOn"
+      :day="newOn"
+      @close="newOn = null"
     />
     <PhoneTodoDialog
       v-if="opened"
@@ -90,12 +91,18 @@ const opened = ref<Task | null>(null);
   border-bottom: 1px solid var(--color-border-soft);
 }
 .line {
-  @include p.row;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 44px;
 }
 .date {
   @include p.note;
+  display: flex;
+  align-items: center;
   flex-shrink: 0;
   width: 3.5rem;
+  min-height: 44px;
 }
 .todos {
   flex: 1;
@@ -105,10 +112,17 @@ const opened = ref<Task | null>(null);
   @include p.bare;
   display: block;
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
+  color: var(--color-accent-strong);
   overflow-wrap: anywhere;
+
+  ~ .todo {
+    min-height: 32px;
+  }
 }
 .add {
   @include p.link;
+  justify-content: center;
+  font-size: 1.25rem;
 }
 </style>

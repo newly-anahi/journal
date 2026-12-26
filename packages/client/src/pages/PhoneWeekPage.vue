@@ -5,7 +5,7 @@ import { useRoute } from "vue-router";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneSection from "../components/PhoneSection.vue";
 import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
-import PhoneWeekDone from "../components/PhoneWeekDone.vue";
+import PhoneWeekDays from "../components/PhoneWeekDays.vue";
 import PhoneWeekHabits from "../components/PhoneWeekHabits.vue";
 import PhoneWeekNote from "../components/PhoneWeekNote.vue";
 import { useEntries } from "../composables/useEntries";
@@ -15,8 +15,6 @@ import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
-import { formatHeaderDay, formatShortWeekday } from "../dates";
-import { weekOf } from "../habitWeek";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
 // One week to look back on, then the next one to plan.
@@ -29,12 +27,7 @@ const isThisWeek = computed(() => week.value === weekStartOf(today.value));
 
 // ============= Loading =============
 
-const {
-  loaded: entriesLoaded,
-  loadError,
-  loadEntries,
-  findEntry,
-} = useEntries();
+const { loaded: entriesLoaded, loadError, loadEntries } = useEntries();
 
 const { loaded: habitsLoaded, loadHabits } = useHabits();
 const habitsLoad = useLoad();
@@ -86,9 +79,6 @@ const showLastNote = computed(
   () =>
     !ready.value || notesFailure.value !== null || lastNote.value.trim() !== "",
 );
-const written = computed(() =>
-  weekOf(week.value).filter((day) => findEntry(day) !== undefined),
-);
 
 // ============= Scroll =============
 
@@ -102,8 +92,6 @@ watch(week, () => {
 
 <template>
   <div ref="scroller" class="phone-week">
-    <p class="intro">See how the week went. Plan the next.</p>
-
     <PhoneSection v-if="showLastNote" title="You wanted to change">
       <template v-if="ready">
         <PhoneLoadFailure
@@ -126,53 +114,24 @@ watch(week, () => {
           v-else-if="habitsLoaded"
           :week="week"
           :is-this-week="isThisWeek"
+          :today="today"
         />
       </template>
     </PhoneSection>
 
-    <PhoneSection title="Todos done">
+    <PhoneSection title="Days">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="tasksFailure !== null"
           :message="`Todos didn't load: ${tasksFailure}`"
           :retry="() => tasksLoad.load(loadTasks)"
         />
-        <PhoneWeekDone
-          v-else-if="tasksLoaded"
-          :key="week"
-          :week="week"
-          :is-this-week="isThisWeek"
-        />
-      </template>
-    </PhoneSection>
-
-    <PhoneSection title="Diary">
-      <template v-if="ready">
         <PhoneLoadFailure
           v-if="entriesFailure !== null"
           :message="`The diary didn't load: ${entriesFailure}`"
           :retry="loadEntries"
         />
-        <template v-else-if="entriesLoaded">
-          <p v-if="written.length === 0" class="empty">
-            {{ isThisWeek ? "Nothing yet" : "Nothing" }}
-          </p>
-          <div v-else class="days">
-            <RouterLink
-              v-for="day in written"
-              :key="day"
-              :to="{
-                name: 'phone-day',
-                params: { date: day },
-                query: { from: 'week' },
-              }"
-              :aria-label="formatHeaderDay(day, today)"
-              class="link"
-            >
-              {{ formatShortWeekday(day) }}
-            </RouterLink>
-          </div>
-        </template>
+        <PhoneWeekDays :week="week" :today="today" />
       </template>
     </PhoneSection>
 
@@ -210,29 +169,11 @@ watch(week, () => {
   padding: 0 0.75rem 1.5rem;
   line-height: 1.4;
 }
-.intro {
-  @include p.note;
-  margin: 0;
-  padding: 0.5rem 0.25rem 0;
-}
 .last-note {
   margin: 0;
   padding-block: 0.75rem;
   font-family: var(--font-serif);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.75rem;
-}
-.link {
-  @include p.link;
-}
-.empty {
-  @include p.note;
-  margin: 0;
-  padding-block: 0.75rem;
 }
 </style>

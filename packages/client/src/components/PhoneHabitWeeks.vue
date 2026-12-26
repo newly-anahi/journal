@@ -4,7 +4,7 @@ import { computed } from "vue";
 import type { Habit } from "../api";
 import { useToday } from "../composables/useToday";
 import { habitWeeks } from "../habitWeek";
-import HabitWeekSlot from "./HabitWeekSlot.vue";
+import HabitSlot from "./HabitSlot.vue";
 
 // How a habit held up over its last twelve weeks, this week last.
 const props = defineProps<{ habit: Habit }>();
@@ -21,7 +21,7 @@ const shown = computed(() => habitWeeks(props.habit, today.value));
       role="img"
       :aria-label="`${shown.met} of ${shown.asked} weeks met`"
     >
-      <HabitWeekSlot
+      <HabitSlot
         v-for="week in shown.weeks"
         :key="week.start"
         :state="week.state"

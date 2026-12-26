@@ -1,67 +1,88 @@
 <script setup lang="ts">
-import { Button, Modal } from "@journal/ui-common";
+import { Button, FormDialog } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
-import { taskChanges, useTasks } from "../composables/useTasks";
-import { formatDayOfMonth } from "../dates";
-import { newestFirst } from "../todoGroups";
-import PhoneNotSaved from "./PhoneNotSaved.vue";
+import { useAction } from "../composables/useAction";
+import { useTasks } from "../composables/useTasks";
+import { useToday } from "../composables/useToday";
+import { formatDayOfMonth, formatShortDay } from "../dates";
+import { isGone } from "../errors";
+import { waitingTasks } from "../weekReview";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 
-// Adds a todo to one day: a new one, or one with no date. Mounted only while open.
+// Adds todos to one day: a new one, or ones waiting for a day. Mounted only while open.
 const props = defineProps<{ date: string }>();
 
 const emit = defineEmits<{ close: [] }>();
 
-const { tasks, changeTask } = useTasks();
+const { tasks, saveTask, reloadTasks } = useTasks();
+const { error, attempt } = useAction();
+const today = useToday();
 
 // Whether the dialog for a new todo is open over this one.
 const adding = ref(false);
 
-const undated = computed(() => {
-  const open = tasks.value.filter(
-    (t) => t.done_date === null && t.planned_date === null,
+const waiting = computed(() => waitingTasks(tasks.value, today.value));
+
+const ticked = ref(new Set<string>());
+const picked = computed(() =>
+  waiting.value.filter((task) => ticked.value.has(task.id)),
+);
+
+function toggle(id: string) {
+  if (!ticked.value.delete(id)) ticked.value.add(id);
+}
+
+const saving = ref(false);
+
+// Those saved leave the list, those that failed stay ticked.
+async function giveDay() {
+  const results = await Promise.allSettled(
+    picked.value.map((task) => saveTask(task.id, { planned_date: props.date })),
   );
-  return open.sort(newestFirst);
-});
+  const reasons = results.flatMap((r) =>
+    r.status === "rejected" ? [r.reason] : [],
+  );
+  // One deleted elsewhere leaves the list too.
+  if (reasons.some(isGone)) await reloadTasks();
+  if (reasons.length > 0) throw reasons[0];
+}
 
-const isFailed = (id: string) => taskChanges.errorOf(id) !== null;
-const isSaving = (id: string) =>
-  taskChanges.get(id) !== undefined && !isFailed(id);
-
-function give(id: string) {
-  return changeTask(id, { planned_date: props.date });
+async function save() {
+  saving.value = true;
+  const saved = await attempt(giveDay);
+  saving.value = false;
+  if (saved) emit("close");
 }
 </script>
 
 <template>
-  <Modal :model-value="true" @update:model-value="emit('close')">
+  <FormDialog
+    :title="formatDayOfMonth(date)"
+    :saving="saving"
+    :can-save="picked.length > 0"
+    :error="error"
+    @save="save"
+    @close="emit('close')"
+  >
     <div class="phone-plan-day-dialog">
-      <p class="heading">Add a todo for {{ formatDayOfMonth(date) }}</p>
       <Button @click="adding = true">New todo</Button>
-      <template v-if="undated.length > 0">
-        <p class="label">No date</p>
-        <div class="undated">
-          <div v-for="task in undated" :key="task.id">
-            <button
-              type="button"
-              class="todo"
-              :disabled="isSaving(task.id)"
-              @click="give(task.id)"
-            >
-              {{ task.text }}
-            </button>
-            <small v-if="isSaving(task.id)" role="status">Saving...</small>
-            <PhoneNotSaved
-              v-if="isFailed(task.id)"
-              @retry="taskChanges.flush(task.id)"
-            />
-          </div>
-        </div>
-      </template>
-      <Button @click="emit('close')">Done</Button>
+      <div v-if="waiting.length > 0">
+        <label v-for="task in waiting" :key="task.id" class="todo">
+          <input
+            type="checkbox"
+            :checked="ticked.has(task.id)"
+            :disabled="saving"
+            @change="toggle(task.id)"
+          />
+          <span class="text">{{ task.text }}</span>
+          <small v-if="task.planned_date !== null" class="day">
+            {{ formatShortDay(task.planned_date) }}
+          </small>
+        </label>
+      </div>
     </div>
-  </Modal>
+  </FormDialog>
   <PhoneTodoDialog v-if="adding" :day="date" @close="adding = false" />
 </template>
 
@@ -74,35 +95,35 @@ function give(id: string) {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  color: var(--color-text);
 
   .button {
+    justify-content: center;
     min-height: r.$touch-target;
   }
 }
-.heading {
-  margin: 0;
-}
-.label {
-  @include p.note;
-  margin: 0;
-}
-.undated {
-  max-height: 50dvh;
-  overflow-y: auto;
+.todo {
+  @include p.row;
+  cursor: pointer;
 
-  > :not(:last-child) {
+  &:not(:last-child) {
     border-bottom: 1px solid var(--color-border-soft);
   }
-}
-.todo {
-  @include p.bare;
-  width: 100%;
-  min-height: 48px;
-  overflow-wrap: anywhere;
 
-  &:disabled {
-    color: var(--color-text-muted);
+  input {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: var(--color-accent);
   }
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.day {
+  @include p.note;
+  flex-shrink: 0;
 }
 </style>

@@ -6,7 +6,7 @@ import {
   daysAhead,
   reviewedWeek,
   shiftWeek,
-  weekDoneTasks,
+  weekDays,
   weekHabits,
 } from "./weekReview";
 
@@ -99,19 +99,45 @@ describe("weekHabits", () => {
   });
 });
 
-describe("weekDoneTasks", () => {
-  it("takes the tasks done in the week, in date order", () => {
+describe("weekHabits, met", () => {
+  const met = (doneDates: string[], weeks: Habit["weeks"]) => {
+    const habits = [{ ...habit("habit", doneDates), weeks }];
+    return weekHabits(habits, "2026-12-14", false).at(0)?.met;
+  };
+  const asked = [{ start_date: "2026-12-14", times_per_week: 2 }];
+
+  it("goes by the number a past week asked for", () => {
+    expect(met(["2026-12-14", "2026-12-15"], asked)).toBe(true);
+    expect(met(["2026-12-14"], asked)).toBe(false);
+  });
+
+  it("stays met with a day more than asked", () => {
+    expect(met(["2026-12-14", "2026-12-15", "2026-12-16"], asked)).toBe(true);
+  });
+
+  it("is not met in a week with no number", () => {
+    expect(met(["2026-12-14", "2026-12-15"], [])).toBe(false);
+  });
+});
+
+describe("weekDays", () => {
+  it("gives each day up to today the tasks done on it", () => {
     const tasks = [
-      task("sunday", "2026-12-27"),
+      task("monday", "2026-12-21"),
       task("open", null),
       task("before", "2026-12-20"),
-      task("monday", "2026-12-21"),
-      task("after", "2026-12-28"),
+      task("also monday", "2026-12-21"),
     ];
 
-    const done = weekDoneTasks(tasks, "2026-12-21");
+    const days = weekDays(tasks, "2026-12-21", TODAY);
 
-    expect(done.map((t) => t.id)).toEqual(["monday", "sunday"]);
+    expect(days.map((day) => day.date).at(-1)).toBe(TODAY);
+    expect(days.map((day) => day.done.map((t) => t.id))).toEqual([
+      ["monday", "also monday"],
+      [],
+      [],
+      [],
+    ]);
   });
 });
 

@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import type { WeekState } from "../habitWeek";
+import type { SlotState } from "../habitWeek";
 
-// One week of a habit as a shape.
-defineProps<{ state: WeekState }>();
+// A day or a week of a habit as a shape.
+defineProps<{ state: SlotState }>();
 </script>
 
 <template>
-  <span class="habit-week-slot" :class="state" />
+  <span class="habit-slot" :class="state" />
 </template>
 
 <style scoped lang="scss">
-.habit-week-slot {
+.habit-slot {
   display: inline-flex;
   align-items: center;
   justify-content: center;

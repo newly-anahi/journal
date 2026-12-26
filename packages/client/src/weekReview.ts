@@ -1,12 +1,12 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
-import { weekAsked, weekOf } from "./habitWeek";
-import { oldestFirst } from "./todoGroups";
+import { isWeekMet, weekAsked, weekOf } from "./habitWeek";
+import { latestDay, newestFirst, oldestFirst } from "./todoGroups";
 
 type QueryParam = string | null | Array<string | null> | undefined;
 
-export type HabitRow = { habit: Habit; days: string[] };
+export type HabitRow = { habit: Habit; days: string[]; met: boolean };
 
 const DAYS_AHEAD = 7;
 
@@ -48,7 +48,7 @@ export const weekHabits = (
   const week = weekOf(weekStart);
   const rows = habits.map((habit) => {
     const days = week.filter((day) => habit.done_dates.includes(day));
-    return { habit, days };
+    return { habit, days, met: isWeekMet(habit, weekStart) };
   });
 
   return rows.filter(({ habit, days }) => {
@@ -60,14 +60,25 @@ export const weekHabits = (
   });
 };
 
-/** The tasks done in the week, in the order they were done. */
-export const weekDoneTasks = (tasks: Task[], weekStart: string): Task[] => {
-  const week = weekOf(weekStart);
-  const done = tasks.filter(
-    (task) => task.done_date !== null && week.includes(task.done_date),
-  );
+/** The week's days up to `today`, each with the tasks done on it. */
+export const weekDays = (tasks: Task[], weekStart: string, today: string) => {
+  const passed = weekOf(weekStart).filter((date) => date <= today);
 
-  return done.sort((a, b) => a.done_date!.localeCompare(b.done_date!));
+  return passed.map((date) => {
+    const done = tasks.filter((task) => task.done_date === date);
+    return { date, done: done.sort(oldestFirst) };
+  });
+};
+
+/** Open tasks planned before `today`, latest first, then those with no day. */
+export const waitingTasks = (tasks: Task[], today: string): Task[] => {
+  const open = tasks.filter((task) => task.done_date === null);
+  const gone = open.filter(
+    (task) => task.planned_date !== null && task.planned_date < today,
+  );
+  const undated = open.filter((task) => task.planned_date === null);
+
+  return [...gone.sort(latestDay), ...undated.sort(newestFirst)];
 };
 
 /** The seven days after `today`, each with its open tasks. */

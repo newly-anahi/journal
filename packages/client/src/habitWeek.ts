@@ -7,8 +7,11 @@ const SHOWN_WEEKS = 12;
 
 type Asked = Pick<Habit, "done_dates" | "weeks">;
 
-/** `empty` is asked for with nothing done, `none` neither. */
-export type WeekState = "met" | "partial" | "empty" | "none";
+/**
+ * How a day or a week of a habit is drawn. For a week, `empty` is asked for
+ * with nothing done, `none` neither.
+ */
+export type SlotState = "met" | "partial" | "empty" | "none";
 
 /** The `YYYY-MM-DD` days, Monday to Sunday, of the week `date` falls in. */
 export const weekOf = (date: string): string[] => {
@@ -44,7 +47,7 @@ export const isWeekMet = (habit: Asked, date: string): boolean => {
   );
 };
 
-const weekState = (habit: Asked, date: string): WeekState => {
+const weekState = (habit: Asked, date: string): SlotState => {
   if (isWeekMet(habit, date)) return "met";
   if (countDoneInWeek(habit.done_dates, date) > 0) return "partial";
 
