@@ -32,6 +32,8 @@ async function createHabit(body: CreateHabitBody) {
   if (!habits.value.some((h) => h.id === created.id)) {
     habits.value.push(created);
   }
+
+  return created;
 }
 
 async function updateHabit(id: string, body: UpdateHabitBody) {

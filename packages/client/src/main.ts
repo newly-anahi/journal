@@ -5,14 +5,10 @@ import { createApp } from "vue";
 
 import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
-import {
-  recheckExactAlarms,
-  recheckNotifications,
-  restoreReminders,
-} from "./composables/useReminders";
+import { rewriteWords } from "./composables/useNotifications";
 import { flushDrafts } from "./drafts";
 import { router } from "./router";
-import { clearMorningList, onReminderTap, reminderAvailable } from "./shell";
+import { hideListed, onReminderTap, reminderAvailable } from "./shell";
 
 // A full load, not a router push, so decrypted data held in memory is dropped.
 setUnauthorizedHandler(() => {
@@ -21,8 +17,8 @@ setUnauthorizedHandler(() => {
     loginUrl.searchParams.set("redirect", "/journal");
   }
 
-  // The morning list's texts are for whoever is unlocked.
-  clearMorningList().then(() => window.location.assign(loginUrl));
+  // Todo and habit names are for whoever is unlocked.
+  hideListed().then(() => window.location.assign(loginUrl));
 });
 
 createApp(App).use(router).mount("#app");
@@ -39,12 +35,10 @@ if (reminderAvailable) {
   onReminderTap(() => {
     if (!hasOverlay()) router.push({ name: "phone-home" });
   });
-  restoreReminders();
+  // A force stop drops alarms without a word.
+  rewriteWords();
   // Android's settings may have changed while the app was away.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible") return;
-
-    recheckNotifications();
-    recheckExactAlarms();
+    if (document.visibilityState === "visible") rewriteWords();
   });
 }

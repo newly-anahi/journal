@@ -6,12 +6,15 @@ import {
   Chip,
   TextInput,
 } from "@journal/ui-common";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
 import { blockTime } from "../blockTime";
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
+import { useNotifications } from "../composables/useNotifications";
+import { isTime, sortByTime } from "../notifications";
+import { reminderAvailable } from "../shell";
 import PhoneHabitWeeks from "./PhoneHabitWeeks.vue";
 
 const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7];
@@ -33,6 +36,30 @@ const name = ref(props.habit?.text ?? "");
 const minimum = ref(props.habit?.minimum ?? "");
 const timesPerWeek = ref(props.habit?.times_per_week ?? 7);
 
+// ============= Notify =============
+
+const { notifications, setHabitNotifications, removeHabitFromNotifications } =
+  useNotifications();
+
+// A stopped habit never notifies.
+const canNotify = reminderAvailable && props.habit?.active !== false;
+const choices = computed(() => sortByTime(notifications.value));
+const chosen = ref(
+  notifications.value
+    .filter((n) => props.habit && n.habitIds.includes(props.habit.id))
+    .map((n) => n.id),
+);
+// The time of a new one for this habit alone, null until asked for.
+const anotherTime = ref<string | null>(null);
+
+function notify(habitId: string) {
+  const time = anotherTime.value;
+  const added = time !== null && isTime(time) ? time : null;
+  setHabitNotifications(habitId, chosen.value, added);
+}
+
+// ============= Saving =============
+
 const saving = ref(false);
 
 async function save() {
@@ -45,13 +72,19 @@ async function save() {
     times_per_week: timesPerWeek.value,
   };
   const id = props.habit?.id;
+  // A new habit has one only once it's saved.
+  let savedId = id;
 
   saving.value = true;
-  const saved = await attemptOnce(id ?? "new", () =>
-    id === undefined ? createHabit(body) : updateHabit(id, body),
-  );
+  const saved = await attemptOnce(id ?? "new", async () => {
+    if (id === undefined) savedId = (await createHabit(body)).id;
+    else await updateHabit(id, body);
+  });
   saving.value = false;
-  if (saved) emit("close");
+  if (!saved) return;
+
+  if (canNotify) notify(savedId!);
+  emit("close");
 }
 
 function block(text: string) {
@@ -66,7 +99,10 @@ async function setActive(id: string, active: boolean) {
 
 async function remove(id: string) {
   const removed = await attemptOnce(id, () => removeHabit(id));
-  if (removed) emit("close");
+  if (!removed) return;
+
+  removeHabitFromNotifications(id);
+  emit("close");
 }
 </script>
 
@@ -99,6 +135,31 @@ async function remove(id: string) {
           {{ days }}
         </Chip>
       </div>
+      <template v-if="canNotify">
+        <span class="field-label">Notify</span>
+        <label
+          v-for="notification in choices"
+          :key="notification.id"
+          class="choice"
+        >
+          <input v-model="chosen" type="checkbox" :value="notification.id" />
+          {{ notification.time }}
+          <span v-if="!notification.on" class="field-label">off</span>
+        </label>
+        <Button
+          v-if="anotherTime === null"
+          class="another"
+          @click="anotherTime = ''"
+        >
+          + Another time
+        </Button>
+        <TextInput
+          v-else
+          v-model="anotherTime"
+          type="time"
+          aria-label="Another time"
+        />
+      </template>
       <Button
         v-if="showBlockTime && habit"
         class="block"
@@ -141,6 +202,19 @@ async function remove(id: string) {
   min-height: r.$touch-target;
   font-size: 16px;
 }
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: r.$touch-target;
+
+  input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--color-accent);
+  }
+}
+.another,
 .block,
 .stop {
   justify-content: center;

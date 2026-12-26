@@ -1,54 +1,20 @@
 <script setup lang="ts">
-import {
-  Alert,
-  Button,
-  Modal,
-  Chip,
-  TextInput,
-  useTheme,
-} from "@journal/ui-common";
+import { Alert, Button, Modal, Chip, useTheme } from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 
-import ReminderList from "../components/ReminderList.vue";
+import NotificationList from "../components/NotificationList.vue";
+import PhoneSection from "../components/PhoneSection.vue";
 import { useAction } from "../composables/useAction";
 import { useAuth } from "../composables/useAuth";
-import { useMorningList } from "../composables/useMorningList";
 import { sendClipsOf, useUnsentRecordings } from "../composables/useRecordings";
-import { useReminders } from "../composables/useReminders";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
 import { downloadEntriesMarkdown } from "../export";
-import { isTime } from "../reminders";
-import { notificationSettingsAvailable, reminderAvailable } from "../shell";
+import { reminderAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
 const SAVE_WAIT_MS = 5000;
 
 const { theme, setTheme } = useTheme();
-
-// ============= Notifications =============
-
-const { blocked: remindersBlocked, openSettings } = useReminders();
-const {
-  available: morningAvailable,
-  setting: morning,
-  blocked: morningBlocked,
-  error: morningError,
-  setOn: setMorningOn,
-  setTime: setMorningTime,
-} = useMorningList();
-
-// A time input is empty while being cleared: the saved time stands.
-function changeMorningTime(time: string) {
-  if (isTime(time)) setMorningTime(time);
-}
-
-async function toggleMorning(event: Event) {
-  const input = event.target as HTMLInputElement;
-
-  await setMorningOn(input.checked);
-  // Back off when Android refused.
-  input.checked = morning.value.on;
-}
 
 // ============= Export =============
 
@@ -121,39 +87,8 @@ watch(isAllSaved, (isSaved) => {
 
 <template>
   <div class="phone-settings">
-    <section v-if="reminderAvailable" class="settings-section">
-      <h2>Notifications</h2>
-      <template v-if="remindersBlocked || morningBlocked">
-        <Alert>Android doesn't allow Journal's notifications</Alert>
-        <div v-if="notificationSettingsAvailable" class="settings-row">
-          <Button @click="openSettings">Open Android's settings</Button>
-        </div>
-      </template>
-      <div v-if="morningAvailable" class="morning">
-        <span class="morning-label">Morning list of todos</span>
-        <TextInput
-          :model-value="morning.time"
-          type="time"
-          aria-label="Morning list time"
-          @update:model-value="changeMorningTime"
-        />
-        <label class="switch">
-          <input
-            type="checkbox"
-            :checked="morning.on"
-            aria-label="On: Morning list of todos"
-            @change="toggleMorning"
-          />
-        </label>
-      </div>
-      <Alert v-if="morningError !== null">{{ morningError }}</Alert>
-      <ReminderList />
-      <p v-if="morningAvailable" class="note">
-        The morning list is what this phone knew when you last had the app open.
-      </p>
-    </section>
-    <section class="settings-section">
-      <h2>Appearance</h2>
+    <NotificationList v-if="reminderAvailable" />
+    <PhoneSection title="Appearance">
       <div class="settings-row" role="group" aria-label="Appearance">
         <Chip
           :active="theme === 'light'"
@@ -170,25 +105,23 @@ watch(isAllSaved, (isSaved) => {
           Dark
         </Chip>
       </div>
-    </section>
-    <section class="settings-section">
-      <h2>All diary pages</h2>
+    </PhoneSection>
+    <PhoneSection title="All diary pages">
       <div class="settings-row">
         <Button :disabled="exporting" @click="exportEntries">
           {{ exporting ? "Exporting..." : "Export" }}
         </Button>
       </div>
       <Alert v-if="exportError !== null">{{ exportError }}</Alert>
-    </section>
-    <section class="settings-section">
-      <h2>Lock the journal</h2>
+    </PhoneSection>
+    <PhoneSection title="Lock the journal">
       <div class="settings-row">
         <Button :disabled="saving || locking" @click="saveThenLock">
           {{ saving ? "Saving..." : locking ? "Locking..." : "Lock" }}
         </Button>
       </div>
       <p class="note">You'll need your passphrase again</p>
-    </section>
+    </PhoneSection>
     <Modal v-model="asking">
       <p class="question">{{ question }}</p>
       <div class="answers">
@@ -207,51 +140,16 @@ watch(isAllSaved, (isSaved) => {
 .phone-settings {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  padding: 1rem;
-}
-.settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-
-  h2 {
-    margin: 0;
-    font-family: var(--font-serif);
-    font-size: 1.1rem;
-    color: var(--color-text);
-  }
+  padding: 0 1rem 1rem;
 }
 .settings-row {
   display: flex;
   gap: 0.5rem;
-}
-.morning {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--color-border);
-}
-.morning-label {
-  flex: 1;
-  min-width: 0;
-  color: var(--color-text);
-}
-.switch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: r.$touch-target;
-  min-height: r.$touch-target;
-
-  input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--color-accent);
-  }
+  padding-block: 0.75rem;
 }
 .note {
   margin: 0;
+  padding-bottom: 0.75rem;
   font-size: 0.875rem;
   color: var(--color-text-muted);
 }

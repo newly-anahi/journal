@@ -19,7 +19,7 @@ import { trackReturns } from "../composables/useAppReturn";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
 import { useKeyboardOpen } from "../composables/useKeyboardOpen";
-import { trackMorningList } from "../composables/useMorningList";
+import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekDays } from "../dates";
@@ -36,7 +36,7 @@ const keyboardOpen = useKeyboardOpen();
 const back = usePhoneBack();
 
 trackReturns();
-trackMorningList();
+trackNotifications();
 
 // Android's Back asks the page. False sends the app to the background.
 window.journalBack = () => closeTop() || back();

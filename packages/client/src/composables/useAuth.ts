@@ -11,7 +11,7 @@ import { computed, ref } from "vue";
 import { api, type AuthStatus } from "../api";
 import { emptyKeptClips } from "../keptClips";
 import { clearDek, getDek, setDek } from "../keyStore";
-import { clearMorningList } from "../shell";
+import { hideListed } from "../shell";
 
 // Module-level singleton: every reader shares one auth state.
 const status = ref<AuthStatus | null>(null);
@@ -63,8 +63,8 @@ async function lock(returnTo?: string) {
   // Before the page load, which would cut it short.
   await emptyKeptClips();
   await clearDek();
-  // Its texts are for whoever is unlocked.
-  await clearMorningList();
+  // Todo and habit names are for whoever is unlocked.
+  await hideListed();
 
   try {
     await api.auth.logout();

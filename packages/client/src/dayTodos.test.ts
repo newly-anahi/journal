@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Task } from "./api";
 import { dayTodos } from "./dayTodos";
-import { toMorningNotifications } from "./morningList";
+import { planListed } from "./notificationPlan";
 
 const TODAY = "2026-12-24";
 
@@ -53,13 +53,23 @@ describe("dayTodos", () => {
     ]);
   });
 
-  it("lists a todo over six days late here, never on the morning list", () => {
+  it("lists a todo over six days late here, never in a notification", () => {
     const tasks = [task("stale", "2026-12-17")];
     const morning = DateTime.fromISO(`${TODAY}T07:00`, { zone: "utc" });
-    const setting = { time: "08:00", on: true };
+    const list = [
+      {
+        id: 1,
+        time: "08:00",
+        days: [1, 2, 3, 4, 5, 6, 7],
+        on: true,
+        words: "",
+        todos: true,
+        habitIds: [],
+      },
+    ];
 
     expect(ids(tasks)).toEqual(["stale"]);
-    expect(toMorningNotifications(tasks, setting, morning)).toEqual([]);
+    expect(planListed(list, tasks, [], morning)).toEqual([]);
   });
 
   it("shows all of today's own past five, and no others", () => {

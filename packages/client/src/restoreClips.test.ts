@@ -17,7 +17,7 @@ vi.mock("./clipStore", () => ({
   clearClips: vi.fn(async () => stored.clear()),
 }));
 vi.mock("./keyStore", () => ({ getDek: vi.fn(), clearDek: vi.fn() }));
-vi.mock("./shell", () => ({ clearMorningList: vi.fn() }));
+vi.mock("./shell", () => ({ hideListed: vi.fn() }));
 vi.mock("./api", () => ({
   api: {
     auth: { logout: vi.fn() },

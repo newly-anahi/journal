@@ -5,7 +5,7 @@ import {
 } from "@capacitor/local-notifications";
 
 import { createKeyedQueue } from "./keyedQueue";
-import { type Reminder, toNotifications } from "./reminders";
+import { isListedId, notificationIdOf } from "./notificationPlan";
 
 // The only file that talks to the Android shell and its plugins.
 declare global {
@@ -43,8 +43,8 @@ export const reminderAvailable =
 export const notificationSettingsAvailable =
   inShell && Capacitor.isPluginAvailable("NotificationSettings");
 
-// The morning list's notification ids go up to this, the reminders' start above it.
-const MORNING_MAX_ID = 10;
+// An earlier version's lists of todos had ids up to this.
+const OLD_TODOS_MAX_ID = 10;
 const REMINDER_CHANNEL_ID = "reminders";
 // Android's IMPORTANCE_HIGH: pops up on screen.
 const HIGH_IMPORTANCE = 4;
@@ -155,44 +155,18 @@ const createReminderChannel = async (): Promise<string | undefined> => {
   }
 };
 
-const isMorningId = (id: number): boolean => {
-  return id <= MORNING_MAX_ID;
-};
+// ============= Writing notifications =============
 
-// Cancels the pending ones among `isOwn` that aren't in `wanted`.
-const cancelAllBut = async (
-  wanted: LocalNotificationSchema[],
-  isOwn: (id: number) => boolean,
-): Promise<void> => {
+// Cancels the scheduled ones `isStale` picks. One showing stays in the shade.
+const cancelWhere = async (isStale: (id: number) => boolean): Promise<void> => {
   const { notifications: pending } = await LocalNotifications.getPending();
-  const wantedIds = new Set(wanted.map((n) => n.id));
 
-  const stale = pending.filter((n) => isOwn(n.id) && !wantedIds.has(n.id));
+  const stale = pending.filter((n) => isStale(n.id));
   // The plugin rejects an empty list.
   if (stale.length === 0) return;
 
   await LocalNotifications.cancel({
     notifications: stale.map(({ id }) => ({ id })),
-  });
-};
-
-// Scheduling an id clears its notification from the shade, so one that is
-// showing and already scheduled the same way is left alone.
-const withoutShowing = async (
-  wanted: LocalNotificationSchema[],
-): Promise<LocalNotificationSchema[]> => {
-  const delivered = await LocalNotifications.getDeliveredNotifications();
-  // Leaves out cancelled ones that are still showing, unlike getPending.
-  const scheduled = await LocalNotifications.getAll({ state: "SCHEDULED" });
-
-  const showingIds = new Set(delivered.notifications.map((n) => n.id));
-
-  return wanted.filter((next) => {
-    const current = scheduled.notifications.find((n) => n.id === next.id);
-    const isUnchanged =
-      current !== undefined && toScheduleKey(current) === toScheduleKey(next);
-
-    return !(showingIds.has(next.id) && isUnchanged);
   });
 };
 
@@ -203,15 +177,47 @@ const toScheduleKey = (notification: LocalNotificationSchema): string => {
   return JSON.stringify([title, weekday, hour, minute, isExactNotification]);
 };
 
-/**
- * Makes the phone's scheduled reminders exactly this list.
- * Fires with the server unreachable and after a reboot.
- */
-export const scheduleReminders = async (
-  reminders: Reminder[],
+const showingIds = async (): Promise<Set<number>> => {
+  const delivered = await LocalNotifications.getDeliveredNotifications();
+
+  return new Set(delivered.notifications.map((n) => n.id));
+};
+
+// Scheduling an id clears its notification from the shade, so one that is
+// showing and already scheduled the same way is left alone.
+const withoutUnchangedShowing = async (
+  wanted: LocalNotificationSchema[],
+): Promise<LocalNotificationSchema[]> => {
+  const showing = await showingIds();
+  // Leaves out cancelled ones that are still showing, unlike getPending.
+  const scheduled = await LocalNotifications.getAll({ state: "SCHEDULED" });
+
+  return wanted.filter((next) => {
+    const current = scheduled.notifications.find((n) => n.id === next.id);
+    const isUnchanged =
+      current !== undefined && toScheduleKey(current) === toScheduleKey(next);
+
+    return !(showing.has(next.id) && isUnchanged);
+  });
+};
+
+// A dated one that has fired has no schedule to compare: showing, it stays.
+const withoutShowing = async (
+  wanted: LocalNotificationSchema[],
+): Promise<LocalNotificationSchema[]> => {
+  const showing = await showingIds();
+
+  return wanted.filter((next) => !showing.has(next.id));
+};
+
+// Makes the scheduled ones of a kind, the ids `isOwn` picks, the planned ones.
+const replaceScheduled = async (
+  planned: LocalNotificationSchema[],
+  isOwn: (id: number) => boolean,
+  toWrite: typeof withoutShowing,
 ): Promise<void> => {
-  const planned = toNotifications(reminders);
-  await cancelAllBut(planned, (id) => !isMorningId(id));
+  const plannedIds = new Set(planned.map((n) => n.id));
+  await cancelWhere((id) => isOwn(id) && !plannedIds.has(id));
   if (planned.length === 0) return;
 
   const channelId = await createReminderChannel();
@@ -223,48 +229,65 @@ export const scheduleReminders = async (
     isExactNotification,
   }));
 
-  const notifications = await withoutShowing(wanted);
+  const notifications = await toWrite(wanted);
   if (notifications.length === 0) return;
 
   await LocalNotifications.schedule({ notifications });
 };
 
-// One at a time, so a list still being written can't land after a clear.
-const morningInOrder = createKeyedQueue();
-// A page load opens the list again.
-let morningClosed = false;
+// One write at a time, so one still going can't land after a clear.
+const inOrder = createKeyedQueue();
+const queued = (write: () => Promise<void>): Promise<void> => {
+  return inOrder("notifications", write);
+};
 
-const writeMorningList = async (
+// A page load allows what lists todos or habits again.
+let listedClosed = false;
+
+/**
+ * Makes the phone's scheduled words-alone notifications exactly these.
+ * They fire with the server unreachable and after a reboot.
+ */
+export const scheduleWords = (
   planned: LocalNotificationSchema[],
 ): Promise<void> => {
-  if (morningClosed) return;
+  const isWordsId = (id: number) => !isListedId(id);
 
-  await cancelAllBut(planned, isMorningId);
-  if (planned.length === 0) return;
-
-  const channelId = await createReminderChannel();
-  const isExactNotification = await exactAlarmsAllowed();
-  const notifications = planned.map((n) => ({
-    ...n,
-    channelId,
-    isExactNotification,
-  }));
-
-  await LocalNotifications.schedule({ notifications });
+  return queued(() =>
+    replaceScheduled(planned, isWordsId, withoutUnchangedShowing),
+  );
 };
 
-/** Makes the phone's scheduled morning list exactly these. */
-export const scheduleMorningList = (
-  notifications: LocalNotificationSchema[],
+/** Makes the phone's scheduled todo and habit notifications exactly these. */
+export const scheduleListed = (
+  planned: LocalNotificationSchema[],
 ): Promise<void> => {
-  return morningInOrder("morning", () => writeMorningList(notifications));
+  return queued(async () => {
+    if (listedClosed) return;
+
+    await replaceScheduled(planned, isListedId, withoutShowing);
+  });
 };
 
-const removeMorningList = async (): Promise<void> => {
-  await cancelAllBut([], isMorningId);
+/** Takes off what one notification has scheduled of todos and habits. */
+export const clearListed = async (notificationId: number): Promise<void> => {
+  if (!reminderAvailable) return;
+
+  const isItsOwn = (id: number) =>
+    isListedId(id) && notificationIdOf(id) === notificationId;
+
+  await queued(() => cancelWhere(isItsOwn));
+};
+
+const holdsNames = (id: number): boolean => {
+  return isListedId(id) || id <= OLD_TODOS_MAX_ID;
+};
+
+const removeListed = async (): Promise<void> => {
+  await cancelWhere(holdsNames);
 
   const delivered = await LocalNotifications.getDeliveredNotifications();
-  const showing = delivered.notifications.filter((n) => isMorningId(n.id));
+  const showing = delivered.notifications.filter((n) => holdsNames(n.id));
   if (showing.length === 0) return;
 
   await LocalNotifications.removeDeliveredNotifications({
@@ -273,14 +296,14 @@ const removeMorningList = async (): Promise<void> => {
 };
 
 /**
- * Takes the morning list off the phone, the showing one too, and writes none
- * again until the page loads. Never rejects: it mustn't stop a lock.
+ * Takes what lists todos or habits off the phone, showing ones too, and writes
+ * none again until the page loads. Never rejects: it mustn't stop a lock.
  */
-export const clearMorningList = async (): Promise<void> => {
+export const hideListed = async (): Promise<void> => {
   if (!reminderAvailable) return;
 
-  morningClosed = true;
-  await morningInOrder("morning", removeMorningList).catch(() => {});
+  listedClosed = true;
+  await queued(removeListed).catch(() => {});
 };
 
 export const onReminderTap = async (handler: () => void): Promise<void> => {

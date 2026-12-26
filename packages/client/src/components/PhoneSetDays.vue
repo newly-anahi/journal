@@ -4,7 +4,7 @@ import { computed } from "vue";
 
 import { setDayDrafts, shownSetDays } from "../composables/usePromptBank";
 import { formatIsoWeekday, formatLongIsoWeekday } from "../dates";
-import { ALL_DAYS } from "../reminders";
+import { ALL_DAYS } from "../notifications";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // The weekdays a set shows on. A tap shows before the server answers.

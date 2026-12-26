@@ -4,7 +4,9 @@ import { computed, ref } from "vue";
 import type { Habit } from "../api";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
+import { useNotifications } from "../composables/useNotifications";
 import { useToday } from "../composables/useToday";
+import { habitTimes } from "../notifications";
 import { sortHabits } from "../sort";
 import HabitDialog from "./HabitDialog.vue";
 import PhoneAddRow from "./PhoneAddRow.vue";
@@ -26,6 +28,14 @@ function scheduleOf(habit: Habit): string {
 
   const days = habit.times_per_week === 1 ? "day" : "days";
   return `${habit.times_per_week} ${days} a week`;
+}
+
+const { notifications } = useNotifications();
+
+function timesOf(habit: Habit): string | undefined {
+  const times = habitTimes(notifications.value, habit.id);
+
+  return times.length > 0 ? times.join(", ") : undefined;
 }
 
 // The open dialog: without a habit it adds one.
@@ -50,6 +60,7 @@ const dialog = ref<{ habit?: Habit } | null>(null);
           :date="today"
           :done="habit.done_dates.includes(today)"
           :schedule="scheduleOf(habit)"
+          :note="timesOf(habit)"
           @open="dialog = { habit }"
         />
       </div>
