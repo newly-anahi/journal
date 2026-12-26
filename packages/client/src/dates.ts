@@ -6,6 +6,7 @@ const SIDEBAR_DATE_FORMAT = "MMM d, yyyy";
 const WEEKDAY_FORMAT = "cccc";
 const SHORT_WEEKDAY_FORMAT = "ccc";
 const SHORT_DAY_FORMAT = "ccc, LLL d";
+const FULL_DAY_FORMAT = "cccc d LLLL yyyy";
 const HEADER_DAY_FORMAT = "ccc d LLL";
 const DAY_OF_MONTH_FORMAT = "ccc d";
 const RECORDING_TIME_FORMAT = "MMM d, h:mm a";
@@ -62,6 +63,23 @@ export const formatIsoWeekday = (day: number): string => {
 export const formatLongIsoWeekday = (day: number): string => {
   // June 2026 starts on a Monday, so the day of the month is the weekday.
   return DateTime.utc(2026, 6, day).toFormat(WEEKDAY_FORMAT);
+};
+
+/** "Thursday 24 December 2026" */
+export const formatFullDay = (isoDate: string): string => {
+  return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(FULL_DAY_FORMAT);
+};
+
+/** "Week of 21 to 27 December 2026" from its Monday, a second month or year spelled out. */
+export const formatWeekTitle = (weekStart: string): string => {
+  const first = DateTime.fromISO(weekStart, { zone: "utc" });
+  const last = first.plus({ days: 6 });
+
+  let from = first.toFormat("d");
+  if (first.year !== last.year) from = first.toFormat("d LLLL yyyy");
+  else if (first.month !== last.month) from = first.toFormat("d LLLL");
+
+  return `Week of ${from} to ${last.toFormat("d LLLL yyyy")}`;
 };
 
 /** "21-27 Dec" from a week's Monday. A second month, or a year that isn't `today`'s, is spelled out. */

@@ -1,8 +1,10 @@
-import { entryDrafts } from "./composables/useEntries";
+import { entryDrafts, useEntries } from "./composables/useEntries";
 import { sendClipsOf } from "./composables/useRecordings";
+import { noteDrafts } from "./composables/useWeekNotes";
 import { dayDrafts } from "./dayText";
 import { questionDrafts } from "./dayQuestions";
 import type { Drafts } from "./drafts";
+import { weekOf } from "./habitWeek";
 
 // Whether the server has the draft of `key` after trying.
 const saveDraft = async <T>(drafts: Drafts<T>, key: string) => {
@@ -53,4 +55,19 @@ export const savePage = async (
   ]);
   if (clips > 0) unsaved.push(counted(clips, "voice note"));
   return unsaved;
+};
+
+/** As `savePage` for each day of a week, with the week's note. */
+export const saveWeek = async (weekStart: string): Promise<string[]> => {
+  const { findEntry } = useEntries();
+  const [noteSaved, ...days] = await Promise.all([
+    saveDraft(noteDrafts, weekStart),
+    ...weekOf(weekStart).map((date) =>
+      savePage(date, findEntry(date)?.id ?? ""),
+    ),
+  ]);
+
+  const unsaved = new Set(days.flat());
+  if (!noteSaved) unsaved.add("the week's note");
+  return [...unsaved];
 };

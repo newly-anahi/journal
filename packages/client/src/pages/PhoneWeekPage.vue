@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 
+import PhoneExport from "../components/PhoneExport.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneSection from "../components/PhoneSection.vue";
 import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
@@ -15,6 +16,7 @@ import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
+import { saveWeek } from "../pageSave";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
 // One week to look back on, then the next one to plan.
@@ -145,6 +147,14 @@ watch(week, () => {
         <PhoneWeekNote :key="week" :week-start="week" />
       </template>
     </PhoneSection>
+
+    <PhoneExport
+      v-if="ready"
+      :key="week"
+      label="Export this week"
+      :range="{ kind: 'week', start: week }"
+      :save="() => saveWeek(week)"
+    />
 
     <PhoneSection v-if="isThisWeek" title="Coming up">
       <template v-if="ready">

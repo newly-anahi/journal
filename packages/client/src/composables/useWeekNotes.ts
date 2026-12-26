@@ -8,7 +8,8 @@ import { useDraft } from "./useDraft";
 
 // Module-level singleton: every week's box shares one map, keyed by Monday.
 const saved = ref(new Map<string, string>());
-const drafts = createTextDrafts(
+/** Each week's typed note until the server has it, by Monday. */
+export const noteDrafts = createTextDrafts(
   async (weekStart) => {
     const text = (await listNotes()).get(weekStart) ?? "";
     saved.value.set(weekStart, text);
@@ -55,7 +56,7 @@ function loadNotes() {
 
 /** The week's text as last typed, `""` for a week without a note. */
 function noteOf(weekStart: string): string {
-  return drafts.get(weekStart) ?? saved.value.get(weekStart) ?? "";
+  return noteDrafts.get(weekStart) ?? saved.value.get(weekStart) ?? "";
 }
 
 export function useWeekNotes() {
@@ -64,15 +65,15 @@ export function useWeekNotes() {
 
 /** The box of one week: its text, autosaved. Don't type into it before `loaded`. */
 export function useWeekNoteBox(weekStart: string) {
-  const { error, flush } = useDraft(drafts, weekStart);
+  const { error, flush } = useDraft(noteDrafts, weekStart);
 
   const text = computed({
     get: () => noteOf(weekStart),
     set: (typed: string) => {
-      drafts.type(weekStart, typed, saved.value.get(weekStart) ?? "");
+      noteDrafts.type(weekStart, typed, saved.value.get(weekStart) ?? "");
     },
   });
-  const pending = computed(() => drafts.get(weekStart) !== undefined);
+  const pending = computed(() => noteDrafts.get(weekStart) !== undefined);
 
   return { text, pending, error, flush };
 }

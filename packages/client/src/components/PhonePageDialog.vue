@@ -8,9 +8,9 @@ import type { Entry } from "../api";
 import { useEntries, type EntryChange } from "../composables/useEntries";
 import { discardClipsOf } from "../composables/useRecordings";
 import { messageOf } from "../errors";
-import { downloadEntryMarkdown } from "../export";
 import { hasChange, pageChange } from "../pageOptions";
-import { savePage, savePageText } from "../pageSave";
+import { savePage } from "../pageSave";
+import PhoneExport from "./PhoneExport.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // How long a delete waits for what's typed or recorded to be saved.
@@ -47,9 +47,12 @@ const today = DateTime.now().toISODate();
 const name = ref(props.entry.name);
 const day = ref(props.entry.entry_date);
 const saving = ref(false);
+// An export is running, so the page stays where it is.
+const exporting = ref(false);
 const canSave = computed(
   () =>
     busy.value === null &&
+    !exporting.value &&
     day.value !== "" &&
     (day.value === props.entry.entry_date || day.value <= today),
 );
@@ -62,13 +65,13 @@ watch(
   },
 );
 
-// What isn't saved stops a move or an export. False also once the dialog closed.
-async function saveFirst(refusal: string, save = savePage): Promise<boolean> {
-  const unsaved = await save(props.entry.entry_date, props.entry.id);
+// What isn't saved stops a move. False also once the dialog closed.
+async function saveFirst(): Promise<boolean> {
+  const unsaved = await savePage(props.entry.entry_date, props.entry.id);
   if (closed) return false;
   if (unsaved.length === 0) return true;
 
-  message.value = `Not saved: ${unsaved.join(", ")}. ${refusal}`;
+  message.value = `Not saved: ${unsaved.join(", ")}. Nothing was moved.`;
   return false;
 }
 
@@ -131,7 +134,7 @@ async function save() {
 
   // Text typed for the old day is sent before the page leaves it.
   const isMove = day.value !== from;
-  if (!isMove || (await saveFirst("Nothing was moved."))) {
+  if (!isMove || (await saveFirst())) {
     writing = true;
     const change = changeNow();
     const saved = await send(change);
@@ -144,24 +147,6 @@ async function save() {
     }
   }
   saving.value = false;
-}
-
-// ============= Export =============
-
-async function exportPage() {
-  busy.value = "Saving...";
-  message.value = null;
-
-  // The file holds no voice notes, so it waits for none.
-  if (await saveFirst("Nothing was exported.", savePageText)) {
-    busy.value = "Exporting...";
-    try {
-      await downloadEntryMarkdown(props.entry);
-    } catch (e) {
-      message.value = messageOf(e);
-    }
-  }
-  busy.value = null;
 }
 
 // ============= Delete =============
@@ -209,9 +194,13 @@ async function remove() {
         :max="today"
         aria-label="Page date"
       />
-      <Button :disabled="busy !== null || saving" @click="exportPage">
-        Export
-      </Button>
+      <PhoneExport
+        label="Export this day"
+        :range="{ kind: 'day', date: entry.entry_date }"
+        :save="() => savePage(entry.entry_date, entry.id)"
+        :disabled="busy !== null || saving"
+        @working="exporting = $event"
+      />
       <p v-if="busy !== null" class="status" role="status">{{ busy }}</p>
       <PhoneNotSaved
         v-if="deleteFailed"
@@ -228,7 +217,7 @@ async function remove() {
       >
         <Button
           variant="danger"
-          :disabled="busy !== null || saving"
+          :disabled="busy !== null || saving || exporting"
           @click="remove"
         >
           Delete
