@@ -9,10 +9,12 @@ import {
 import { Trash2 } from "lucide-vue-next";
 import { onMounted, ref, useTemplateRef } from "vue";
 
-import type { BucketListItem } from "../api";
+import type { BucketListItem, UpdateBucketListItemBody } from "../api";
 import { useAction } from "../composables/useAction";
 import { useBucketList } from "../composables/useBucketList";
+import { blankToNull } from "../composables/useTasks";
 import { isGone } from "../errors";
+import PhoneDetailsFields from "./PhoneDetailsFields.vue";
 
 // A bucket list item to edit, or none for a new one. Mounted only while open.
 const props = defineProps<{ item?: BucketListItem }>();
@@ -26,17 +28,42 @@ const { error, attemptOnce } = useAction();
 // Made once, so a create sent again is the same item.
 const id = props.item?.id ?? crypto.randomUUID();
 const text = ref(props.item?.text ?? "");
+const description = ref(props.item?.description ?? "");
+const location = ref(props.item?.location ?? "");
 
-async function create() {
-  await createBucketListItem({ id, text: text.value.trim() });
+function fields() {
+  return {
+    text: text.value.trim(),
+    description: blankToNull(description.value),
+    location: blankToNull(location.value),
+  };
 }
 
-async function edit(item: BucketListItem) {
-  const next = text.value.trim();
-  if (next === item.text) return;
+const initial = fields();
+
+function changes(): UpdateBucketListItemBody {
+  const now = fields();
+  const changed: UpdateBucketListItemBody = {};
+
+  if (now.text !== initial.text) changed.text = now.text;
+  if (now.description !== initial.description) {
+    changed.description = now.description;
+  }
+  if (now.location !== initial.location) changed.location = now.location;
+
+  return changed;
+}
+
+async function create() {
+  await createBucketListItem({ id, ...fields() });
+}
+
+async function edit() {
+  const changed = changes();
+  if (Object.keys(changed).length === 0) return;
 
   try {
-    await updateBucketListItem(id, { text: next });
+    await updateBucketListItem(id, changed);
   } catch (e) {
     if (!isGone(e)) throw e;
 
@@ -47,10 +74,8 @@ async function edit(item: BucketListItem) {
 const saving = ref(false);
 
 async function save() {
-  const item = props.item;
-
   saving.value = true;
-  const saved = await attemptOnce(id, () => (item ? edit(item) : create()));
+  const saved = await attemptOnce(id, props.item ? edit : create);
   saving.value = false;
   if (saved) emit("close");
 }
@@ -76,8 +101,14 @@ onMounted(() => {
     @save="save"
     @close="emit('close')"
   >
-    <div ref="textField" class="phone-bucket-dialog">
-      <TextInput v-model="text" aria-label="Item" />
+    <div class="phone-bucket-dialog">
+      <div ref="textField">
+        <TextInput v-model="text" aria-label="Item" />
+      </div>
+      <PhoneDetailsFields
+        v-model:description="description"
+        v-model:location="location"
+      />
     </div>
     <template v-if="item" #delete>
       <Confirm
@@ -100,8 +131,10 @@ onMounted(() => {
 .phone-bucket-dialog {
   display: flex;
   flex-direction: column;
+  gap: 0.75rem;
 
   .text-input {
+    width: 100%;
     min-width: 0;
     min-height: r.$touch-target;
     font-size: 16px;

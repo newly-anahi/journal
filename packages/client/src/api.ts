@@ -395,7 +395,12 @@ const decryptWeekNote = async (week: {
 const decryptBucketListItem = async (
   item: BucketListItem,
 ): Promise<BucketListItem> => {
-  return { ...item, text: await decrypt(item.text) };
+  return {
+    ...item,
+    text: await decrypt(item.text),
+    description: await decryptNullable(item.description),
+    location: await decryptNullable(item.location),
+  };
 };
 
 const decryptLesson = async (lesson: Lesson): Promise<Lesson> => {
@@ -909,13 +914,18 @@ export const api = {
 
     create: async (body: CreateBucketListItemBody): Promise<BucketListItem> => {
       const text = await encrypt(body.text);
+      const description = await encryptOptional(body.description);
+      const location = await encryptOptional(body.location);
 
       // With an id it's safe to send again. Without one it would add twice.
       const options =
         body.id === undefined ? undefined : giveUpAfter(REPLY_TIMEOUT_MS);
 
       const res = await ok(
-        client["bucket-list"].$post({ json: { ...body, text } }, options),
+        client["bucket-list"].$post(
+          { json: { ...body, text, description, location } },
+          options,
+        ),
       );
       const row = await res.json();
       return decryptBucketListItem(row);
@@ -925,10 +935,15 @@ export const api = {
       id: string,
       body: UpdateBucketListItemBody,
     ): Promise<BucketListItem> => {
-      const text = await encrypt(body.text);
+      const text = await encryptOptional(body.text);
+      const description = await encryptOptional(body.description);
+      const location = await encryptOptional(body.location);
 
       const res = await ok(
-        bucketListItemById.$patch({ param: { id }, json: { text } }),
+        bucketListItemById.$patch({
+          param: { id },
+          json: { text: text ?? undefined, description, location },
+        }),
       );
       const row = await res.json();
       return decryptBucketListItem(row);

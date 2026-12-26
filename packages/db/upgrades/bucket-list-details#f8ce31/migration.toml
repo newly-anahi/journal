@@ -1,0 +1,3 @@
+version = "bucket-list-details#f8ce31"
+isolatedTx = false
+parents = [ "entry-favorite#43a959" ]

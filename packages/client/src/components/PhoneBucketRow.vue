@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ListRow } from "@journal/ui-common";
 import { computed } from "vue";
 
 import type { BucketListItem } from "../api";
+import PhoneDetailsRow from "./PhoneDetailsRow.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
@@ -34,14 +34,21 @@ const before = computed(() => {
 
 // The name replaces the button's content for a screen reader, so it says it all.
 const label = computed(() => {
-  const parts = [`Edit ${props.item.text}`, before.value];
+  const description = props.item.description?.trim() ?? "";
+  const parts = [`Edit ${props.item.text}`, description, before.value];
   return parts.filter((part) => part !== "").join(". ");
 });
 </script>
 
 <template>
   <div class="phone-bucket-row">
-    <ListRow opens :done="done" :label="label" @open="$emit('open')">
+    <PhoneDetailsRow
+      :description="item.description"
+      :location="item.location"
+      :done="done"
+      :label="label"
+      @open="$emit('open')"
+    >
       <template #start>
         <PhoneTick
           :checked="done"
@@ -55,7 +62,7 @@ const label = computed(() => {
         <small v-if="before !== ''">{{ before }}</small>
         <small v-if="saving" role="status">Saving...</small>
       </template>
-    </ListRow>
+    </PhoneDetailsRow>
     <PhoneNotSaved v-if="tickFailed" @retry="$emit('retryTick')" />
     <PhoneNotSaved
       v-if="deleteFailed"

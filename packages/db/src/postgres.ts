@@ -203,6 +203,10 @@ export namespace BucketListItem {
         /** Client-side ciphertext, never readable by the server. */
         "text": string;
         "created_at": DateTime;
+        /** More about the item, NULL = none. Client-side ciphertext. */
+        "description": string | null;
+        /** Where it happens: an address, a place name or a maps link, NULL = none. Client-side ciphertext. */
+        "location": string | null;
     };
     
     export const spec = {
@@ -211,6 +215,8 @@ export namespace BucketListItem {
             ["id", String],
             ["text", String],
             ["created_at", Date],
+            ["description", String],
+            ["location", String],
         ] as const,
     };
 }

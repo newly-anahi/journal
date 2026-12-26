@@ -24,11 +24,22 @@ import { calendarDate, calendarDateToDateTime } from "../validators.js";
 export const createBucketListItemSchema = z.object({
   id: z.uuid().optional(),
   text: ciphertext,
+  description: ciphertext.nullable().optional(),
+  location: ciphertext.nullable().optional(),
 });
 
-export const updateBucketListItemSchema = z.object({
-  text: ciphertext,
-});
+// Partial (PATCH): a field left out stays as it is. `description` and
+// `location` are null for none.
+export const updateBucketListItemSchema = z
+  .object({
+    text: ciphertext.optional(),
+    description: ciphertext.nullable().optional(),
+    location: ciphertext.nullable().optional(),
+  })
+  .refine(
+    (body) => Object.values(body).some((value) => value !== undefined),
+    "Must send at least one of text, description, location",
+  );
 
 export const createBucketListCompletionSchema = z.object({
   done_date: calendarDate,
@@ -45,6 +56,8 @@ const toApiBucketListItem = (
 ) => ({
   id: row.id,
   text: row.text,
+  description: row.description,
+  location: row.location,
   completions,
 });
 
@@ -113,13 +126,17 @@ export const listBucketListItems = async (): Promise<
   return [...notDone, ...done];
 };
 
-/** Creates the item, or replaces the text of the one with its id. */
+/** Creates the item, or replaces these fields on the one with its id. */
 export const createBucketListItem = async (
   input: z.infer<typeof createBucketListItemSchema>,
 ): Promise<ReturnType<typeof toApiBucketListItem>> => {
   using client = await smartClient();
   const id = input.id ?? randomUUID();
-  const fields = { text: input.text };
+  const fields = {
+    text: input.text,
+    description: input.description ?? null,
+    location: input.location ?? null,
+  };
 
   const row = await Insert(BucketListItemTable)
     .values({ id, ...fields })
@@ -137,7 +154,13 @@ export const updateBucketListItem = async (
 ): Promise<ReturnType<typeof toApiBucketListItem>> => {
   using client = await smartClient();
   const row = await Update(BucketListItemTable)
-    .set({ text: input.text })
+    .set({
+      ...(input.text !== undefined ? { text: input.text } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.location !== undefined ? { location: input.location } : {}),
+    })
     .where(Op.eq(BucketListItemTable.c.id, id))
     .returning(...BucketListItemTable.star)
     .opt(client);

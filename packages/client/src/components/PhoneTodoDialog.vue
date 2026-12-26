@@ -4,7 +4,6 @@ import {
   Confirm,
   Field,
   FormDialog,
-  GrowingText,
   Icon,
   IconButton,
   TextInput,
@@ -18,7 +17,7 @@ import { type ChecklistItem, serializeChecklist } from "../checklist";
 import { useAction } from "../composables/useAction";
 import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
 import { isGone } from "../errors";
-import MapLink from "./MapLink.vue";
+import PhoneDetailsFields from "./PhoneDetailsFields.vue";
 
 type DayChoice = "today" | "tomorrow" | "other" | "none";
 
@@ -225,17 +224,10 @@ onMounted(() => {
         />
       </Field>
 
-      <Field label="Description">
-        <GrowingText v-model="description" />
-      </Field>
-
-      <Field label="Location">
-        <TextInput
-          v-model="location"
-          placeholder="Address, place or maps link"
-        />
-      </Field>
-      <MapLink v-if="location.trim() !== ''" :location="location" />
+      <PhoneDetailsFields
+        v-model:description="description"
+        v-model:location="location"
+      />
 
       <Field label="Checklist" group>
         <div ref="itemList" class="boxes">
@@ -289,9 +281,6 @@ onMounted(() => {
     box-sizing: border-box;
     font-size: 16px;
   }
-}
-.map-link {
-  min-height: r.$touch-target;
 }
 .boxes {
   display: flex;
