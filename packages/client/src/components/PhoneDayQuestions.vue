@@ -136,6 +136,6 @@ function open(set: DayQuestionSet) {
 <style scoped lang="scss">
 .check {
   vertical-align: middle;
-  color: var(--color-text-muted);
+  color: var(--color-flower);
 }
 </style>

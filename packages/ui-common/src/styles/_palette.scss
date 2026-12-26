@@ -1,7 +1,7 @@
 // Rose: blush white and plum text by day, a plum-tinted dark by night.
-// Dusty rose for what can be pressed, gold ("special") for a goal reached or a
-// favorite, the muted text's colour for every other picture, a true red (coral
-// at night) for what deletes.
+// Dusty rose for what can be pressed, lavender ("flower") for a picture, deep
+// violet ("special") for a goal reached or a favorite, a true red (coral at
+// night) for what deletes.
 
 // "bg" (light and dark) is copied into client/index.html and
 // client/vite.config.ts; SCSS can't feed those, so change all three together.
@@ -18,7 +18,8 @@ $light: (
   "accent-strong": #a03d57,
   "accent-hover": #d68599,
   "accent-ink": #35131e,
-  "special": #b57c16,
+  "flower": #9a7cc6,
+  "special": #5b349c,
   "danger": #b3261e,
   "danger-ink": #fff6f5,
 );
@@ -35,7 +36,8 @@ $dark: (
   "accent-strong": #f0b3c2,
   "accent-hover": #ecabbc,
   "accent-ink": #33131f,
-  "special": #f0c35e,
+  "flower": #8570ad,
+  "special": #d3bcff,
   "danger": #fa8a72,
   "danger-ink": #2b0d08,
 );

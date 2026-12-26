@@ -130,7 +130,7 @@ const searchedAll = computed(
   top: 50%;
   left: 0.5rem;
   transform: translateY(-50%);
-  color: var(--color-text-muted);
+  color: var(--color-flower);
   pointer-events: none;
 }
 .status {

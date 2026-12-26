@@ -8,7 +8,6 @@ const DRAWN = {
   met: "bloom",
   partial: "bud",
   empty: "seed",
-  coming: "seed",
 } as const;
 
 // A day or a week of a habit as a drawing, a dash where none was asked.
@@ -34,15 +33,10 @@ const drawn = computed(() =>
   flex-shrink: 0;
   width: 1.125rem;
   height: 1.125rem;
-  color: var(--color-text-muted);
+  color: var(--color-flower);
 
   &.met {
     color: var(--color-special);
-  }
-
-  // Still 3:1 against a card.
-  &.coming {
-    opacity: 0.75;
   }
 
   &.none::before {

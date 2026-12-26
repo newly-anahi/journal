@@ -39,8 +39,9 @@ Never edit a PNG in `packages/client/public` or Android's `res/mipmap-*`: the co
 
 ## Colours
 
-- Gold (`special`): a goal reached, or a favourite
-- The muted text's colour: every other drawing
+- Deep violet (`special`): a goal reached, or a favourite
+  - A week that reached its goal is deep violet all along its row, seeds too
+- Lavender (`flower`): every other drawing
   - But the favourite button's outline, off, is rose like other buttons
 - Both are in `packages/ui-common/src/styles/_palette.scss`, light and dark
 

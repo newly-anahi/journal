@@ -2,7 +2,6 @@
 import { computed } from "vue";
 
 import type { Habit } from "../api";
-import { useToday } from "../composables/useToday";
 import { formatShortWeekday } from "../dates";
 import { isWeekMet, weekOf, type SlotState } from "../habitWeek";
 import HabitSlot from "./HabitSlot.vue";
@@ -15,15 +14,14 @@ const props = defineProps<{
   marked?: string;
 }>();
 
-const today = useToday();
 const met = computed(() => isWeekMet(props.habit, props.date));
 const days = computed(() =>
   weekOf(props.date).map((date) => {
     const done = props.habit.done_dates.includes(date);
     const filled: SlotState = met.value ? "met" : "partial";
-    const blank: SlotState = date > today.value ? "coming" : "empty";
+    const state: SlotState = done ? filled : "empty";
 
-    return { date, done, state: done ? filled : blank };
+    return { date, done, state };
   }),
 );
 
@@ -38,7 +36,7 @@ const readOut = computed(() => {
 </script>
 
 <template>
-  <span class="habit-week" role="img" :aria-label="readOut">
+  <span class="habit-week" :class="{ met }" role="img" :aria-label="readOut">
     <HabitSlot
       v-for="day in days"
       :key="day.date"
@@ -53,6 +51,11 @@ const readOut = computed(() => {
   display: flex;
   gap: 0.25rem;
   padding-top: 0.25rem;
+
+  // A met week's seeds too.
+  &.met .habit-slot {
+    color: var(--color-special);
+  }
 }
 .marked {
   box-shadow: 0 2px 0 currentColor;

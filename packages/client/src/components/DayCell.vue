@@ -94,7 +94,7 @@ const label = computed(() => {
   display: flex;
   align-items: center;
   height: 12px;
-  color: var(--color-text-muted);
+  color: var(--color-flower);
 }
 .favorite {
   color: var(--color-special);

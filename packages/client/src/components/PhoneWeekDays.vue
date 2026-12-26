@@ -67,7 +67,7 @@ function open(date: string) {
 .marks {
   display: inline-flex;
   align-items: center;
-  color: var(--color-text-muted);
+  color: var(--color-flower);
 }
 .favorite {
   color: var(--color-special);

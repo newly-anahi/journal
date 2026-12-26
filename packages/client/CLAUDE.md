@@ -69,8 +69,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A pick from a longer list: `PickDialog`. A yes or no: `Confirm` around a button, else `AskDialog`
 - `PhoneList` frames each list in Lists, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
-- Rose means it can be tapped. A picture that only says something takes the muted text's colour
-  - A week's goal reached or a favorite is gold (`--color-special`)
+- Rose means it can be tapped. A picture that only says something is lavender (`--color-flower`)
+  - Deep violet (`--color-special`): a favorite, or a habit's whole week once its goal is met
 - Inside `PhoneLayout`, what can be tapped is at least 44px tall at any window width
 
 ## Saving

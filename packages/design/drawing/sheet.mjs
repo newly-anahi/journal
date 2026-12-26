@@ -12,7 +12,7 @@ const sizes = {
   sprig: [20],
   sprout: [48, 64],
 };
-// Each icon's colour in the app, else the muted text's.
+// Each icon's colour in the app, else a picture's.
 const inks = {
   bloom: "special",
   rose: "special",
@@ -55,7 +55,7 @@ const panel = (k, x) => {
           return g;
         })
         .join("");
-      art = `<g fill="${c[inks[n] ?? "text-muted"]}">${big ? at(n, 60, 35, 14) : ""}${row}</g>`;
+      art = `<g fill="${c[inks[n] ?? "flower"]}">${big ? at(n, 60, 35, 14) : ""}${row}</g>`;
     }
     return `<g transform="translate(${(i % 3) * 130} ${Math.floor(i / 3) * 158})">${art}<text x="65" y="138" font-family="Helvetica Neue" font-size="11" fill="${c["text-muted"]}" text-anchor="middle">${n}</text></g>`;
   });

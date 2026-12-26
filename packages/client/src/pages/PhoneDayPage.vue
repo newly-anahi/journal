@@ -429,7 +429,7 @@ watch(isQuestion, async (question) => {
   color: var(--color-special);
 }
 .sprig {
-  color: var(--color-text-muted);
+  color: var(--color-flower);
 }
 .day-name {
   position: relative;
