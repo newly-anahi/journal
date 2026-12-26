@@ -3,12 +3,13 @@ import { DateTime } from "luxon";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import type { Habit, Task } from "../api";
+import type { Habit, Lesson, Task } from "../api";
 import HabitDialog from "../components/HabitDialog.vue";
 import PhoneAddSet from "../components/PhoneAddSet.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
 import PhoneHabitRow from "../components/PhoneHabitRow.vue";
+import PhoneLessonDialog from "../components/PhoneLessonDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneNewTodoRow from "../components/PhoneNewTodoRow.vue";
 import PhonePageDialog from "../components/PhonePageDialog.vue";
@@ -19,6 +20,7 @@ import { onAppReturn } from "../composables/useAppReturn";
 import { useDateParam } from "../composables/useDateParam";
 import { useEntries } from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
+import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
 import { shownSetDays, usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
@@ -27,6 +29,7 @@ import { useTasks } from "../composables/useTasks";
 import { dayHabits } from "../dayHabits";
 import { dayQuestions } from "../dayQuestions";
 import { dayTodos } from "../dayTodos";
+import { lessonOf } from "../lessons";
 import { onThisDay } from "../onThisDay";
 import { sortHabits } from "../sort";
 import PhoneQuestionPage from "./PhoneQuestionPage.vue";
@@ -176,6 +179,20 @@ const options = computed(() =>
   entries.value.find((e) => e.id === optionsId.value),
 );
 
+// ============= Lesson =============
+
+const { lessons, loaded: lessonsLoaded, loadLessons } = useLessons();
+const lessonsLoad = useLoad();
+if (!lessonsLoaded.value) lessonsLoad.load(loadLessons);
+
+// Set as the day first shows: a later line would push the diary down.
+const showsLesson = ref(false);
+const lesson = computed(() =>
+  showsLesson.value ? lessonOf(date, lessons.value) : undefined,
+);
+// The lesson as opened: one deleted meanwhile keeps its dialog.
+const openedLesson = ref<Lesson | null>(null);
+
 // ============= First load =============
 
 const settled = computed(() => {
@@ -194,7 +211,16 @@ const settled = computed(() => {
   const diarySettled =
     diaryFailure.value !== null || (loaded.value && hasClips);
 
-  return todosSettled && habitsSettled && questionsSettled && diarySettled;
+  const lessonsSettled =
+    lessonsLoaded.value || lessonsLoad.error.value !== null;
+
+  return (
+    todosSettled &&
+    habitsSettled &&
+    questionsSettled &&
+    diarySettled &&
+    lessonsSettled
+  );
 });
 
 // Once shown, never back to headings only.
@@ -202,7 +228,10 @@ const ready = ref(false);
 watch(
   settled,
   (isSettled) => {
-    if (isSettled) ready.value = true;
+    if (!isSettled || ready.value) return;
+
+    showsLesson.value = lessonsLoaded.value;
+    ready.value = true;
   },
   { immediate: true },
 );
@@ -375,6 +404,15 @@ watch(isQuestion, async (question) => {
         </template>
       </PhoneSection>
 
+      <button
+        v-if="ready && lesson"
+        type="button"
+        class="lesson"
+        @click="openedLesson = lesson"
+      >
+        {{ lesson.text }}
+      </button>
+
       <PhoneSection title="Diary">
         <template v-if="ready && entryId !== undefined" #link>
           <button type="button" class="link" @click="optionsId = entryId">
@@ -428,6 +466,12 @@ watch(isQuestion, async (question) => {
       show-weeks
       @close="openedHabit = null"
     />
+    <PhoneLessonDialog
+      v-if="openedLesson"
+      :key="openedLesson.id"
+      :lesson="openedLesson"
+      @close="openedLesson = null"
+    />
     <PhonePageDialog
       v-if="options"
       :key="options.id"
@@ -464,6 +508,19 @@ watch(isQuestion, async (question) => {
   @include p.note;
   margin: 0;
   padding-block: 0.75rem;
+}
+.lesson {
+  @include p.bare;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 1rem;
+  padding-inline: 0.25rem;
+  color: var(--color-text-muted);
+  font-family: var(--font-serif);
+  font-style: italic;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .on-this-day {
   display: flex;

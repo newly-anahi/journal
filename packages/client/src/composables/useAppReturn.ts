@@ -8,6 +8,7 @@ import { useAuth } from "./useAuth";
 import { useBucketList } from "./useBucketList";
 import { useEntries } from "./useEntries";
 import { useHabits } from "./useHabits";
+import { useLessons } from "./useLessons";
 import { useTasks } from "./useTasks";
 import { useWeekNotes } from "./useWeekNotes";
 
@@ -28,6 +29,7 @@ export function trackReturns() {
   const { reloadTasks } = useTasks();
   const { reloadHabits } = useHabits();
   const { reloadBucketList } = useBucketList();
+  const { reloadLessons } = useLessons();
   const { reloadNotes } = useWeekNotes();
 
   let lastDate = DateTime.now().toISODate();
@@ -40,6 +42,7 @@ export function trackReturns() {
       reloadTasks(),
       reloadHabits(),
       reloadBucketList(),
+      reloadLessons(),
       reloadNotes(),
       ...[...refreshes].map((refresh) => refresh()),
     ]);

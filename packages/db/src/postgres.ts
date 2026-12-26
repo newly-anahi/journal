@@ -368,3 +368,24 @@ export namespace HabitWeek {
     };
 }
 
+export namespace Lesson {
+    export const name = "lesson";
+    
+    export type t = {
+        "id": string;
+        /** The lesson in the owner's words. Client-side ciphertext. */
+        "text": string;
+        /** When it was added: it shows from the day after. */
+        "created_at": DateTime;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["text", String],
+            ["created_at", Date],
+        ] as const,
+    };
+}
+

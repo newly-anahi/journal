@@ -9,6 +9,7 @@ export type {
   Habit,
   HabitCompletion,
   HabitWeek,
+  Lesson,
   Mood,
   Prompt,
   PromptGroup,

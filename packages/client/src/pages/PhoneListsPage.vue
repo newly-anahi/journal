@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import PhoneBucketList from "../components/PhoneBucketList.vue";
 import PhoneHabitList from "../components/PhoneHabitList.vue";
+import PhoneLessonList from "../components/PhoneLessonList.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
 
@@ -14,6 +15,7 @@ const LISTS = [
   { query: "habits", label: "Habits" },
   { query: "questions", label: "Questions" },
   { query: "bucket", label: "Bucket list" },
+  { query: "lessons", label: "Lessons" },
 ];
 
 const route = useRoute();
@@ -45,6 +47,7 @@ function show(list: string | undefined) {
     <PhoneHabitList v-if="shown === 'habits'" />
     <PhoneSetList v-else-if="shown === 'questions'" />
     <PhoneBucketList v-else-if="shown === 'bucket'" />
+    <PhoneLessonList v-else-if="shown === 'lessons'" />
     <PhoneTodoGroups v-else />
   </div>
 </template>

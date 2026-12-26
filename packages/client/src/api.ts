@@ -205,6 +205,15 @@ export type UpdateTaskBody = WithChecklist<
   InferRequestType<typeof taskById.$patch>["json"]
 >;
 
+export type Lesson = InferResponseType<typeof client.lessons.$get>[number];
+export type CreateLessonBody = InferRequestType<
+  typeof client.lessons.$post
+>["json"];
+const lessonById = client.lessons[":id"];
+export type UpdateLessonBody = InferRequestType<
+  typeof lessonById.$patch
+>["json"];
+
 export type BucketListItem = InferResponseType<
   (typeof client)["bucket-list"]["$get"]
 >[number];
@@ -387,6 +396,10 @@ const decryptBucketListItem = async (
   item: BucketListItem,
 ): Promise<BucketListItem> => {
   return { ...item, text: await decrypt(item.text) };
+};
+
+const decryptLesson = async (lesson: Lesson): Promise<Lesson> => {
+  return { ...lesson, text: await decrypt(lesson.text) };
 };
 
 const decryptRecording = async (recording: Recording): Promise<Recording> => {
@@ -848,6 +861,42 @@ export const api = {
 
     clear: async (date: string): Promise<void> => {
       await ok(moodByDate.$delete({ param: { date } }));
+    },
+  },
+
+  lessons: {
+    list: async (): Promise<Lesson[]> => {
+      const res = await ok(client.lessons.$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptLesson);
+    },
+
+    create: async (body: CreateLessonBody): Promise<Lesson> => {
+      const text = await encrypt(body.text);
+
+      // With an id it's safe to send again. Without one it would add twice.
+      const options =
+        body.id === undefined ? undefined : giveUpAfter(REPLY_TIMEOUT_MS);
+
+      const res = await ok(
+        client.lessons.$post({ json: { ...body, text } }, options),
+      );
+      const row = await res.json();
+      return decryptLesson(row);
+    },
+
+    update: async (id: string, body: UpdateLessonBody): Promise<Lesson> => {
+      const text = await encrypt(body.text);
+
+      const res = await ok(
+        lessonById.$patch({ param: { id }, json: { text } }),
+      );
+      const row = await res.json();
+      return decryptLesson(row);
+    },
+
+    remove: async (id: string): Promise<void> => {
+      await ok(lessonById.$delete({ param: { id } }));
     },
   },
 

@@ -35,3 +35,13 @@ export const sortBucketItems = <T extends BucketRow>(items: T[]): T[] => {
     return bDone.localeCompare(aDone);
   });
 };
+
+/** A sorted copy: the last added first, then by id. */
+export const sortNewestFirst = <T extends { id: string; created_at: string }>(
+  rows: T[],
+): T[] => {
+  return [...rows].sort(
+    (a, b) =>
+      b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id),
+  );
+};
