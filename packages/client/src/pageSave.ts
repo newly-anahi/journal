@@ -1,6 +1,7 @@
 import { entryDrafts, useEntries } from "./composables/useEntries";
 import { sendClipsOf } from "./composables/useRecordings";
 import { noteDrafts } from "./composables/useWeekNotes";
+import { newNameDrafts } from "./dayName";
 import { dayDrafts } from "./dayText";
 import { questionDrafts } from "./dayQuestions";
 import type { Drafts } from "./drafts";
@@ -13,6 +14,14 @@ const saveDraft = async <T>(drafts: Drafts<T>, key: string) => {
   if (drafts.errorOf(key) === null) await drafts.flush(key);
 
   return drafts.get(key) === undefined;
+};
+
+// A name typed before the page was made is handed to the page first.
+const saveName = async (date: string, entryId: string) => {
+  if (!(await saveDraft(newNameDrafts, date))) return false;
+
+  const id = useEntries().findEntry(date)?.id ?? entryId;
+  return saveDraft(entryDrafts, id);
 };
 
 const counted = (count: number, one: string): string => {
@@ -31,7 +40,7 @@ export const savePageText = async (
   const keys = questionDrafts.keys().filter((key) => key.startsWith(prefix));
 
   const [name, diary, ...answers] = await Promise.all([
-    saveDraft(entryDrafts, entryId),
+    saveName(date, entryId),
     saveDraft(dayDrafts, date),
     ...keys.map((key) => saveDraft(questionDrafts, key)),
   ]);

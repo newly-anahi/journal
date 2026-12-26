@@ -131,7 +131,6 @@ function step(delta: number) {
         <template v-if="set">{{ set.name }}, </template>
         {{ formatHeaderDay(date, today) }}
       </h1>
-      <span v-if="set" class="count">{{ current + 1 }} of {{ total }}</span>
     </header>
     <div
       ref="pager"
@@ -166,8 +165,6 @@ function step(delta: number) {
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .phone-question-page {
   flex: 1;
   display: flex;
@@ -186,9 +183,6 @@ function step(delta: number) {
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
-}
-.count {
-  @include p.note;
 }
 .slides {
   flex: 1;

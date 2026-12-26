@@ -2,8 +2,9 @@
 import { AddRow, Section } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
-import type { BucketListCompletion, BucketListItem as Item } from "../api";
-import { bucketTicks, useBucketList } from "../composables/useBucketList";
+import type { BucketListItem as Item } from "../api";
+import { isDoneOn } from "../bucketDay";
+import { useBucketList } from "../composables/useBucketList";
 import { useLoad } from "../composables/useLoad";
 import { useToday } from "../composables/useToday";
 import { sortBucketItems } from "../sort";
@@ -15,47 +16,25 @@ import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 // on the list after being done, so "done" means done today.
 const today = useToday();
 
-const { items, loaded, loadBucketList, retryRemove, isDeleteFailed } =
-  useBucketList();
+const { items, loaded, loadBucketList } = useBucketList();
 const { error: loadError, load } = useLoad();
 
 onMounted(() => {
   if (!loaded.value) load(loadBucketList);
 });
 
-function completionThisDay(item: Item): BucketListCompletion | undefined {
-  return item.completions.find((c) => c.done_date === today.value);
-}
-
-function previousCount(item: Item): number {
-  return item.completions.filter((c) => c.done_date !== today.value).length;
-}
-
 const sorted = computed(() => sortBucketItems(items.value));
 const open = computed(() =>
-  sorted.value.filter((item) => completionThisDay(item) === undefined),
+  sorted.value.filter((item) => !isDoneOn(item, today.value)),
 );
 const doneThisDay = computed(() =>
-  sorted.value.filter((item) => completionThisDay(item) !== undefined),
+  sorted.value.filter((item) => isDoneOn(item, today.value)),
 );
 
 // Whether the dialog for a new item is open.
 const adding = ref(false);
 // The item as opened: one deleted meanwhile keeps its dialog.
 const opened = ref<Item | null>(null);
-
-// The tick of today that hasn't reached the server.
-const tickKey = (item: Item) => `${item.id}/${today.value}`;
-const isTickFailed = (item: Item) =>
-  bucketTicks.errorOf(tickKey(item)) !== null;
-const isSaving = (item: Item) =>
-  bucketTicks.get(tickKey(item)) !== undefined && !isTickFailed(item);
-
-function toggle(item: Item) {
-  const key = tickKey(item);
-  bucketTicks.schedule(key, completionThisDay(item) === undefined);
-  return bucketTicks.flush(key);
-}
 </script>
 
 <template>
@@ -73,14 +52,7 @@ function toggle(item: Item) {
           v-for="item in open"
           :key="item.id"
           :item="item"
-          :done="false"
-          :previous-count="previousCount(item)"
-          :saving="isSaving(item)"
-          :tick-failed="isTickFailed(item)"
-          :delete-failed="isDeleteFailed(item.id)"
-          @toggle="toggle(item)"
-          @retry-tick="bucketTicks.flush(tickKey(item))"
-          @remove="retryRemove(item.id)"
+          :date="today"
           @open="opened = item"
         />
       </Section>
@@ -91,14 +63,7 @@ function toggle(item: Item) {
           v-for="item in doneThisDay"
           :key="item.id"
           :item="item"
-          done
-          :previous-count="previousCount(item)"
-          :saving="isSaving(item)"
-          :tick-failed="isTickFailed(item)"
-          :delete-failed="isDeleteFailed(item.id)"
-          @toggle="toggle(item)"
-          @retry-tick="bucketTicks.flush(tickKey(item))"
-          @remove="retryRemove(item.id)"
+          :date="today"
           @open="opened = item"
         />
       </Section>

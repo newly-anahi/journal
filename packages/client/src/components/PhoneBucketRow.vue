@@ -2,35 +2,35 @@
 import { computed } from "vue";
 
 import type { BucketListItem } from "../api";
+import { doneBefore, isDoneOn } from "../bucketDay";
+import { bucketTicks, useBucketList } from "../composables/useBucketList";
 import PhoneDetailsRow from "./PhoneDetailsRow.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
-// One bucket list item: a tick for today, its text opens it. Emits intent,
-// owns no data.
-// previousCount, when above zero, notes the completions on other days.
-const props = defineProps<{
-  item: BucketListItem;
-  done: boolean;
-  previousCount: number;
-  saving: boolean;
-  tickFailed: boolean;
-  deleteFailed: boolean;
-}>();
+// One bucket list item on a day: a tick for `date`, its text opens it.
+const props = defineProps<{ item: BucketListItem; date: string }>();
 
-defineEmits<{
-  toggle: [];
-  remove: [];
-  open: [];
-  retryTick: [];
-}>();
+defineEmits<{ open: [] }>();
 
-const before = computed(() => {
-  if (props.previousCount === 0) return "";
+const { retryRemove, isDeleteFailed } = useBucketList();
 
-  const times = props.previousCount === 1 ? "time" : "times";
-  return `Done ${props.previousCount} ${times} before`;
-});
+const done = computed(() => isDoneOn(props.item, props.date));
+const before = computed(() => doneBefore(props.item, props.date));
+
+// ============= Tick =============
+
+const key = computed(() => `${props.item.id}/${props.date}`);
+const tickFailed = computed(() => bucketTicks.errorOf(key.value) !== null);
+// The tick hasn't reached the server.
+const saving = computed(
+  () => bucketTicks.get(key.value) !== undefined && !tickFailed.value,
+);
+
+function toggle() {
+  bucketTicks.schedule(key.value, !done.value);
+  return bucketTicks.flush(key.value);
+}
 
 // The name replaces the button's content for a screen reader, so it says it all.
 const label = computed(() => {
@@ -54,7 +54,7 @@ const label = computed(() => {
           :checked="done"
           :label="item.text"
           :disabled="saving"
-          @change="$emit('toggle')"
+          @change="toggle"
         />
       </template>
       {{ item.text }}
@@ -63,11 +63,11 @@ const label = computed(() => {
         <small v-if="saving" role="status">Saving...</small>
       </template>
     </PhoneDetailsRow>
-    <PhoneNotSaved v-if="tickFailed" @retry="$emit('retryTick')" />
+    <PhoneNotSaved v-if="tickFailed" @retry="bucketTicks.flush(key)" />
     <PhoneNotSaved
-      v-if="deleteFailed"
+      v-if="isDeleteFailed(item.id)"
       message="Not deleted."
-      @retry="$emit('remove')"
+      @retry="retryRemove(item.id)"
     />
   </div>
 </template>

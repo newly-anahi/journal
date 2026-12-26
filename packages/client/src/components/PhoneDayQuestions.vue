@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AddRow, ListRow, PickDialog } from "@journal/ui-common";
+import { AddRow, Icon, ListRow, PickDialog } from "@journal/ui-common";
+import { Check } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -17,8 +18,6 @@ const props = defineProps<{
   sets: DayQuestionSet[];
   /** The sets the day doesn't show. */
   others: DayQuestionSet[];
-  /** No set has a weekday picked. */
-  dayless: boolean;
 }>();
 
 const route = useRoute();
@@ -46,20 +45,21 @@ function hasFailed(question: DayQuestion): boolean {
   );
 }
 
+// "" for a set nothing was answered in.
 function statusOf(set: DayQuestionSet): string {
   if (set.questions.some(hasFailed)) return "Not saved";
 
-  // Spoken answers are among what's missing: a count would leave them out.
+  // Spoken answers are among what's missing: these would leave them out.
   const stored = set.questions.some((q) => q.response !== undefined);
   if (stored && loadError.value !== null) return "Voice notes didn't load";
-
-  const answered = set.questions.filter(isAnswered).length;
-  if (answered > 0) return `${answered} answered`;
 
   const total = set.questions.length;
   if (total === 0) return "No questions yet";
 
-  return total === 1 ? "1 question" : `${total} questions`;
+  const answered = set.questions.filter(isAnswered).length;
+  if (answered === 0) return "";
+
+  return answered < total ? "Started" : "Answered";
 }
 
 const rows = computed(() =>
@@ -103,17 +103,17 @@ function open(set: DayQuestionSet) {
 <template>
   <ListRow v-for="row in rows" :key="row.set.id" opens @open="open(row.set)">
     {{ row.set.name }}
-    <template #note>{{ row.status }}</template>
+    <template v-if="row.status !== ''" #note>
+      <Icon
+        v-if="row.status === 'Answered'"
+        :icon="Check"
+        :size="16"
+        class="check"
+      />
+      {{ row.status }}
+    </template>
   </ListRow>
   <template v-if="others.length > 0">
-    <RouterLink
-      v-if="dayless"
-      :to="{ name: 'phone-lists', query: { list: 'questions' } }"
-      class="pick-days"
-      replace
-    >
-      Pick days for your sets
-    </RouterLink>
     <AddRow label="Another set" @add="choosing = true" />
   </template>
   <PickDialog
@@ -126,9 +126,8 @@ function open(set: DayQuestionSet) {
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.pick-days {
-  @include p.link;
+.check {
+  vertical-align: middle;
+  color: var(--color-flower);
 }
 </style>

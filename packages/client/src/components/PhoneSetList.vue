@@ -19,12 +19,6 @@ const { bank, loaded, error, loadPromptBank } = usePromptBank();
 loadPromptBank();
 onAppReturn(loadPromptBank);
 
-function countLabel(count: number): string {
-  if (count === 0) return "No questions yet";
-
-  return count === 1 ? "1 question" : `${count} questions`;
-}
-
 function daysLabel(days: number[]): string {
   return days.length === 0 ? "Only when you add it" : formatWeekdays(days);
 }
@@ -47,7 +41,9 @@ function open(id: string) {
       <ListRow v-for="set in bank" :key="set.id" opens @open="open(set.id)">
         {{ shownSetName(set) }}
         <template #below>{{ daysLabel(shownSetDays(set)) }}</template>
-        <template #note>{{ countLabel(set.prompts.length) }}</template>
+        <template v-if="set.prompts.length === 0" #note>
+          No questions yet
+        </template>
       </ListRow>
     </Section>
   </div>

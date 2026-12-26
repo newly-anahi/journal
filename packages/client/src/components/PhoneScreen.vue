@@ -28,7 +28,7 @@ watch(() => props.ready, restore, { flush: "post" });
 
 // The router restores no scroll inside the layout: kept on the history entry.
 onBeforeRouteLeave((to) => {
-  // A day opened from a tab says which; a tab tap doesn't.
+  // What one screen opens of another says `from`; a tab tap doesn't.
   const opensOver =
     to.query.from !== undefined ||
     to.name === "phone-settings" ||

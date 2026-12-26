@@ -35,6 +35,14 @@ describe("backStep", () => {
     expect(step(opened, false)).toBe("today");
   });
 
+  it("returns from a list a day opened, not from one a tab did", () => {
+    const opened = { name: "phone-lists", from: "day" };
+
+    expect(step(opened)).toBe("previous");
+    expect(step(opened, false)).toBe("today");
+    expect(step({ name: "phone-lists" })).toBe("today");
+  });
+
   it("goes to today from a tab or another day, then leaves", () => {
     expect(step({ name: "phone-past" })).toBe("today");
     expect(step({ name: "phone-day", date: "2026-12-23" })).toBe("today");
@@ -63,6 +71,12 @@ describe("litTab", () => {
       "phone-week",
       "phone-week",
     ]);
+  });
+
+  it("lights Lists on a list a day opened", () => {
+    expect(litTab({ name: "phone-lists", from: "day" }, TODAY)).toBe(
+      "phone-lists",
+    );
   });
 
   it("lights Lists on a set's page", () => {

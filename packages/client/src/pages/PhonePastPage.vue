@@ -59,13 +59,13 @@ const entryDates = computed(
 );
 
 const favoriteDates = computed(
-  () => new Set(entries.value.filter(isFavorite).map((e) => e.entry_date)),
+  () => new Set(entries.value.map((e) => e.entry_date).filter(isFavorite)),
 );
 
 const showsFavorites = computed(() => route.query.list === "favorites");
 const listed = computed(() => {
   if (showsFavorites.value) {
-    return favoriteEntries(entries.value, isFavorite);
+    return favoriteEntries(entries.value, (e) => isFavorite(e.entry_date));
   }
 
   return monthEntries(entries.value, month.value);
@@ -78,7 +78,7 @@ const emptyText = computed(() =>
 
 function hold(date: string) {
   const entry = findEntry(date);
-  if (entry) toggleFavorite(entry);
+  if (entry) toggleFavorite(entry.entry_date);
 }
 
 function openDay(date: string) {

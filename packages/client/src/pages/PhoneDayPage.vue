@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { Section } from "@journal/ui-common";
+import { IconButton, Section } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import type { Habit, Lesson, Task } from "../api";
+import type { Lesson } from "../api";
+import ExportButton from "../components/ExportButton.vue";
 import FavoriteMark from "../components/FavoriteMark.vue";
-import HabitDialog from "../components/HabitDialog.vue";
 import PhoneAddSet from "../components/PhoneAddSet.vue";
+import PhoneDayBucket from "../components/PhoneDayBucket.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
+import PhoneDayHabits from "../components/PhoneDayHabits.vue";
+import PhoneDayName from "../components/PhoneDayName.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
-import PhoneHabitRow from "../components/PhoneHabitRow.vue";
+import PhoneDayTodos from "../components/PhoneDayTodos.vue";
 import PhoneLessonDialog from "../components/PhoneLessonDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
-import PhoneNewTodoRow from "../components/PhoneNewTodoRow.vue";
-import PhonePageDialog from "../components/PhonePageDialog.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
-import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
-import PhoneTodoRow from "../components/PhoneTodoRow.vue";
 import { onAppReturn } from "../composables/useAppReturn";
 import { useDateParam } from "../composables/useDateParam";
 import {
@@ -25,19 +24,15 @@ import {
   toggleFavorite,
   useEntries,
 } from "../composables/useEntries";
-import { useHabits } from "../composables/useHabits";
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
-import { shownSetDays, usePromptBank } from "../composables/usePromptBank";
+import { usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
 import { provideRecordings } from "../composables/useRecordings";
-import { useTasks } from "../composables/useTasks";
-import { dayHabits } from "../dayHabits";
 import { dayQuestions } from "../dayQuestions";
-import { dayTodos } from "../dayTodos";
 import { lessonOf } from "../lessons";
 import { onThisDay } from "../onThisDay";
-import { sortHabits } from "../sort";
+import { savePage } from "../pageSave";
 import PhoneQuestionPage from "./PhoneQuestionPage.vue";
 
 // One day, keyed by date. A question opens over it, so the day stays as it was.
@@ -53,36 +48,12 @@ const { entries, loaded, loadError, loadEntries, findEntry } = useEntries();
 const entry = computed(() => findEntry(date));
 const entryId = computed(() => entry.value?.id);
 
-// ============= To do =============
+// ============= Sections =============
 
-const { tasks, loaded: tasksLoaded, loadTasks } = useTasks();
-const tasksLoad = useLoad();
-if (!tasksLoaded.value) tasksLoad.load(loadTasks);
-
-const tasksFailure = computed(() =>
-  tasksLoaded.value ? null : tasksLoad.error.value,
-);
-const todos = computed(() => dayTodos(tasks.value, date, today));
-const isListed = (id: string) => todos.value.some((row) => row.task.id === id);
-// The todo as opened: one deleted meanwhile keeps its dialog.
-const opened = ref<Task | null>(null);
-
-// ============= Habits =============
-
-const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
-const habitsLoad = useLoad();
-if (!habitsLoaded.value) habitsLoad.load(loadHabits);
-
-const habitsFailure = computed(() =>
-  habitsLoaded.value ? null : habitsLoad.error.value,
-);
-const habitRows = computed(() =>
-  dayHabits(sortHabits(habits.value), date, today),
-);
-const hasActiveHabit = computed(() => habits.value.some((h) => h.active));
-const addingHabit = ref(false);
-// The habit as opened: one deleted meanwhile keeps its dialog.
-const openedHabit = ref<Habit | null>(null);
+// Each section loads on its own, and says once it's in or failed.
+const todosSettled = ref(false);
+const habitsSettled = ref(false);
+const bucketSettled = ref(false);
 
 // ============= Questions and diary =============
 
@@ -146,10 +117,6 @@ const questions = computed(() => {
   const unsent = recordings.unsentRecordings.value.map((clip) => clip.target);
   return dayQuestions(responses.responses.value, bank.bank.value, date, unsent);
 });
-// Whether no set has a weekday picked, so none shows by itself.
-const isDayless = computed(() =>
-  bank.bank.value.every((set) => shownSetDays(set).length === 0),
-);
 // A set with no questions has none to open.
 const openSet = computed(() => {
   const { sets, others } = questions.value;
@@ -180,12 +147,6 @@ const pastDays = computed(() => {
   return onThisDay(entryDates, date);
 });
 
-// The page whose options are open. By id: a move takes it off this date.
-const optionsId = ref<string | null>(null);
-const options = computed(() =>
-  entries.value.find((e) => e.id === optionsId.value),
-);
-
 // ============= Lesson =============
 
 const { lessons, loaded: lessonsLoaded, loadLessons } = useLessons();
@@ -203,9 +164,6 @@ const openedLesson = ref<Lesson | null>(null);
 // ============= First load =============
 
 const settled = computed(() => {
-  const todosSettled = tasksLoaded.value || tasksFailure.value !== null;
-  const habitsSettled = habitsLoaded.value || habitsFailure.value !== null;
-
   const hasAnswers = entryId.value === undefined || responses.loaded.value;
   const questionsSettled =
     bankSettled.value &&
@@ -222,8 +180,9 @@ const settled = computed(() => {
     lessonsLoaded.value || lessonsLoad.error.value !== null;
 
   return (
-    todosSettled &&
-    habitsSettled &&
+    todosSettled.value &&
+    habitsSettled.value &&
+    bucketSettled.value &&
     questionsSettled &&
     diarySettled &&
     lessonsSettled
@@ -268,15 +227,6 @@ watch(
   { immediate: true },
 );
 
-// A past day with no todos has no To do part, once that's known.
-const showTodos = computed(
-  () =>
-    isToday ||
-    !ready.value ||
-    todos.value.length > 0 ||
-    tasksFailure.value !== null,
-);
-
 // ============= Scroll =============
 
 const screen = useTemplateRef("screen");
@@ -297,6 +247,16 @@ watch(isQuestion, async (question) => {
 
 <template>
   <div class="phone-day">
+    <Teleport v-if="!isQuestion" defer to="#phone-bar-slot">
+      <IconButton
+        aria-label="Favorite day"
+        :aria-pressed="isFavorite(date)"
+        :disabled="!loaded"
+        @click="toggleFavorite(date)"
+      >
+        <FavoriteMark :filled="isFavorite(date)" :size="22" />
+      </IconButton>
+    </Teleport>
     <PhoneQuestionPage
       v-if="isQuestion && ready"
       :key="String(route.params.set)"
@@ -311,79 +271,34 @@ watch(isQuestion, async (question) => {
       :ready="ready"
       @scroll.passive="onScroll"
     >
-      <Section v-if="showTodos" title="To do">
-        <template v-if="isToday" #link>
-          <RouterLink :to="{ name: 'phone-lists' }" class="link" replace>
-            All todos
-          </RouterLink>
-        </template>
-        <template v-if="ready">
-          <PhoneLoadFailure
-            v-if="tasksFailure !== null"
-            :message="`Todos didn't load: ${tasksFailure}`"
-            :retry="() => tasksLoad.load(loadTasks)"
-          />
-          <template v-else>
-            <PhoneTodoRow
-              v-for="row in todos"
-              :key="row.task.id"
-              :task="row.task"
-              :date="date"
-              :note="row.note"
-              @open="opened = row.task"
-            />
-            <PhoneNewTodoRow v-if="isToday" :is-listed="isListed" />
-          </template>
-        </template>
-      </Section>
-
-      <Section title="Habits">
-        <template v-if="isToday" #link>
-          <RouterLink
-            :to="{ name: 'phone-lists', query: { list: 'habits' } }"
-            class="link"
-            replace
-          >
-            All habits
-          </RouterLink>
-        </template>
-        <template v-if="ready">
-          <PhoneLoadFailure
-            v-if="habitsFailure !== null"
-            :message="`Habits didn't load: ${habitsFailure}`"
-            :retry="() => habitsLoad.load(loadHabits)"
-          />
-          <button
-            v-else-if="habitRows.length === 0 && !hasActiveHabit"
-            type="button"
-            class="add-habit"
-            @click="addingHabit = true"
-          >
-            Add a habit
-          </button>
-          <p v-else-if="habitRows.length === 0" class="empty">
-            All done this week
-          </p>
-          <template v-else>
-            <PhoneHabitRow
-              v-for="row in habitRows"
-              :key="row.habit.id"
-              :habit="row.habit"
-              :date="date"
-              :done="row.done"
-              :note="row.note"
-              @open="openedHabit = row.habit"
-            />
-          </template>
-        </template>
-      </Section>
+      <PhoneDayName :date="date" />
+      <PhoneDayTodos
+        :date="date"
+        :today="today"
+        :ready="ready"
+        @settled="todosSettled = true"
+      />
+      <PhoneDayHabits
+        :date="date"
+        :today="today"
+        :ready="ready"
+        @settled="habitsSettled = true"
+      />
+      <PhoneDayBucket
+        :date="date"
+        :today="today"
+        :ready="ready"
+        @settled="bucketSettled = true"
+      />
 
       <Section title="Questions">
         <template v-if="isToday" #link>
           <RouterLink
-            :to="{ name: 'phone-lists', query: { list: 'questions' } }"
+            :to="{
+              name: 'phone-lists',
+              query: { list: 'questions', from: 'day' },
+            }"
             class="link"
-            replace
           >
             All questions
           </RouterLink>
@@ -408,7 +323,6 @@ watch(isQuestion, async (question) => {
             :date="date"
             :sets="questions.sets"
             :others="questions.others"
-            :dayless="isDayless"
           />
         </template>
       </Section>
@@ -423,37 +337,13 @@ watch(isQuestion, async (question) => {
       </button>
 
       <Section title="Diary">
-        <template #link>
-          <!-- Always as tall as its buttons, so none moves the diary. -->
-          <div class="diary-actions">
-            <template v-if="ready && entry">
-              <button type="button" class="link" @click="optionsId = entry.id">
-                Page options
-              </button>
-              <button
-                type="button"
-                class="favorite"
-                aria-label="Favorite day"
-                :aria-pressed="isFavorite(entry)"
-                @click="toggleFavorite(entry)"
-              >
-                <FavoriteMark :filled="isFavorite(entry)" :size="22" />
-              </button>
-            </template>
-          </div>
-        </template>
         <template v-if="ready">
           <PhoneLoadFailure
             v-if="diaryFailure !== null"
             :message="`The diary didn't load: ${diaryFailure}`"
             :retry="loadEntries"
           />
-          <!-- Options open stops a recording, so it saves first. -->
-          <PhoneDayDiary
-            v-else
-            :date="date"
-            :shown="!isQuestion && options === undefined"
-          />
+          <PhoneDayDiary v-else :date="date" :shown="!isQuestion" />
         </template>
       </Section>
 
@@ -472,33 +362,20 @@ watch(isQuestion, async (question) => {
           {{ past.label }}
         </RouterLink>
       </p>
+
+      <ExportButton
+        v-if="ready"
+        label="Export this day"
+        :range="{ kind: 'day', date }"
+        :save="() => savePage(date, entry?.id ?? '')"
+      />
     </PhoneScreen>
 
-    <PhoneTodoDialog
-      v-if="opened"
-      :key="opened.id"
-      :task="opened"
-      @close="opened = null"
-    />
-    <HabitDialog v-if="addingHabit" @close="addingHabit = false" />
-    <HabitDialog
-      v-if="openedHabit"
-      :key="openedHabit.id"
-      :habit="openedHabit"
-      show-weeks
-      @close="openedHabit = null"
-    />
     <PhoneLessonDialog
       v-if="openedLesson"
       :key="openedLesson.id"
       :lesson="openedLesson"
       @close="openedLesson = null"
-    />
-    <PhonePageDialog
-      v-if="options"
-      :key="options.id"
-      :entry="options"
-      @close="optionsId = null"
     />
   </div>
 </template>
@@ -515,25 +392,6 @@ watch(isQuestion, async (question) => {
 .link {
   @include p.link;
 }
-.diary-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-}
-.favorite {
-  @include p.link;
-  justify-content: center;
-}
-.add-habit {
-  @include p.link;
-  width: 100%;
-}
-.empty {
-  @include p.note;
-  margin: 0;
-  padding-block: 0.75rem;
-}
 .lesson {
   @include p.bare;
   display: block;
@@ -546,6 +404,9 @@ watch(isQuestion, async (question) => {
   font-style: italic;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.export-button {
+  margin-top: 1rem;
 }
 .on-this-day {
   display: flex;

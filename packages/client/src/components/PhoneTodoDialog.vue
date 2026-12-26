@@ -18,6 +18,7 @@ import { useAction } from "../composables/useAction";
 import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
 import { isGone } from "../errors";
 import PhoneDetailsFields from "./PhoneDetailsFields.vue";
+import PhoneTick from "./PhoneTick.vue";
 
 type DayChoice = "today" | "tomorrow" | "other" | "none";
 
@@ -232,6 +233,13 @@ onMounted(() => {
       <Field label="Checklist" group>
         <div ref="itemList" class="boxes">
           <div v-for="(box, index) in boxes" :key="box.key" class="box">
+            <PhoneTick
+              v-if="index < boxes.length - 1"
+              :checked="box.done"
+              :label="`Item ${index + 1} done`"
+              @change="box.done = $event"
+            />
+            <span v-else class="no-tick" />
             <TextInput
               v-model="box.text"
               :aria-label="`Item ${index + 1}`"
@@ -291,6 +299,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+// As wide as a tick between its margins.
+.no-tick {
+  flex-shrink: 0;
+  width: calc(#{r.$touch-target} - 1.5rem);
 }
 .cross {
   @include p.link;

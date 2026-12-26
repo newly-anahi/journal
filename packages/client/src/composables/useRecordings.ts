@@ -112,11 +112,6 @@ const discardUnsent = (id: string): void => {
   forgetClip(id);
 };
 
-/** Drops the waiting clips whose target starts with `prefix`, for good. */
-export const discardClipsOf = (prefix: string): void => {
-  clipsUnder(prefix).forEach((clip) => discardUnsent(clip.id));
-};
-
 // Every entry's clips whose last upload failed.
 const failed = computed(() =>
   [...unsent.values()].filter((clip) => clip.error !== null),

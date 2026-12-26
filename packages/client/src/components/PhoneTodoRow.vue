@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { ListRow } from "@journal/ui-common";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
 import type { Task } from "../api";
 import { taskChanges, useTasks } from "../composables/useTasks";
@@ -31,21 +30,8 @@ function tick(next: boolean) {
   return changeTask(props.task.id, { done_date: next ? props.date : null });
 }
 
-// ============= Checklist =============
-
+// With any tick still on its way.
 const checklist = computed(() => latestTask(props.task).checklist);
-const doneCount = computed(
-  () => checklist.value.filter((item) => item.done).length,
-);
-const expanded = ref(false);
-
-// Made from the list with any tick still on its way.
-function tickItem(index: number, done: boolean) {
-  const items = latestTask(props.task).checklist.map((item, i) =>
-    i === index ? { ...item, done } : item,
-  );
-  return changeTask(props.task.id, { checklist: items });
-}
 </script>
 
 <template>
@@ -66,29 +52,15 @@ function tickItem(index: number, done: boolean) {
       </template>
       {{ task.text }}
       <template v-if="note !== undefined" #note>{{ note }}</template>
-      <template v-if="checklist.length > 0" #after>
-        <button
-          type="button"
-          class="count"
-          :aria-expanded="expanded"
-          @click="expanded = !expanded"
-        >
-          {{ doneCount }} of {{ checklist.length }}
-        </button>
-        <ul v-if="expanded" class="items">
-          <li v-for="(item, index) in checklist" :key="index">
-            <ListRow :done="item.done">
-              <template #start>
-                <PhoneTick
-                  :checked="item.done"
-                  :label="item.text"
-                  @change="tickItem(index, $event)"
-                />
-              </template>
-              {{ item.text }}
-            </ListRow>
-          </li>
-        </ul>
+      <template v-if="checklist.length > 0" #below>
+        <span class="items">
+          <template v-for="(item, index) in checklist" :key="index">
+            <template v-if="index > 0">, </template>
+            <component :is="item.done ? 's' : 'span'">{{
+              item.text
+            }}</component>
+          </template>
+        </span>
       </template>
     </PhoneDetailsRow>
     <PhoneNotSaved v-if="failed" @retry="taskChanges.flush(task.id)" />
@@ -101,21 +73,7 @@ function tickItem(index: number, done: boolean) {
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
-@use "../styles/phone" as p;
-
-// Starts where the text does: past the tick, its margins and the row's gap.
-.count,
 .items {
-  margin-left: calc(#{r.$touch-target} - 0.75rem);
-}
-.count {
-  @include p.link;
-  display: flex;
-}
-.items {
-  margin-block: 0;
-  padding: 0;
-  list-style: none;
+  overflow-wrap: anywhere;
 }
 </style>

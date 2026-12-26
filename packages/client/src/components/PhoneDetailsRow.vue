@@ -5,7 +5,7 @@ import { computed } from "vue";
 import MapLink from "./MapLink.vue";
 
 // A row that opens, with its description's first line and its map link.
-// Slots are ListRow's: `below` adds lines, `after` goes above the map link.
+// Slots are ListRow's: `below` adds lines.
 const props = defineProps<{
   description: string | null;
   location: string | null;
@@ -36,7 +36,6 @@ const place = computed(() => props.location?.trim() ?? "");
         <slot name="note" />
       </template>
     </ListRow>
-    <slot name="after" />
     <MapLink v-if="place !== ''" :location="place" />
   </div>
 </template>

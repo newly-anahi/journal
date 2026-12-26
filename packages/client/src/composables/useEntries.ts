@@ -117,13 +117,14 @@ function patchEntry(id: string, change: EntryChange) {
 /** Each entry's typed name, date and body until the server has them, by entry id. */
 export const entryDrafts = createDrafts<EntryChange>(patchEntry);
 
-/** Each day's mark until the server has it, by entry id. */
-export const favoriteTicks = createDrafts<boolean>(async (id, favorite) => {
-  // A page deleted meanwhile has no mark to keep.
-  if (!entries.value.some((e) => e.id === id)) return;
+/** Each day's mark until the server has it, by date. A mark makes the page. */
+export const favoriteTicks = createDrafts<boolean>(async (date, favorite) => {
+  // Unmarking makes no page.
+  if (!favorite && !findEntry(date)) return;
 
+  const entry = await ensureEntry(date);
   try {
-    await patchEntry(id, { favorite });
+    await patchEntry(entry.id, { favorite });
   } catch (e) {
     if (!isGone(e)) throw e;
 
@@ -132,22 +133,26 @@ export const favoriteTicks = createDrafts<boolean>(async (id, favorite) => {
   }
 }, "changes");
 
-/** Whether the day is marked, a mark still on its way included. */
-export const isFavorite = (entry: Entry): boolean => {
-  return favoriteTicks.get(entry.id) ?? entry.favorite;
+/** Whether the day is marked, one on its way included, a failed one not. */
+export const isFavorite = (date: string): boolean => {
+  const stored = findEntry(date)?.favorite ?? false;
+  if (favoriteTicks.errorOf(date) !== null) return stored;
+
+  return favoriteTicks.get(date) ?? stored;
 };
 
 /** Marks or unmarks the day, shown at once. */
-export const toggleFavorite = (entry: Entry): Promise<void> => {
-  favoriteTicks.schedule(entry.id, !isFavorite(entry));
-  return favoriteTicks.flush(entry.id);
+export const toggleFavorite = (date: string): Promise<void> => {
+  favoriteTicks.schedule(date, !isFavorite(date));
+  return favoriteTicks.flush(date);
 };
 
 async function removeEntry(id: string) {
   await api.entry.remove(id);
   entryDrafts.discard(id);
-  favoriteTicks.discard(id);
-  lastRemoved.value = entries.value.find((e) => e.id === id);
+  const removed = entries.value.find((e) => e.id === id);
+  if (removed) favoriteTicks.discard(removed.entry_date);
+  lastRemoved.value = removed;
   entries.value = entries.value.filter((e) => e.id !== id);
 }
 

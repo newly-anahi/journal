@@ -93,10 +93,6 @@ async function remove() {
         heading
       />
       <PhoneSetDays :set="set" />
-      <p class="note">
-        Days where you've started this set keep the old wording, and don't get
-        new questions
-      </p>
       <PhoneSetQuestion
         v-for="(prompt, index) in set.prompts"
         :key="prompt.id"
@@ -143,22 +139,27 @@ async function remove() {
         message="Not deleted."
         @retry="remove"
       />
-      <Confirm
-        title="Delete this set?"
-        message="Its answers and voice notes stay, under Questions"
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <Button variant="danger" class="delete" @click="remove">
-          Delete this set
-        </Button>
-      </Confirm>
+      <Teleport defer to="#phone-bar-slot">
+        <Confirm
+          title="Delete this set?"
+          message="Its answers and voice notes stay, under Questions"
+          confirm-label="Delete"
+          variant="danger"
+        >
+          <IconButton
+            variant="danger"
+            aria-label="Delete this set"
+            @click="remove"
+          >
+            <Icon :icon="Trash2" :size="20" />
+          </IconButton>
+        </Confirm>
+      </Teleport>
     </template>
   </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
 @use "@journal/ui-common/mixins" as m;
 @use "../styles/phone" as p;
 
@@ -189,10 +190,6 @@ async function remove() {
 .add {
   flex-shrink: 0;
   min-height: 48px;
-}
-.delete {
-  align-self: center;
-  min-height: r.$touch-target;
 }
 .note {
   @include p.note;

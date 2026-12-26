@@ -20,28 +20,20 @@ const habit = (timesPerWeek: number, doneDates: string[]): Habit => ({
 const rows = (h: Habit, date = TODAY) => dayHabits([h], date, TODAY);
 
 describe("dayHabits", () => {
-  it("says how many more while enough days are left", () => {
-    expect(rows(habit(3, [])).at(0)?.note).toBe("3 more this week");
-    expect(rows(habit(3, [TODAY])).at(0)?.note).toBe("2 more this week");
-  });
-
-  it("lists the days done once the target is out of reach", () => {
-    const short = habit(7, ["2026-12-22", "2026-12-23"]);
-
-    expect(rows(short).at(0)?.note).toBe("Tue Wed");
+  it("keeps a habit while its week asks more, in reach or not", () => {
+    expect(rows(habit(3, [TODAY]))).toHaveLength(1);
+    expect(rows(habit(7, ["2026-12-22", "2026-12-23"]))).toHaveLength(1);
   });
 
   it("drops a met habit, unless ticked today", () => {
     expect(rows(habit(1, ["2026-12-22"]))).toEqual([]);
-    expect(rows(habit(1, [TODAY])).at(0)?.note).toBe("done this week");
+    expect(rows(habit(1, [TODAY]))).toHaveLength(1);
   });
 
-  it("shows every active habit on another day, with no note", () => {
+  it("shows every active habit on another day", () => {
     const met = habit(1, ["2026-12-22"]);
 
-    expect(rows(met, "2026-12-22")).toEqual([
-      { habit: met, done: true, note: undefined },
-    ]);
+    expect(rows(met, "2026-12-22")).toEqual([{ habit: met, done: true }]);
   });
 });
 

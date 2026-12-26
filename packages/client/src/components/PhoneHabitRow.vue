@@ -4,6 +4,7 @@ import { computed } from "vue";
 
 import type { Habit } from "../api";
 import { habitTicks } from "../composables/useHabits";
+import HabitWeek from "./HabitWeek.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
@@ -15,6 +16,8 @@ const props = defineProps<{
   note?: string;
   /** How often it's meant, under the name. */
   schedule?: string;
+  /** Shows the week `date` falls in. */
+  week?: boolean;
   /** A stopped habit has no tick. */
   stopped?: boolean;
 }>();
@@ -49,9 +52,13 @@ function tick(next: boolean) {
         />
       </template>
       {{ habit.text }}
-      <template v-if="schedule !== undefined || habit.minimum !== null" #below>
+      <template
+        v-if="schedule !== undefined || habit.minimum !== null || week"
+        #below
+      >
         <span v-if="schedule !== undefined">{{ schedule }}</span>
         <span v-if="habit.minimum !== null">{{ habit.minimum }}</span>
+        <HabitWeek v-if="week" :habit="habit" :date="date" />
       </template>
       <template v-if="note !== undefined" #note>{{ note }}</template>
     </ListRow>

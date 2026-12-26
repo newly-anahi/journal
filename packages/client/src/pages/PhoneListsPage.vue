@@ -33,9 +33,10 @@ const shown = computed(
   () => LISTS.find((list) => list.value === route.query.list)?.value,
 );
 
-// Replaces: Back leaves the tab, not the switch.
+// Replaces: Back leaves the tab, not the switch, and goes where it would.
 function show(list: string | undefined) {
-  router.replace({ name: "phone-lists", query: { list } });
+  const from = route.query.from;
+  router.replace({ name: "phone-lists", query: { list, from } });
 }
 </script>
 

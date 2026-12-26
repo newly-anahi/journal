@@ -20,7 +20,11 @@ const day = computed(() => formatDisplayDate(props.entry.entry_date));
   <ListRow class="phone-entry-row" opens @open="$emit('open')">
     <span class="day">
       {{ day }}
-      <span v-if="isFavorite(entry)" role="img" aria-label="favorite">
+      <span
+        v-if="isFavorite(entry.entry_date)"
+        role="img"
+        aria-label="favorite"
+      >
         <FavoriteMark filled :size="14" />
       </span>
     </span>

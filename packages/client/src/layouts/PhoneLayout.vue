@@ -127,12 +127,14 @@ function goToDay(days: number) {
     <ConnectionHelp v-if="unreachable" class="connection-banner" />
     <UnsentRecordings />
     <!-- A question has its own header. -->
-    <header v-if="!isQuestion" class="top-bar">
+    <!-- A screen teleports its own buttons into `#phone-bar-slot`. -->
+    <header v-if="!isQuestion" class="top-bar" :class="{ dated: isDay }">
       <template v-if="overTitle !== undefined">
         <IconButton aria-label="Back" @click="back">
           <Icon :icon="ChevronLeft" :size="20" />
         </IconButton>
         <h1 class="title">{{ overTitle }}</h1>
+        <div id="phone-bar-slot" class="bar-slot" />
       </template>
       <template v-else>
         <template v-if="isDay">
@@ -140,6 +142,7 @@ function goToDay(days: number) {
             <Icon :icon="ChevronLeft" :size="20" />
           </IconButton>
           <h1 class="title">{{ dayTitle }}</h1>
+          <div id="phone-bar-slot" class="bar-slot" />
           <IconButton
             aria-label="Next day"
             class="next"
@@ -225,6 +228,19 @@ function goToDay(days: number) {
   padding-inline: 0.5rem;
   font-size: 1.0625rem;
   font-weight: 600;
+}
+.bar-slot {
+  display: flex;
+}
+// On a day the buttons sit right after the date.
+.dated {
+  .title {
+    flex: 0 1 auto;
+  }
+
+  .bar-slot {
+    flex: 1;
+  }
 }
 .next:disabled {
   opacity: 0.35;
