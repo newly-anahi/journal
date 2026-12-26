@@ -20,7 +20,7 @@ import RoseIcon from "./RoseIcon.vue";
   align-items: center;
   gap: 0.5rem;
   padding-block: 0.75rem;
-  color: var(--color-flower);
+  color: var(--color-text-muted);
   text-align: center;
 }
 .text {

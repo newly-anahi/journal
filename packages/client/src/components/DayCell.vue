@@ -5,8 +5,8 @@ import { useLongPress } from "../composables/useLongPress";
 import { formatDisplayDate } from "../dates";
 import RoseIcon from "./RoseIcon.vue";
 
-// One day of the month grid, as a button. A petal marks a written day, a rose a
-// favorite one, an outline today. Held, a day asks to be marked.
+// One day of the month grid, as a button. A rose marks a favorite day, else a
+// petal a written one; an outline marks today. Held, a day asks to be marked.
 const props = defineProps<{
   date: string;
   written: boolean;
@@ -47,8 +47,8 @@ const label = computed(() => {
   >
     <span>{{ dayOfMonth }}</span>
     <span class="under">
-      <RoseIcon v-if="favorite" name="rose" :size="12" />
-      <RoseIcon v-if="written" name="petal" :size="8" />
+      <RoseIcon v-if="favorite" name="rose" :size="12" class="favorite" />
+      <RoseIcon v-else-if="written" name="petal" :size="8" />
     </span>
   </button>
 </template>
@@ -71,6 +71,11 @@ const label = computed(() => {
   font-size: 0.875rem;
   cursor: pointer;
 
+  // A day that opens is coloured as a link.
+  &:enabled {
+    color: var(--color-accent-strong);
+  }
+
   &.muted {
     color: var(--color-text-muted);
   }
@@ -88,8 +93,10 @@ const label = computed(() => {
 .under {
   display: flex;
   align-items: center;
-  gap: 0.125rem;
   height: 12px;
-  color: var(--color-flower);
+  color: var(--color-text-muted);
+}
+.favorite {
+  color: var(--color-special);
 }
 </style>

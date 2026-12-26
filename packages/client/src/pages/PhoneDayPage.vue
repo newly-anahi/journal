@@ -286,6 +286,7 @@ watch(isQuestion, async (question) => {
         <RoseIcon
           :name="isFavorite(date) ? 'rose' : 'rose-outline'"
           :size="22"
+          :class="{ favorite: isFavorite(date) }"
         />
       </IconButton>
     </Teleport>
@@ -424,8 +425,11 @@ watch(isQuestion, async (question) => {
   font-family: var(--font-serif);
   white-space: pre-wrap;
 }
+.favorite {
+  color: var(--color-special);
+}
 .sprig {
-  color: var(--color-flower);
+  color: var(--color-text-muted);
 }
 .day-name {
   position: relative;

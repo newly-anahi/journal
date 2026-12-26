@@ -53,7 +53,7 @@ const defaultName = computed(() => formatDisplayDate(props.entry.entry_date));
   font-size: 0.875rem;
 }
 .favorite {
-  color: var(--color-flower);
+  color: var(--color-special);
 }
 .name {
   color: var(--color-text);

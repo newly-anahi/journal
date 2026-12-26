@@ -34,7 +34,11 @@ const drawn = computed(() =>
   flex-shrink: 0;
   width: 1.125rem;
   height: 1.125rem;
-  color: var(--color-flower);
+  color: var(--color-text-muted);
+
+  &.met {
+    color: var(--color-special);
+  }
 
   // Still 3:1 against a card.
   &.coming {

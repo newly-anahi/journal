@@ -13,9 +13,9 @@ import { useToday } from "../composables/useToday";
 import { formatIsoWeekday, WEEKDAYS_SHOWN } from "../dates";
 import DayCell from "./DayCell.vue";
 
-// A month grid, weeks starting Sunday. A petal marks a day in `entryDates`, a
-// rose one in `favoriteDates`, an outline today. A day after today can't be
-// tapped, nor a later month opened. The parent owns the month.
+// A month grid, weeks starting Sunday. A rose marks a day in `favoriteDates`,
+// else a petal one in `entryDates`; an outline marks today. A day after today
+// can't be tapped, nor a later month opened. The parent owns the month.
 defineProps<{ entryDates: Set<string>; favoriteDates: Set<string> }>();
 
 const emit = defineEmits<{ select: [date: string]; hold: [date: string] }>();

@@ -43,10 +43,15 @@ function open(date: string) {
     </template>
     <template v-if="day.written || day.favorite" #note>
       <span class="marks">
-        <span v-if="day.favorite" role="img" aria-label="favorite">
+        <span
+          v-if="day.favorite"
+          class="favorite"
+          role="img"
+          :aria-label="day.written ? 'favorite, has a page' : 'favorite'"
+        >
           <RoseIcon name="rose" :size="16" />
         </span>
-        <span v-if="day.written" role="img" aria-label="has a page">
+        <span v-else role="img" aria-label="has a page">
           <RoseIcon name="petal" :size="12" />
         </span>
       </span>
@@ -62,7 +67,9 @@ function open(date: string) {
 .marks {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--color-flower);
+  color: var(--color-text-muted);
+}
+.favorite {
+  color: var(--color-special);
 }
 </style>
