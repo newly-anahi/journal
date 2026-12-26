@@ -61,6 +61,7 @@ export const listRecordingsForEntry = async (
     .from(RecordingTable)
     .where(Op.eq(RecordingTable.c.entry_id, entryId))
     .orderBy(RecordingTable.c.created_at, "asc")
+    .orderBy(RecordingTable.c.id, "asc")
     .many(client);
   return rows.map(toApiRecording);
 };

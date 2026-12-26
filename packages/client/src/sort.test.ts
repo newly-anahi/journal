@@ -5,7 +5,10 @@ import { sortBucketItems, sortByName, sortHabits } from "./sort";
 
 describe("sortByName", () => {
   it("orders by name", () => {
-    const sets = [{ name: "work" }, { name: "Evening" }, { name: "dreams" }];
+    const sets = ["work", "Evening", "dreams"].map((name) => ({
+      id: name,
+      name,
+    }));
 
     expect(sortByName(sets).map((set) => set.name)).toEqual([
       "dreams",
@@ -18,9 +21,9 @@ describe("sortByName", () => {
 describe("sortHabits", () => {
   it("puts the most days a week first, then orders by name", () => {
     const habits = [
-      { text: "swim", times_per_week: 2 },
-      { text: "walk", times_per_week: 7 },
-      { text: "Read", times_per_week: 7 },
+      { id: "1", text: "swim", times_per_week: 2 },
+      { id: "2", text: "walk", times_per_week: 7 },
+      { id: "3", text: "Read", times_per_week: 7 },
     ];
 
     expect(sortHabits(habits).map((habit) => habit.text)).toEqual([
@@ -33,6 +36,7 @@ describe("sortHabits", () => {
 
 describe("sortBucketItems", () => {
   const item = (text: string, ...dates: string[]) => ({
+    id: text,
     text,
     completions: dates.map((done_date) => ({ done_date })),
   });

@@ -76,3 +76,10 @@ export const dayTodos = (tasks: Task[], date: string, today: string) => {
 
   return shown.map((task) => ({ task, note: noteFor(task, date) }));
 };
+
+/** The todos done on `date`, as the screen of `date` orders them. */
+export const doneOn = (tasks: Task[], date: string, today: string): Task[] => {
+  const shown = dayTodos(tasks, date, today).map((row) => row.task);
+
+  return shown.filter((task) => task.done_date === date);
+};

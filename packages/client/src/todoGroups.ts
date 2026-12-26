@@ -2,7 +2,7 @@ import type { Task } from "./api";
 
 // `created_at` strings, all ISO in one zone, sort like the instants they name.
 export const oldestFirst = (a: Task, b: Task): number => {
-  return a.created_at.localeCompare(b.created_at);
+  return a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
 };
 
 export const newestFirst = (a: Task, b: Task): number => {

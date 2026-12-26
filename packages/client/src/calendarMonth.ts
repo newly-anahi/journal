@@ -6,8 +6,10 @@ import { weekOf } from "./habitWeek";
 const MONTH_FORMAT = "yyyy-MM";
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const DAYS_PER_WEEK = 7;
-// Markdown's marks for a heading, a list, a quote and emphasis.
-const LEADING_MARKS = /^[\s#>*-]+/;
+// Markdown's marks for a heading or a list, then a space, and a quote's.
+const LEADING_MARKS = /^\s*(?:(?:#+|[-*])(?:\s+|$)|>\s*)*/;
+// Markdown's line across the page, like "---".
+const RULE = /^\s*([-*])(?:\s*\1){2,}\s*$/;
 
 export type CalendarDay = {
   // `YYYY-MM-DD`
@@ -76,6 +78,7 @@ export const buildMonthGrid = (month: string): CalendarDay[][] => {
 const firstLine = (body: string): string | undefined => {
   const lines = body
     .split("\n")
+    .filter((line) => !RULE.test(line))
     .map((line) => line.replace(LEADING_MARKS, "").trim());
 
   return lines.find((line) => line !== "");

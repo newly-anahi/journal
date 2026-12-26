@@ -106,8 +106,15 @@ describe("monthEntries", () => {
 
   it("gives the first line with text, without its marks", () => {
     expect(lineOf("\n---\n## A walk\nmore")).toBe("A walk");
-    expect(lineOf("> - *tired* today")).toBe("tired* today");
+    expect(lineOf("> - *tired* today")).toBe("*tired* today");
     expect(lineOf("Slept - well")).toBe("Slept - well");
+  });
+
+  it("keeps a mark that markdown reads as text", () => {
+    expect(lineOf("-5 degrees")).toBe("-5 degrees");
+    expect(lineOf("#3 on the list")).toBe("#3 on the list");
+    expect(lineOf("**Big** day")).toBe("**Big** day");
+    expect(lineOf(">so quiet")).toBe("so quiet");
   });
 
   it("gives no line for no diary text", () => {

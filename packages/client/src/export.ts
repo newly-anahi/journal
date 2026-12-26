@@ -16,12 +16,12 @@ import {
   formatShortWeekday,
   formatWeekTitle,
 } from "./dates";
+import { doneOn } from "./dayTodos";
 import { download } from "./download";
 import { messageOf } from "./errors";
 import { weekAsked, weekOf } from "./habitWeek";
 import { MOODS } from "./mood";
 import { sortHabits } from "./sort";
-import { oldestFirst } from "./todoGroups";
 import { weekHabits, weekStartOf } from "./weekReview";
 
 // The server only holds ciphertext, so markdown is built here from decrypted
@@ -233,7 +233,7 @@ const daySections = (
 ): string[] => {
   const page = data.pages.find((p) => p.entry_date === date);
   const mood = data.moods.find((m) => m.mood_date === date);
-  const done = data.tasks.filter((t) => t.done_date === date).sort(oldestFirst);
+  const done = doneOn(data.tasks, date, data.today);
 
   const isNamed =
     page !== undefined && page.name !== formatDisplayDate(page.entry_date);

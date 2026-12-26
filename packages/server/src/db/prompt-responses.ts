@@ -46,6 +46,7 @@ export const listPromptResponsesForEntry = async (
     .from(PromptResponseTable)
     .where(Op.eq(PromptResponseTable.c.entry_id, entryId))
     .orderBy(PromptResponseTable.c.created_at, "asc")
+    .orderBy(PromptResponseTable.c.id, "asc")
     .many(client);
   return rows.map(toApiPromptResponse);
 };

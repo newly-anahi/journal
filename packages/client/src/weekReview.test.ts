@@ -134,7 +134,7 @@ describe("weekDays", () => {
     expect(days.map((day) => day.date).at(-1)).toBe(TODAY);
     expect(days.map((day) => day.done.map((t) => t.id))).toEqual([
       [],
-      ["monday", "also monday"],
+      ["also monday", "monday"],
       [],
       [],
       [],

@@ -41,7 +41,7 @@ describe("todoGroups", () => {
       "2026-12-24",
     );
 
-    expect(ids(groups.earlier)).toEqual(["yesterday", "ticked", "long ago"]);
+    expect(ids(groups.earlier)).toEqual(["ticked", "yesterday", "long ago"]);
     expect(ids(groups.today)).toEqual(["today"]);
     expect(ids(groups.comingUp)).toEqual(["tomorrow", "january"]);
     expect(ids(groups.noDate)).toEqual(["no date"]);

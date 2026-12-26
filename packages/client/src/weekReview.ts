@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
+import { doneOn } from "./dayTodos";
 import { isWeekMet, weekAsked, weekOf } from "./habitWeek";
 import { latestDay, newestFirst, oldestFirst } from "./todoGroups";
 
@@ -65,8 +66,7 @@ export const weekDays = (tasks: Task[], weekStart: string, today: string) => {
   const passed = weekOf(weekStart).filter((date) => date <= today);
 
   return passed.map((date) => {
-    const done = tasks.filter((task) => task.done_date === date);
-    return { date, done: done.sort(oldestFirst) };
+    return { date, done: doneOn(tasks, date, today) };
   });
 };
 
