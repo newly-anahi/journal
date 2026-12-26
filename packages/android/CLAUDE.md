@@ -64,10 +64,10 @@ A WebView that loads the live server's phone mode (`/journal`) through `server.u
 
 ## Notifications
 
-- Reminders and the morning list of todos, both scheduled by `@capacitor/local-notifications`
-  - They share its ids: the morning list has those up to 10, reminders the ones above
+- The page schedules them through `@capacitor/local-notifications`
+  - One of words alone repeats weekly: the plugin sets the next week's alarm when one fires
+  - One that lists todos or habits fires once, on its date: the page schedules up to 14 days ahead
 - The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
-- A reminder repeats weekly: the plugin sets the next week's alarm when one fires
 - The plugin sets alarms again after a reboot. A force stop drops them until the app is next opened
 - Channel `reminders` ("Reminders"), high importance, so a notification pops up
   - Android keeps a channel's settings from its first creation: changing them in code needs a new channel id

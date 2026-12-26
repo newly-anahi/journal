@@ -541,12 +541,13 @@ JOURNAL_URL=https://<new-host>.<tailnet>.ts.net/journal yarn workspace @journal/
 - Client changes reach the phone on reload. Only shell changes (icon, permissions, URL, native code) need a rebuild
 - Launcher icons come from `packages/android/assets` (copies of the PWA icon). Regenerate with `yarn workspace @journal/android icons`
 - The first time you record, Android asks for microphone access
-- Reminders: under Settings, in the header. "Time to journal" at 11pm is there, switched off
-  - Add your own: a time, a text and the days. The text shows on the lock screen
+- Notifications: under Settings, in the header. Each has a time, days, and any of your own words, today's todos and habits
+  - A habit's dialog sets its notifications too
+  - The words and the todo and habit names show on the lock screen
+  - One that lists todos or habits is planned 14 days ahead. It stops while the journal is locked
   - "Allow exact time" shows when Android would let them arrive late: it opens "Alarms & reminders"
   - Pop-up and sound are Android's "Reminders" notification category. Some phones' battery savers delay or block them
-  - Needs a new APK on an app installed before reminders
-- Morning list of todos: under Settings too, switched off. It shows on the lock screen, and lists what the phone knew when you last had the app open
+  - Needs a new APK on an app installed before notifications
 
 ## Install on your phone
 

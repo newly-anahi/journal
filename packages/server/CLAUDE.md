@@ -20,15 +20,19 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 - Public vs session-guarded: a router registered above `.use(requireSession)` in `app.ts` is public (health, `/api/auth/*`); everything below needs a session
   - `GET /auth/status` renews a signed-in session, so its days count from the last open
 - PATCH vs PUT
-  - A row with an id: PATCH, partial, a field left out stays
-    - A bucket-list item's `tag_ids` is the one list field: it replaces the whole set
-    - A habit's `minimum`: null clears it
-    - A recording's one change is its `transcript`: null removes it
+  - A row with an id: PATCH, partial: a field left out stays, null clears one that can be empty
+    - A recording's one change is its `transcript`
   - What a day or a week names: PUT, creates or replaces, repeatable
     - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it
     - A day's mood: PUT `/moods/:date`, DELETE clears it
-    - A week's note: PUT `/week-notes/:week_start`; no DELETE, an emptied note is an encrypted empty string
+    - A week's note: PUT `/weeks/:start_date/note`; no DELETE, an emptied note is an encrypted empty string
+- A week keeps which habits it asked for and how often, so a later change to a habit leaves past weeks alone
+  - PUT `/weeks/:start_date` opens the current week: it gets every active habit, and so does each week missed since the last one with habits
+  - Adding a habit, or changing how often it's asked for or whether it's active, sends the current `week_start` and changes that week too
+  - Both take only the week around the server's today, a day either way for the timezone
+  - Setting a note can create a week, but gives it no habits
 - Safe to send twice, for a client whose first reply got lost
+  - A task, lesson or bucket-list item can be created with the client's own id: a repeat replaces the fields a create takes and returns that row
   - An entry for a day that has one returns that entry
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day
@@ -38,7 +42,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - A db function reports a missing row or a clash by throwing `NotFound` / `Conflict`; a route never branches on it
   - `handleError` also maps Postgres errors: foreign key (23503) to 404, unique (23505) to 409, malformed value (22P02, 22007, 22008) to 400; anything else is a logged 500
   - Every route that takes input validates through `validate(...)`, so a failure is a 400 `{ error }`
-    - Every id in a path must be a UUID, every day uses `calendarDate`, a week's Monday `weekStartDate`
+    - Every id in a path must be a UUID, every day uses `calendarDate`, a week's Sunday `weekStartDate`
 - Deletes are idempotent: a missing id is still 204
 - Dates cross the wire as strings (`.toISODate()` for a day, `.toISO()` for an instant) and become `DateTime` right after validation
 - In production a missing file under `/models/` or `/assets/` is a 404, never `index.html`: the client would cache the page as that file

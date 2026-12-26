@@ -1,6 +1,6 @@
 # Journal -- Project Plan
 
-A personal journaling app for one person (the owner): voice recordings, free-form entries, prompts, tasks, habits and a bucket list, organized by day.
+A personal journaling app for one person (the owner): voice recordings, free-form entries, prompts, tasks, habits, a bucket list and lessons learned, organized by day.
 
 - Single user
 - Hosted on a VPS, reachable only over Tailscale
@@ -30,8 +30,11 @@ A personal journaling app for one person (the owner): voice recordings, free-for
 - What still leaks (plaintext by design)
   - Dates, row ids, `done_date`, `planned_date`, `position`
   - Recording mime types and durations
-  - Which days have entries, and how many prompts, tasks and items exist
+  - Which days have entries, and how many prompts, tasks, items and lessons exist
+  - Which days are favorites
+  - The weekdays each question set shows on, never which set
   - How often each habit is meant to happen and which days it was ticked, never which habit it is
+  - Which habits each week asked for and how often, and which are stopped
   - Which habits have a minimum, never its text
   - Which day each task is planned for, never what the task is
   - Which days have a mood, never which mood: every mood ciphertext has the same length, so length says nothing
@@ -51,7 +54,8 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A compromised phone or browser while unlocked
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
-  - Reminder texts are plaintext on the phone and show on its lock screen; they are never sent to the server
+  - A notification's words, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
+    - They are never sent to the server
   - The export file and a downloaded voice note are plaintext wherever they are saved
   - "Block time" hands a habit's name to the calendar (Google Calendar on the laptop, the phone's calendar app)
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
@@ -85,21 +89,22 @@ Encrypted columns
 - `prompt_response.prompt_text`, `prompt_response.response`
 - `prompt.text`
 - `prompt_group.name`, `prompt_group.description`
-- `task.text`, `task.description`, `task.location`
+- `task.text`, `task.description`, `task.location`, `task.checklist`
 - `bucket_list_item.text`
-- `tag.name`
+- `lesson.text`
 - `habit.text`, `habit.minimum`
 - `mood.value`
-- `week_note.text`
+- `week.note`
 - `recording.transcript`
 - Recording audio bytes on disk
 
 Plaintext columns
 
 - All ids and `created_at`
-- `entry.entry_date`, `task.done_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`, `week_note.week_start`
-- `habit.times_per_week`
-- `prompt.position`
+- `entry.entry_date`, `task.done_date`, `task.planned_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`, `week.start_date`
+- `entry.favorite`
+- `habit.times_per_week`, `habit.active`, `habit_week.times_per_week`
+- `prompt.position`, `prompt_group.days`
 - `recording.mime_type`, `duration_ms`, `path`
 
 ## Hosting
@@ -175,22 +180,22 @@ packages/db/
 ## Data model
 
 ```
-prompt_group           id, name, description
+prompt_group           id, name, description, days (ISO weekdays, empty = only when asked for)
 prompt                 id, group_id (ON DELETE CASCADE), position, text, created_at
 
-entry                  id, entry_date (date, UNIQUE), name, body, created_at
+entry                  id, entry_date (date, UNIQUE), name, body, favorite, created_at
 mood                   mood_date (date, PK), value
-week_note              week_start (date, PK, a Monday), text
+week                   id, start_date (date, UNIQUE, a Sunday), note (null = none)
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
 prompt_response        id, entry_id, prompt_text, response, created_at, UNIQUE (id, entry_id)
 
-task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), created_at
-tag                    id, name (not UNIQUE: ciphertext can't be compared, the client dedupes)
+task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), checklist (null = none), created_at
 bucket_list_item       id, text, created_at
-bucket_list_tag        bucket_list_item_id, tag_id (composite PK, both FKs ON DELETE CASCADE)
 bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
-habit                  id, text, minimum (null = none), times_per_week (1 to 7), created_at
+habit                  id, text, minimum (null = none), times_per_week (1 to 7), active, created_at
 habit_completion       habit_id (ON DELETE CASCADE), done_date (composite PK)
+habit_week             week_id, habit_id (composite PK, both FKs ON DELETE CASCADE), times_per_week (1 to 7)
+lesson                 id, text, created_at
 
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_hash_salt, wrapped_dek, created_at
 ```
@@ -199,7 +204,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
   - `habit_text_ciphertext` is valid from the start: the table never held plaintext
 - Every referencing column is indexed
-- Deleting a parent cascades to its children: a prompt group takes its prompts, a tag or bucket list item takes its links, an item takes its completions, a habit takes its completions
+- Deleting a parent cascades to its children: a prompt group takes its prompts, a bucket list item takes its completions, a habit takes its completions and week rows, a week takes its habit rows
 
 - One entry per day
   - `entry_date` is UNIQUE
@@ -221,13 +226,14 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
     - The schema refuses a recording whose prompt belongs to another entry
     - `ON DELETE CASCADE`: deleting a `prompt_response` deletes its recordings' rows
   - Several recordings per target are allowed, listed by `created_at`
-  - `transcript` is the text of what was said, made on the device on request; search and export leave it out
+  - `transcript` is the text of what was said, made on the device on request; the phone's search and its day and week exports read it
   - `path` is a server-generated storage key (a uuid), never client input
 - Bucket list
   - `bucket_list_completion` is one row per time an item was done
-  - Tags are many-to-many with items
 - Habits
-  - `times_per_week` days, Monday to Sunday: daily is 7
+  - `times_per_week` days, Sunday to Saturday: daily is 7
+  - `habit_week` keeps what each week asked for, so a past week shows its goal
+  - A stopped habit (`active` false) keeps its history, and no new week asks for it
   - `habit_completion` is one row per day done: a day counts once however often it is tapped
   - `minimum` is optional: the smallest version that still counts. Doing it is a full tick, nothing records which version was done
   - No streaks: a missed day resets nothing
@@ -237,15 +243,15 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Moods
   - `value` is the encrypted level, "1" (rough) to "5" (great), at most one per day
   - A table of its own, not a column on `entry`: a mood needs no entry, and the entry's full-replace autosave would race with it
-- Week notes
-  - What to change after one week, at most one per week, keyed by its Monday
-  - Never deleted: an emptied box saves an encrypted empty string
+- Weeks
+  - Sunday to Saturday, a row each, keyed by its Sunday
+  - `note` is what to change after it: an emptied box saves an encrypted empty string
 - Single user, so nothing is owner-scoped
 
 Date/time typing
 
 - Instant ("this moment happened"): `created_at`, server `now()`, `timestamptz`
-- Civil date ("the day as experienced"): `entry_date`, `done_date`, `planned_date`, `mood_date`, `week_start`
+- Civil date ("the day as experienced"): `entry_date`, `done_date`, `planned_date`, `mood_date`, `start_date`
   - Client sends its local date, stored literally, no timezone math
   - Every `date`, `timestamp`, `timestamptz` leaves `@journal/db` as a luxon `DateTime` in zone `utc`; a civil date is UTC midnight, so the process timezone doesn't matter
   - `DateTime` parameters write as `toISO()`. pg type parsers plus a `yarn patch` of `@piqued/client` (`.yarn/patches`) do both directions
@@ -256,48 +262,53 @@ Date/time typing
 
 Rules
 
-- Entries are PUT (full replace), and so are a day's mood and a week's note; every other update is PATCH (partial)
+- What a day or a week names is PUT (a habit's day, a mood, a week, its note); every other update is PATCH (partial)
 - Every `:id` is a uuid and every day a `YYYY-MM-DD` with year 1 or later: otherwise 400
 - Every error body is `{ error: string }`
   - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
 - Request bodies are capped at 1 MB; a recording upload at 50 MB
 - Deletes are idempotent: a missing id is still 204
 - Free-text fields accept only ciphertext (`v1.` + base64 of at least 28 bytes), anything else is a 400
-- Responses carry no `created_at`, except a recording's
+- Responses carry no `created_at`, except a recording's, a task's and a lesson's
 
 Exists today
 
 - `entries`
   - GET all (by `created_at` desc), unpaginated: fine for one user
   - POST create for a date (returns the existing entry if the date has one)
-  - PUT full replace of `entry_date` + `name` + `body`; a date another entry has is a 409
+  - PATCH `/:id` (any of `entry_date`, `name`, `body`, `favorite`); a date another entry has is a 409
   - DELETE: also removes its prompt responses, recordings and their files
 - `prompt-responses`
   - GET `/entries/:id/prompt-responses`
   - POST `/entries/:id/prompt-responses`: add a one-off typed prompt
   - POST `/entries/:id/prompt-groups`: add a whole group (creates its `prompt_response` rows)
   - PATCH `/prompt-responses/:id` (`response`), DELETE (also removes its recordings' files)
-- `prompts`: GET, POST, DELETE
-- `prompt-groups`: GET, POST, DELETE
-- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`: ciphertext, or null for none), DELETE
+- `prompts`: GET, POST, PATCH `/:id` (`text`), DELETE
+- `prompt-groups`: GET, POST (`name`, optional `description`, `days`), PATCH `/:id` (`name`, `days`), DELETE
+- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`, `checklist`: ciphertext, or null for none), DELETE
 - `bucket-list`
-  - GET: each item has `completions` and `tag_ids`
-  - POST (`text`, optional `tag_ids`), DELETE
-  - PATCH `/:id`: `tag_ids` required, replaces the item's whole tag set
+  - GET: each item has `completions`
+  - POST (`text`, optional `id`), DELETE
+  - PATCH `/:id`: `text` required
   - POST `/:id/completions`: `done_date` required
   - DELETE `/bucket-list-completions/:id`
 - `habits`
-  - GET: oldest first, each with `done_dates` ascending
-  - POST (`text`, `times_per_week`, optional `minimum`), PATCH `/:id` (any of the three, a null `minimum` clears it), DELETE (also removes its completions)
+  - GET: oldest first, each with `done_dates` ascending and the `weeks` that asked for it
+  - POST (`text`, `times_per_week`, `week_start`, optional `minimum`), DELETE (also removes its completions)
+  - PATCH `/:id` (`text`, `minimum`, `times_per_week`, `active`; a null `minimum` clears it, the last two need `week_start`)
   - PUT and DELETE `/habits/:id/completions/:date`: both 204 and idempotent; PUT on a missing habit is a 404
 - `moods`
   - GET: every row, `{ mood_date, value }`
   - PUT `/moods/:date` (`value`): creates or replaces, returns the row
   - DELETE `/moods/:date`: 204
-- `week-notes`
-  - GET: every row, `{ week_start, text }`
-  - PUT `/week-notes/:week_start` (`text`): creates or replaces, returns the row; a day that isn't a Monday is a 400
-- `tags`: GET, POST, DELETE (no UI for deleting a tag yet; the route stays)
+- `weeks`
+  - GET: every row, `{ start_date, note }`
+  - PUT `/weeks/:start_date`: gives the current week a row per active habit, 204
+  - PUT `/weeks/:start_date/note` (`note`): creates or replaces, returns the row
+  - A day that isn't a Sunday is a 400
+- `lessons`
+  - GET: every row, newest first
+  - POST (`text`, optional `id`), PATCH `/:id` (`text`), DELETE
 - `recordings`
   - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
     - 404 when the entry or `prompt_response_id` doesn't exist on it
@@ -308,8 +319,9 @@ Exists today
 - `health`: GET
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
-- Markdown export (one entry, and "Export entries (text)") is built in the client from decrypted data
-  - Recordings, moods, week notes, tasks, the bucket list, tags and prompt groups are not in the export: it stays entry text
+- Markdown export (one entry, "Export entries (text)", and on the phone a day or a week) is built in the client from decrypted data
+  - The entry exports stay entry text: no recordings, moods, weeks, tasks, habits, bucket list, lessons or prompt groups
+  - A day or a week adds voice note transcripts, mood, todos done and habits, and a week its note
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -331,9 +343,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Voice: a `VoiceNotes` strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the body editor and under each prompt's response
   - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
 - Tasks and bucket list are tabs of that right pane
-- A day's tasks, the same on the laptop's Task tab and the phone's Todos: For this day, Anytime, Later, Done this day
+- A day's tasks on the laptop's Task tab: For this day, Anytime, Later, Done this day
+  - The phone lists a day's few on Today, and all by day under Lists: Earlier, Today, Coming up, No date
   - A button on each open task picks its day: today, tomorrow, no day, or a date
-- Habits sit at the top of the Task tab and of the phone's Todos: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
+- Habits sit at the top of the Task tab: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
+  - On the phone they are on Today, in Week and under Lists, with "Block time" in a habit's dialog
   - A habit's minimum, when set, shows under its name
 - Coming back: after 3 days away the phone opens on "Welcome back" with one small step, and "Show everything" under it
 - Mood: five faces above the entry text and on the start-a-day screen; the phone Calendar tints each day with its mood
@@ -530,7 +544,6 @@ Later, separate item
 - 2026-11-09: implementation is done by Sonnet subagents
 - 2026-11-10: data-model review
   - Keep the composite recording FK: the schema refuses a link to another entry's prompt response
-  - Keep tags as a table
   - Keep `bucket_list_completion` as one row per time done
   - No `UNIQUE (group_id, position)`: the server assigns max + 1, single user
   - Dropped `prompt.archived` (no UI, deleting a prompt is already safe) and `recording.size_bytes` (nothing read it)
@@ -555,14 +568,14 @@ Later, separate item
 - 2026-12-24: time blocks live in Google Calendar, the journal only links out (a "Block time" button on a habit)
   - No calendar of its own
 - 2026-12-24: habits are one kind, N days a week (daily = 7)
-  - Shown at the top of Todos, "1 of 2 this week"
+  - Shown on Today, in Week and under Lists
   - No streaks: a missed day resets nothing
 - 2026-12-24: voice notes are transcribed on the device (English), with the model served by the journal's own server
   - Whisper base.en, 8-bit, on WebAssembly through `@huggingface/transformers`; no WebGPU
   - One thread: more needs cross-origin isolation headers
   - Trial: 45 s of speech took 8 s on one Mac core, every word right
   - Fallback if the phone is too slow: whisper-tiny.en, about twice the speed
-  - Transcripts are not in search or export
+  - The phone's search and its day and week exports read transcripts
 - 2026-12-24: a daily reminder is a notification scheduled on the phone, so it fires with the server unreachable
 - 2026-12-24: also planned: a day per task with display-only rollover, a mood per day, a weekly look-back, on this day
 - 2026-12-24: Tailscale is switched on from the app through Tailscale's own Android intents
@@ -571,10 +584,10 @@ Later, separate item
   - Display only: `planned_date` keeps the picked day
 - 2026-12-24: looking back
   - One box a week for what to change, shown again the following week
-  - A past week lists only the habits ticked in it, so a new habit doesn't read as failed; no streaks, no failure styling
-- 2026-12-24: several reminders, because deciding what to do is the hard part when tired
-  - The notification's title is the whole step, so it can be acted on without opening the app
-  - Days are picked per reminder
+  - A past week lists the habits it asked for or saw done, so a new habit isn't in old weeks; no streaks, no failure styling
+- 2026-12-24: several notifications, because deciding what to do is the hard part when tired
+  - One kind: a time, days, and any of typed words, today's todos and habits
+  - Its title is the words, or what it lists, so it can be acted on without opening the app
   - Nothing mentions a missed day
 - 2026-12-24: a habit can have a minimum, and doing it is a full tick
   - A tired day still counts
@@ -589,6 +602,8 @@ Later, separate item
   - Google Cloud rather than Google Drive: photos could use the same storage
   - The key the backups use can add and read but not delete or overwrite, so a backup run can't wipe the copies
   - The owner's own Google login can, so setup signs it out
+- 2026-12-25: the bucket list has no tags, and their tables are dropped
+  - A table nothing reads misleads
 
 ## Noted, not built
 

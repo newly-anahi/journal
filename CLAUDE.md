@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Journal -- a personal journaling app, single user per instance (friends can run their own). Each day holds a diary page, voice recordings and answers to question prompts, next to todos, habits and a bucket list. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
+Journal -- a personal journaling app, single user per instance (friends can run their own). Each day holds a diary page, voice recordings and answers to question prompts, next to todos, habits, a bucket list and lessons learned. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
 
 ## Stack
 
@@ -26,8 +26,8 @@ Journal -- a personal journaling app, single user per instance (friends can run 
 
 ## Status (update as phases complete)
 
-- Phases 1-4 done (scaffold, DB core, entries, prompts), plus tasks, tags, bucket list, habits, moods, week notes
+- Phases 1-4 done (scaffold, DB core, entries, prompts), plus tasks, bucket list, habits, moods, week notes, lessons
 - Built, awaiting the owner's hands-on check
   - Auth, E2E encryption, voice, hosting, PWA (PLAN.md roadmap)
-  - The phone redesign: on the owner's phone and live journal since 2026-12-25
+  - The phone redesign and its second round: on the owner's phone and live journal since 2026-12-25
 - Data model, resolved decisions, rationale: PLAN.md

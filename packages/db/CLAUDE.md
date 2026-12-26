@@ -16,8 +16,8 @@
   - `@piqued/client` (npm): the runtime and the `piqued-migrate` bins
 - Free-text columns hold client-side ciphertext (`v1.<base64>`), never plaintext
   - A CHECK named `<table>_<column>_ciphertext` enforces it on every encrypted column
-  - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
-  - A table created with its CHECK (`habit`) has a valid one from the start
+  - The first CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: every row is still checked on write
+  - A column created with its CHECK has a valid one from the start
   - So the server can't sort or search these columns
 - Every `date`, `timestamp` and `timestamptz` column is a luxon `DateTime` in zone `utc`, on read and write
   - A `date` is a civil day: UTC midnight, `.toISODate()` gives the day back. The process timezone never matters
@@ -29,11 +29,16 @@
   - Callers never use `Date`. Convert to the API's strings at the edge: `.toISODate()` for a day, `.toISO()` for an instant
 - piqued's patch is in `.yarn/patches` (`@piqued/client`): re-apply with `yarn patch -u @piqued/client` when upgrading it
 - `mood` is keyed by its day (`mood_date`), not by a row id, and hangs off no entry
-- `week_note` is keyed the same way by its week's Monday (`week_start`); a CHECK refuses any other day
-- `recording.transcript` is ciphertext with a valid CHECK from the start, NULL = not transcribed
+- `week` is one week, unique by its Sunday (`start_date`): a CHECK refuses any other day
+  - `habit_week` holds the habits that week asked for, each with its days a week. `habit.times_per_week` is only what each new week asks for
+  - A week with no `habit_week` rows can be one that only has a note, or one from before the table: its habits were never stored
+  - `habit.active` is false once the habit is stopped: new weeks don't ask for it, its history stays
+- A stored weekday is an ISO number, Monday 1 to Sunday 7, though weeks start on Sunday
+  - `prompt_group.days`: the weekdays a question set shows on, empty = only when asked for
+- `recording.transcript` NULL = not transcribed
 - `habit.minimum` is the smallest version that still counts, NULL = none. A completion doesn't record which version was done
 - `prompt_response.prompt_group_id` is the question group the row came from, NULL = typed onto the entry, older than the column, or its group was deleted
-- Deleting a parent row cascades to its children (prompts, tag links, bucket list and habit completions, recordings, prompt responses): callers don't delete children first
+- Deleting a parent row cascades to its children (prompts, a week's habits, bucket list and habit completions, recordings, prompt responses): callers don't delete children first
   - Except a deleted question group: its prompts go, the answers stay with a NULL group
 - An applied migration is history: never edit one, add a new one
 - Codegen reads the URI in the root `piqued.toml`, which is hard-coded to the local `journal` database
