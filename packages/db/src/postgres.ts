@@ -178,6 +178,16 @@ export namespace Task {
         "location": string | null;
         /** Items to tick off, each a text and whether it's done, NULL = none. Client-side ciphertext. */
         "checklist": string | null;
+        /** Repeats every this many repeat_unit, NULL = doesn't repeat. */
+        "repeat_every": number | null;
+        /** day, week or month, NULL = doesn't repeat. */
+        "repeat_unit": string | null;
+        /** The fixed date this todo stands for, which planned_date can move from. NULL = the next is counted from the day this is done. */
+        "repeat_on": DateTime | null;
+        /** The day of the month a fixed monthly repeat aims for. A shorter month takes its last day. */
+        "repeat_month_day": number | null;
+        /** The todo whose tick made this one, NULL = none or deleted. */
+        "repeated_from": string | null;
     };
     
     export const spec = {
@@ -191,6 +201,11 @@ export namespace Task {
             ["description", String],
             ["location", String],
             ["checklist", String],
+            ["repeat_every", Number],
+            ["repeat_unit", String],
+            ["repeat_on", Date],
+            ["repeat_month_day", Number],
+            ["repeated_from", String],
         ] as const,
     };
 }

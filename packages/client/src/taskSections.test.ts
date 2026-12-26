@@ -19,6 +19,7 @@ const task = (
     description: null,
     location: null,
     checklist: [],
+    repeat: null,
     created_at,
   };
 };

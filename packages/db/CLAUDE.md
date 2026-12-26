@@ -37,9 +37,11 @@
   - `prompt_group.days`: the weekdays a question set shows on, empty = only when asked for
 - `recording.transcript` NULL = not transcribed
 - `habit.minimum` is the smallest version that still counts, NULL = none. A completion doesn't record which version was done
+- `task.repeat_on` NULL on a repeating task = the next one is counted from the day it's done
 - `prompt_response.prompt_group_id` is the question group the row came from, NULL = typed onto the entry, older than the column, or its group was deleted
 - Deleting a parent row cascades to its children (prompts, a week's habits, bucket list and habit completions, recordings, prompt responses): callers don't delete children first
   - Except a deleted question group: its prompts go, the answers stay with a NULL group
+  - Except a deleted task: the one made from it by a tick stays, with a NULL `repeated_from`
 - An applied migration is history: never edit one, add a new one
 - Codegen reads the URI in the root `piqued.toml`, which is hard-coded to the local `journal` database
   - `DB_NAME` doesn't affect it

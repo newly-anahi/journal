@@ -45,6 +45,7 @@ const task = (text: string, doneDate: string): Task => ({
   description: null,
   location: null,
   checklist: [],
+  repeat: null,
   created_at: "2026-12-21T10:00:00.000Z",
 });
 

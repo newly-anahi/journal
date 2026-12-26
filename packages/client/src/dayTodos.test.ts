@@ -24,6 +24,7 @@ const task = (
     description: null,
     location: null,
     checklist: [],
+    repeat: null,
     created_at,
   };
 };
@@ -92,6 +93,17 @@ describe("dayTodos", () => {
     expect(ids(tasks)).toEqual(["a", "b", "c", "d", "ticked", "ticked later"]);
   });
 
+  it("fills with a repeating one only from its day", () => {
+    const daily = { every: 1, unit: "day" as const, on: null };
+    const tasks = [
+      { ...task("tomorrow's", "2026-12-25"), repeat: daily },
+      { ...task("yesterday's", "2026-12-23"), repeat: daily },
+      { ...task("own", TODAY), repeat: daily },
+    ];
+
+    expect(ids(tasks)).toEqual(["own", "yesterday's"]);
+  });
+
   it("shows on another day what was done then or is still open for it", () => {
     const tasks = [
       task("done then", null, "2026-12-20"),
@@ -126,6 +138,7 @@ describe("dayTodos on a past day", () => {
       description: null,
       location: null,
       checklist: [],
+      repeat: null,
       created_at: "2026-12-01T10:00:00.000Z",
     };
     const shown = (kept: string[]) =>

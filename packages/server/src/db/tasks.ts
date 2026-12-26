@@ -7,14 +7,24 @@ import {
   TaskTable,
   Update,
 } from "@journal/db";
-import type { Task } from "@journal/db";
+import type { SmartClient, Task } from "@journal/db";
 import type { DateTime } from "luxon";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
+import { nextRepeatDate } from "../next-repeat-date.js";
 import { calendarDate, calendarDateToDateTime } from "../validators.js";
+
+const repeatUnit = z.enum(["day", "week", "month"]);
+
+// `on` is the fixed date, or null to count from the day it's done.
+const repeatSchema = z.object({
+  every: z.int().min(1).max(999),
+  unit: repeatUnit,
+  on: calendarDate.nullable(),
+});
 
 // `id` is the client's own, so a create can be sent again.
 export const createTaskSchema = z.object({
@@ -24,12 +34,15 @@ export const createTaskSchema = z.object({
   description: ciphertext.nullable().optional(),
   location: ciphertext.nullable().optional(),
   checklist: ciphertext.nullable().optional(),
+  repeat: repeatSchema.nullable().optional(),
 });
 
 // Partial (PATCH): a field left out stays as it is. `done_date` is the day
 // the task was done, or null to mark it not done. `planned_date` is the day
-// picked for it, or null for any time. `description`, `location` and
-// `checklist` are null for none.
+// picked for it, or null for any time. `description`, `location`,
+// `checklist` and `repeat` are null for none.
+// `next_checklist` is for the todo a tick makes.
+// Left out, `checklist` is copied.
 export const updateTaskSchema = z
   .object({
     text: ciphertext.optional(),
@@ -38,10 +51,15 @@ export const updateTaskSchema = z
     description: ciphertext.nullable().optional(),
     location: ciphertext.nullable().optional(),
     checklist: ciphertext.nullable().optional(),
+    repeat: repeatSchema.nullable().optional(),
+    next_checklist: ciphertext.nullable().optional(),
   })
   .refine(
-    (body) => Object.values(body).some((value) => value !== undefined),
-    "Must send at least one of text, done_date, planned_date, description, location, checklist",
+    (body) =>
+      Object.entries(body).some(
+        ([field, value]) => field !== "next_checklist" && value !== undefined,
+      ),
+    "Must send at least one of text, done_date, planned_date, description, location, checklist, repeat",
   );
 
 // Undefined (left out) and null (cleared) pass through.
@@ -49,6 +67,45 @@ const toDateColumn = (
   date: string | null | undefined,
 ): DateTime | null | undefined => {
   return date == null ? date : calendarDateToDateTime(date);
+};
+
+const toRepeatColumns = (
+  repeat: z.infer<typeof repeatSchema> | null,
+  stored?: Task.t,
+) => {
+  if (repeat === null) {
+    return {
+      repeat_every: null,
+      repeat_unit: null,
+      repeat_on: null,
+      repeat_month_day: null,
+    };
+  }
+
+  const on = repeat.on === null ? null : calendarDateToDateTime(repeat.on);
+  const isMonthly = repeat.unit === "month";
+  // A short month clamps `on`, so an unchanged one keeps its aim.
+  const keepsAim =
+    stored?.repeat_unit === "month" &&
+    stored.repeat_on?.toISODate() === repeat.on;
+  const monthDay = keepsAim ? stored.repeat_month_day : on?.day;
+
+  return {
+    repeat_every: repeat.every,
+    repeat_unit: repeat.unit,
+    repeat_on: on,
+    repeat_month_day: isMonthly && on !== null ? monthDay : null,
+  };
+};
+
+const toApiRepeat = (row: Task.t) => {
+  if (row.repeat_every === null) return null;
+
+  return {
+    every: row.repeat_every,
+    unit: repeatUnit.parse(row.repeat_unit),
+    on: row.repeat_on === null ? null : row.repeat_on.toISODate(),
+  };
 };
 
 // The dates are plain YYYY-MM-DD, not full ISO instants, like entry.entry_date.
@@ -60,6 +117,7 @@ const toApiTask = (row: Task.t) => ({
   description: row.description,
   location: row.location,
   checklist: row.checklist,
+  repeat: toApiRepeat(row),
   created_at: row.created_at.toISO(),
 });
 
@@ -93,6 +151,7 @@ export const createTask = async (
     description: input.description ?? null,
     location: input.location ?? null,
     checklist: input.checklist ?? null,
+    ...toRepeatColumns(input.repeat ?? null),
   };
 
   const row = await Insert(TaskTable)
@@ -103,6 +162,56 @@ export const createTask = async (
   return toApiTask(row);
 };
 
+/**
+ * Makes the todo after `done`, if it repeats and none was made from it yet.
+ * `checklist` undefined copies the one `done` has.
+ */
+const createNextTask = async (
+  client: SmartClient,
+  done: Task.t,
+  doneDate: DateTime,
+  checklist: string | null | undefined,
+): Promise<void> => {
+  const repeat = toApiRepeat(done);
+  if (repeat === null) return;
+
+  const made = await Select(...TaskTable.star)
+    .from(TaskTable)
+    .where(Op.eq(TaskTable.c.repeated_from, done.id))
+    .opt(client);
+  if (made !== undefined) return;
+
+  const next = nextRepeatDate(
+    {
+      every: repeat.every,
+      unit: repeat.unit,
+      on: done.repeat_on,
+      monthDay: done.repeat_month_day,
+    },
+    doneDate,
+  );
+  await Insert(TaskTable)
+    .values({
+      id: randomUUID(),
+      text: done.text,
+      done_date: null,
+      planned_date: next,
+      description: done.description,
+      location: done.location,
+      checklist: checklist === undefined ? done.checklist : checklist,
+      repeat_every: done.repeat_every,
+      repeat_unit: done.repeat_unit,
+      repeat_on: done.repeat_on === null ? null : next,
+      repeat_month_day: done.repeat_month_day,
+      repeated_from: done.id,
+    })
+    .execute(client);
+};
+
+/**
+ * Changes these fields. Ticking a repeating task makes the next one,
+ * and unticking it deletes that one if it's still open.
+ */
 export const updateTask = async (
   id: string,
   input: z.infer<typeof updateTaskSchema>,
@@ -111,23 +220,52 @@ export const updateTask = async (
   const doneDate = toDateColumn(input.done_date);
   const plannedDate = toDateColumn(input.planned_date);
 
-  const row = await Update(TaskTable)
-    .set({
-      ...(input.text !== undefined ? { text: input.text } : {}),
-      ...(doneDate !== undefined ? { done_date: doneDate } : {}),
-      ...(plannedDate !== undefined ? { planned_date: plannedDate } : {}),
-      ...(input.description !== undefined
-        ? { description: input.description }
-        : {}),
-      ...(input.location !== undefined ? { location: input.location } : {}),
-      ...(input.checklist !== undefined ? { checklist: input.checklist } : {}),
-    })
-    .where(Op.eq(TaskTable.c.id, id))
-    .returning(...TaskTable.star)
-    .opt(client);
-  if (row === undefined) throw new NotFound();
+  // tx: a tick and the todo it makes, or neither
+  return await client.tx(async (client) => {
+    const before = await Select(...TaskTable.star)
+      .from(TaskTable)
+      .where(Op.eq(TaskTable.c.id, id))
+      .forUpdate()
+      .opt(client);
+    if (before === undefined) throw new NotFound();
 
-  return toApiTask(row);
+    const row = await Update(TaskTable)
+      .set({
+        ...(input.text !== undefined ? { text: input.text } : {}),
+        ...(doneDate !== undefined ? { done_date: doneDate } : {}),
+        ...(plannedDate !== undefined ? { planned_date: plannedDate } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.location !== undefined ? { location: input.location } : {}),
+        ...(input.checklist !== undefined
+          ? { checklist: input.checklist }
+          : {}),
+        ...(input.repeat !== undefined
+          ? toRepeatColumns(input.repeat, before)
+          : {}),
+      })
+      .where(Op.eq(TaskTable.c.id, id))
+      .returning(...TaskTable.star)
+      .one(client);
+
+    const wasDone = before.done_date !== null;
+    if (!wasDone && row.done_date !== null) {
+      await createNextTask(client, row, row.done_date, input.next_checklist);
+    }
+    if (wasDone && row.done_date === null) {
+      await Delete(TaskTable)
+        .where(
+          Op.and(
+            Op.eq(TaskTable.c.repeated_from, id),
+            Op.isNull(TaskTable.c.done_date),
+          ),
+        )
+        .execute(client);
+    }
+
+    return toApiTask(row);
+  });
 };
 
 export const deleteTask = async (id: string): Promise<void> => {

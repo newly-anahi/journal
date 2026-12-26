@@ -63,8 +63,9 @@ const todayTodos = (tasks: Task[], today: string): Task[] => {
   const leftOver = dated
     .filter((t) => t.planned_date! >= earliest && t.planned_date! < today)
     .sort(latestDay);
+  // A repeating one waits for its day, or a tick would pop the next one in.
   const comingUp = dated
-    .filter((t) => t.planned_date! > today)
+    .filter((t) => t.planned_date! > today && t.repeat === null)
     .sort(soonestDay);
   const noDate = listed
     .filter((t) => t.planned_date === null)

@@ -201,9 +201,10 @@ export type CreateTaskBody = WithChecklist<
   InferRequestType<typeof client.tasks.$post>["json"]
 >;
 const taskById = client.tasks[":id"];
-export type UpdateTaskBody = WithChecklist<
-  InferRequestType<typeof taskById.$patch>["json"]
->;
+export type UpdateTaskBody = Omit<
+  WithChecklist<InferRequestType<typeof taskById.$patch>["json"]>,
+  "next_checklist"
+> & { next_checklist?: ChecklistItem[] };
 
 export type Lesson = InferResponseType<typeof client.lessons.$get>[number];
 export type CreateLessonBody = InferRequestType<
@@ -788,6 +789,7 @@ export const api = {
       const description = await encryptOptional(body.description);
       const location = await encryptOptional(body.location);
       const checklist = await encryptChecklist(body.checklist);
+      const nextChecklist = await encryptChecklist(body.next_checklist);
 
       const res = await ok(
         taskById.$patch({
@@ -798,6 +800,7 @@ export const api = {
             description,
             location,
             checklist,
+            next_checklist: nextChecklist,
           },
         }),
       );

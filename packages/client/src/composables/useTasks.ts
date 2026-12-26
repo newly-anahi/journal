@@ -40,11 +40,35 @@ async function createTask(body: CreateTaskBody) {
   return created;
 }
 
+// A tick of a repeating task carries the next one's checklist, unticked.
+// The server can't untick an encrypted one.
+function withNextChecklist(id: string, body: UpdateTaskBody): UpdateTaskBody {
+  const task = tasks.value.find((t) => t.id === id);
+  if (typeof body.done_date !== "string" || task === undefined) return body;
+
+  const repeat = body.repeat === undefined ? task.repeat : body.repeat;
+  if (repeat === null) return body;
+
+  const checklist = body.checklist ?? task.checklist;
+  const unticked = checklist.map((item) => ({ ...item, done: false }));
+
+  return { ...body, next_checklist: unticked };
+}
+
 function updateTask(id: string, body: UpdateTaskBody) {
   return inOrder(id, async () => {
-    const updated = await api.task.update(id, body);
+    // Read when the write runs: an earlier one may have changed the task.
+    const updated = await api.task.update(id, withNextChecklist(id, body));
     const index = tasks.value.findIndex((t) => t.id === id);
     if (index !== -1) tasks.value[index] = updated;
+
+    // The next one appears, or goes.
+    const ticked =
+      typeof body.done_date === "string" && updated.repeat !== null;
+    if (ticked || body.done_date === null) {
+      // The change is saved, so a failed reload isn't its failure.
+      void refreshTasks().catch(() => undefined);
+    }
   });
 }
 

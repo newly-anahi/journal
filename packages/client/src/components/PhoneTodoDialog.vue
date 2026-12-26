@@ -9,7 +9,7 @@ import {
 } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { nextTick, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 
 import type { Task, UpdateTaskBody } from "../api";
 import { type ChecklistItem, serializeChecklist } from "../checklist";
@@ -120,7 +120,82 @@ function pick(next: DayChoice) {
   else date.value = "";
 }
 
+// ============= Repeat =============
+
+type Repeat = NonNullable<Task["repeat"]>;
+type UnitChoice = Repeat["unit"] | "never";
+type CountFrom = "fixed" | "done";
+type Moved = "one" | "later";
+
+const UNIT_CHOICES: { value: UnitChoice; label: string }[] = [
+  { value: "never", label: "Never" },
+  { value: "day", label: "Daily" },
+  { value: "week", label: "Weekly" },
+  { value: "month", label: "Monthly" },
+];
+const COUNT_FROM_CHOICES: { value: CountFrom; label: string }[] = [
+  { value: "fixed", label: "On fixed days" },
+  { value: "done", label: "After it's done" },
+];
+const MOVED_CHOICES: { value: Moved; label: string }[] = [
+  { value: "one", label: "Move just this one" },
+  { value: "later", label: "Move later ones too" },
+];
+
+// A done todo's repeat isn't changed here.
+const isDone = start !== undefined && start.done_date !== null;
+const startRepeat = start?.repeat ?? null;
+const startOn = startRepeat?.on ?? null;
+
+const unit = ref<UnitChoice>(startRepeat?.unit ?? "never");
+const every = ref(String(startRepeat?.every ?? 1));
+const countFrom = ref<CountFrom>(
+  startRepeat !== null && startOn === null ? "done" : "fixed",
+);
+const moved = ref<Moved>("one");
+
+const unitName = computed(() =>
+  Number(every.value) === 1 ? unit.value : `${unit.value}s`,
+);
+const isEveryValid = computed(() => {
+  const typed = every.value.trim();
+  return /^\d+$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 999;
+});
+const asksMoved = computed(
+  () =>
+    startOn !== null &&
+    countFrom.value === "fixed" &&
+    choice.value !== "none" &&
+    date.value !== start?.planned_date,
+);
+
+// The fixed date to save, null to count from the day it's done.
+function fixedOn(): string | null {
+  if (choice.value === "none" || countFrom.value === "done") return null;
+  if (startOn === null) return date.value;
+
+  return asksMoved.value && moved.value === "later" ? date.value : startOn;
+}
+
+function repeatField(): Repeat | null {
+  if (isDone) return startRepeat;
+  if (unit.value === "never") return null;
+
+  return { every: Number(every.value), unit: unit.value, on: fixedOn() };
+}
+
 // ============= Saving =============
+
+const canSave = computed(() => {
+  const hasDay = choice.value !== "other" || date.value !== "";
+  const hasNumber = isDone || unit.value === "never" || isEveryValid.value;
+
+  return text.value.trim() !== "" && hasDay && hasNumber;
+});
+
+// Deleting a done one doesn't stop the next.
+const deleteMessage =
+  startRepeat !== null && !isDone ? "It won't repeat again." : undefined;
 
 function fields() {
   return {
@@ -129,6 +204,7 @@ function fields() {
     description: blankToNull(description.value),
     location: blankToNull(location.value),
     checklist: filledItems(),
+    repeat: repeatField(),
   };
 }
 
@@ -150,6 +226,9 @@ function changes(): UpdateTaskBody {
     serializeChecklist(now.checklist) !== serializeChecklist(initial.checklist)
   ) {
     changed.checklist = now.checklist;
+  }
+  if (JSON.stringify(now.repeat) !== JSON.stringify(initial.repeat)) {
+    changed.repeat = now.repeat;
   }
 
   return changed;
@@ -197,10 +276,10 @@ async function remove() {
   <FormDialog
     :title="task ? 'Edit todo' : 'New todo'"
     :saving="saving"
-    :can-save="text.trim() !== '' && (choice !== 'other' || date !== '')"
+    :can-save="canSave"
     :error="error"
     :focus-first="!task"
-    :deletes="task && { title: 'Delete this todo?' }"
+    :deletes="task && { title: 'Delete this todo?', message: deleteMessage }"
     :deleting="deleting"
     @delete="remove"
     @save="save"
@@ -223,6 +302,29 @@ async function remove() {
         type="date"
         aria-label="Pick a day"
       />
+    </Field>
+
+    <Field v-if="!isDone" label="Repeat" group>
+      <Choice v-model="unit" :options="UNIT_CHOICES" label="Repeat" />
+      <template v-if="unit !== 'never'">
+        <label class="every">
+          Every
+          <TextInput v-model="every" inputmode="numeric" />
+          {{ unitName }}
+        </label>
+        <Choice
+          v-if="choice !== 'none'"
+          v-model="countFrom"
+          :options="COUNT_FROM_CHOICES"
+          label="Count from"
+        />
+        <Choice
+          v-if="asksMoved"
+          v-model="moved"
+          :options="MOVED_CHOICES"
+          label="Which ones move"
+        />
+      </template>
     </Field>
 
     <PhoneDetailsFields
@@ -263,6 +365,16 @@ async function remove() {
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
 
+.every {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+
+  .text-input {
+    width: 4rem;
+  }
+}
 .boxes {
   display: flex;
   flex-direction: column;

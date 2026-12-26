@@ -37,6 +37,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Which habits each week asked for and how often, and which are stopped
   - Which habits have a minimum, never its text
   - Which day each task is planned for, never what the task is
+  - Which tasks repeat, how often, their fixed dates, and which tick made which
   - Which days have a mood, never which mood: every mood ciphertext has the same length, so length says nothing
   - Which weeks have a note and about how long it is, never its text
   - Which voice notes have a transcript and about how long it is, never its text
@@ -104,6 +105,7 @@ Plaintext columns
 - All ids and `created_at`
 - `entry.entry_date`, `task.done_date`, `task.planned_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`, `week.start_date`
 - `entry.favorite`
+- `task.repeat_every`, `repeat_unit`, `repeat_on`, `repeat_month_day`, `repeated_from`
 - `habit.times_per_week`, `habit.active`, `habit_week.times_per_week`
 - `prompt.position`, `prompt_group.days`
 - `recording.mime_type`, `duration_ms`, `path`
@@ -191,7 +193,7 @@ week                   id, start_date (date, UNIQUE, a Sunday), note (null = non
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
 prompt_response        id, entry_id, prompt_group_id (null = none), prompt_text, response, created_at, UNIQUE (id, entry_id)
 
-task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), checklist (null = none), created_at
+task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), checklist (null = none), repeat_every, repeat_unit (both null = doesn't repeat), repeat_on (null = counted from done), repeat_month_day, repeated_from (UNIQUE, ON DELETE SET NULL), created_at
 bucket_list_item       id, text, description, location (null = none), created_at
 bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
 habit                  id, text, minimum (null = none), times_per_week (1 to 7), active, created_at
@@ -244,6 +246,12 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Tasks
   - `planned_date` is the day picked for a task. Nothing rewrites it on its own
   - An open task follows along for 6 days after its planned day, then lists under Anytime again: display only, in the client
+  - A task can repeat every 1 to 999 days, weeks or months. Ticking it makes the next one, so missed ones never pile up
+    - On fixed days (`repeat_on` set): the next is the first fixed date after the day it was done. Moving `planned_date` doesn't move the later ones
+    - After it's done (`repeat_on` null): the next is counted from `done_date`
+    - `repeat_month_day` is the day a fixed monthly one aims for, so the 31st survives February
+    - Unticking deletes the one the tick made, if it's still open. `repeated_from` links the two
+    - Today doesn't fill its spare places with a repeating one before its day
 - Moods
   - `value` is the encrypted level, "1" (rough) to "5" (great), at most one per day
   - A table of its own, not a column on `entry`: a mood needs no entry
@@ -289,7 +297,7 @@ Exists today
   - PATCH `/prompt-responses/:id` (`response`), DELETE (also removes its recordings' files)
 - `prompts`: GET, POST, PATCH `/:id` (`text`), DELETE
 - `prompt-groups`: GET, POST (`name`, optional `description`, `days`), PATCH `/:id` (`name`, `days`), DELETE
-- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`, `checklist`: ciphertext, or null for none), DELETE
+- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`, `checklist`: ciphertext, or null for none; `repeat`: `{ every, unit, on }` or null; `next_checklist`: the checklist of the task a tick makes), DELETE
 - `bucket-list`
   - GET: each item has `completions`
   - POST (`text`, optional `description`, `location`, `id`), DELETE
@@ -625,6 +633,10 @@ Later, separate item
   - The owner's own Google login can, so setup signs it out
 - 2026-12-25: the bucket list has no tags, and their tables are dropped
   - A table nothing reads misleads
+- 2026-12-26: a todo can repeat, and only ticking it makes the next one
+  - Nothing is made ahead or on a timer, so missed ones never pile up
+  - Fixed days or counted from when it's done, picked per todo: rent and watering plants differ
+  - The repeat rule and its dates are plaintext: the server works out the next date
 
 ## Noted, not built
 

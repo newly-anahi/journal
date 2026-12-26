@@ -41,6 +41,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A past day leaves out to do, habits or bucket list when it has none
   - Its first line, name, answer, voice note or favorite mark creates the entry, so looking at a day stores nothing
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
+    - A repeating todo planned for a later day isn't one of them until that day
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
   - Its lesson is worked out from the date, not stored: the one shown longest ago, so all of them come before any repeats
@@ -141,6 +142,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Carrying over is display only: nothing rewrites `planned_date`
 - The phone adds and edits a whole todo in one dialog. The full app edits its text in the row, its description and location in a details dialog
   - Only the phone shows a todo's checklist, and a bucket list item's description and location
+- A todo can repeat, set only in the phone's dialog. Ticking it, in the full app too, has the server make the next one
+  - The tick sends the next one's checklist, unticked: the server can't untick ciphertext
+  - After that tick, or any untick, the list is loaded again: the next one appears or goes
 - A location opens the https link written in it, else a Google Maps search (`mapsUrl.ts`)
 
 ## Habits

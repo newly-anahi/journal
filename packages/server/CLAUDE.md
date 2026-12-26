@@ -32,7 +32,10 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
     - A stopped habit stays in that week once its number is reached
   - Both take only the week around the server's today, a day either way for the timezone
   - Setting a note can create a week, but gives it no habits
+- Ticking a repeating task makes the next one, in the same transaction
+  - Unticking deletes that one if it's still open
 - Safe to send twice, for a client whose first reply got lost
+  - A tick of a repeating task makes one next task, however often it's sent
   - A task, habit, lesson, bucket-list item, question group or prompt can be created with the client's own id: a repeat replaces the fields a create takes and returns that row
     - A repeated prompt changes only its text
   - An entry for a day that has one returns that entry
