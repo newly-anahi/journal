@@ -24,7 +24,7 @@ type JournalShellPlugin = {
   connectTailscale(): Promise<void>;
   openTailscale(): Promise<void>;
   saveFile(options: SaveFileOptions): Promise<void>;
-  blockTime(options: { title: string } & Partial<EventSlot>): Promise<void>;
+  blockTime(options: { title: string } & EventSlot): Promise<void>;
   keepScreenOn(options: { on: boolean }): Promise<void>;
   matchSystemBars(options: { dark: boolean }): Promise<void>;
 };
@@ -86,7 +86,7 @@ export const saveFile = async (filename: string, blob: Blob): Promise<void> => {
 /** The calendar app's new weekly event. Rejects when the phone has no calendar app. */
 export const insertWeeklyEvent = (
   title: string,
-  slot?: EventSlot,
+  slot: EventSlot,
 ): Promise<void> => {
   // An app installed earlier takes the title alone.
   return journalShell.blockTime({ title, ...slot });

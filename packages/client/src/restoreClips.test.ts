@@ -39,7 +39,13 @@ const load = async () => {
 
 const record = (entry: Awaited<ReturnType<typeof load>>["entry"]) => {
   const blob = new Blob(["sound"]);
-  return entry.uploadRecording(blob, "audio/webm", 1000, entry.entryStrip());
+  // A diary's strip, its rows already there.
+  const rows = { entryId: "entry", answerId: undefined };
+  return entry.uploadRecording(blob, "audio/webm", 1000, {
+    target: "entry/body",
+    place: { kind: "rows", ...rows },
+    locate: () => Promise.resolve(rows),
+  });
 };
 
 beforeEach(async () => {

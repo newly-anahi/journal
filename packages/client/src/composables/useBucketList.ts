@@ -102,7 +102,5 @@ export function useBucketList() {
     createBucketListItem,
     updateBucketListItem,
     removeBucketListItem,
-    logCompletion,
-    unlogCompletion,
   };
 }

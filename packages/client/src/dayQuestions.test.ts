@@ -202,7 +202,7 @@ describe("a day's typed answers", () => {
     expect(answers().at(0)).toEqual(["Good?", "again"]);
   });
 
-  // An answer written on the laptop, which the phone's box never showed.
+  // An answer written on another device, which the box never showed.
   const answerElsewhere = async (text: string) => {
     await useEntries().ensureEntry(DATE);
     addRow(entry!.id, "Good?", "set");

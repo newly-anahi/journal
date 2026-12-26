@@ -49,6 +49,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - Every route that takes input validates through `validate(...)`, so a failure is a 400 `{ error }`
     - Every id in a path must be a UUID, every day uses `calendarDate`, a week's Sunday `weekStartDate`
 - Deletes are idempotent: a missing id is still 204
+- The client calls every route but four: PUT and DELETE `/moods/:date`, DELETE `/entries/:id`, DELETE `/prompt-responses/:id`
 - Dates cross the wire as strings (`.toISODate()` for a day, `.toISO()` for an instant) and become `DateTime` right after validation
 - In production a missing file under `/models/` or `/assets/` is a 404, never `index.html`: the client would cache the page as that file
 - A recording's file is written before its row, and removed after it

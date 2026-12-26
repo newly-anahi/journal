@@ -1,7 +1,5 @@
-import { watch } from "vue";
-
 import type { Entry } from "./api";
-import { entryDrafts, lastRemoved, useEntries } from "./composables/useEntries";
+import { entryDrafts, useEntries } from "./composables/useEntries";
 import { formatDisplayDate } from "./dates";
 import { createDrafts } from "./drafts";
 
@@ -47,11 +45,3 @@ export const shownDayName = (date: string): string => {
 
   return name === formatDisplayDate(date) ? "" : name;
 };
-
-watch(
-  lastRemoved,
-  (entry) => {
-    if (entry) newNameDrafts.discard(entry.entry_date);
-  },
-  { flush: "sync" },
-);

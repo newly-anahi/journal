@@ -2,7 +2,7 @@ import type { Habit } from "./api";
 import { countDoneInWeek, weekAsked, weekOf } from "./habitWeek";
 
 /** An active habit, or one ticked on `date`. */
-export const isActiveOrDone = (habit: Habit, date: string): boolean => {
+const isActiveOrDone = (habit: Habit, date: string): boolean => {
   return habit.active || habit.done_dates.includes(date);
 };
 

@@ -77,7 +77,7 @@ be run by hand in a real terminal. No native Windows build (its installer needs
 | `@journal/ui-common` | Shared Vue components/composables.                                   |
 | `@journal/client`    | Vite + Vue 3 app. Consumes the server's `AppType` for typed RPC.     |
 | `@journal/server`    | Hono API on Node. Exports `AppType` from `src/app.ts`.               |
-| `@journal/android`   | Capacitor Android shell that loads the server's `/journal` mode.     |
+| `@journal/android`   | Capacitor Android shell that loads the server's `/journal` screens.  |
 
 Internal packages export TypeScript source directly (no build step) — Vite and tsx consume `.ts` from workspace deps as-is.
 

@@ -58,7 +58,6 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - They are never sent to the server
   - The export file and a downloaded voice note are plaintext wherever they are saved
-  - "Block time" on the laptop hands a habit's name to Google Calendar
   - "Save and add to calendar" on a phone notification hands its name, time and days to the phone's calendar app
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
@@ -255,6 +254,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Moods
   - `value` is the encrypted level, "1" (rough) to "5" (great), at most one per day
   - A table of its own, not a column on `entry`: a mood needs no entry
+  - No screen sets or shows one: those saved appear in the exports
 - Weeks
   - Sunday to Saturday, a row each, keyed by its Sunday
   - `note` is what to change after it: an emptied box saves an encrypted empty string
@@ -331,15 +331,14 @@ Exists today
 - `health`: GET
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
-- Markdown export (one entry, "Export entries (text)", and on the phone a day, a week or all days) is built in the client from decrypted data
-  - The laptop's two stay entry text: no recordings, moods, weeks, tasks, habits, bucket list, lessons or prompt groups
-  - The phone's add voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
+- Markdown export (a day, a week or all days) is built in the client from decrypted data
+  - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
 ## Voice recording flow (feat/voice)
 
-0. A voice strip sits under the entry body editor and under each prompt's text input; the target is the body (no `prompt_response_id`) or that prompt
+0. A voice strip sits under a day's diary and under each question's answer; the target is the diary (no `prompt_response_id`) or that question
 1. Client: `MediaRecorder`, mime picked via `isTypeSupported` (iOS Safari records `audio/mp4`, not webm)
 2. Client: measures the duration, `encryptBytes` the whole blob, multipart upload
 3. Server: writes the bytes through `Storage` (filesystem under `STORAGE_DIR`), inserts a `recording` row
@@ -349,24 +348,21 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 
 ## Client UI
 
-- Master-detail: sidebar lists entries (newest day first), selecting one splits the space between the entry body and a right pane of `Tabs`: Questions (`PromptsPanel`), Task, Bucket list
-- Daily flow: `/` opens today's entry on every device, creating it when missing; the sidebar's date picker opens or creates any other day (no duplicate per date)
-- Prompt bank has its own screen (`/prompts`); an entry's Questions tab has "Add group" to attach a whole group
-- Voice: a `VoiceNotes` strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the body editor and under each prompt's response
-  - `EntryDetail` (keyed by entry id, so one mount per entry) loads the entry's recordings once and provides them, each strip filters its own
-- Tasks and bucket list are tabs of that right pane
-- A day's tasks on the laptop's Task tab: For this day, Anytime, Later, Done this day
-  - The phone lists a day's few on Today, and all by day under Lists: Earlier, Today, Coming up, No date
+- One set of screens, made for the phone, at any window width
+  - Four tabs: Today, Week, Lists, Past. Settings, a question set and a question open over them
+  - They live under `/journal`, and every other address but login and setup leads to today
+- Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
+- Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
+- Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
+  - `PhoneDayPage` loads the day's recordings once and provides them, each strip filters its own
+- Todos: a day lists a few, Lists has all by day: Earlier, Today, Coming up, No date
   - Week lists the seven days after today under Next 7 days
-  - A button on each open task picks its day: today, tomorrow, no day, or a date
-- Habits sit at the top of the Task tab: "1 of 2" this week, seven dots, and "Block time", which opens a new weekly calendar event
-  - On the phone they are on Today, in Week and under Lists. There is no "Block time": a notification's "Save and add to calendar" makes the event
+  - A todo's dialog picks its day: today, tomorrow, no day, or a date
+- Habits are on Today, in Week and under Lists
   - A habit's minimum, when set, shows under its name
-- Mood: five faces above the entry text and on the start-a-day screen, in the full app only
-- Week: a tab on the phone, with the week's days, habits, tasks done, last week's note and a box for what to change next week
-- On this day: a line at the bottom of a phone day linking to a month ago and to the same day in earlier years
-- The phone app's journal mode lives under `/journal` (see the roadmap)
-- Pages: `HomePage` (`/`), `EntriesPage` (`/entries`, the list; empty main area on desktop), `EntryPage`, `PromptsPage`
+  - A notification's "Save and add to calendar" blocks time in the phone's calendar
+- Week: a tab with the week's days, habits, todos done, last week's note and a box for what to change next week
+- On this day: a line at the bottom of a day linking to a month ago and to the same day in earlier years
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
 - Server conventions: `packages/server/CLAUDE.md`
 
@@ -637,6 +633,8 @@ Later, separate item
   - Nothing is made ahead or on a timer, so missed ones never pile up
   - Fixed days or counted from when it's done, picked per todo: rent and watering plants differ
   - The repeat rule and its dates are plaintext: the server works out the next date
+- 2026-12-26: only the phone's screens are kept, since the owner uses nothing else
+  - Moods can no longer be set, those saved stay in the exports
 
 ## Noted, not built
 

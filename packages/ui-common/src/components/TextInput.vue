@@ -3,9 +3,8 @@
 withDefaults(
   defineProps<{
     type?: "text" | "date" | "password" | "time";
-    variant?: "default" | "heading";
   }>(),
-  { type: "text", variant: "default" },
+  { type: "text" },
 );
 const model = defineModel<string>({ required: true });
 </script>
@@ -15,7 +14,6 @@ const model = defineModel<string>({ required: true });
   <input
     :value="model"
     class="text-input"
-    :class="variant"
     :type="type"
     @input="model = ($event.target as HTMLInputElement).value"
   />
@@ -42,23 +40,6 @@ const model = defineModel<string>({ required: true });
   &:focus {
     outline: none;
     border-color: var(--color-accent);
-  }
-
-  // An inline "editable heading" treatment — for fields like an entry's
-  // title, which read as text rather than as a form control.
-  &.heading {
-    font-family: var(--font-serif);
-    font-size: 1.25rem;
-    font-weight: 600;
-    padding: 0.25rem 0.5rem;
-    border: none;
-    border-bottom: 1px solid transparent;
-    border-radius: 0;
-    background: transparent;
-
-    &:focus {
-      border-bottom-color: var(--color-accent);
-    }
   }
 }
 </style>

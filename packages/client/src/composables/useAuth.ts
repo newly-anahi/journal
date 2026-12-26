@@ -58,8 +58,7 @@ async function setup(passphrase: string) {
 
 // The page load always happens, even offline: it drops every decrypted value
 // held in memory, so a failed logout must not skip it.
-// `returnTo` is where the next login lands, instead of home.
-async function lock(returnTo?: string) {
+async function lock() {
   // Before the page load, which would cut it short.
   await emptyKeptClips();
   await clearDek();
@@ -69,10 +68,7 @@ async function lock(returnTo?: string) {
   try {
     await api.auth.logout();
   } finally {
-    const loginUrl = new URL("/login", window.location.origin);
-    if (returnTo !== undefined) loginUrl.searchParams.set("redirect", returnTo);
-
-    window.location.assign(loginUrl);
+    window.location.assign("/login");
   }
 }
 

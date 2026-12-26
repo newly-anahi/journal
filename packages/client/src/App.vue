@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { Alert, useIsPhone, useTheme } from "@journal/ui-common";
+import { Alert, useTheme } from "@journal/ui-common";
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import AppSidebar from "./components/AppSidebar.vue";
-import BackBar from "./components/BackBar.vue";
 import ConnectionHelp from "./components/ConnectionHelp.vue";
 import RetryButton from "./components/RetryButton.vue";
-import UnsentRecordings from "./components/UnsentRecordings.vue";
 import { useAuth } from "./composables/useAuth";
 import { useConnection } from "./composables/useConnection";
 import { useEntries } from "./composables/useEntries";
@@ -18,21 +15,13 @@ import { matchSystemBars } from "./shell";
 const { unlocked, statusError } = useAuth();
 const { loadEntries } = useEntries();
 const { unreachable } = useConnection();
-const isPhone = useIsPhone();
 const route = useRoute();
 const router = useRouter();
 const { theme } = useTheme();
 
-// Phone: "/entries" is the list, every other signed-in route a screen reached from it.
-// Desktop: the sidebar always shows; "/entries" has an empty main area.
-const isPhoneMode = computed(() => route.meta.phone === true);
-const isListScreen = computed(() => route.meta.listScreen === true);
-const showList = computed(
-  () => unlocked.value && (!isPhone.value || isListScreen.value),
-);
-const showMain = computed(() => !isPhone.value || !isListScreen.value);
-const showBack = computed(
-  () => unlocked.value && isPhone.value && !isListScreen.value,
+// Not before the first navigation: the frame would mount over a locked journal.
+const isFramed = computed(
+  () => route.matched.length > 0 && route.meta.public !== true,
 );
 
 // Here, not the phone layout: login and the boot error show the theme too.
@@ -77,24 +66,14 @@ watch(
       <RetryButton @click="retryStatus" />
     </template>
   </div>
-  <PhoneLayout v-else-if="isPhoneMode" />
-  <div v-else class="app-shell">
-    <AppSidebar v-if="showList" />
-    <main v-if="showMain" class="main-area">
-      <BackBar v-if="showBack" />
-      <UnsentRecordings v-if="unlocked" />
-      <RouterView />
-    </main>
-  </div>
+  <PhoneLayout v-else-if="isFramed" />
+  <!-- Login and setup. -->
+  <main v-else class="bare-page">
+    <RouterView />
+  </main>
 </template>
 
 <style scoped lang="scss">
-.app-shell {
-  display: flex;
-  height: 100vh;
-  height: 100dvh;
-  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-}
 .boot-error {
   display: flex;
   flex-direction: column;
@@ -105,14 +84,14 @@ watch(
   padding: 1.5rem;
   box-sizing: border-box;
 }
-.main-area {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+.bare-page {
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
 }
 </style>

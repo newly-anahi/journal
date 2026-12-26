@@ -9,7 +9,7 @@ import {
   notifiedHabits,
 } from "./notifications";
 import { oneLine } from "./oneLine";
-import { taskSections } from "./taskSections";
+import { tasksForDay } from "./tasksForDay";
 
 const DAYS_AHEAD = 14;
 // Twice the days ahead, so one still showing shares no id with those planned.
@@ -101,7 +101,7 @@ const toDated = (
   const { id, name, todos } = notification;
   const date = at.toISODate()!;
 
-  const dayTasks = todos ? taskSections(tasks, date).forThisDay : [];
+  const dayTasks = todos ? tasksForDay(tasks, date) : [];
   const todoNames = dayTasks.map((task) => oneLine(task.text));
   const held = notifiedHabits(notification, habits);
   const asking = held.filter((habit) => isStillAsking(habit, date));

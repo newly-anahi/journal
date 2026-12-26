@@ -1,6 +1,4 @@
-import { watch } from "vue";
-
-import { lastRemoved, useEntries } from "./composables/useEntries";
+import { useEntries } from "./composables/useEntries";
 import type { RecordingStrip } from "./composables/useRecordings";
 import { createTextDrafts, type TextDrafts } from "./textDrafts";
 
@@ -12,7 +10,7 @@ const { findEntry, ensureEntry, patchEntry, reloadEntries } = useEntries();
  */
 export const dayDrafts: TextDrafts = createTextDrafts(
   async (date) => {
-    // The laptop may have written, moved or deleted the day's page.
+    // Another device may have written, moved or deleted the day's page.
     await reloadEntries();
     // Erased, and no page left to erase: none is made.
     const typed = dayDrafts.get(date) ?? "";
@@ -38,14 +36,6 @@ export const typeDayText = (
 
   dayDrafts.type(date, text, shown ?? "");
 };
-
-watch(
-  lastRemoved,
-  (entry) => {
-    if (entry) dayDrafts.discard(entry.entry_date);
-  },
-  { flush: "sync" },
-);
 
 /** The strip of a day's diary, entry or not. */
 export const diaryStrip = (date: string): RecordingStrip => {

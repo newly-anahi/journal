@@ -11,7 +11,7 @@ import { isGone } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
 
-// Module-level singleton: every entry's Task tab shares one list.
+// Module-level singleton: every screen shares one list.
 const tasks = ref<Task[]>([]);
 const loaded = ref(false);
 // One task's writes run in order: a late response would put old fields back.
@@ -72,11 +72,6 @@ function updateTask(id: string, body: UpdateTaskBody) {
   });
 }
 
-/** Each task's edited text until the server has it, by task id. */
-export const taskTextDrafts = createDrafts<string>((id, text) =>
-  updateTask(id, { text }),
-);
-
 async function updateUnlessGone(id: string, body: UpdateTaskBody) {
   try {
     await updateTask(id, body);
@@ -94,30 +89,9 @@ export const taskChanges = createDrafts<UpdateTaskBody>(
   "changes",
 );
 
-export type TaskDetails = Pick<UpdateTaskBody, "description" | "location">;
-
-// Not trimmed otherwise: that would eat a space while typing pauses mid-sentence.
+/** null for a blank one, else as typed. */
 export const blankToNull = (value: string | null | undefined) =>
   value?.trim() === "" ? null : value;
-
-/** Each task's edited description and location until the server has them, by task id. */
-export const taskDetailsDrafts = createDrafts<TaskDetails>((id, details) =>
-  updateUnlessGone(id, {
-    description: blankToNull(details.description),
-    location: blankToNull(details.location),
-  }),
-);
-
-/** The task's description and location as last typed, saved or not. "" for none. */
-export function detailsOf(task: Task) {
-  const draft = taskDetailsDrafts.get(task.id);
-  const latest = (field: keyof TaskDetails): string => {
-    const unsaved = draft?.[field];
-    return (unsaved === undefined ? task[field] : unsaved) ?? "";
-  };
-
-  return { description: latest("description"), location: latest("location") };
-}
 
 /** Sends a tick or a new day, kept until it works. Resolves to whether it did. */
 async function changeTask(id: string, body: UpdateTaskBody) {
@@ -151,9 +125,7 @@ async function saveTask(id: string, changed: UpdateTaskBody) {
 function removeTask(id: string) {
   return inOrder(id, async () => {
     await api.task.remove(id);
-    taskTextDrafts.discard(id);
     taskChanges.discard(id);
-    taskDetailsDrafts.discard(id);
     tasks.value = tasks.value.filter((t) => t.id !== id);
   });
 }
@@ -165,7 +137,6 @@ export function useTasks() {
     loadTasks,
     reloadTasks,
     createTask,
-    updateTask,
     latestTask,
     saveTask,
     changeTask,

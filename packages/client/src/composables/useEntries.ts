@@ -1,4 +1,4 @@
-import { ref, shallowRef } from "vue";
+import { ref } from "vue";
 
 import { api, type Entry, type UpdateEntryBody } from "../api";
 import { formatDisplayDate } from "../dates";
@@ -12,8 +12,6 @@ import { createReload } from "../reload";
 const entries = ref<Entry[]>([]);
 const loaded = ref(false);
 const loadError = ref<string | null>(null);
-/** The latest entry deleted here, for what's still typed for its day. */
-export const lastRemoved = shallowRef<Entry>();
 
 // The server's order is created_at, so a backfilled day would land on top;
 // the list reads by day, newest first (entry_date is YYYY-MM-DD).
@@ -162,15 +160,6 @@ export const toggleFavorite = (date: string): Promise<void> => {
   return favoriteTicks.flush(date);
 };
 
-async function removeEntry(id: string) {
-  await api.entry.remove(id);
-  entryDrafts.discard(id);
-  const removed = entries.value.find((e) => e.id === id);
-  if (removed) favoriteTicks.discard(removed.entry_date);
-  lastRemoved.value = removed;
-  entries.value = entries.value.filter((e) => e.id !== id);
-}
-
 export function useEntries() {
   return {
     entries,
@@ -180,9 +169,7 @@ export function useEntries() {
     reloadEntries,
     upsertEntry,
     findEntry,
-    createEntry,
     ensureEntry,
     patchEntry,
-    removeEntry,
   };
 }

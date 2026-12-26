@@ -28,9 +28,5 @@ export function useTheme() {
     theme.value = value;
   }
 
-  function toggleTheme() {
-    theme.value = theme.value === "dark" ? "light" : "dark";
-  }
-
-  return { theme, setTheme, toggleTheme };
+  return { theme, setTheme };
 }

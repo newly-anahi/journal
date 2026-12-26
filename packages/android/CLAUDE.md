@@ -1,6 +1,6 @@
 # packages/android -- Capacitor Android shell
 
-A WebView that loads the live server's phone mode (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, two small native plugins of our own and Capacitor's local notifications.
+A WebView that loads the live server's web app (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, two small native plugins of our own and Capacitor's local notifications.
 
 ## Where things live
 

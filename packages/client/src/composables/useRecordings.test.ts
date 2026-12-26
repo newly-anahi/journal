@@ -6,7 +6,11 @@ import { effectScope, ref } from "vue";
 
 import { api, type Recording } from "../api";
 import { transcribe } from "../transcriber";
-import { useRecordings, useUnsentRecordings } from "./useRecordings";
+import {
+  type RecordingStrip,
+  useRecordings,
+  useUnsentRecordings,
+} from "./useRecordings";
 
 vi.mock("../api", () => ({
   api: {
@@ -33,6 +37,17 @@ const recording = (id: string): Recording => ({
 });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+// The entry's diary strip, or an answer's.
+const stripOf = (answerId?: string): RecordingStrip => {
+  const rows = { entryId: "entry", answerId };
+
+  return {
+    target: answerId ?? "entry/body",
+    place: { kind: "rows", ...rows },
+    locate: () => Promise.resolve(rows),
+  };
+};
 
 // Ignores the abort signal: the composable must not save even a late answer.
 let finish: (text: string) => void;
@@ -75,7 +90,7 @@ describe("loading", () => {
     vi.mocked(api.recording.upload).mockResolvedValue(recording("new"));
     const { entry } = await openEntry();
 
-    const body = entry.entryStrip();
+    const body = stripOf();
     await entry.uploadRecording(new Blob(["sound"]), "audio/webm", 1000, body);
 
     expect(entry.loadError.value).toBe("offline");
@@ -88,7 +103,7 @@ describe("uploading", () => {
   it("keeps a failed clip after leaving the entry, until a retry works", async () => {
     vi.mocked(api.recording.upload).mockRejectedValueOnce(new Error("offline"));
     const first = await openEntry();
-    const strip = first.entry.entryStrip("answer");
+    const strip = stripOf("answer");
     await first.entry.uploadRecording(clip, "audio/webm", 1000, strip);
     first.scope.stop();
 
@@ -111,8 +126,8 @@ describe("uploading", () => {
   it("sends each failed clip once when retried twice in a row", async () => {
     vi.mocked(api.recording.upload).mockRejectedValue(new Error("offline"));
     const { entry } = await openEntry();
-    const body = entry.entryStrip();
-    const answer = entry.entryStrip("answer");
+    const body = stripOf();
+    const answer = stripOf("answer");
     await entry.uploadRecording(clip, "audio/webm", 1000, body);
     await entry.uploadRecording(clip, "audio/webm", 2000, answer);
 
@@ -132,7 +147,7 @@ describe("uploading", () => {
     const uploaded = Promise.withResolvers<Recording>();
     vi.mocked(api.recording.upload).mockReturnValue(uploaded.promise);
     const first = await openEntry();
-    const body = first.entry.entryStrip();
+    const body = stripOf();
     const upload = first.entry.uploadRecording(clip, "audio/webm", 1000, body);
     first.scope.stop();
 

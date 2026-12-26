@@ -3,17 +3,13 @@
 withDefaults(
   defineProps<{
     variant?: "default" | "accent" | "danger";
-    // Full-width, centered, raised background -- a sidebar-footer-style
-    // button (e.g. ThemeToggle). Orthogonal to variant, so it composes with
-    // any of them instead of being its own variant value.
-    block?: boolean;
   }>(),
-  { variant: "default", block: false },
+  { variant: "default" },
 );
 </script>
 
 <template>
-  <button class="button" :class="[variant, { block }]" type="button">
+  <button class="button" :class="variant" type="button">
     <slot />
   </button>
 </template>
@@ -88,13 +84,6 @@ withDefaults(
       border-color: var(--color-border-soft);
       color: var(--color-text-muted);
     }
-  }
-
-  &.block {
-    width: 100%;
-    justify-content: center;
-    background: var(--color-surface-raised);
-    font-size: 0.8125rem;
   }
 }
 </style>

@@ -247,7 +247,6 @@ const habitCompletion = habitById.completions[":date"];
 
 type MoodRow = InferResponseType<typeof client.moods.$get>[number];
 export type Mood = { mood_date: string; level: MoodLevel };
-const moodByDate = client.moods[":date"];
 
 type Week = InferResponseType<typeof client.weeks.$get>[number];
 export type WeekNote = { week_start: string; text: string };
@@ -516,10 +515,6 @@ export const api = {
       return decryptEntry(row);
     },
 
-    remove: async (id: string): Promise<void> => {
-      await ok(entryById.$delete({ param: { id } }));
-    },
-
     addPromptGroup: async (
       id: string,
       body: AddPromptGroupBody,
@@ -664,10 +659,6 @@ export const api = {
       );
       const row = await res.json();
       return decryptPromptResponse(row);
-    },
-
-    remove: async (id: string): Promise<void> => {
-      await ok(promptResponseById.$delete({ param: { id } }));
     },
   },
 
@@ -882,15 +873,6 @@ export const api = {
       const res = await ok(client.moods.$get());
       const rows = await res.json();
       return decryptAll(rows, decryptMood);
-    },
-
-    set: async (date: string, level: MoodLevel): Promise<void> => {
-      const value = await encrypt(String(level));
-      await ok(moodByDate.$put({ param: { date }, json: { value } }));
-    },
-
-    clear: async (date: string): Promise<void> => {
-      await ok(moodByDate.$delete({ param: { date } }));
     },
   },
 

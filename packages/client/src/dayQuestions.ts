@@ -2,11 +2,7 @@ import { DateTime } from "luxon";
 import { watch } from "vue";
 
 import { api, type Prompt, type PromptGroup, type PromptResponse } from "./api";
-import {
-  lastRemoved,
-  markAnswered,
-  useEntries,
-} from "./composables/useEntries";
+import { markAnswered, useEntries } from "./composables/useEntries";
 import { goneSets, shownSetDays } from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
 import type { RecordingStrip } from "./composables/useRecordings";
@@ -317,21 +313,6 @@ export const questionDrafts: TextDrafts = createTextDrafts(
     else reloadEntries().catch(() => {});
     shareRows([saved]);
   },
-);
-
-// What was typed for a deleted page goes with it.
-watch(
-  lastRemoved,
-  (entry) => {
-    if (!entry) return;
-
-    for (const key of questionDrafts.keys()) {
-      if (readQuestionKey(key).date === entry.entry_date) {
-        questionDrafts.discard(key);
-      }
-    }
-  },
-  { flush: "sync" },
 );
 
 /** `shown` is the stored answer the box had, if any. */

@@ -79,7 +79,7 @@ describe("a day's typed text", () => {
     });
   });
 
-  it("keeps what the laptop added under a box that showed text", async () => {
+  it("keeps what another device added under a box that showed text", async () => {
     const entry = written("2026-12-07", "A");
     await loadEntries();
     server.set("2026-12-07", { ...entry, body: "A plus laptop" });

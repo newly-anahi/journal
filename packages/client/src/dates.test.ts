@@ -2,7 +2,7 @@
 // "YYYY-MM-DD" entry date read in local time would show the wrong day with no
 // error, only for people far from UTC.
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDisplayDate, formatSidebarDate, formatWeekDays } from "./dates";
+import { formatDisplayDate, formatWeekDays } from "./dates";
 
 const ORIGINAL_TZ = process.env.TZ;
 
@@ -24,7 +24,6 @@ describe.each(["Pacific/Kiritimati", "America/Los_Angeles"])(
       useZone();
 
       expect(formatDisplayDate("2026-07-19")).toBe("July 19, 2026");
-      expect(formatSidebarDate("2026-07-19")).toBe("Jul 19, 2026");
       expect(formatDisplayDate("2026-01-01")).toBe("January 1, 2026");
     });
   },

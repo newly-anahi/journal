@@ -282,21 +282,6 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     { flush: "sync" },
   );
 
-  /**
-   * A strip of the entry there is now: its journal body without a
-   * `promptResponseId`, else that answer. Only for a screen with an entry.
-   */
-  function entryStrip(promptResponseId?: string): RecordingStrip {
-    const id = entryId.value!;
-    const rows = { entryId: id, answerId: promptResponseId };
-
-    return {
-      target: promptResponseId ?? `${id}/body`,
-      place: { kind: "rows", ...rows },
-      locate: () => Promise.resolve(rows),
-    };
-  }
-
   /** Uploads a new clip. Until that works it stays in `unsentRecordings`. */
   function uploadRecording(
     blob: Blob,
@@ -464,7 +449,6 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     error,
     actionKey,
     reload,
-    entryStrip,
     uploadRecording,
     sendRecording,
     discardUnsent,

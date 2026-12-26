@@ -2,10 +2,7 @@ import { DateTime } from "luxon";
 
 // Every date format the UI shows, in one place.
 const DISPLAY_DATE_FORMAT = "MMMM d, yyyy";
-const SIDEBAR_DATE_FORMAT = "MMM d, yyyy";
-const WEEKDAY_FORMAT = "cccc";
 const SHORT_WEEKDAY_FORMAT = "ccc";
-const SHORT_DAY_FORMAT = "ccc, LLL d";
 const FULL_DAY_FORMAT = "cccc d LLLL yyyy";
 /** ISO weekdays in the order shown, Sunday first. Stored ones stay ISO. */
 export const WEEKDAYS_SHOWN = [7, 1, 2, 3, 4, 5, 6];
@@ -21,28 +18,11 @@ export const formatDisplayDate = (isoDate: string): string => {
   );
 };
 
-/** "Jul 19, 2026" from a `YYYY-MM-DD` date: the sidebar's date labels. */
-export const formatSidebarDate = (isoDate: string): string => {
-  return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(
-    SIDEBAR_DATE_FORMAT,
-  );
-};
-
-/** "Sunday" from a `YYYY-MM-DD` date: a habit's done days, read aloud. */
-export const formatWeekday = (isoDate: string): string => {
-  return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(WEEKDAY_FORMAT);
-};
-
 /** "Sun" from a `YYYY-MM-DD` date: the day a task is carried over from. */
 export const formatShortWeekday = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(
     SHORT_WEEKDAY_FORMAT,
   );
-};
-
-/** "Sat, Dec 26" from a `YYYY-MM-DD` date: a later task's day. */
-export const formatShortDay = (isoDate: string): string => {
-  return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(SHORT_DAY_FORMAT);
 };
 
 /** "Every day" or "Sun, Wed" from ISO weekdays, Monday 1. */

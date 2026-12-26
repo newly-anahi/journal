@@ -10,7 +10,7 @@ Journal -- a personal journaling app, single user per instance (friends can run 
 - `packages/ui-common` -- shared Vue components
 - `packages/server` -- Hono RPC backend: `packages/server/CLAUDE.md`
 - `packages/client` -- Vite + Vue client: `packages/client/CLAUDE.md`
-- `packages/android` -- the Android app, a Capacitor shell around the client's phone screens: `packages/android/CLAUDE.md`
+- `packages/android` -- the Android app, a Capacitor shell around the client: `packages/android/CLAUDE.md`
 - TypeScript 6 everywhere (vue-tsc issues: rollback path in README)
 
 ## Commands
@@ -26,7 +26,7 @@ Journal -- a personal journaling app, single user per instance (friends can run 
 
 ## Status (update as phases complete)
 
-- Phases 1-4 done (scaffold, DB core, entries, prompts), plus tasks, bucket list, habits, moods, week notes, lessons
+- Phases 1-4 done (scaffold, DB core, entries, prompts), plus tasks, bucket list, habits, week notes, lessons
 - Built, awaiting the owner's hands-on check
   - Auth, E2E encryption, voice, hosting, PWA (PLAN.md roadmap)
   - The phone redesign and its second round: on the owner's phone and live journal since 2026-12-25

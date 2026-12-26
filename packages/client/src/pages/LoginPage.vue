@@ -15,7 +15,7 @@ const passphrase = ref("");
 const error = ref<string | null>(null);
 const submitting = ref(false);
 
-// Only a phone-mode path is honored, so a crafted link can't send the user elsewhere.
+// Only a /journal path is honored, so a crafted link can't send the user elsewhere.
 function returnPath(): string | undefined {
   const redirect = [route.query.redirect].flat().at(0);
   if (typeof redirect !== "string") return undefined;

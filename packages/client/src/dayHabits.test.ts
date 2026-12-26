@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Habit } from "./api";
-import { dayHabits, isActiveOrDone } from "./dayHabits";
+import { dayHabits } from "./dayHabits";
 
 // A Thursday, its week Dec 20 to 26.
 const TODAY = "2026-12-24";
@@ -61,12 +61,5 @@ describe("a stopped habit", () => {
     expect(rows(stopped([], asked), "2026-12-18")).toHaveLength(1);
     expect(rows(stopped(["2026-12-10"]), "2026-12-10")).toHaveLength(1);
     expect(rows(stopped([], asked), "2026-12-10")).toEqual([]);
-  });
-
-  it("stays tickable only on a day it was ticked", () => {
-    const done = stopped([TODAY]);
-
-    expect(isActiveOrDone(done, TODAY)).toBe(true);
-    expect(isActiveOrDone(done, "2026-12-23")).toBe(false);
   });
 });

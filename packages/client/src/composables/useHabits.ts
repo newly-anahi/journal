@@ -10,7 +10,7 @@ import { createDrafts } from "../drafts";
 import { isGone } from "../errors";
 import { createReload } from "../reload";
 
-// Module-level singleton: every HabitList shares one list.
+// Module-level singleton: every screen shares one list.
 const habits = ref<Habit[]>([]);
 const loaded = ref(false);
 
@@ -85,7 +85,5 @@ export function useHabits() {
     createHabit,
     updateHabit,
     removeHabit,
-    markHabitDone,
-    unmarkHabitDone,
   };
 }

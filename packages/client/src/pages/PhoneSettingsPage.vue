@@ -57,7 +57,7 @@ async function lockNow() {
 
   locking.value = true;
   // The next unlock opens today.
-  await lock("/journal");
+  await lock();
 }
 
 async function saveThenLock() {

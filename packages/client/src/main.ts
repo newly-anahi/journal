@@ -12,13 +12,8 @@ import { hideListed, onReminderTap, reminderAvailable } from "./shell";
 
 // A full load, not a router push, so decrypted data held in memory is dropped.
 setUnauthorizedHandler(() => {
-  const loginUrl = new URL("/login", window.location.origin);
-  if (router.currentRoute.value.meta.phone === true) {
-    loginUrl.searchParams.set("redirect", "/journal");
-  }
-
   // Todo and habit names are for whoever is unlocked.
-  hideListed().then(() => window.location.assign(loginUrl));
+  hideListed().then(() => window.location.assign("/login"));
 });
 
 createApp(App).use(router).mount("#app");

@@ -3,11 +3,8 @@
 import { effectScope, ref } from "vue";
 import { expect, it, vi } from "vitest";
 import { api, type PromptResponse } from "../api";
-import {
-  answerDrafts,
-  shareRows,
-  usePromptResponses,
-} from "./usePromptResponses";
+import { createDrafts } from "../drafts";
+import { shareRows, usePromptResponses } from "./usePromptResponses";
 
 vi.mock("../api", () => ({
   api: { promptResponse: { listForEntry: vi.fn(), update: vi.fn() } },
@@ -37,7 +34,10 @@ it("loads the answers only after an unsaved one was sent", async () => {
       }),
   );
 
-  answerDrafts.schedule("answer", "the walk");
+  const drafts = createDrafts<string>((id, response) =>
+    api.promptResponse.update(id, { response }),
+  );
+  drafts.schedule("answer", "the walk");
   const scope = effectScope();
   const list = scope.run(() => usePromptResponses(ref("entry")));
   await vi.waitFor(() => expect(api.promptResponse.update).toHaveBeenCalled());

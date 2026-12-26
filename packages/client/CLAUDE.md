@@ -1,6 +1,6 @@
 # packages/client -- Vite 8 + Vue 3.5, installable PWA
 
-The journal's web app. Two sets of screens over the same data: the full app at `/`, and a simpler one for the phone at `/journal`, which the Android app loads.
+The journal's web app. One set of screens, made for a phone and the same at any window width. They live under `/journal`, which the Android app loads.
 
 Composition API, `<script setup lang="ts">`, vue-router 5.
 
@@ -16,24 +16,20 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `src/router.ts` -- every route, and the guard (setup, login, status-load failure)
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
-  - Entries, tasks, habits, moods, week notes, lessons, the bucket list and the phone's question sets are each one list, shared by every screen
+  - Entries, tasks, habits, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
   - An entry's answers and voice notes load with that entry
-- `layouts/` -- `PhoneLayout`, the frame around every phone screen
-- `components/`, `pages/` -- a name starting with `Phone` is only for the phone's screens
+- `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
+- `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
 - `icons/` -- the journal's own drawings, like the rose, shown by `RoseIcon`
 
 ## Flow
 
 1. The router guard loads auth status; a failed load shows a retry screen
 2. An unlocked app loads the entries list, and sends the voice notes this device still holds
-3. `/` goes to today's day screen, `/journal` to the phone's
-4. In the full app, a day with an entry opens it
-   - A day without one shows `StartDay`: pick question groups (last choice remembered), then Start creates the entry and attaches the groups
-5. An entry page shows the body editor and panel tabs (questions, tasks, bucket list)
-   - Panels stay mounted once opened, so a tab switch keeps state and recordings in progress
-6. Editors type into local drafts and autosave; the shared list updates only after a save succeeds
+3. `/`, `/journal` and any unknown address open today
+4. A text box types into a local draft that autosaves; the shared list updates only after a save succeeds
 
-## Phone
+## Screens
 
 - Four tabs: Today, Week, Lists, Past
   - Settings, a question set and a question open over them, with a Back of their own
@@ -46,7 +42,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
   - Its lesson is worked out from the date, not stored: the one shown longest ago, so all of them come before any repeats
   - Any day up to today can be a favorite, marked in its top bar
-  - The phone neither moves nor deletes a day
+  - Nothing moves or deletes a day
 - Week: last week's note, the habits day by day, the todos done each day, a note for next week, and this week the seven days ahead
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
 - Lists: todos, habits, question sets, the bucket list and lessons, each added and edited here. A tick counts for today
@@ -55,14 +51,16 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Settings: notifications, theme, export, Lock
 - Exports are markdown files, made on the device: a day or a week from the bottom of its screen, every day from Settings
   - All each day holds, like its todos, habits, mood and voice texts
+    - A saved mood shows only here: no screen sets or shows one
   - What's typed and recorded is saved first. Something that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
   - A list or a day opened from a day, Week or Past goes back there, scrolled as it was left
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
 - Each return to the app loads the lists again and renews the session. On a new date, after half an hour away, it opens today, once no dialog is open
-- Signed out: login leads back to the phone's screens
+- A page opened while locked comes back after login. After Lock or a lost session, login opens today
+- PWA: precaches the app shell only, never `/api/*`, never the speech files
 
-### What a phone screen is made of
+### What a screen is made of
 
 - `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
@@ -71,24 +69,25 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `PhoneList` frames each list in Lists, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
 - Rose means it can be tapped. A picture that only says something is violet (`--color-flower`)
+- Inside `PhoneLayout`, what can be tapped is at least 44px tall at any window width
 
 ## Saving
 
-- A draft is anything the server doesn't have yet: text typed outside a form dialog, and on the phone also ticks, favorite marks and a set's weekdays
+- A draft is anything the server doesn't have yet: text typed outside a form dialog, ticks, favorite marks and a set's weekdays
   - Saved once typing pauses, and when the page is hidden
   - Kept until the save works, its editor open or not. One that failed goes out again once the server is reachable
   - In memory only: a page reload loses it
-- A form dialog, like a habit's or the phone's for a todo, sends nothing until Save
+- A form dialog, like a habit's or a todo's, sends nothing until Save
   - A failed save leaves it open with what was typed. Closing it asks before dropping any change
-  - Anything new from the phone carries its own id, so saving again after a lost reply adds no second one
+  - Anything new carries its own id, so saving again after a lost reply adds no second one
 - Writes to one entry, task or draft run one at a time, so a late response can't put old text back
 - An entry's save holds only the fields that changed
-- The phone's diary, answers and week notes keep what another device added since the box showed them
+- The diary, answers and week notes keep what another device added since the box showed them
 - A voice note is kept on the device, encrypted, until the server has it
   - Sent again by itself, a page reload included. It carries its own id, so a repeat stores nothing twice
-  - Leaving the screen stops a recording and saves it. On the phone, so does hiding the app
+  - Leaving the screen or hiding the app stops a recording and saves it
 - A strip above the screen says what failed to save, with "Try again"
-- Lock drops every draft and voice note not sent yet. The phone's Lock saves first, and asks before losing anything
+- Lock saves first, and asks before losing anything. It then drops every draft and voice note not sent yet
 
 ## Losing the server
 
@@ -97,9 +96,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A POST has a limit only where sending it again is safe: the server may have stored the first
 - While unreachable
   - Boot (status failed to load): `ConnectionHelp` replaces the error, and the status is retried once reachable
-  - Phone, mid-use: `ConnectionHelp` is a banner, and the screen stays as it was
+  - Mid-use: `ConnectionHelp` is a banner, and the screen stays as it was
   - Checked again on "Try again", and when the page becomes visible
-- What failed to load has its own "Try again": every part of a phone screen but a day's lesson, which is left out, and the full app's entries, tasks, habits and moods
+- What failed to load has its own "Try again": every part of a screen but a day's lesson, which is left out
 - The Tailscale buttons show only inside the Android app
 
 ## Transcribing
@@ -109,17 +108,18 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Nothing comes from outside: the model from `/models/`, the engine's two files from the build
   - The library keeps both in the Cache API (`transformers-cache`), so the download happens once
 - `vite.config.ts` swaps the library's WebGPU engine for the plain WASM one
-- One run at a time for the whole app; leaving the entry or the phone's day, deleting the note or "Cancel" aborts and saves nothing
+- One run at a time for the whole app; leaving the day, deleting the note or "Cancel" aborts and saves nothing
   - A save already sent still lands
 - Whisper can hear a word in silence ("you"), so a silent note may get a text rather than "No speech found"
 
 ## Notifications
 
+- Only inside the Android app: a browser shows nothing of them
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is per phone, in `localStorage`: the server never knows
 - One kind: a name, a time, weekdays, on/off, and optionally minutes, the day's todos and habits
   - Made in Settings. Which habits it holds is picked only in each habit's own dialog
-  - One with minutes can be added to the calendar, as a weekly event of that length
+  - One with minutes can be added to the phone's calendar, as a weekly event of that length. Nothing there comes back
 - One with no todos or habits repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes
@@ -134,18 +134,19 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Tasks
 
-- `TaskList`, the full app's list for one day. Empty sections are hidden
-  - For this day: open, planned on the shown day or in the 6 days before it ("from Mon" when carried over)
-  - Anytime: open, no planned day, or one more than 6 days back
-  - Later: open, planned after the shown day
-  - Done this day: `done_date` is the shown day. A task done on another day isn't listed
+- Which todos show where
+  - Today: those planned for it, then others while there are fewer than five
+    - First those from the 6 days before ("from Mon"), then coming up, no date, and older
+    - One done today stays listed
+  - Another day: those done on it, and open ones planned for it
+  - Lists: every open one and those done today, under Earlier, Today, Coming up and No date
+  - A notification: open ones planned for its day or in the 6 days before
 - Carrying over is display only: nothing rewrites `planned_date`
-- The phone adds and edits a whole todo in one dialog. The full app edits its text in the row, its description and location in a details dialog
-  - Only the phone shows a todo's checklist, and a bucket list item's description and location
-- A todo can repeat, set only in the phone's dialog. Ticking it, in the full app too, has the server make the next one
+- One dialog adds and edits a whole todo, its checklist included
+- A todo can repeat, set in its dialog. Ticking it has the server make the next one
   - The tick sends the next one's checklist, unticked: the server can't untick ciphertext
   - After that tick, or any untick, the list is loaded again: the next one appears or goes
-- A location opens the https link written in it, else a Google Maps search (`mapsUrl.ts`)
+- A todo's or bucket list item's location opens the https link written in it, else a Google Maps search (`mapsUrl.ts`)
 
 ## Habits
 
@@ -155,21 +156,6 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A phone clock in another week is refused, and the habits load anyway
 - A stopped habit keeps its history. New weeks don't ask for it, nor does this one unless its number was reached. Deleting a habit deletes its history
 - A habit's optional minimum shows under its name. Doing the minimum is a normal tick
-- "Block time", only in the full app, links out to the calendar: nothing there comes back
-
-## Mood
-
-- Only in the full app: `MoodPicker`, above an entry's text and under `StartDay`'s date
-- A tap shows at once, and writes to one day are sent in order
-  - The latest tap fails: the day goes back to what was last saved
-  - An earlier tap fails: ignored
-
-## Screens
-
-- Full app, wide window: sidebar plus the routed page; the entry splits body and panels
-- Full app, narrow window: the entry list is its own screen, every other route is reached from it; the body becomes an "Entry" tab
-- On a phone screen, what can be tapped is at least 44px tall at any window width
-- PWA: precaches the app shell only, never `/api/*`, never the speech files
 
 ## Dependencies
 

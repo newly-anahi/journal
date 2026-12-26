@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 
 import type { Task } from "./api";
 import { formatDayOfMonth, formatHeaderDay, formatShortWeekday } from "./dates";
-import { CARRY_OVER_DAYS } from "./taskSections";
+import { CARRY_OVER_DAYS } from "./tasksForDay";
 import { latestDay, newestFirst, oldestFirst, soonestDay } from "./todoGroups";
 
 const DAYS_AHEAD = 7;

@@ -2,7 +2,7 @@ import { ref, watchEffect, type Ref } from "vue";
 
 // A ref read from localStorage on init and written back on every change --
 // the pattern useTheme needs, generalized so each new persisted preference
-// (e.g. AppSidebar's labelBy) doesn't reimplement it.
+// doesn't reimplement it.
 export function usePersistedRef<T extends string>(
   key: string,
   defaultValue: T,
