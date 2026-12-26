@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { IconButton, Section } from "@journal/ui-common";
+import { IconButton, ListRow, Section } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Lesson } from "../api";
 import ExportButton from "../components/ExportButton.vue";
-import FavoriteMark from "../components/FavoriteMark.vue";
 import PhoneAddSet from "../components/PhoneAddSet.vue";
 import PhoneDayBucket from "../components/PhoneDayBucket.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
@@ -17,6 +16,7 @@ import PhoneDayTodos from "../components/PhoneDayTodos.vue";
 import PhoneLessonDialog from "../components/PhoneLessonDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
+import RoseIcon from "../components/RoseIcon.vue";
 import { onAppReturn } from "../composables/useAppReturn";
 import { useDateParam } from "../composables/useDateParam";
 import {
@@ -264,7 +264,11 @@ watch(isQuestion, async (question) => {
         :disabled="!loaded"
         @click="toggleFavorite(date)"
       >
-        <FavoriteMark :filled="isFavorite(date)" :size="22" />
+        <RoseIcon
+          :name="isFavorite(date) ? 'rose' : 'rose-outline'"
+          :size="22"
+          class="mark"
+        />
       </IconButton>
     </Teleport>
     <PhoneQuestionPage
@@ -337,14 +341,14 @@ watch(isQuestion, async (question) => {
         </template>
       </Section>
 
-      <button
-        v-if="ready && lesson"
-        type="button"
-        class="lesson"
-        @click="openedLesson = lesson"
-      >
-        {{ lesson.text }}
-      </button>
+      <Section v-if="ready && lesson" class="lesson">
+        <ListRow opens @open="openedLesson = lesson">
+          <template #start>
+            <RoseIcon name="sprig" :size="20" class="sprig" />
+          </template>
+          <span class="lesson-text">{{ lesson.text }}</span>
+        </ListRow>
+      </Section>
 
       <Section title="Diary">
         <template v-if="ready">
@@ -403,17 +407,18 @@ watch(isQuestion, async (question) => {
   @include p.link;
 }
 .lesson {
-  @include p.bare;
-  display: block;
-  width: 100%;
-  min-height: 48px;
   margin-top: 1rem;
-  padding-inline: 0.25rem;
-  color: var(--color-text-muted);
+}
+.lesson-text {
   font-family: var(--font-serif);
-  font-style: italic;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+}
+.sprig {
+  color: var(--color-flower);
+}
+// Rose, as it's tapped.
+.mark {
+  color: var(--color-accent);
 }
 .export-button {
   margin-top: 1rem;

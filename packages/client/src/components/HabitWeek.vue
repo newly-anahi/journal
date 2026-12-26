@@ -2,20 +2,23 @@
 import { computed } from "vue";
 
 import type { Habit } from "../api";
+import { useToday } from "../composables/useToday";
 import { formatShortWeekday } from "../dates";
 import { isWeekMet, weekOf, type SlotState } from "../habitWeek";
 import HabitSlot from "./HabitSlot.vue";
 
-// The week `date` falls in as seven shapes, Sunday first.
+// The week `date` falls in as seven drawings, Sunday first.
 const props = defineProps<{ habit: Habit; date: string }>();
 
+const today = useToday();
 const met = computed(() => isWeekMet(props.habit, props.date));
 const days = computed(() =>
   weekOf(props.date).map((date) => {
     const done = props.habit.done_dates.includes(date);
     const filled: SlotState = met.value ? "met" : "partial";
+    const blank: SlotState = date > today.value ? "coming" : "empty";
 
-    return { date, done, state: done ? filled : ("empty" as const) };
+    return { date, done, state: done ? filled : blank };
   }),
 );
 
@@ -38,7 +41,7 @@ const readOut = computed(() => {
 <style scoped lang="scss">
 .habit-week {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.25rem;
   padding-top: 0.25rem;
 }
 </style>

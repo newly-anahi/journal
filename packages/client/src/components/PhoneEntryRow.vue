@@ -6,7 +6,7 @@ import type { Entry } from "../api";
 import { isFavorite } from "../composables/useEntries";
 import { formatDisplayDate } from "../dates";
 import type { FoundLine } from "../entrySearch";
-import FavoriteMark from "./FavoriteMark.vue";
+import RoseIcon from "./RoseIcon.vue";
 
 // One day's page in a list, the whole row opening it.
 const props = defineProps<{ entry: Entry; line?: FoundLine }>();
@@ -22,10 +22,11 @@ const day = computed(() => formatDisplayDate(props.entry.entry_date));
       {{ day }}
       <span
         v-if="isFavorite(entry.entry_date)"
+        class="favorite"
         role="img"
         aria-label="favorite"
       >
-        <FavoriteMark filled :size="14" />
+        <RoseIcon name="rose" :size="16" />
       </span>
     </span>
     <template v-if="entry.name !== day || line" #below>
@@ -43,8 +44,7 @@ const day = computed(() => formatDisplayDate(props.entry.entry_date));
   font-weight: 600;
   font-size: 0.875rem;
 }
-// A picture that only says something, so not rose.
-.day .favorite-mark {
+.favorite {
   color: var(--color-flower);
 }
 .name {

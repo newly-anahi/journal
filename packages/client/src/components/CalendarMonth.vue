@@ -13,8 +13,8 @@ import {
 import { formatIsoWeekday, WEEKDAYS_SHOWN } from "../dates";
 import DayCell from "./DayCell.vue";
 
-// A month grid, weeks starting Sunday. A dot marks a day in `entryDates`, a
-// flower one in `favoriteDates`, an outline today. A day after today can't be
+// A month grid, weeks starting Sunday. A petal marks a day in `entryDates`, a
+// rose one in `favoriteDates`, an outline today. A day after today can't be
 // tapped, nor a later month opened. The parent owns the month.
 defineProps<{ entryDates: Set<string>; favoriteDates: Set<string> }>();
 
@@ -71,7 +71,7 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
         :muted="!day.inMonth"
         :disabled="day.date > today"
         @press="emit('select', day.date)"
-        @hold="emit('hold', day.date)"
+        @hold="day.date <= today && emit('hold', day.date)"
       />
     </div>
   </div>

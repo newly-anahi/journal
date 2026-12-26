@@ -10,6 +10,7 @@ import { useToday } from "../composables/useToday";
 import { sortBucketItems } from "../sort";
 import PhoneBucketDialog from "./PhoneBucketDialog.vue";
 import PhoneBucketRow from "./PhoneBucketRow.vue";
+import PhoneEmptyNote from "./PhoneEmptyNote.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
 // Needs no entry: a completion links to a day by its done_date. An item stays
@@ -56,7 +57,10 @@ const opened = ref<Item | null>(null);
           @open="opened = item"
         />
       </Section>
-      <p v-if="open.length === 0" class="note">Nothing left on the list</p>
+      <PhoneEmptyNote v-if="sorted.length === 0">
+        Nothing left on the list
+      </PhoneEmptyNote>
+      <p v-else-if="open.length === 0" class="note">Nothing left on the list</p>
 
       <Section v-if="doneThisDay.length > 0" title="Done today">
         <PhoneBucketRow

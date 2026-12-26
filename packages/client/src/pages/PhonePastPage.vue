@@ -10,10 +10,12 @@ import {
 } from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
+import PhoneEmptyNote from "../components/PhoneEmptyNote.vue";
 import PhoneEntryRow from "../components/PhoneEntryRow.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import {
+  favoriteTicks,
   isFavorite,
   toggleFavorite,
   useEntries,
@@ -21,7 +23,7 @@ import {
 
 const route = useRoute();
 const router = useRouter();
-const { entries, loaded, loadError, loadEntries, findEntry } = useEntries();
+const { entries, loaded, loadError, loadEntries } = useEntries();
 
 // The query and month live in the URL (`?q=walk&month=2026-12`), so Back from a
 // day brings them back.
@@ -57,18 +59,16 @@ const entryDates = computed(
   () => new Set(entries.value.map((e) => e.entry_date)),
 );
 
-const favoriteDates = computed(
-  () => new Set(entries.value.map((e) => e.entry_date).filter(isFavorite)),
-);
+// A day just marked has its rose before its page is made.
+const favoriteDates = computed(() => {
+  const dates = [...entryDates.value, ...favoriteTicks.keys()];
+
+  return new Set(dates.filter(isFavorite));
+});
 
 const favorites = computed(() =>
   favoriteEntries(entries.value, (e) => isFavorite(e.entry_date)),
 );
-
-function hold(date: string) {
-  const entry = findEntry(date);
-  if (entry) toggleFavorite(entry.entry_date);
-}
 
 function openDay(date: string) {
   const query = { from: "past" };
@@ -98,14 +98,14 @@ function openDay(date: string) {
             :entry-dates="entryDates"
             :favorite-dates="favoriteDates"
             @select="openDay"
-            @hold="hold"
+            @hold="toggleFavorite"
           />
         </Section>
         <Section title="Favorites">
-          <p v-if="favorites.length === 0" class="empty">
-            Hold a day in the calendar, or tap the flower by its date, to keep
-            it here
-          </p>
+          <PhoneEmptyNote v-if="favorites.length === 0">
+            Hold a day in the calendar, or tap the rose by its date, to keep it
+            here
+          </PhoneEmptyNote>
           <PhoneEntryRow
             v-for="{ entry, line } in favorites"
             :key="entry.id"
@@ -129,11 +129,6 @@ function openDay(date: string) {
 }
 .month {
   padding-block: 0.5rem;
-}
-.empty {
-  @include p.note;
-  margin: 0;
-  padding-block: 0.75rem;
 }
 .note {
   @include p.note;

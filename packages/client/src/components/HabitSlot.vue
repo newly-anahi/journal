@@ -1,12 +1,28 @@
 <script setup lang="ts">
-import type { SlotState } from "../habitWeek";
+import { computed } from "vue";
 
-// A day or a week of a habit as a shape.
-defineProps<{ state: SlotState }>();
+import type { SlotState } from "../habitWeek";
+import RoseIcon from "./RoseIcon.vue";
+
+const DRAWN = {
+  met: "bloom",
+  partial: "bud",
+  empty: "seed",
+  coming: "seed",
+} as const;
+
+// A day or a week of a habit as a drawing, a dash where none was asked.
+const props = defineProps<{ state: SlotState }>();
+
+const drawn = computed(() =>
+  props.state === "none" ? undefined : DRAWN[props.state],
+);
 </script>
 
 <template>
-  <span class="habit-slot" :class="state" />
+  <span class="habit-slot" :class="state">
+    <RoseIcon v-if="drawn" :name="drawn" :size="18" />
+  </span>
 </template>
 
 <style scoped lang="scss">
@@ -14,38 +30,22 @@ defineProps<{ state: SlotState }>();
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  flex-shrink: 0;
-  // Round whatever the row's height: never stretched.
   align-self: center;
-  aspect-ratio: 1;
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid var(--color-flower);
-  border-radius: 50%;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-flower);
 
-  &.partial {
-    background: linear-gradient(
-      to top,
-      var(--color-flower) 50%,
-      transparent 50%
-    );
+  // Still 3:1 against a card.
+  &.coming {
+    opacity: 0.75;
   }
 
-  &.met {
-    background: var(--color-flower);
-  }
-
-  &.none {
-    border: none;
-
-    &::before {
-      content: "";
-      width: 0.5rem;
-      height: 2px;
-      background: var(--color-flower);
-      opacity: 0.4;
-    }
+  &.none::before {
+    content: "";
+    width: 0.5rem;
+    height: 2px;
+    background: currentColor;
   }
 }
 </style>

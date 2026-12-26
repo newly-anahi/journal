@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AddInput, Alert, Button } from "@journal/ui-common";
+import { AddInput, Alert } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import type { Task, UpdateTaskBody } from "../api";
@@ -7,6 +7,7 @@ import { useAction } from "../composables/useAction";
 import { useTasks } from "../composables/useTasks";
 import { formatShortDay, formatShortWeekday } from "../dates";
 import { taskSections } from "../taskSections";
+import RetryButton from "./RetryButton.vue";
 import TaskDayDialog from "./TaskDayDialog.vue";
 import TaskDetailsDialog from "./TaskDetailsDialog.vue";
 import TaskItem from "./TaskItem.vue";
@@ -102,9 +103,7 @@ function remove(task: Task) {
 <template>
   <div class="task-sections">
     <Alert v-if="error !== null">{{ error }}</Alert>
-    <Button v-if="!loaded && error !== null" @click="attempt(loadTasks)">
-      Try again
-    </Button>
+    <RetryButton v-if="!loaded && error !== null" @click="attempt(loadTasks)" />
     <p v-else-if="!loaded" class="note">Loading…</p>
     <template v-else>
       <AddInput placeholder="Add a task..." :add="addTask" />

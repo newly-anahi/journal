@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RetryButton from "./RetryButton.vue";
+
 // Under what failed to save, or to delete.
 withDefaults(defineProps<{ message?: string }>(), { message: "Not saved." });
 
@@ -8,15 +10,11 @@ defineEmits<{ retry: [] }>();
 <template>
   <p class="phone-not-saved" role="status">
     <span>{{ message }}</span>
-    <button type="button" class="retry" @click="$emit('retry')">
-      Try again
-    </button>
+    <RetryButton @click="$emit('retry')" />
   </p>
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .phone-not-saved {
   display: flex;
   align-items: center;
@@ -25,8 +23,5 @@ defineEmits<{ retry: [] }>();
   margin: 0;
   color: var(--color-text);
   font-size: 0.8125rem;
-}
-.retry {
-  @include p.link;
 }
 </style>

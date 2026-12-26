@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { AddRow } from "@journal/ui-common";
+import { computed, ref } from "vue";
 
 import { useHabits } from "../composables/useHabits";
 import { formatShortWeekday } from "../dates";
 import { weekOf } from "../habitWeek";
 import { sortHabits } from "../sort";
 import { weekHabits } from "../weekReview";
+import HabitDialog from "./HabitDialog.vue";
 import HabitWeek from "./HabitWeek.vue";
 
-// The habits of one week, each day's shape under its letter.
+// The habits of one week, each day's drawing under its letter.
 const props = defineProps<{
   week: string;
   isThisWeek: boolean;
@@ -16,6 +18,8 @@ const props = defineProps<{
 }>();
 
 const { habits } = useHabits();
+
+const adding = ref(false);
 
 const days = computed(() =>
   weekOf(props.week).map((date) => {
@@ -30,15 +34,11 @@ const rows = computed(() =>
 
 <template>
   <div class="phone-week-habits">
-    <p v-if="habits.length === 0" class="empty">
-      No habits yet
-      <RouterLink
-        :to="{ name: 'phone-lists', query: { list: 'habits', from: 'week' } }"
-        class="link"
-      >
-        Add one
-      </RouterLink>
-    </p>
+    <AddRow
+      v-if="habits.length === 0"
+      label="Add a habit"
+      @add="adding = true"
+    />
     <p v-else-if="rows.length === 0" class="empty">
       {{ isThisWeek ? "Nothing yet" : "Nothing" }}
     </p>
@@ -61,6 +61,7 @@ const rows = computed(() =>
         <HabitWeek :habit="row.habit" :date="week" />
       </div>
     </template>
+    <HabitDialog v-if="adding" @close="adding = false" />
   </div>
 </template>
 
@@ -78,10 +79,10 @@ const rows = computed(() =>
   gap: 0.5rem;
   min-height: 32px;
 }
-// Spaced as `HabitWeek`'s shapes, a letter as wide as one.
+// Spaced as `HabitWeek`'s drawings, a letter as wide as one.
 .letters {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 .habit .habit-week {
   padding-top: 0;
@@ -92,7 +93,7 @@ const rows = computed(() =>
 }
 .letter {
   @include p.note;
-  width: 1rem;
+  width: 1.125rem;
   text-align: center;
 
   &.today {
@@ -102,13 +103,7 @@ const rows = computed(() =>
 }
 .empty {
   @include p.note;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin: 0;
-  min-height: 48px;
-}
-.link {
-  @include p.link;
+  padding-block: 0.75rem;
 }
 </style>

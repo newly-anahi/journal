@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Button } from "@journal/ui-common";
 import { computed } from "vue";
 
 import { useUnsentRecordings } from "../composables/useRecordings";
 import { hasFailedDrafts, retryFailedDrafts } from "../drafts";
 import { savingClipsLabel, unsavedClipsLabel, unsavedLabel } from "../unsaved";
+import RetryButton from "./RetryButton.vue";
 import UnsentRecordingItem from "./UnsentRecordingItem.vue";
 
 // A strip for every entry's failed voice notes, with one retry for all. It stays
@@ -28,7 +28,7 @@ const failure = computed(() =>
   <div v-if="others.length + sendingAgain.length > 0" class="unsent-recordings">
     <template v-if="others.length > 0">
       <p class="label" role="status">{{ unsavedClipsLabel(others.length) }}</p>
-      <Button @click="retryFailed">Try again</Button>
+      <RetryButton @click="retryFailed" />
     </template>
     <p v-else class="label" role="status">
       {{ savingClipsLabel(sendingAgain.length) }}
@@ -44,7 +44,7 @@ const failure = computed(() =>
   </div>
   <div v-if="failure !== undefined" class="unsent-recordings">
     <p class="label" role="status">{{ failure }}</p>
-    <Button @click="retryFailedDrafts">Try again</Button>
+    <RetryButton @click="retryFailedDrafts" />
   </div>
 </template>
 

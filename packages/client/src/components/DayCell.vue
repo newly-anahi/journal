@@ -3,10 +3,10 @@ import { computed } from "vue";
 
 import { useLongPress } from "../composables/useLongPress";
 import { formatDisplayDate } from "../dates";
-import FavoriteMark from "./FavoriteMark.vue";
+import RoseIcon from "./RoseIcon.vue";
 
-// One day of the month grid, as a button. A dot marks a written day, a flower a
-// favorite one, an outline today. Held, a written day asks to be marked.
+// One day of the month grid, as a button. A petal marks a written day, a rose a
+// favorite one, an outline today. Held, a day asks to be marked.
 const props = defineProps<{
   date: string;
   written: boolean;
@@ -18,7 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ press: []; hold: [] }>();
 
 const longPress = useLongPress({
-  canHold: () => props.written,
+  canHold: () => true,
   hold: () => emit("hold"),
   press: () => emit("press"),
 });
@@ -48,8 +48,8 @@ const label = computed(() => {
   >
     <span>{{ dayOfMonth }}</span>
     <span class="under">
-      <FavoriteMark v-if="favorite" filled :size="12" />
-      <span v-else class="dot" :class="{ visible: written }" />
+      <RoseIcon v-if="favorite" name="rose" :size="12" />
+      <RoseIcon v-else-if="written" name="petal" :size="8" />
     </span>
   </button>
 </template>
@@ -85,21 +85,11 @@ const label = computed(() => {
     border-color: var(--color-accent);
   }
 }
-// The dot's and the flower's place, so the number stays put.
+// The petal's and the rose's place, so the number stays put.
 .under {
   display: flex;
   align-items: center;
   height: 12px;
-}
-.dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--color-accent-strong);
-  visibility: hidden;
-
-  &.visible {
-    visibility: visible;
-  }
+  color: var(--color-flower);
 }
 </style>

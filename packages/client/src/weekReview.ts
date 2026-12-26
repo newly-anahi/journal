@@ -1,16 +1,13 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
-import { formatDayOfMonth } from "./dates";
-import { doneOn, noteFor } from "./dayTodos";
+import { doneOn, lastDayAhead } from "./dayTodos";
 import { isWeekMet, weekAsked, weekOf } from "./habitWeek";
 import { todoGroups } from "./todoGroups";
 
 type QueryParam = string | null | Array<string | null> | undefined;
 
 export type HabitRow = { habit: Habit; days: string[]; met: boolean };
-
-const DAYS_AHEAD = 7;
 
 /** The Sunday of the week `date` falls in. */
 export const weekStartOf = (date: string): string => {
@@ -71,35 +68,13 @@ export const weekDays = (tasks: Task[], weekStart: string, today: string) => {
   });
 };
 
-// The last of the seven days after `today`.
-const lastAhead = (today: string): string => {
-  const day = DateTime.fromISO(today, { zone: "utc" });
-  return day.plus({ days: DAYS_AHEAD }).toISODate()!;
-};
-
 /**
  * The tasks planned on the seven days after `today`, soonest day first, those
  * done today too.
  */
 export const comingUp = (tasks: Task[], today: string): Task[] => {
-  const last = lastAhead(today);
+  const last = lastDayAhead(today);
   const ahead = todoGroups(tasks, today).comingUp;
 
   return ahead.filter((task) => task.planned_date! <= last);
-};
-
-/**
- * What a row of a list by day says about its day: "Tomorrow" or "Sun 27" within
- * the seven days ahead, else as `noteFor`.
- */
-export const listNote = (task: Task, today: string): string | undefined => {
-  const planned = task.planned_date;
-  if (planned === null || planned <= today || planned > lastAhead(today)) {
-    return noteFor(task, today);
-  }
-
-  const day = DateTime.fromISO(today, { zone: "utc" });
-  const tomorrow = day.plus({ days: 1 }).toISODate();
-
-  return planned === tomorrow ? "Tomorrow" : formatDayOfMonth(planned);
 };

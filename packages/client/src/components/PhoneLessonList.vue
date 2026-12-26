@@ -6,6 +6,7 @@ import type { Lesson } from "../api";
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
 import { sortNewestFirst } from "../sort";
+import PhoneEmptyNote from "./PhoneEmptyNote.vue";
 import PhoneLessonDialog from "./PhoneLessonDialog.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
@@ -44,9 +45,9 @@ const opened = ref<Lesson | null>(null);
           <span class="text">{{ lesson.text }}</span>
         </ListRow>
       </Section>
-      <p v-if="sorted.length === 0" class="note">
+      <PhoneEmptyNote v-if="sorted.length === 0">
         Things you've learned and want to remember. One shows up on each day.
-      </p>
+      </PhoneEmptyNote>
 
       <PhoneLessonDialog v-if="adding" @close="adding = false" />
       <PhoneLessonDialog

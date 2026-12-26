@@ -4,7 +4,8 @@ import { computed, ref } from "vue";
 
 import type { Task } from "../api";
 import { useTasks } from "../composables/useTasks";
-import { comingUp, listNote } from "../weekReview";
+import { listNote } from "../dayTodos";
+import { comingUp } from "../weekReview";
 import PhoneNewTodoRow from "./PhoneNewTodoRow.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 import PhoneTodoRow from "./PhoneTodoRow.vue";

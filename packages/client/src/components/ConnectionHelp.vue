@@ -3,6 +3,7 @@ import { Alert, Button } from "@journal/ui-common";
 
 import { useConnection } from "../composables/useConnection";
 import { inShell, openTailscale } from "../shell";
+import RetryButton from "./RetryButton.vue";
 
 // What to do when the server can't be reached. Tailscale buttons only in the
 // Android app: a browser has no way to switch it on.
@@ -28,7 +29,7 @@ const { connecting, gaveUp, turnOnTailscale, checkAgain } = useConnection();
         </Button>
         <Button @click="openTailscale">Open Tailscale</Button>
       </template>
-      <Button :disabled="connecting" @click="checkAgain">Try again</Button>
+      <RetryButton :disabled="connecting" @click="checkAgain" />
     </div>
   </div>
 </template>

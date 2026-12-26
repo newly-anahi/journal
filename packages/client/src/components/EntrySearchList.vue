@@ -7,6 +7,7 @@ import type { Entry } from "../api";
 import { onAppReturn } from "../composables/useAppReturn";
 import { useSearchTexts } from "../composables/useSearchTexts";
 import { searchEntries } from "../entrySearch";
+import PhoneEmptyNote from "./PhoneEmptyNote.vue";
 import PhoneEntryRow from "./PhoneEntryRow.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
@@ -91,9 +92,9 @@ const searchedAll = computed(
       />
 
       <Section v-if="results.length > 0 || searchedAll" class="results">
-        <p v-if="results.length === 0" class="empty">
+        <PhoneEmptyNote v-if="results.length === 0">
           {{ entries.length === 0 ? "No entries yet" : "No entries match" }}
-        </p>
+        </PhoneEmptyNote>
         <PhoneEntryRow
           v-for="{ entry, line } in results"
           :key="entry.id"
@@ -139,10 +140,5 @@ const searchedAll = computed(
 }
 .results {
   margin-top: 0.5rem;
-}
-.empty {
-  @include p.note;
-  margin: 0;
-  padding-block: 0.75rem;
 }
 </style>

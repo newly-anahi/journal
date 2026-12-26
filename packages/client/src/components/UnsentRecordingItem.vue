@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Alert, Button, Confirm, Icon, IconButton } from "@journal/ui-common";
+import { Alert, Confirm, Icon, IconButton } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
 import { computed } from "vue";
 
 import type { UnsentRecording } from "../composables/useRecordings";
 import { formatRecordingLabel } from "../dates";
+import RetryButton from "./RetryButton.vue";
 
 // A recording the server doesn't have yet: when, how long, and that it's
 // saving, or why it failed and a retry. Emits intent, owns no data.
@@ -23,7 +24,7 @@ const label = computed(() =>
       <p class="recording-label">{{ label }}</p>
       <p v-if="clip.error === null" class="status">Saving...</p>
       <div v-else class="recording-actions">
-        <Button @click="emit('retry')">Try again</Button>
+        <RetryButton @click="emit('retry')" />
         <Confirm
           title="Delete this recording?"
           message="It was never saved, so the audio will be gone for good."

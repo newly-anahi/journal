@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Alert, Button } from "@journal/ui-common";
+import { Alert } from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Entry } from "../api";
+import RetryButton from "../components/RetryButton.vue";
 import StartDay from "../components/StartDay.vue";
 import { useEntries } from "../composables/useEntries";
 
@@ -44,7 +45,7 @@ watch(
   <div class="day-page">
     <div v-if="loadError !== null" class="empty-state">
       <Alert>{{ loadError }}</Alert>
-      <Button @click="loadEntries">Try again</Button>
+      <RetryButton @click="loadEntries" />
     </div>
     <StartDay
       v-else-if="showStart"

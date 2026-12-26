@@ -1,10 +1,11 @@
 import { DateTime } from "luxon";
 
 import type { Task } from "./api";
-import { formatShortDay, formatShortWeekday } from "./dates";
+import { formatDayOfMonth, formatShortDay, formatShortWeekday } from "./dates";
 import { CARRY_OVER_DAYS } from "./taskSections";
 import { latestDay, newestFirst, oldestFirst, soonestDay } from "./todoGroups";
 
+const DAYS_AHEAD = 7;
 // Today shows this many, more when more are planned for it.
 const ROOM = 5;
 
@@ -25,6 +26,29 @@ export const noteFor = (task: Task, date: string): string | undefined => {
   return planned < carriedFrom(date)
     ? `from ${formatShortDay(planned)}`
     : `from ${formatShortWeekday(planned)}`;
+};
+
+/** The last of the seven days after `today`. */
+export const lastDayAhead = (today: string): string => {
+  const day = DateTime.fromISO(today, { zone: "utc" });
+
+  return day.plus({ days: DAYS_AHEAD }).toISODate()!;
+};
+
+/**
+ * What a row of a list seen from `today` says about its planned day: "Tomorrow"
+ * or "Sun 27" within the seven days ahead, else as `noteFor`.
+ */
+export const listNote = (task: Task, today: string): string | undefined => {
+  const planned = task.planned_date;
+  if (planned === null || planned <= today || planned > lastDayAhead(today)) {
+    return noteFor(task, today);
+  }
+
+  const day = DateTime.fromISO(today, { zone: "utc" });
+  const tomorrow = day.plus({ days: 1 }).toISODate();
+
+  return planned === tomorrow ? "Tomorrow" : formatDayOfMonth(planned);
 };
 
 // Today's own, then others while there's room. A done one holds its place.
@@ -74,7 +98,10 @@ export const dayTodos = (tasks: Task[], date: string, today: string) => {
           )
           .sort(oldestFirst);
 
-  return shown.map((task) => ({ task, note: noteFor(task, date) }));
+  // "Tomorrow" is only true seen from today.
+  const note = date === today ? listNote : noteFor;
+
+  return shown.map((task) => ({ task, note: note(task, date) }));
 };
 
 /** The todos done on `date`, as the screen of `date` orders them. */

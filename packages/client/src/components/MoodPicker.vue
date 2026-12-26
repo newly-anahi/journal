@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Alert, Button, Icon } from "@journal/ui-common";
+import { Alert, Icon } from "@journal/ui-common";
 import { computed, onMounted } from "vue";
 
 import { useAction } from "../composables/useAction";
 import { useMoods } from "../composables/useMoods";
 import { MOODS, type MoodLevel } from "../mood";
+import RetryButton from "./RetryButton.vue";
 
 // One tap for how `date` felt. Loads and shows its own errors, apart from
 // whatever it sits above.
@@ -46,7 +47,7 @@ function toggle(level: MoodLevel) {
     <Alert v-if="error !== null">{{ error }}</Alert>
     <div v-if="loadError !== null" class="load-error">
       <Alert>{{ loadError }}</Alert>
-      <Button @click="loadMoods">Try again</Button>
+      <RetryButton @click="loadMoods" />
     </div>
   </div>
 </template>

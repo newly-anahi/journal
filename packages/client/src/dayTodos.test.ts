@@ -109,6 +109,6 @@ describe("dayTodos", () => {
 
     const notes = dayTodos(tasks, TODAY, TODAY).map((row) => row.note);
 
-    expect(notes).toEqual([undefined, "from Mon", "Sat, Dec 26"]);
+    expect(notes).toEqual([undefined, "from Mon", "Sat 26"]);
   });
 });

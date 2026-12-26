@@ -11,6 +11,7 @@ import { isActiveOrDone } from "../dayHabits";
 import { formatWeekday } from "../dates";
 import { countDoneInWeek, weekAsked, weekOf } from "../habitWeek";
 import HabitDialog from "./HabitDialog.vue";
+import RetryButton from "./RetryButton.vue";
 
 // Loads its own data and shows its own errors, apart from whatever it sits above.
 // A tick marks `date`; the count and dots cover the week `date` falls in.
@@ -68,9 +69,10 @@ function block(habit: Habit) {
   <section class="habits">
     <h2 class="section-label">Habits</h2>
     <Alert v-if="error !== null">{{ error }}</Alert>
-    <Button v-if="!loaded && error !== null" @click="attempt(loadHabits)">
-      Try again
-    </Button>
+    <RetryButton
+      v-if="!loaded && error !== null"
+      @click="attempt(loadHabits)"
+    />
     <p v-else-if="!loaded" class="note">Loading…</p>
     <template v-else>
       <div v-for="row in rows" :key="row.habit.id" class="habit">

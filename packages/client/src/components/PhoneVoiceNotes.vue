@@ -19,6 +19,7 @@ import { formatClipLength } from "../dates";
 import { inShell, keepScreenOn } from "../shell";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhoneRecordingRow from "./PhoneRecordingRow.vue";
+import RetryButton from "./RetryButton.vue";
 
 // One strip's clips as rows, then Record. `responseId` picks the saved clips:
 // null the diary's, undefined none yet. `shown` turning false stops recording.
@@ -122,9 +123,7 @@ onBeforeUnmount(() => {
         <span>{{ clip.error === null ? "Saving..." : "Not saved." }}</span>
       </template>
       <template v-if="clip.error !== null" #end>
-        <button type="button" class="link" @click="sendRecording(clip)">
-          Try again
-        </button>
+        <RetryButton @click="sendRecording(clip)" />
         <Confirm
           title="Delete this recording?"
           message="It was never saved, so the audio will be gone for good."
@@ -152,16 +151,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .phone-voice-notes > :not(:last-child) {
   border-bottom: 1px solid var(--color-border-soft);
 }
 .length {
   font-variant-numeric: tabular-nums;
-}
-.link {
-  @include p.link;
 }
 .record {
   justify-content: center;

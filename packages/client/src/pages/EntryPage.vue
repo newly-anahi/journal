@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Alert, Button, useIsPhone } from "@journal/ui-common";
+import { Alert, useIsPhone } from "@journal/ui-common";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 
 import EntryDetail from "../components/EntryDetail.vue";
+import RetryButton from "../components/RetryButton.vue";
 import { useEntries } from "../composables/useEntries";
 import { useEntryIdParam } from "../composables/useEntryIdParam";
 
@@ -36,7 +37,7 @@ function handleDeleted() {
     />
     <div v-else-if="loadError !== null" class="empty-state">
       <Alert>{{ loadError }}</Alert>
-      <Button @click="loadEntries">Try again</Button>
+      <RetryButton @click="loadEntries" />
     </div>
     <div v-else class="empty-state">
       <p>{{ loaded ? "Entry not found." : "Loading…" }}</p>

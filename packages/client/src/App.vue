@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Alert, Button, useIsPhone, useTheme } from "@journal/ui-common";
+import { Alert, useIsPhone, useTheme } from "@journal/ui-common";
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import AppSidebar from "./components/AppSidebar.vue";
 import BackBar from "./components/BackBar.vue";
 import ConnectionHelp from "./components/ConnectionHelp.vue";
+import RetryButton from "./components/RetryButton.vue";
 import UnsentRecordings from "./components/UnsentRecordings.vue";
 import { useAuth } from "./composables/useAuth";
 import { useConnection } from "./composables/useConnection";
@@ -73,7 +74,7 @@ watch(
     <ConnectionHelp v-if="unreachable" />
     <template v-else>
       <Alert>{{ statusError }}</Alert>
-      <Button @click="retryStatus">Try again</Button>
+      <RetryButton @click="retryStatus" />
     </template>
   </div>
   <PhoneLayout v-else-if="isPhoneMode" />

@@ -9,9 +9,9 @@ type Asked = Pick<Habit, "done_dates" | "weeks">;
 
 /**
  * How a day or a week of a habit is drawn. For a week, `empty` is asked for
- * with nothing done, `none` neither.
+ * with nothing done, `none` neither. `coming` is a day still to come.
  */
-export type SlotState = "met" | "partial" | "empty" | "none";
+export type SlotState = "met" | "partial" | "empty" | "coming" | "none";
 
 /** The `YYYY-MM-DD` days, Sunday to Saturday, of the week `date` falls in. */
 export const weekOf = (date: string): string[] => {

@@ -6,8 +6,9 @@ import type { Task } from "../api";
 import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
+import { listNote } from "../dayTodos";
 import { todoGroups } from "../todoGroups";
-import { listNote } from "../weekReview";
+import PhoneEmptyNote from "./PhoneEmptyNote.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhoneNewTodoRow from "./PhoneNewTodoRow.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
@@ -51,7 +52,10 @@ const opened = ref<Task | null>(null);
       <Section>
         <PhoneNewTodoRow :is-listed="isListed" />
       </Section>
-      <p v-if="!hasOpen" class="note">Nothing to do</p>
+      <PhoneEmptyNote v-if="groups.length === 0">
+        Nothing to do
+      </PhoneEmptyNote>
+      <p v-else-if="!hasOpen" class="note">Nothing to do</p>
       <Section v-for="group in groups" :key="group.title" :title="group.title">
         <PhoneTodoRow
           v-for="task in group.tasks"

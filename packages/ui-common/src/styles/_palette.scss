@@ -1,6 +1,6 @@
 // Rose: blush white and plum text by day, a plum-tinted dark by night.
-// Dusty rose for what can be pressed, a true red (coral at night) for
-// what deletes.
+// Dusty rose for what can be pressed, violet ("flower") for pictures that only
+// say something, a true red (coral at night) for what deletes.
 //
 // "mood-1" to "mood-5" run from warm to green, rough to great. Each is lighter
 // than the one before, so they read apart without hue. "text" stays readable on
@@ -21,6 +21,7 @@ $light: (
   "accent-strong": #a03d57,
   "accent-hover": #d68599,
   "accent-ink": #35131e,
+  "flower": #7a5ca8,
   "danger": #b3261e,
   "danger-ink": #fff6f5,
   "mood-1": #cf8478,
@@ -42,6 +43,7 @@ $dark: (
   "accent-strong": #f0b3c2,
   "accent-hover": #ecabbc,
   "accent-ink": #33131f,
+  "flower": #b9a0e3,
   "danger": #fa8a72,
   "danger-ink": #2b0d08,
   "mood-1": #53211a,

@@ -7,7 +7,7 @@ import { isFavorite, useEntries } from "../composables/useEntries";
 import { useTasks } from "../composables/useTasks";
 import { formatDayOfMonth } from "../dates";
 import { weekDays } from "../weekReview";
-import FavoriteMark from "./FavoriteMark.vue";
+import RoseIcon from "./RoseIcon.vue";
 
 // The week's days so far, each opening: its done todos and whether it has a page.
 // Todos or pages not loaded are left out.
@@ -44,14 +44,11 @@ function open(date: string) {
       <template v-if="day.written || day.favorite" #note>
         <span class="marks">
           <span v-if="day.favorite" role="img" aria-label="favorite">
-            <FavoriteMark filled :size="14" />
+            <RoseIcon name="rose" :size="16" />
           </span>
-          <span
-            v-if="day.written"
-            class="written"
-            role="img"
-            aria-label="has a page"
-          />
+          <span v-if="day.written" role="img" aria-label="has a page">
+            <RoseIcon name="petal" :size="12" />
+          </span>
         </span>
       </template>
     </ListRow>
@@ -70,15 +67,6 @@ function open(date: string) {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-}
-// A picture that only says something, so not rose.
-.marks .favorite-mark {
   color: var(--color-flower);
-}
-.written {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--color-flower);
 }
 </style>
