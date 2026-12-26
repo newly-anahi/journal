@@ -8,7 +8,7 @@ import {
   notificationsAllowed,
   requestNotifications,
   scheduleListed,
-  scheduleWords,
+  scheduleNameAlone,
 } from "../shell";
 
 const app = vi.hoisted(() => ({
@@ -31,7 +31,7 @@ vi.mock("../shell", () => ({
   openNotificationSettings: vi.fn(),
   requestNotifications: vi.fn(),
   scheduleListed: vi.fn(),
-  scheduleWords: vi.fn(),
+  scheduleNameAlone: vi.fn(),
 }));
 vi.mock("./useAppReturn", () => ({
   onAppReturn: (refresh: () => Promise<void>) => (app.comeBack = refresh),
@@ -52,7 +52,7 @@ vi.mock("./useHabits", () => ({
   }),
 }));
 
-const words = vi.mocked(scheduleWords);
+const nameAlone = vi.mocked(scheduleNameAlone);
 const listed = vi.mocked(scheduleListed);
 const request = vi.mocked(requestNotifications);
 
@@ -60,11 +60,12 @@ const water = {
   time: "07:30",
   days: [1],
   on: true,
-  words: "Water",
+  name: "Water",
+  minutes: null,
   todos: false,
   habitIds: [],
 };
-const todos = { ...water, words: "", todos: true };
+const todos = { ...water, name: "Morning", todos: true };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -73,7 +74,7 @@ const load = async () => {
   vi.resetModules();
   const module = await import("./useNotifications");
   effectScope().run(module.trackNotifications);
-  await module.rewriteWords();
+  await module.rewriteNameAlone();
 
   return module.useNotifications();
 };
@@ -99,13 +100,13 @@ describe("useNotifications", () => {
     const { saveNotification } = await load();
     // The first of the two is still in the shell when the second is made.
     let finish = () => {};
-    words.mockImplementationOnce(
+    nameAlone.mockImplementationOnce(
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
 
     saveNotification(water);
     await settle();
-    expect(words.mock.lastCall?.[0]).toMatchObject([
+    expect(nameAlone.mock.lastCall?.[0]).toMatchObject([
       { schedule: { on: { hour: 7, minute: 30 } } },
     ]);
 
@@ -114,7 +115,7 @@ describe("useNotifications", () => {
     finish();
     await settle();
 
-    expect(words.mock.lastCall?.[0]).toMatchObject([
+    expect(nameAlone.mock.lastCall?.[0]).toMatchObject([
       { schedule: { on: { hour: 8, minute: 15 } } },
     ]);
   });

@@ -17,11 +17,14 @@ declare global {
 
 type SaveFileOptions = { filename: string; mimeType: string; base64: string };
 
+/** An event's first start in epoch ms, its minutes and ISO weekdays. */
+export type EventSlot = { start: number; minutes: number; days: number[] };
+
 type JournalShellPlugin = {
   connectTailscale(): Promise<void>;
   openTailscale(): Promise<void>;
   saveFile(options: SaveFileOptions): Promise<void>;
-  blockTime(options: { title: string }): Promise<void>;
+  blockTime(options: { title: string } & Partial<EventSlot>): Promise<void>;
   keepScreenOn(options: { on: boolean }): Promise<void>;
   matchSystemBars(options: { dark: boolean }): Promise<void>;
 };
@@ -81,8 +84,12 @@ export const saveFile = async (filename: string, blob: Blob): Promise<void> => {
 };
 
 /** The calendar app's new weekly event. Rejects when the phone has no calendar app. */
-export const insertWeeklyEvent = (title: string): Promise<void> => {
-  return journalShell.blockTime({ title });
+export const insertWeeklyEvent = (
+  title: string,
+  slot?: EventSlot,
+): Promise<void> => {
+  // An app installed earlier takes the title alone.
+  return journalShell.blockTime({ title, ...slot });
 };
 
 /** Android's notification settings for this app. Rejects when the phone has no such screen. */
@@ -245,16 +252,16 @@ const queued = (write: () => Promise<void>): Promise<void> => {
 let listedClosed = false;
 
 /**
- * Makes the phone's scheduled words-alone notifications exactly these.
+ * Makes the phone's scheduled name-alone notifications exactly these.
  * They fire with the server unreachable and after a reboot.
  */
-export const scheduleWords = (
+export const scheduleNameAlone = (
   planned: LocalNotificationSchema[],
 ): Promise<void> => {
-  const isWordsId = (id: number) => !isListedId(id);
+  const isNameAloneId = (id: number) => !isListedId(id);
 
   return queued(() =>
-    replaceScheduled(planned, isWordsId, withoutUnchangedShowing),
+    replaceScheduled(planned, isNameAloneId, withoutUnchangedShowing),
   );
 };
 

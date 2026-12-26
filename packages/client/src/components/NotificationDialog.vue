@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
+  Choice,
   Confirm,
+  Field,
   FormDialog,
   Icon,
   IconButton,
@@ -9,18 +11,25 @@ import {
   TextInput,
   WeekdayPicker,
 } from "@journal/ui-common";
-import { Trash2 } from "lucide-vue-next";
+import { Calendar, Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 
+import { blockTime } from "../blockTime";
+import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
 import {
   ALL_DAYS,
   isTime,
   type JournalNotification,
-  MAX_WORDS_LENGTH,
+  MAX_NAME_LENGTH,
+  notifiedHabits,
 } from "../notifications";
-import { sortHabits } from "../sort";
+
+const MINUTE_CHOICES = [
+  { value: undefined, label: "None" },
+  ...[15, 30, 45, 60, 90].map((value) => ({ value, label: String(value) })),
+];
 
 // Mounted only while open, so the drafts start from the notification each time.
 // Without a notification it adds one.
@@ -30,32 +39,45 @@ const emit = defineEmits<{ close: [] }>();
 
 const { saveNotification, removeNotification } = useNotifications();
 const { habits } = useHabits();
+const { error, attempt } = useAction();
 
+const name = ref(props.notification?.name ?? "");
 const time = ref(props.notification?.time ?? "");
+const minutes = ref(props.notification?.minutes ?? undefined);
 const days = ref(props.notification?.days ?? ALL_DAYS);
-const words = ref(props.notification?.words ?? "");
 const todos = ref(props.notification?.todos ?? false);
-// Stopped habits' ids stay in it, with no box to untick them.
-const habitIds = ref(props.notification?.habitIds ?? []);
 
-const choices = computed(() =>
-  sortHabits(habits.value.filter((h) => h.active)),
-);
 const trimmed = computed(() =>
-  words.value.trim().slice(0, MAX_WORDS_LENGTH).trim(),
+  name.value.trim().slice(0, MAX_NAME_LENGTH).trim(),
 );
-const hasHabit = computed(() =>
-  habits.value.some((h) => habitIds.value.includes(h.id)),
-);
-const listsChosen = computed(
-  () => todos.value || choices.value.some((h) => habitIds.value.includes(h.id)),
-);
+const habitNames = computed(() => {
+  if (props.notification === undefined) return [];
+
+  const held = notifiedHabits(props.notification, habits.value);
+  return held.map((habit) => habit.text);
+});
 const canSave = computed(
-  () =>
-    isTime(time.value) &&
-    days.value.length > 0 &&
-    (trimmed.value !== "" || todos.value || hasHabit.value),
+  () => trimmed.value !== "" && isTime(time.value) && days.value.length > 0,
 );
+
+// ============= Calendar =============
+
+const eventTimes = computed(() => {
+  const length = minutes.value;
+  const isSet = isTime(time.value) && days.value.length > 0;
+  if (length === undefined || !isSet) return null;
+
+  return { time: time.value, minutes: length, days: days.value };
+});
+
+function addToCalendar() {
+  const times = eventTimes.value;
+  if (times === null) return;
+
+  return attempt(() => blockTime(trimmed.value, times));
+}
+
+// ============= Saving =============
 
 function save() {
   saveNotification({
@@ -63,9 +85,10 @@ function save() {
     time: time.value,
     days: days.value,
     on: props.notification?.on ?? true,
-    words: trimmed.value,
+    name: trimmed.value,
+    minutes: minutes.value ?? null,
     todos: todos.value,
-    habitIds: habitIds.value,
+    habitIds: props.notification?.habitIds ?? [],
   });
   emit("close");
 }
@@ -81,19 +104,36 @@ function remove(id: number) {
     :title="notification ? 'Edit notification' : 'New notification'"
     :saving="false"
     :can-save="canSave"
-    :error="null"
+    :error="error"
     @save="save"
     @close="emit('close')"
   >
     <div class="notification-dialog">
-      <TextInput v-model="time" type="time" aria-label="Time" />
-      <WeekdayPicker v-model="days" aria-label="Days" />
-      <TextInput
-        v-model="words"
-        :maxlength="MAX_WORDS_LENGTH"
-        placeholder="Words (optional)"
-        aria-label="Words"
-      />
+      <Field label="Name">
+        <TextInput
+          v-model="name"
+          :maxlength="MAX_NAME_LENGTH"
+          placeholder="Morning"
+        />
+      </Field>
+      <Field label="Time">
+        <TextInput v-model="time" type="time" />
+      </Field>
+      <Field label="How long, in minutes" group>
+        <Choice v-model="minutes" :options="MINUTE_CHOICES" label="Minutes" />
+        <button
+          v-if="eventTimes !== null"
+          type="button"
+          class="calendar"
+          @click="addToCalendar"
+        >
+          <Icon :icon="Calendar" :size="18" />
+          Add to calendar
+        </button>
+      </Field>
+      <Field label="Days" group>
+        <WeekdayPicker v-model="days" aria-label="Days" />
+      </Field>
       <ListRow>
         Today's todos
         <template #end>
@@ -104,14 +144,9 @@ function remove(id: number) {
           />
         </template>
       </ListRow>
-      <label v-for="habit in choices" :key="habit.id" class="choice">
-        <input v-model="habitIds" type="checkbox" :value="habit.id" />
-        {{ habit.text }}
-      </label>
-      <span class="hint">Shows on your lock screen</span>
-      <span v-if="listsChosen" class="hint">
-        Stops while the journal is locked, or after 14 days without opening it
-      </span>
+      <p v-if="habitNames.length > 0" class="habits">
+        Habits: {{ habitNames.join(", ") }}
+      </p>
     </div>
     <template v-if="notification" #delete>
       <Confirm
@@ -133,6 +168,7 @@ function remove(id: number) {
 
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
+@use "../styles/phone" as p;
 
 // The modal is teleported out of the phone layout, so sizes are set here.
 .notification-dialog {
@@ -144,22 +180,14 @@ function remove(id: number) {
   min-height: r.$touch-target;
   font-size: 16px;
 }
-.choice {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: r.$touch-target;
-  overflow-wrap: anywhere;
-
-  input {
-    flex-shrink: 0;
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--color-accent);
-  }
+.calendar {
+  @include p.link;
+  align-self: flex-start;
+  gap: 0.25rem;
 }
-.hint {
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
+.habits {
+  @include p.note;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 </style>

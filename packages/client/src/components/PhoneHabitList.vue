@@ -7,7 +7,7 @@ import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
 import { useNotifications } from "../composables/useNotifications";
 import { useToday } from "../composables/useToday";
-import { habitTimes } from "../notifications";
+import { habitNotifications } from "../notifications";
 import { sortHabits } from "../sort";
 import HabitDialog from "./HabitDialog.vue";
 import PhoneHabitRow from "./PhoneHabitRow.vue";
@@ -32,10 +32,11 @@ function scheduleOf(habit: Habit): string {
 
 const { notifications } = useNotifications();
 
-function timesOf(habit: Habit): string | undefined {
-  const times = habitTimes(notifications.value, habit.id);
+function notifiedBy(habit: Habit): string | undefined {
+  const holding = habitNotifications(notifications.value, habit.id);
+  const names = [...new Set(holding.map((n) => n.name))];
 
-  return times.length > 0 ? times.join(", ") : undefined;
+  return names.length > 0 ? names.join(", ") : undefined;
 }
 
 // The open dialog: without a habit it adds one.
@@ -60,7 +61,7 @@ const dialog = ref<{ habit?: Habit } | null>(null);
           :date="today"
           :done="habit.done_dates.includes(today)"
           :schedule="scheduleOf(habit)"
-          :note="timesOf(habit)"
+          :note="notifiedBy(habit)"
           @open="dialog = { habit }"
         />
       </Section>
@@ -81,7 +82,6 @@ const dialog = ref<{ habit?: Habit } | null>(null);
     <HabitDialog
       v-if="dialog"
       :habit="dialog.habit"
-      show-block-time
       show-weeks
       @close="dialog = null"
     />

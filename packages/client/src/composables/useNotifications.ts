@@ -3,12 +3,13 @@ import { DateTime } from "luxon";
 import { computed, ref, watch } from "vue";
 
 import { messageOf } from "../errors";
-import { planListed, planWords } from "../notificationPlan";
+import { planListed, planNameAlone } from "../notificationPlan";
 import {
   fromOldKeys,
   isStoredNotifications,
   type JournalNotification,
   type NotificationDraft,
+  readNotifications,
   withHabit,
   withoutHabit,
   withSaved,
@@ -23,7 +24,7 @@ import {
   reminderAvailable,
   requestNotifications,
   scheduleListed,
-  scheduleWords,
+  scheduleNameAlone,
 } from "../shell";
 import { onAppReturn } from "./useAppReturn";
 import { useHabits } from "./useHabits";
@@ -48,9 +49,7 @@ const readStored = () => {
 
 // Module-level singleton, kept on this device only. A browser stores nothing.
 const stored = reminderAvailable ? readStored() : ref("[]");
-const notifications = computed(
-  () => JSON.parse(stored.value) as JournalNotification[],
-);
+const notifications = computed(() => readNotifications(stored.value));
 const anyOn = computed(() => notifications.value.some((n) => n.on));
 
 // Android doesn't allow notifications.
@@ -99,12 +98,12 @@ const oneAtATime = (write: () => Promise<void>) => {
   return { run, error };
 };
 
-const words = oneAtATime(async () => {
+const nameAlone = oneAtATime(async () => {
   const allowed = await checkPermission(false);
   inexact.value = !(await exactAlarmsAllowed());
 
-  const planned = allowed ? planWords(notifications.value) : [];
-  await scheduleWords(planned);
+  const planned = allowed ? planNameAlone(notifications.value) : [];
+  await scheduleNameAlone(planned);
 });
 
 const listed = oneAtATime(async () => {
@@ -120,16 +119,16 @@ const listed = oneAtATime(async () => {
 });
 
 const error = computed(
-  () => actionError.value ?? words.error.value ?? listed.error.value,
+  () => actionError.value ?? nameAlone.error.value ?? listed.error.value,
 );
 
-/** Schedules the words-alone ones again, as the list and Android have them now. */
-export const rewriteWords = () => {
-  return words.run();
+/** Schedules the name-alone ones again, as the list and Android have them now. */
+export const rewriteNameAlone = () => {
+  return nameAlone.run();
 };
 
 const rewrite = () => {
-  words.run();
+  nameAlone.run();
   listed.run();
 };
 
@@ -190,12 +189,8 @@ function removeNotification(id: number) {
   return change(notifications.value.filter((n) => n.id !== id));
 }
 
-function setHabitNotifications(
-  habitId: string,
-  chosen: number[],
-  time: string | null,
-) {
-  return change(withHabit(notifications.value, habitId, chosen, time));
+function setHabitNotifications(habitId: string, chosen: number[]) {
+  return change(withHabit(notifications.value, habitId, chosen));
 }
 
 function removeHabitFromNotifications(habitId: string) {

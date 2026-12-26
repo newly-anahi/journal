@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { Alert, Button } from "@journal/ui-common";
+import { Alert, Button, Icon } from "@journal/ui-common";
+import { Download } from "lucide-vue-next";
 import { onBeforeUnmount, ref } from "vue";
 
 import { messageOf } from "../errors";
-import { downloadExport, type ExportRange } from "../export";
+import {
+  downloadEntriesMarkdown,
+  downloadExport,
+  type ExportRange,
+} from "../export";
 
-// A button that saves a day or a week as a file, and says why when it can't.
+// A button that saves pages as a file, and says why when it can't.
 const props = defineProps<{
   label: string;
-  range: ExportRange;
+  /** A day or a week. Without one, every diary page. */
+  range?: ExportRange;
   /** Sends what's typed. Resolves to what still isn't saved, in words. */
-  save: () => Promise<string[]>;
+  save?: () => Promise<string[]>;
   disabled?: boolean;
 }>();
 
@@ -27,12 +33,16 @@ onBeforeUnmount(() => {
 // Resolves to why there's no file, null when there is one.
 async function write(): Promise<string | null> {
   const range = props.range;
-  const unsaved = await props.save();
+  const unsaved = (await props.save?.()) ?? [];
   if (closed) return null;
   if (unsaved.length > 0) {
     return `Not saved: ${unsaved.join(", ")}. Nothing was exported.`;
   }
 
+  if (range === undefined) {
+    await downloadEntriesMarkdown();
+    return null;
+  }
   return (await downloadExport(range)) ? null : "Nothing to export";
 }
 
@@ -53,11 +63,14 @@ async function run() {
 </script>
 
 <template>
-  <div class="phone-export">
-    <Button :disabled="disabled || working" @click="run">
-      {{ working ? "Exporting..." : label }}
-    </Button>
-    <p class="note">Saved as a file anyone can read</p>
+  <div class="export-button">
+    <div class="line">
+      <Button variant="accent" :disabled="disabled || working" @click="run">
+        <Icon :icon="Download" :size="18" />
+        {{ working ? "Exporting..." : label }}
+      </Button>
+      <p class="note">Saved as a file anyone can read</p>
+    </div>
     <Alert v-if="message !== null">{{ message }}</Alert>
   </div>
 </template>
@@ -66,20 +79,23 @@ async function run() {
 @use "@journal/ui-common/responsive" as r;
 @use "../styles/phone" as p;
 
-.phone-export {
+.export-button {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
 
   .button {
-    justify-content: center;
     min-height: r.$touch-target;
   }
 }
 .note {
   @include p.note;
   margin: 0;
-  text-align: center;
 }
 </style>

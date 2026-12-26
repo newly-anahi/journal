@@ -12,18 +12,16 @@ import { computed, onMounted, ref } from "vue";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
 import {
-  rewriteWords,
+  rewriteNameAlone,
   useNotifications,
 } from "../composables/useNotifications";
 import { formatWeekdays } from "../dates";
 import {
-  habitTimes,
   type JournalNotification,
   notifiedHabits,
   sortByTime,
 } from "../notifications";
 import { notificationSettingsAvailable } from "../shell";
-import { sortHabits } from "../sort";
 import NotificationDialog from "./NotificationDialog.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
@@ -41,31 +39,28 @@ const { habits, loaded, loadHabits } = useHabits();
 const { error: loadError, load } = useLoad();
 if (!loaded.value) load(loadHabits);
 
-onMounted(rewriteWords);
+onMounted(rewriteNameAlone);
 
 const sorted = computed(() => sortByTime(notifications.value));
 
-const notNotified = computed(() => {
-  if (!loaded.value) return [];
+// "08:00, 30 min, every day".
+function scheduleOf(notification: JournalNotification): string {
+  const { time, minutes, days } = notification;
+  const length = minutes === null ? [] : [`${minutes} min`];
+  const on = days.length === 7 ? "every day" : formatWeekdays(days);
 
-  const silent = habits.value.filter(
-    (h) => h.active && habitTimes(notifications.value, h.id).length === 0,
-  );
-  return sortHabits(silent).map((h) => h.text);
-});
+  return [time, ...length, on].join(", ");
+}
 
+// What it holds, "" when nothing.
 function contentsOf(notification: JournalNotification): string {
-  const { words, todos } = notification;
+  const { todos, habitIds } = notification;
   const names = notifiedHabits(notification, habits.value).map((h) => h.text);
-  const parts = [
-    ...(words === "" ? [] : [words]),
-    ...(todos ? ["Today's todos"] : []),
-    ...names,
-  ];
-  if (parts.length > 0) return parts.join(", ");
+  // Their names aren't here yet.
+  const unnamed = !loaded.value && habitIds.length > 0 ? ["Habits"] : [];
+  const parts = [...(todos ? ["Today's todos"] : []), ...names, ...unnamed];
 
-  // Its habits' names aren't here yet.
-  return loaded.value ? "Nothing in it" : "Habits";
+  return parts.join(", ");
 }
 
 // The open dialog: without a notification it adds one.
@@ -85,26 +80,28 @@ function setOn(notification: JournalNotification, on: boolean) {
           Open Android's settings
         </Button>
       </div>
-      <AddRow label="Add a notification" @add="dialog = {}" />
       <ListRow
         v-for="notification in sorted"
         :key="notification.id"
         opens
         @open="dialog = { notification }"
       >
-        <span class="when">
-          {{ notification.time }} ·
-          {{ formatWeekdays(notification.days) }}
-        </span>
-        {{ contentsOf(notification) }}
+        {{ notification.name }}
+        <template #below>
+          <span>{{ scheduleOf(notification) }}</span>
+          <span v-if="contentsOf(notification) !== ''">
+            {{ contentsOf(notification) }}
+          </span>
+        </template>
         <template #end>
           <Switch
             :checked="notification.on"
-            :label="`On: ${notification.time}, ${contentsOf(notification)}`"
+            :label="`On: ${notification.name} ${notification.time}`"
             @change="setOn(notification, $event)"
           />
         </template>
       </ListRow>
+      <AddRow label="Add a notification" @add="dialog = {}" />
     </Section>
     <Alert v-if="error !== null">{{ error }}</Alert>
     <PhoneLoadFailure
@@ -112,9 +109,6 @@ function setOn(notification: JournalNotification, on: boolean) {
       :message="`Habits didn't load: ${loadError}`"
       :retry="() => load(loadHabits)"
     />
-    <p v-if="notNotified.length > 0" class="note">
-      Not notified: {{ notNotified.join(", ") }}
-    </p>
     <template v-if="inexact">
       <p class="note">Notifications can arrive late</p>
       <Button @click="allowExactAlarms">Allow exact time</Button>
@@ -147,10 +141,6 @@ function setOn(notification: JournalNotification, on: boolean) {
   align-items: flex-start;
   gap: 0.5rem;
   padding-block: 0.75rem;
-}
-.when {
-  @include p.note;
-  display: block;
 }
 .note {
   @include p.note;

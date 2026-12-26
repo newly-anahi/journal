@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Button,
+  Chip,
   Choice,
   Confirm,
   Field,
@@ -13,11 +14,10 @@ import { Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
-import { blockTime } from "../blockTime";
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
-import { isTime, sortByTime } from "../notifications";
+import { sortByTime } from "../notifications";
 import { reminderAvailable } from "../shell";
 import PhoneHabitWeeks from "./PhoneHabitWeeks.vue";
 
@@ -30,20 +30,19 @@ const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7].map((days) => ({
 // Without a habit it adds one.
 const props = defineProps<{
   habit?: Habit;
-  showBlockTime?: boolean;
   showWeeks?: boolean;
 }>();
 
 const emit = defineEmits<{ close: [] }>();
 
 const { createHabit, updateHabit, removeHabit } = useHabits();
-const { error, attempt, attemptOnce } = useAction();
+const { error, attemptOnce } = useAction();
 
 const name = ref(props.habit?.text ?? "");
 const minimum = ref(props.habit?.minimum ?? "");
 const timesPerWeek = ref(props.habit?.times_per_week ?? 7);
 
-// ============= Notify =============
+// ============= Notifications =============
 
 const { notifications, setHabitNotifications, removeHabitFromNotifications } =
   useNotifications();
@@ -56,13 +55,11 @@ const chosen = ref(
     .filter((n) => props.habit && n.habitIds.includes(props.habit.id))
     .map((n) => n.id),
 );
-// The time of a new one for this habit alone, null until asked for.
-const anotherTime = ref<string | null>(null);
 
-function notify(habitId: string) {
-  const time = anotherTime.value;
-  const added = time !== null && isTime(time) ? time : null;
-  setHabitNotifications(habitId, chosen.value, added);
+function toggle(id: number) {
+  chosen.value = chosen.value.includes(id)
+    ? chosen.value.filter((c) => c !== id)
+    : [...chosen.value, id];
 }
 
 // ============= Saving =============
@@ -91,12 +88,8 @@ async function save(active?: boolean) {
   saving.value = false;
   if (!saved) return;
 
-  if (canNotify) notify(savedId!);
+  if (canNotify) setHabitNotifications(savedId!, chosen.value);
   emit("close");
-}
-
-function block(text: string) {
-  return attempt(() => blockTime(text));
 }
 
 async function remove(id: string) {
@@ -118,54 +111,44 @@ async function remove(id: string) {
     @close="emit('close')"
   >
     <div class="habit-dialog">
-      <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
       <TextInput v-model="name" placeholder="Name" aria-label="Habit name" />
       <Field label="Smallest version that counts" optional>
         <TextInput v-model="minimum" />
       </Field>
-      <Field label="Days per week" group>
+      <Field label="Days a week" group>
         <Choice
           v-model="timesPerWeek"
           :options="DAY_CHOICES"
-          label="Days per week"
+          label="Days a week"
         />
       </Field>
-      <Field v-if="canNotify" label="Notify" group>
-        <label
-          v-for="notification in choices"
-          :key="notification.id"
-          class="choice-time"
-        >
-          <input v-model="chosen" type="checkbox" :value="notification.id" />
-          {{ notification.time }}
-          <span v-if="!notification.on" class="off">off</span>
-        </label>
-        <Button
-          v-if="anotherTime === null"
-          class="another"
-          @click="anotherTime = ''"
-        >
-          + Another time
-        </Button>
-        <TextInput
-          v-else
-          v-model="anotherTime"
-          type="time"
-          aria-label="Another time"
-        />
+      <Field v-if="canNotify" label="Notifications" group>
+        <p v-if="choices.length === 0" class="none">
+          Make one in Settings first
+        </p>
+        <div v-else class="pills">
+          <Chip
+            v-for="notification in choices"
+            :key="notification.id"
+            :active="chosen.includes(notification.id)"
+            :aria-pressed="chosen.includes(notification.id)"
+            @click="toggle(notification.id)"
+          >
+            {{ notification.name }} {{ notification.time
+            }}{{ notification.on ? "" : ", off" }}
+          </Chip>
+        </div>
       </Field>
-      <Button
-        v-if="showBlockTime && habit"
-        class="block"
-        @click="block(habit.text)"
-      >
-        Block time
-      </Button>
+      <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
     </div>
     <template v-if="habit" #delete>
       <Confirm
         title="Delete this habit?"
-        message="Its history is deleted too. Stop it instead to keep it."
+        :message="
+          habit.active
+            ? 'Its history is deleted too. Stop it instead to keep it.'
+            : 'Its history is deleted too.'
+        "
         confirm-label="Delete"
         variant="danger"
       >
@@ -191,6 +174,7 @@ async function remove(id: string) {
 
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
+@use "../styles/phone" as p;
 
 // The modal is teleported out of the phone layout, so sizes are set here.
 .habit-dialog {
@@ -202,25 +186,19 @@ async function remove(id: string) {
   min-height: r.$touch-target;
   font-size: 16px;
 }
-.choice-time {
+.pills {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: r.$touch-target;
-
-  input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--color-accent);
-  }
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
-.another,
-.block {
-  justify-content: center;
-  min-height: r.$touch-target;
+// A long name wraps inside its pill.
+.pills .chip {
+  flex-shrink: 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
-.off {
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
+.none {
+  @include p.note;
+  margin: 0;
 }
 </style>

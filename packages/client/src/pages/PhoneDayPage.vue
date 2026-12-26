@@ -485,7 +485,6 @@ watch(isQuestion, async (question) => {
       v-if="openedHabit"
       :key="openedHabit.id"
       :habit="openedHabit"
-      show-block-time
       show-weeks
       @close="openedHabit = null"
     />

@@ -3,7 +3,6 @@ import { Section } from "@journal/ui-common";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 
-import PhoneExport from "../components/PhoneExport.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
@@ -145,7 +144,7 @@ watch(week, () => {
       />
     </PhoneWeekNote>
 
-    <PhoneExport
+    <ExportButton
       v-if="ready"
       :key="week"
       label="Export this week"

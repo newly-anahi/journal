@@ -1,21 +1,13 @@
 <script setup lang="ts">
-import {
-  Alert,
-  Button,
-  Choice,
-  Modal,
-  Section,
-  useTheme,
-} from "@journal/ui-common";
+import { Button, Choice, Modal, Section, useTheme } from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 
+import ExportButton from "../components/ExportButton.vue";
 import NotificationList from "../components/NotificationList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
-import { useAction } from "../composables/useAction";
 import { useAuth } from "../composables/useAuth";
 import { sendClipsOf, useUnsentRecordings } from "../composables/useRecordings";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
-import { downloadEntriesMarkdown } from "../export";
 import { reminderAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
@@ -27,20 +19,6 @@ const THEMES = [
   { value: "light" as const, label: "Light" },
   { value: "dark" as const, label: "Dark" },
 ];
-
-// ============= Export =============
-
-const { error: exportError, attempt } = useAction();
-
-const exporting = ref(false);
-
-async function exportEntries() {
-  if (exporting.value) return;
-
-  exporting.value = true;
-  await attempt(downloadEntriesMarkdown);
-  exporting.value = false;
-}
 
 // ============= Lock =============
 
@@ -100,32 +78,31 @@ watch(isAllSaved, (isSaved) => {
 <template>
   <PhoneScreen class="phone-settings">
     <NotificationList v-if="reminderAvailable" />
-    <Section title="Appearance">
+    <Section title="Journal">
       <div class="settings-row">
+        <span>Look</span>
         <Choice
           :model-value="theme"
           :options="THEMES"
-          label="Appearance"
-          class="theme"
+          label="Look"
+          class="control theme"
           @update:model-value="setTheme"
         />
       </div>
-    </Section>
-    <Section title="All diary pages">
       <div class="settings-row">
-        <Button :disabled="exporting" @click="exportEntries">
-          {{ exporting ? "Exporting..." : "Export" }}
-        </Button>
+        <ExportButton label="Export all pages" />
       </div>
-      <Alert v-if="exportError !== null">{{ exportError }}</Alert>
-    </Section>
-    <Section title="Lock the journal">
       <div class="settings-row">
-        <Button :disabled="saving || locking" @click="saveThenLock">
+        <span>Lock</span>
+        <Button
+          class="control"
+          :disabled="saving || locking"
+          @click="saveThenLock"
+        >
           {{ saving ? "Saving..." : locking ? "Locking..." : "Lock" }}
         </Button>
+        <p class="note">You'll need your passphrase again</p>
       </div>
-      <p class="note">You'll need your passphrase again</p>
     </Section>
     <Modal v-model="asking">
       <p class="question">{{ question }}</p>
@@ -146,19 +123,25 @@ watch(isAllSaved, (isSaved) => {
   display: flex;
   flex-direction: column;
 }
-.theme {
-  flex: 1;
-}
 .settings-row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
   padding-block: 0.75rem;
 }
+.control {
+  margin-left: auto;
+}
+.theme {
+  width: 10rem;
+}
 .note {
+  flex-basis: 100%;
   margin: 0;
-  padding-bottom: 0.75rem;
   font-size: 0.875rem;
   color: var(--color-text-muted);
+  text-align: right;
 }
 .question {
   margin: 0 0 1.5rem;

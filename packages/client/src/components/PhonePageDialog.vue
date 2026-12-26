@@ -17,7 +17,7 @@ import { discardClipsOf } from "../composables/useRecordings";
 import { messageOf } from "../errors";
 import { hasChange, pageChange } from "../pageOptions";
 import { savePage } from "../pageSave";
-import PhoneExport from "./PhoneExport.vue";
+import ExportButton from "./ExportButton.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // How long a delete waits for what's typed or recorded to be saved.
@@ -201,7 +201,7 @@ async function remove() {
         :max="today"
         aria-label="Page date"
       />
-      <PhoneExport
+      <ExportButton
         label="Export this day"
         :range="{ kind: 'day', date: entry.entry_date }"
         :save="() => savePage(entry.entry_date, entry.id)"

@@ -7,7 +7,7 @@ import {
   clearListed,
   hideListed,
   scheduleListed,
-  scheduleWords,
+  scheduleNameAlone,
 } from "./shell";
 
 const phone = vi.hoisted(() => ({
@@ -71,7 +71,7 @@ describe("scheduled notifications", () => {
   it("takes every old schedule off with the first write of each kind", async () => {
     phone.scheduled = new Set(oldIds);
 
-    await scheduleWords([]);
+    await scheduleNameAlone([]);
     await scheduleListed([]);
 
     expect([...phone.scheduled]).toEqual([]);
@@ -80,7 +80,7 @@ describe("scheduled notifications", () => {
   it("leaves the other kind's alone", async () => {
     phone.scheduled = new Set([101, 112]);
 
-    await scheduleWords([]);
+    await scheduleNameAlone([]);
     expect([...phone.scheduled]).toEqual([112]);
 
     phone.scheduled = new Set([101, 112]);

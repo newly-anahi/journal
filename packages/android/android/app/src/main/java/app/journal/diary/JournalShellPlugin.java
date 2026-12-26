@@ -13,6 +13,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -23,6 +24,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.StringJoiner;
 
 /**
  * Switches Tailscale on for the web app (plugin methods) and for the local
@@ -40,6 +42,8 @@ public class JournalShellPlugin extends Plugin {
     private static final int REQUEST_TIMEOUT_MS = 2000;
     private static final long POLL_INTERVAL_MS = 2000;
     private static final long GIVE_UP_MS = 30000;
+    // By ISO weekday, Monday first.
+    private static final String[] RULE_DAYS = { "MO", "TU", "WE", "TH", "FR", "SA", "SU" };
 
     // The running health poll. Read and written on the UI thread only.
     private Thread poll;
@@ -72,8 +76,21 @@ public class JournalShellPlugin extends Plugin {
 
         Intent intent = new Intent(Intent.ACTION_INSERT)
             .setData(CalendarContract.Events.CONTENT_URI)
-            .putExtra(CalendarContract.Events.TITLE, title)
-            .putExtra(CalendarContract.Events.RRULE, "FREQ=WEEKLY");
+            .putExtra(CalendarContract.Events.TITLE, title);
+
+        // All three or none: without them the editor picks the time.
+        String rule = "FREQ=WEEKLY";
+        long start = call.getData().optLong("start");
+        Integer minutes = call.getInt("minutes");
+        JSArray days = call.getArray("days");
+        if (start > 0 && minutes != null && days != null) {
+            intent
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + minutes * 60_000L);
+            rule += ";BYDAY=" + byDay(days);
+        }
+        intent.putExtra(CalendarContract.Events.RRULE, rule);
+
         try {
             getActivity().startActivity(intent);
         } catch (ActivityNotFoundException e) {
@@ -189,6 +206,15 @@ public class JournalShellPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         stopPoll();
+    }
+
+    // "MO,TU" from ISO weekdays.
+    private String byDay(JSArray days) {
+        StringJoiner names = new StringJoiner(",");
+        for (int i = 0; i < days.length(); i++) {
+            names.add(RULE_DAYS[days.optInt(i) - 1]);
+        }
+        return names.toString();
     }
 
     // Newer Tailscale has a no-UI activity for this; older versions only the receiver.

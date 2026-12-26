@@ -4,7 +4,7 @@ import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import type { Habit, Task } from "./api";
-import { isListedId, planListed, planWords } from "./notificationPlan";
+import { isListedId, planListed, planNameAlone } from "./notificationPlan";
 import { ALL_DAYS, type JournalNotification } from "./notifications";
 
 // A Thursday.
@@ -18,7 +18,8 @@ const notification = (
   time: "08:00",
   days: ALL_DAYS,
   on: true,
-  words: "",
+  name: "Morning",
+  minutes: null,
   todos: false,
   habitIds: [],
   ...fields,
@@ -55,9 +56,11 @@ const dates = (planned: ReturnType<typeof planListed>) =>
     DateTime.fromJSDate(n.schedule!.at!, { zone: "utc" }).toISODate(),
   );
 
-describe("planWords", () => {
+describe("planNameAlone", () => {
   it("repeats weekly on each day, counted from Sunday", () => {
-    const planned = planWords([notification({ words: "Water", days: [1, 7] })]);
+    const planned = planNameAlone([
+      notification({ name: "Water", days: [1, 7] }),
+    ]);
 
     expect(planned.map((n) => [n.id, n.schedule?.on?.weekday])).toEqual([
       [101, 2],
@@ -68,12 +71,12 @@ describe("planWords", () => {
 
   it("leaves out one that is off or lists things", () => {
     const list = [
-      notification({ words: "off", on: false }),
-      notification({ words: "todos", todos: true }),
-      notification({ words: "habits", habitIds: ["Floss"] }),
+      notification({ on: false }),
+      notification({ todos: true }),
+      notification({ habitIds: ["Floss"] }),
     ];
 
-    expect(planWords(list)).toEqual([]);
+    expect(planNameAlone(list)).toEqual([]);
   });
 });
 
@@ -84,7 +87,7 @@ describe("planListed", () => {
   const pay = task("pay", "2027-01-05");
 
   it("gives each day an id of its own, apart from today's", () => {
-    const list = [notification({ words: "Look", todos: true })];
+    const list = [notification({ habitIds: ["gone"] })];
     const ids = (now: DateTime) =>
       planListed(list, [], [], now).map((n) => n.id);
 
@@ -95,7 +98,7 @@ describe("planListed", () => {
   });
 
   it("fires only on its days", () => {
-    const list = [notification({ words: "Look", todos: true, days: [4] })];
+    const list = [notification({ habitIds: ["gone"], days: [4] })];
 
     expect(dates(planListed(list, [], [], early))).toEqual([
       "2026-12-24",
@@ -103,7 +106,7 @@ describe("planListed", () => {
     ]);
   });
 
-  it("leaves out a day with nothing to list and no words", () => {
+  it("leaves out a day with nothing left to list", () => {
     const planned = planListed(todos, [pay], [], early);
 
     expect(dates(planned)[0]).toBe("2027-01-05");
@@ -119,23 +122,16 @@ describe("planListed", () => {
   });
 
   it.each([
-    ["one thing", "", [call], [], "call", ""],
-    [
-      "two todos",
-      "",
-      [call, task("go", "2026-12-24")],
-      [],
-      "2 todos",
-      "call, go",
-    ],
-    ["one of each", "", [call], ["Floss"], "1 todo, 1 habit", "call, Floss"],
-    ["words and one thing", "Look", [call], [], "Look", "call"],
-  ])("names %s", (_name, words, tasks, habitIds, title, body) => {
-    const list = [notification({ words, todos: true, habitIds })];
+    ["one thing", "Look", [call], [], "call"],
+    ["two todos", "Look", [call, task("go", "2026-12-24")], [], "call, go"],
+    ["one of each", "Look", [call], ["Floss"], "call, Floss"],
+    ["only what its name says", "call", [call], [], ""],
+  ])("lists %s under the name", (_case, name, tasks, habitIds, body) => {
+    const list = [notification({ name, todos: true, habitIds })];
 
     const [first] = planListed(list, tasks, [habit("Floss")], early);
 
-    expect(first).toMatchObject({ title, body });
+    expect(first).toMatchObject({ title: name, body });
   });
 
   it("leaves a habit out from the day its week is met until Sunday", () => {
@@ -162,10 +158,12 @@ describe("planListed", () => {
     expect(days).toContain("2027-01-03");
   });
 
-  it("never lists a stopped or deleted habit", () => {
+  it("fires with its name alone when no habit of it counts", () => {
     const list = [notification({ habitIds: ["Run", "gone"] })];
     const run = habit("Run", { active: false });
 
-    expect(planListed(list, [], [run], early)).toEqual([]);
+    const [first] = planListed(list, [], [run], early);
+
+    expect(first).toMatchObject({ title: "Morning", body: "" });
   });
 });

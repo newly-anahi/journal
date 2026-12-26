@@ -36,7 +36,7 @@ function toggle(day: number) {
       :aria-pressed="model.includes(day)"
       @click="toggle(day)"
     >
-      {{ letter }}
+      <span class="circle">{{ letter }}</span>
     </button>
   </div>
 </template>
@@ -47,27 +47,36 @@ function toggle(day: number) {
 .weekday-picker {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  justify-items: center;
-  gap: 0.25rem;
 }
+// The whole column is tapped, the circle only drawn in it.
 .day {
-  width: 100%;
-  max-width: r.$touch-target;
-  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: r.$touch-target;
   padding: 0;
-  border: 1px solid var(--color-border-soft);
-  border-radius: 50%;
+  border: none;
   background: none;
-  color: var(--color-text-muted);
   font: inherit;
   font-size: 0.875rem;
   cursor: pointer;
 
-  &[aria-pressed="true"] {
+  &[aria-pressed="true"] .circle {
     background: var(--color-accent);
     border-color: var(--color-accent);
     color: var(--color-accent-ink);
     font-weight: 600;
   }
+}
+.circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 0.25rem);
+  max-width: r.$touch-target;
+  aspect-ratio: 1;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 50%;
+  color: var(--color-text-muted);
 }
 </style>

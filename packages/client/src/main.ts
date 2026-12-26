@@ -5,7 +5,7 @@ import { createApp } from "vue";
 
 import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
-import { rewriteWords } from "./composables/useNotifications";
+import { rewriteNameAlone } from "./composables/useNotifications";
 import { flushDrafts } from "./drafts";
 import { router } from "./router";
 import { hideListed, onReminderTap, reminderAvailable } from "./shell";
@@ -36,9 +36,9 @@ if (reminderAvailable) {
     if (!hasOverlay()) router.push({ name: "phone-home" });
   });
   // A force stop drops alarms without a word.
-  rewriteWords();
+  rewriteNameAlone();
   // Android's settings may have changed while the app was away.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") rewriteWords();
+    if (document.visibilityState === "visible") rewriteNameAlone();
   });
 }

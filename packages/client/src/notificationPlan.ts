@@ -14,7 +14,7 @@ const DAYS_AHEAD = 14;
 // Twice the days ahead, so one still showing shares no id with those planned.
 const DAY_IDS = 28;
 const IDS_PER_NOTIFICATION = 100;
-// Above the weekdays, which words alone use.
+// Above the weekdays, which a name alone uses.
 const FIRST_LISTED_ID = 10;
 // Roughly what fits on a notification's one title line.
 const TITLE_LINE_LENGTH = 40;
@@ -31,7 +31,7 @@ export const notificationIdOf = (id: number): number => {
   return Math.floor(id / IDS_PER_NOTIFICATION);
 };
 
-// ============= Words alone =============
+// ============= Name alone =============
 
 // The plugin counts from Sunday as 1.
 const toPluginWeekday = (isoDay: number): number => {
@@ -42,17 +42,17 @@ const toWeekly = (
   notification: JournalNotification,
   isoDay: number,
 ): LocalNotificationSchema => {
-  const { id, time, words } = notification;
+  const { id, time, name } = notification;
   const [hour, minute] = time.split(":").map(Number);
   const weekday = toPluginWeekday(isoDay);
   // The title is cut at one line; the large body shows when expanded.
-  const isLong = words.length > TITLE_LINE_LENGTH;
+  const isLong = name.length > TITLE_LINE_LENGTH;
 
   return {
     id: id * IDS_PER_NOTIFICATION + isoDay,
-    title: words,
+    title: name,
     body: "",
-    ...(isLong && { largeBody: words }),
+    ...(isLong && { largeBody: name }),
     schedule: {
       on: { weekday, hour, minute, second: 0 },
       allowWhileIdle: true,
@@ -61,17 +61,15 @@ const toWeekly = (
 };
 
 /**
- * One weekly notification for each day of each one that is words alone.
+ * One weekly notification for each day of each one with no todos or habits.
  * Not one daily notification: posting an id that is still showing is silent.
  */
-export const planWords = (
+export const planNameAlone = (
   list: JournalNotification[],
 ): LocalNotificationSchema[] => {
-  const wordsAlone = list.filter(
-    (n) => n.on && !listsThings(n) && n.words !== "",
-  );
+  const alone = list.filter((n) => n.on && !listsThings(n));
 
-  return wordsAlone.flatMap((n) => n.days.map((day) => toWeekly(n, day)));
+  return alone.flatMap((n) => n.days.map((day) => toWeekly(n, day)));
 };
 
 // ============= Todos and habits =============
@@ -93,52 +91,41 @@ const toDayId = (notificationId: number, date: string): number => {
   return first + (dayNumber % DAY_IDS);
 };
 
-const counted = (count: number, noun: string): string[] => {
-  if (count === 0) return [];
-
-  return [`${count} ${noun}${count === 1 ? "" : "s"}`];
-};
-
 const oneLine = (text: string): string => {
   return text.replace(/\r\n|[\r\n]/g, " ");
 };
 
-// None when there's nothing to list and no words.
+// None when it lists things and has none left.
 const toDated = (
   notification: JournalNotification,
   tasks: Task[],
   habits: Habit[],
   at: DateTime,
 ): LocalNotificationSchema[] => {
-  const { id, words, todos } = notification;
+  const { id, name, todos } = notification;
   const date = at.toISODate()!;
 
   const dayTasks = todos ? taskSections(tasks, date).forThisDay : [];
   const todoNames = dayTasks.map((task) => oneLine(task.text));
-  const asking = notifiedHabits(notification, habits).filter((habit) =>
-    isStillAsking(habit, date),
-  );
+  const held = notifiedHabits(notification, habits);
+  const asking = held.filter((habit) => isStillAsking(habit, date));
   const habitNames = asking.map((habit) => oneLine(habit.text));
   const names = [...todoNames, ...habitNames];
-  if (names.length === 0 && words === "") return [];
+  // Stopped or deleted habits alone leave just the name.
+  const hasThings = todos || held.length > 0;
+  if (hasThings && names.length === 0) return [];
 
-  const counts = [
-    ...counted(todoNames.length, "todo"),
-    ...counted(habitNames.length, "habit"),
-  ];
-  const summary = names.length === 1 ? names[0]! : counts.join(", ");
-  const title = words === "" ? summary : words;
-  const isTitleTheName = names.length === 1 && title === names[0];
-  const shown = isTitleTheName ? [] : names;
+  const isTitleTheOne = names.length === 1 && name === names[0];
+  const shown = isTitleTheOne ? [] : names;
 
-  const isLong = title.length > TITLE_LINE_LENGTH;
-  const whole = isLong ? [title] : [];
+  const isLong = name.length > TITLE_LINE_LENGTH;
+  const whole = isLong ? [name] : [];
   const expanded = shown.length > 0 ? shown : whole;
 
   return [
     {
       id: toDayId(id, date),
-      title,
+      title: name,
       body: shown.join(", "),
       ...(expanded.length > 0 && { largeBody: expanded.join("\n") }),
       schedule: { at: at.toJSDate(), allowWhileIdle: true },
@@ -148,7 +135,7 @@ const toDated = (
 
 /**
  * One notification for each of the next fourteen days that one listing todos
- * or habits fires and has something to say. Today's while its time is ahead.
+ * or habits fires. Today's while its time is ahead.
  */
 export const planListed = (
   list: JournalNotification[],

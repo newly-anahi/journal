@@ -1,7 +1,7 @@
 import type { Habit } from "./api";
 import { sortHabits } from "./sort";
 
-export const MAX_WORDS_LENGTH = 100;
+export const MAX_NAME_LENGTH = 100;
 export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -16,7 +16,10 @@ export type JournalNotification = {
   /** ISO weekdays, Monday 1 to Sunday 7. */
   days: number[];
   on: boolean;
-  words: string;
+  /** Never blank. */
+  name: string;
+  /** How long its calendar event runs, null for unset. */
+  minutes: number | null;
   todos: boolean;
   /** Never the habits' names: those aren't kept on the phone. */
   habitIds: string[];
@@ -25,6 +28,13 @@ export type JournalNotification = {
 /** One as edited: a new one has no id yet. */
 export type NotificationDraft = Omit<JournalNotification, "id"> & {
   id?: number;
+};
+
+// One saved earlier has `words`, possibly blank, and neither new field.
+type StoredNotification = Omit<JournalNotification, "name" | "minutes"> & {
+  name?: string;
+  words?: string;
+  minutes?: number | null;
 };
 
 export const isTime = (value: string): boolean => {
@@ -59,13 +69,19 @@ const hasSlot = (value: unknown): value is Record<string, unknown> => {
   );
 };
 
-const isNotification = (value: unknown): value is JournalNotification => {
+const isMinutes = (value: unknown): boolean => {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+};
+
+const isNotification = (value: unknown): value is StoredNotification => {
   if (!hasSlot(value)) return false;
-  const { words, todos, habitIds } = value;
+  const { name, words, minutes, todos, habitIds } = value;
+  const text = name ?? words;
 
   return (
-    typeof words === "string" &&
-    words.length <= MAX_WORDS_LENGTH &&
+    typeof text === "string" &&
+    text.length <= MAX_NAME_LENGTH &&
+    (minutes === undefined || minutes === null || isMinutes(minutes)) &&
     typeof todos === "boolean" &&
     Array.isArray(habitIds) &&
     habitIds.every((id) => typeof id === "string")
@@ -83,6 +99,25 @@ export const isStoredNotifications = (value: string): value is string => {
   const list = parseJson(value);
 
   return Array.isArray(list) && list.every(isNotification) && hasOwnIds(list);
+};
+
+const nameForTime = (time: string): string => {
+  if (time < "12:00") return "Morning";
+  return time < "17:00" ? "Afternoon" : "Evening";
+};
+
+const toNotification = (stored: StoredNotification): JournalNotification => {
+  const { id, time, days, on, todos, habitIds } = stored;
+  const text = stored.name ?? stored.words ?? "";
+  const name = text.trim() === "" ? nameForTime(time) : text;
+  const minutes = stored.minutes ?? null;
+
+  return { id, time, days, on, name, minutes, todos, habitIds };
+};
+
+/** The list in a string `isStoredNotifications` accepts, in today's shape. */
+export const readNotifications = (value: string): JournalNotification[] => {
+  return (JSON.parse(value) as StoredNotification[]).map(toNotification);
 };
 
 /** Whether it lists todos or habits, so what it says changes by the day. */
@@ -110,34 +145,25 @@ export const notifiedHabits = (
   return sortHabits(held);
 };
 
-/** When the habit notifies, by the notifications that are on. */
-export const habitTimes = (
+/** The notifications that are on and hold the habit. */
+export const habitNotifications = (
   list: JournalNotification[],
   habitId: string,
-): string[] => {
-  const holding = list.filter((n) => n.on && n.habitIds.includes(habitId));
-  const times = sortByTime(holding).map((n) => n.time);
-
-  return [...new Set(times)];
+): JournalNotification[] => {
+  return sortByTime(list.filter((n) => n.on && n.habitIds.includes(habitId)));
 };
 
 // ============= Editing =============
 
-const isEmpty = (notification: JournalNotification): boolean => {
-  return notification.words === "" && !listsThings(notification);
-};
-
-// One that loses its last thing goes.
 const withoutFrom = (
   notification: JournalNotification,
   habitId: string,
-): JournalNotification[] => {
-  if (!notification.habitIds.includes(habitId)) return [notification];
+): JournalNotification => {
+  if (!notification.habitIds.includes(habitId)) return notification;
 
   const habitIds = notification.habitIds.filter((id) => id !== habitId);
-  const next = { ...notification, habitIds };
 
-  return isEmpty(next) ? [] : [next];
+  return { ...notification, habitIds };
 };
 
 export const withSaved = (
@@ -156,34 +182,20 @@ export const withoutHabit = (
   list: JournalNotification[],
   habitId: string,
 ): JournalNotification[] => {
-  return list.flatMap((n) => withoutFrom(n, habitId));
+  return list.map((n) => withoutFrom(n, habitId));
 };
 
-/**
- * The habit in exactly the notifications in `chosen`. `time` also makes one on
- * every day holding only this habit.
- */
+/** The habit in exactly the notifications in `chosen`. */
 export const withHabit = (
   list: JournalNotification[],
   habitId: string,
   chosen: number[],
-  time: string | null,
 ): JournalNotification[] => {
-  const next = list.flatMap((n) => {
+  return list.map((n) => {
     if (!chosen.includes(n.id)) return withoutFrom(n, habitId);
-    if (n.habitIds.includes(habitId)) return [n];
+    if (n.habitIds.includes(habitId)) return n;
 
-    return [{ ...n, habitIds: [...n.habitIds, habitId] }];
-  });
-  if (time === null) return next;
-
-  return withSaved(next, {
-    time,
-    days: ALL_DAYS,
-    on: true,
-    words: "",
-    todos: false,
-    habitIds: [habitId],
+    return { ...n, habitIds: [...n.habitIds, habitId] };
   });
 };
 
@@ -205,7 +217,7 @@ const isOldReminder = (value: unknown): value is OldReminder => {
   return (
     typeof text === "string" &&
     text.trim() !== "" &&
-    text.length <= MAX_WORDS_LENGTH
+    text.length <= MAX_NAME_LENGTH
   );
 };
 
@@ -243,7 +255,7 @@ export const fromOldKeys = (
   morning: string | null,
 ): JournalNotification[] => {
   const kept = readReminders(reminders).filter((r) => !isExample(r));
-  const list: JournalNotification[] = kept.map((reminder) => ({
+  const list: StoredNotification[] = kept.map((reminder) => ({
     id: reminder.id,
     time: reminder.time,
     days: reminder.days,
@@ -254,16 +266,20 @@ export const fromOldKeys = (
   }));
 
   const setting = readMorning(morning);
-  if (setting === null) return list;
   // The app wrote its default on its own, so the key alone says nothing.
-  if (!setting.on && setting.time === MORNING_DEFAULT_TIME) return list;
+  const isUntouched =
+    setting?.on === false && setting.time === MORNING_DEFAULT_TIME;
+  if (setting !== null && !isUntouched) {
+    list.push({
+      id: Math.max(0, ...list.map((n) => n.id)) + 1,
+      time: setting.time,
+      days: ALL_DAYS,
+      on: setting.on,
+      words: "",
+      todos: true,
+      habitIds: [],
+    });
+  }
 
-  return withSaved(list, {
-    time: setting.time,
-    days: ALL_DAYS,
-    on: setting.on,
-    words: "",
-    todos: true,
-    habitIds: [],
-  });
+  return list.map(toNotification);
 };
