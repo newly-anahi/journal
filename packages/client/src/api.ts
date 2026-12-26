@@ -262,7 +262,7 @@ const thisWeek = (): string => {
 };
 
 // Gives the server's week its habits, once per week and page load.
-// A clock more than a day off is refused, which must not stop the habits.
+// A clock in another week is refused, which must not stop the habits.
 const openThisWeek = async (): Promise<void> => {
   const start = thisWeek();
   if (start === openedWeek) return;

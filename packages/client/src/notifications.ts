@@ -101,7 +101,8 @@ export const isStoredNotifications = (value: string): value is string => {
   return Array.isArray(list) && list.every(isNotification) && hasOwnIds(list);
 };
 
-const nameForTime = (time: string): string => {
+/** The name a notification with none typed goes by. */
+export const nameForTime = (time: string): string => {
   if (time < "12:00") return "Morning";
   return time < "17:00" ? "Afternoon" : "Evening";
 };

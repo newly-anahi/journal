@@ -25,7 +25,7 @@ const longPress = useLongPress({
 const dayOfMonth = computed(() => Number(props.date.slice(-2)));
 
 const label = computed(() => {
-  const entry = props.written ? ", has an entry" : "";
+  const entry = props.written ? ", has a page" : "";
 
   const favorite = props.favorite ? ", favorite" : "";
 
@@ -48,7 +48,7 @@ const label = computed(() => {
     <span>{{ dayOfMonth }}</span>
     <span class="under">
       <RoseIcon v-if="favorite" name="rose" :size="12" />
-      <RoseIcon v-else-if="written" name="petal" :size="8" />
+      <RoseIcon v-if="written" name="petal" :size="8" />
     </span>
   </button>
 </template>
@@ -88,6 +88,7 @@ const label = computed(() => {
 .under {
   display: flex;
   align-items: center;
+  gap: 0.125rem;
   height: 12px;
   color: var(--color-flower);
 }

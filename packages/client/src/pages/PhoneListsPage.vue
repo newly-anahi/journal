@@ -21,8 +21,8 @@ import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
 const LISTS = [
   { value: undefined, label: "Todos", icon: SquareCheck },
   { value: "habits", label: "Habits", icon: Repeat },
-  { value: "questions", label: "Questions", icon: MessageCircleQuestionMark },
   { value: "bucket", label: "Bucket", icon: Mountain },
+  { value: "questions", label: "Questions", icon: MessageCircleQuestionMark },
   { value: "lessons", label: "Lessons", icon: Lightbulb },
 ];
 

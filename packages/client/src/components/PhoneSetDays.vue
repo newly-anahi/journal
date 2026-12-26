@@ -36,6 +36,7 @@ function choose(days: number[]) {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  padding-block: 0.75rem;
 }
 .label {
   @include p.note;

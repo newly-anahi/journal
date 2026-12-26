@@ -8,6 +8,7 @@ import {
   listsThings,
   notifiedHabits,
 } from "./notifications";
+import { oneLine } from "./oneLine";
 import { taskSections } from "./taskSections";
 
 const DAYS_AHEAD = 14;
@@ -89,10 +90,6 @@ const toDayId = (notificationId: number, date: string): number => {
   const first = notificationId * IDS_PER_NOTIFICATION + FIRST_LISTED_ID;
 
   return first + (dayNumber % DAY_IDS);
-};
-
-const oneLine = (text: string): string => {
-  return text.replace(/\r\n|[\r\n]/g, " ");
 };
 
 const toDated = (

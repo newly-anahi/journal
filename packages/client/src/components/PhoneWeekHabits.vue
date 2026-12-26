@@ -35,7 +35,7 @@ const rows = computed(() =>
 <template>
   <AddRow v-if="habits.length === 0" label="Add a habit" @add="adding = true" />
   <p v-else-if="rows.length === 0" class="empty">
-    {{ isThisWeek ? "Nothing yet" : "Nothing" }}
+    {{ isThisWeek ? "Nothing yet" : "No habits that week" }}
   </p>
   <template v-else>
     <div class="habit" aria-hidden="true">

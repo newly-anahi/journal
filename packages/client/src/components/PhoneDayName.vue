@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, useTemplateRef } from "vue";
 
 import { entryDrafts, useEntries } from "../composables/useEntries";
 import { newNameDrafts, shownDayName, typeDayName } from "../dayName";
-import { oneLine } from "../setBox";
+import { oneLine } from "../oneLine";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 
 // The day's one-line name. Keyed by date by the parent: the date is read once.

@@ -227,6 +227,6 @@ describe("transcribing", () => {
     await run;
 
     expect(api.recording.setTranscript).not.toHaveBeenCalled();
-    expect(entry.error.value).toBe("No speech found");
+    expect(entry.error.value).toBe("Not turned into text: No speech found");
   });
 });

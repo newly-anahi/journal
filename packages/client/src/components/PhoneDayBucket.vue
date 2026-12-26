@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { AddRow, PickDialog, Section } from "@journal/ui-common";
+import { AddRow, PickDialog } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { BucketListItem } from "../api";
 import { doneBefore, isDoneOn } from "../bucketDay";
 import { bucketTicks, useBucketList } from "../composables/useBucketList";
+import { useKeptRows } from "../composables/useKeptRows";
 import { useSectionLoad } from "../composables/useSectionLoad";
 import { sortBucketItems } from "../sort";
 import PhoneBucketDialog from "./PhoneBucketDialog.vue";
 import PhoneBucketRow from "./PhoneBucketRow.vue";
-import PhoneLoadFailure from "./PhoneLoadFailure.vue";
+import PhoneDaySection from "./PhoneDaySection.vue";
 
 // What a day did off the bucket list. Only today offers to add to it.
+// A past day keeps a row unticked on it.
 const props = defineProps<{ date: string; today: string; ready: boolean }>();
 
 const emit = defineEmits<{ settled: [] }>();
@@ -30,7 +32,11 @@ const isListed = (item: BucketListItem) => {
 
   return ticked || isDoneOn(item, props.date);
 };
-const rows = computed(() => sorted.value.filter(isListed));
+const rows = useKeptRows(
+  !isToday.value,
+  (kept) => sorted.value.filter((item) => isListed(item) || kept.has(item.id)),
+  (item) => item.id,
+);
 const choices = computed(() =>
   sorted.value
     .filter((item) => !isListed(item))
@@ -40,14 +46,6 @@ const choices = computed(() =>
       return { id: item.id, label: item.text, ...(note !== "" && { note }) };
     }),
 );
-const shown = computed(
-  () =>
-    isToday.value ||
-    !props.ready ||
-    rows.value.length > 0 ||
-    failure.value !== null,
-);
-
 const choosing = ref(false);
 // Whether the dialog for a new item is open.
 const adding = ref(false);
@@ -65,47 +63,38 @@ function pick(id: string) {
 
 <template>
   <div class="phone-day-bucket">
-    <Section v-if="shown" title="Bucket list">
-      <template v-if="isToday" #link>
-        <RouterLink
-          :to="{
-            name: 'phone-lists',
-            query: { list: 'bucket', from: 'day' },
-          }"
-          class="link"
-        >
-          All items
-        </RouterLink>
-      </template>
-      <template v-if="ready">
-        <PhoneLoadFailure
-          v-if="failure !== null"
-          :message="`The bucket list didn't load: ${failure}`"
-          :retry="retry"
+    <PhoneDaySection
+      title="Bucket list"
+      all="All items"
+      list="bucket"
+      :is-today="isToday"
+      :ready="ready"
+      :is-empty="rows.length === 0"
+      :failure="
+        failure === null ? null : `The bucket list didn't load: ${failure}`
+      "
+      :retry="retry"
+    >
+      <PhoneBucketRow
+        v-for="item in rows"
+        :key="item.id"
+        :item="item"
+        :date="date"
+        @open="opened = item"
+      />
+      <template v-if="isToday">
+        <AddRow
+          v-if="items.length === 0"
+          label="Add to your bucket list"
+          @add="adding = true"
         />
-        <template v-else>
-          <PhoneBucketRow
-            v-for="item in rows"
-            :key="item.id"
-            :item="item"
-            :date="date"
-            @open="opened = item"
-          />
-          <template v-if="isToday">
-            <AddRow
-              v-if="items.length === 0"
-              label="Add to your bucket list"
-              @add="adding = true"
-            />
-            <AddRow
-              v-else-if="choices.length > 0"
-              label="Tick off a bucket list item"
-              @add="choosing = true"
-            />
-          </template>
-        </template>
+        <AddRow
+          v-else-if="choices.length > 0"
+          label="Tick off a bucket list item"
+          @add="choosing = true"
+        />
       </template>
-    </Section>
+    </PhoneDaySection>
 
     <PickDialog
       v-if="choosing"
@@ -123,11 +112,3 @@ function pick(id: string) {
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.link {
-  @include p.link;
-}
-</style>

@@ -81,7 +81,9 @@ async function remove() {
           <span class="name">{{ set.name }}</span>
         </ListRow>
       </Section>
-      <PhoneSetDays :set="set" />
+      <Section>
+        <PhoneSetDays :set="set" />
+      </Section>
       <Section>
         <AddRow label="Add a question" @add="adding = true" />
         <ListRow
@@ -110,7 +112,7 @@ async function remove() {
       <Teleport defer to="#phone-bar-slot">
         <Confirm
           title="Delete this set?"
-          message="Its answers and voice notes stay, under Questions"
+          message="Its answers and voice notes stay, under Other questions"
           confirm-label="Delete"
           variant="danger"
         >

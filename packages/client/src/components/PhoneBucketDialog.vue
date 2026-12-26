@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  Confirm,
-  Field,
-  FormDialog,
-  Icon,
-  IconButton,
-  TextInput,
-} from "@journal/ui-common";
-import { Trash2 } from "lucide-vue-next";
+import { Field, FormDialog, TextInput } from "@journal/ui-common";
 import { ref } from "vue";
 
 import type { BucketListItem, UpdateBucketListItemBody } from "../api";
@@ -81,8 +73,12 @@ async function save() {
   if (saved) emit("close");
 }
 
+const deleting = ref(false);
+
 async function remove() {
+  deleting.value = true;
   const removed = await attemptOnce(id, () => removeBucketListItem(id));
+  deleting.value = false;
   if (removed) emit("close");
 }
 </script>
@@ -94,6 +90,9 @@ async function remove() {
     :can-save="text.trim() !== ''"
     :error="error"
     :focus-first="!item"
+    :deletes="item && { title: 'Delete this item?' }"
+    :deleting="deleting"
+    @delete="remove"
     @save="save"
     @close="emit('close')"
   >
@@ -104,16 +103,5 @@ async function remove() {
       v-model:description="description"
       v-model:location="location"
     />
-    <template v-if="item" #delete>
-      <Confirm
-        title="Delete this item?"
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <IconButton variant="danger" aria-label="Delete" @click="remove">
-          <Icon :icon="Trash2" :size="20" />
-        </IconButton>
-      </Confirm>
-    </template>
   </FormDialog>
 </template>

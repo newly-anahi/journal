@@ -1,19 +1,12 @@
 <script setup lang="ts">
-import {
-  Confirm,
-  FormDialog,
-  GrowingText,
-  Icon,
-  IconButton,
-} from "@journal/ui-common";
-import { Trash2 } from "lucide-vue-next";
+import { Field, FormDialog, GrowingText } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { Prompt } from "../api";
 import { useAction } from "../composables/useAction";
 import { usePromptBank } from "../composables/usePromptBank";
 import { isGone } from "../errors";
-import { oneLine } from "../setBox";
+import { oneLine } from "../oneLine";
 
 // A set's question to edit, or none for a new one. Mounted only while open.
 const props = defineProps<{ setId: string; question?: Prompt }>();
@@ -66,8 +59,12 @@ function onEnter(e: KeyboardEvent) {
   if (canSave.value && !saving.value) save();
 }
 
+const deleting = ref(false);
+
 async function remove() {
+  deleting.value = true;
   const removed = await attemptOnce(id, () => removeQuestion(id));
+  deleting.value = false;
   if (removed) emit("close");
 }
 </script>
@@ -79,28 +76,36 @@ async function remove() {
     :can-save="canSave"
     :error="error"
     :focus-first="!question"
+    :deletes="
+      question && {
+        title: 'Delete this question?',
+        message: 'Days where you\'ve started this set keep it',
+      }
+    "
+    :deleting="deleting"
+    @delete="remove"
     @save="save"
     @close="emit('close')"
   >
-    <GrowingText
-      :model-value="text"
-      enterkeyhint="done"
-      placeholder="Question"
-      aria-label="Question"
-      @update:model-value="text = oneLine($event)"
-      @keydown.enter="onEnter"
-    />
-    <template v-if="question" #delete>
-      <Confirm
-        title="Delete this question?"
-        message="Days where you've started this set keep it"
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <IconButton variant="danger" aria-label="Delete" @click="remove">
-          <Icon :icon="Trash2" :size="20" />
-        </IconButton>
-      </Confirm>
-    </template>
+    <Field label="Question">
+      <GrowingText
+        :model-value="text"
+        enterkeyhint="done"
+        @update:model-value="text = oneLine($event)"
+        @keydown.enter="onEnter"
+      />
+    </Field>
+    <p v-if="!question" class="note">
+      Shows on days where you haven't started this set
+    </p>
   </FormDialog>
 </template>
+
+<style scoped lang="scss">
+@use "../styles/phone" as p;
+
+.note {
+  @include p.note;
+  margin: 0;
+}
+</style>

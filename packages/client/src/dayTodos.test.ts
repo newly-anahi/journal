@@ -114,3 +114,26 @@ describe("dayTodos", () => {
     expect(notes).toEqual([undefined, "from Mon", "Sat 26"]);
   });
 });
+
+describe("dayTodos on a past day", () => {
+  // Gone from the day, it could only be ticked again as done today.
+  it("keeps an unticked todo it was showing", () => {
+    const unticked: Task = {
+      id: "post",
+      text: "Post",
+      done_date: null,
+      planned_date: null,
+      description: null,
+      location: null,
+      checklist: [],
+      created_at: "2026-12-01T10:00:00.000Z",
+    };
+    const shown = (kept: string[]) =>
+      dayTodos([unticked], "2026-12-20", "2026-12-24", new Set(kept)).map(
+        (row) => row.task.id,
+      );
+
+    expect(shown([])).toEqual([]);
+    expect(shown(["post"])).toEqual(["post"]);
+  });
+});

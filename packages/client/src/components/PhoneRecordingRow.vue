@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { AudioPlayer, Button, Confirm, Icon, Modal } from "@journal/ui-common";
-import { Download, Eraser, Trash2 } from "lucide-vue-next";
+import { AskDialog, AudioPlayer, PickDialog } from "@journal/ui-common";
 import {
   computed,
   onBeforeUnmount,
@@ -45,7 +44,7 @@ const status = computed(() => {
 
   const doing =
     percent === null
-      ? "Transcribing…"
+      ? "Turning into text"
       : `Getting the speech model, ${percent}% (first time only)`;
   // Leaving the day cancels the run.
   return `${doing}. Stay on this day`;
@@ -103,19 +102,29 @@ watch(() => props.recording.transcript, measure, { flush: "post" });
 // ============= More =============
 
 const more = ref(false);
+// Whether "Delete the voice note?" is open.
+const deleting = ref(false);
 
-function download() {
-  more.value = false;
-  emit("download");
-}
+const actions = computed(() => {
+  const removeText = { id: "remove-text", label: "Remove text" };
 
-function removeText() {
+  return [
+    { id: "download", label: "Download" },
+    ...(props.recording.transcript === null ? [] : [removeText]),
+    { id: "delete", label: "Delete" },
+  ];
+});
+
+function act(id: string) {
   more.value = false;
-  emit("removeText");
+
+  if (id === "download") emit("download");
+  else if (id === "remove-text") emit("removeText");
+  else deleting.value = true;
 }
 
 function remove() {
-  more.value = false;
+  deleting.value = false;
   emit("remove");
 }
 </script>
@@ -170,36 +179,29 @@ function remove() {
         {{ open ? "Show less" : "Show more" }}
       </button>
     </template>
-    <Modal v-model="more" :title="`Voice note, ${length}`">
-      <div class="phone-recording-actions">
-        <Button @click="download"> <Icon :icon="Download" /> Download </Button>
-        <Button v-if="recording.transcript !== null" @click="removeText">
-          <Icon :icon="Eraser" /> Remove text
-        </Button>
-        <Confirm
-          :title="`Delete the ${length} voice note?`"
-          :message="
-            recording.transcript === null
-              ? 'The audio will be deleted for good.'
-              : 'The audio and its text will be deleted for good.'
-          "
-          confirm-label="Delete"
-          variant="danger"
-        >
-          <Button variant="danger" @click="remove">
-            <Icon :icon="Trash2" /> Delete
-          </Button>
-        </Confirm>
-        <div class="foot">
-          <Button @click="more = false">Cancel</Button>
-        </div>
-      </div>
-    </Modal>
+    <PickDialog
+      v-if="more"
+      :title="`Voice note, ${length}`"
+      :options="actions"
+      @pick="act"
+      @close="more = false"
+    />
+    <AskDialog
+      v-model="deleting"
+      :title="`Delete the ${length} voice note?`"
+      :message="
+        recording.transcript === null
+          ? 'The audio will be deleted for good.'
+          : 'The audio and its text will be deleted for good.'
+      "
+      confirm-label="Delete"
+      variant="danger"
+      @confirm="remove"
+    />
   </div>
 </template>
 
 <style scoped lang="scss">
-@use "@journal/ui-common/responsive" as r;
 @use "../styles/phone" as p;
 
 .line {
@@ -241,23 +243,6 @@ function remove() {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     overflow: hidden;
-  }
-}
-.phone-recording-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.phone-recording-actions > .button,
-.confirm-trigger > .button {
-  justify-content: center;
-}
-.foot {
-  display: flex;
-  justify-content: flex-end;
-
-  .button {
-    min-height: r.$touch-target;
   }
 }
 </style>

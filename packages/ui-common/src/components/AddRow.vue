@@ -21,7 +21,7 @@ defineEmits<{ add: [] }>();
   color: var(--color-text-muted);
 }
 .plus {
-  width: 22px;
+  width: 20px;
   color: var(--color-accent-strong);
   font-size: 1.25rem;
   text-align: center;

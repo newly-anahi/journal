@@ -2,6 +2,7 @@
 // before it existed, or a task in the neighbouring week all read as fact.
 import { describe, expect, it } from "vitest";
 import type { Habit, Task } from "./api";
+import { isWeekMet } from "./habitWeek";
 import {
   comingUp,
   reviewedWeek,
@@ -99,10 +100,9 @@ describe("weekHabits", () => {
   });
 });
 
-describe("weekHabits, met", () => {
+describe("isWeekMet", () => {
   const met = (doneDates: string[], weeks: Habit["weeks"]) => {
-    const habits = [{ ...habit("habit", doneDates), weeks }];
-    return weekHabits(habits, "2026-12-13", false).at(0)?.met;
+    return isWeekMet({ ...habit("habit", doneDates), weeks }, "2026-12-13");
   };
   const asked = [{ start_date: "2026-12-13", times_per_week: 2 }];
 

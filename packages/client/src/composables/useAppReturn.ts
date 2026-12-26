@@ -18,13 +18,13 @@ const SHORT_ABSENCE_MS = 30 * 60_000;
 // What the screens now open load again on a return.
 const refreshes = new Set<() => Promise<unknown>>();
 
-/** Runs `refresh` with each return to the app, until the calling scope ends. */
+/** Runs `refresh` with each of those loads, until the calling scope ends. */
 export function onAppReturn(refresh: () => Promise<unknown>) {
   refreshes.add(refresh);
   onScopeDispose(() => refreshes.delete(refresh));
 }
 
-/** Loads again what the phone shows each time the page turns visible, until the calling scope ends. */
+/** Loads again what the phone shows when the page turns visible or the server answers again, until the calling scope ends. */
 export function trackReturns() {
   const router = useRouter();
   const { loadStatus } = useAuth();
@@ -37,6 +37,8 @@ export function trackReturns() {
 
   let lastDate = DateTime.now().toISODate();
   let hiddenAt = 0;
+  // A long absence ended on a new day, and Today hasn't moved to it.
+  let owesMove = false;
 
   async function refreshAll() {
     await Promise.allSettled([
@@ -60,8 +62,10 @@ export function trackReturns() {
 
     const date = DateTime.now().toISODate();
     const wasBrief = Date.now() - hiddenAt < SHORT_ABSENCE_MS;
+    if (date !== lastDate && !wasBrief) owesMove = true;
     // Something open keeps its screen: a later return moves.
-    if (date !== lastDate && !hasOverlay() && !wasBrief) {
+    if (owesMove && !hasOverlay()) {
+      owesMove = false;
       lastDate = date;
       await router.replace({ name: "phone-home" });
     }

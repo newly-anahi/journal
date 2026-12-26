@@ -85,8 +85,16 @@ const todayTodos = (tasks: Task[], today: string): Task[] => {
   return [...shown, ...rest];
 };
 
-/** The todos the screen of `date` shows, in order. */
-export const dayTodos = (tasks: Task[], date: string, today: string) => {
+/**
+ * The todos the screen of `date` shows, in order. A past day also shows the
+ * open ones of `kept`.
+ */
+export const dayTodos = (
+  tasks: Task[],
+  date: string,
+  today: string,
+  kept: ReadonlySet<string> = new Set(),
+) => {
   const shown =
     date === today
       ? todayTodos(tasks, today)
@@ -94,7 +102,8 @@ export const dayTodos = (tasks: Task[], date: string, today: string) => {
           .filter(
             (t) =>
               t.done_date === date ||
-              (t.done_date === null && t.planned_date === date),
+              (t.done_date === null &&
+                (t.planned_date === date || kept.has(t.id))),
           )
           .sort(oldestFirst);
 

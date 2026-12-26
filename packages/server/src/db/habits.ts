@@ -184,7 +184,7 @@ export const createHabit = async (
   });
 };
 
-/** With `week_start`, missed weeks take the habit as it was before the change. */
+/** With `week_start`, a new `times_per_week` or `active` leaves missed weeks as the habit was before. */
 export const updateHabit = async (
   id: string,
   input: z.infer<typeof updateHabitSchema>,

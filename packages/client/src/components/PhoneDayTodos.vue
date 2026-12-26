@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { Section } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { Task } from "../api";
+import { useKeptRows } from "../composables/useKeptRows";
 import { useSectionLoad } from "../composables/useSectionLoad";
 import { useTasks } from "../composables/useTasks";
 import { dayTodos } from "../dayTodos";
-import PhoneLoadFailure from "./PhoneLoadFailure.vue";
+import PhoneDaySection from "./PhoneDaySection.vue";
 import PhoneNewTodoRow from "./PhoneNewTodoRow.vue";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 import PhoneTodoRow from "./PhoneTodoRow.vue";
 
-// A day's "To do". A past day with none has no such part, once that's known.
+// A day's "To do". A past day keeps a row unticked on it.
 const props = defineProps<{ date: string; today: string; ready: boolean }>();
 
 const emit = defineEmits<{ settled: [] }>();
@@ -22,15 +22,12 @@ const { failure, retry } = useSectionLoad(loaded, loadTasks, () =>
 );
 
 const isToday = computed(() => props.date === props.today);
-const todos = computed(() => dayTodos(tasks.value, props.date, props.today));
-const isListed = (id: string) => todos.value.some((row) => row.task.id === id);
-const shown = computed(
-  () =>
-    isToday.value ||
-    !props.ready ||
-    todos.value.length > 0 ||
-    failure.value !== null,
+const todos = useKeptRows(
+  !isToday.value,
+  (kept) => dayTodos(tasks.value, props.date, props.today, kept),
+  (row) => row.task.id,
 );
+const isListed = (id: string) => todos.value.some((row) => row.task.id === id);
 
 // The todo as opened: one deleted meanwhile keeps its dialog.
 const opened = ref<Task | null>(null);
@@ -38,34 +35,25 @@ const opened = ref<Task | null>(null);
 
 <template>
   <div class="phone-day-todos">
-    <Section v-if="shown" title="To do">
-      <template v-if="isToday" #link>
-        <RouterLink
-          :to="{ name: 'phone-lists', query: { from: 'day' } }"
-          class="link"
-        >
-          All todos
-        </RouterLink>
-      </template>
-      <template v-if="ready">
-        <PhoneLoadFailure
-          v-if="failure !== null"
-          :message="`Todos didn't load: ${failure}`"
-          :retry="retry"
-        />
-        <template v-else>
-          <PhoneTodoRow
-            v-for="row in todos"
-            :key="row.task.id"
-            :task="row.task"
-            :date="date"
-            :note="row.note"
-            @open="opened = row.task"
-          />
-          <PhoneNewTodoRow v-if="isToday" :is-listed="isListed" />
-        </template>
-      </template>
-    </Section>
+    <PhoneDaySection
+      title="To do"
+      all="All todos"
+      :is-today="isToday"
+      :ready="ready"
+      :is-empty="todos.length === 0"
+      :failure="failure === null ? null : `Todos didn't load: ${failure}`"
+      :retry="retry"
+    >
+      <PhoneTodoRow
+        v-for="row in todos"
+        :key="row.task.id"
+        :task="row.task"
+        :date="date"
+        :note="row.note"
+        @open="opened = row.task"
+      />
+      <PhoneNewTodoRow v-if="isToday" :is-listed="isListed" />
+    </PhoneDaySection>
 
     <PhoneTodoDialog
       v-if="opened"
@@ -75,11 +63,3 @@ const opened = ref<Task | null>(null);
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.link {
-  @include p.link;
-}
-</style>

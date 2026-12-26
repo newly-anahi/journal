@@ -12,7 +12,7 @@ const props = defineProps<{ task: Task; date: string; note?: string }>();
 
 defineEmits<{ open: [] }>();
 
-const { changeTask, latestTask, retryRemove, isDeleteFailed } = useTasks();
+const { changeTask, latestTask } = useTasks();
 
 // A change that failed shows as not made, until a retry works.
 const failed = computed(() => taskChanges.errorOf(props.task.id) !== null);
@@ -64,11 +64,6 @@ const checklist = computed(() => latestTask(props.task).checklist);
       </template>
     </PhoneDetailsRow>
     <PhoneNotSaved v-if="failed" @retry="taskChanges.flush(task.id)" />
-    <PhoneNotSaved
-      v-if="isDeleteFailed(task.id)"
-      message="Not deleted."
-      @retry="retryRemove(task.id)"
-    />
   </div>
 </template>
 

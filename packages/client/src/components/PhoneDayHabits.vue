@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AddRow, Section } from "@journal/ui-common";
+import { AddRow } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
@@ -8,8 +8,8 @@ import { useSectionLoad } from "../composables/useSectionLoad";
 import { dayHabits } from "../dayHabits";
 import { sortHabits } from "../sort";
 import HabitDialog from "./HabitDialog.vue";
+import PhoneDaySection from "./PhoneDaySection.vue";
 import PhoneHabitRow from "./PhoneHabitRow.vue";
-import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
 // A day's "Habits", each with its week.
 const props = defineProps<{ date: string; today: string; ready: boolean }>();
@@ -33,43 +33,34 @@ const opened = ref<Habit | null>(null);
 
 <template>
   <div class="phone-day-habits">
-    <Section title="Habits">
-      <template v-if="date === today" #link>
-        <RouterLink
-          :to="{
-            name: 'phone-lists',
-            query: { list: 'habits', from: 'day' },
-          }"
-          class="link"
-        >
-          All habits
-        </RouterLink>
-      </template>
-      <template v-if="ready">
-        <PhoneLoadFailure
-          v-if="failure !== null"
-          :message="`Habits didn't load: ${failure}`"
-          :retry="retry"
+    <PhoneDaySection
+      title="Habits"
+      all="All habits"
+      list="habits"
+      :is-today="date === today"
+      :ready="ready"
+      :is-empty="rows.length === 0"
+      :failure="failure === null ? null : `Habits didn't load: ${failure}`"
+      :retry="retry"
+    >
+      <AddRow
+        v-if="rows.length === 0 && !hasActiveHabit"
+        label="Add a habit"
+        @add="adding = true"
+      />
+      <p v-else-if="rows.length === 0" class="empty">All done this week</p>
+      <template v-else>
+        <PhoneHabitRow
+          v-for="row in rows"
+          :key="row.habit.id"
+          :habit="row.habit"
+          :date="date"
+          :done="row.done"
+          week
+          @open="opened = row.habit"
         />
-        <AddRow
-          v-else-if="rows.length === 0 && !hasActiveHabit"
-          label="Add a habit"
-          @add="adding = true"
-        />
-        <p v-else-if="rows.length === 0" class="empty">All done this week</p>
-        <template v-else>
-          <PhoneHabitRow
-            v-for="row in rows"
-            :key="row.habit.id"
-            :habit="row.habit"
-            :date="date"
-            :done="row.done"
-            week
-            @open="opened = row.habit"
-          />
-        </template>
       </template>
-    </Section>
+    </PhoneDaySection>
 
     <HabitDialog v-if="adding" @close="adding = false" />
     <HabitDialog
@@ -85,9 +76,6 @@ const opened = ref<Habit | null>(null);
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.link {
-  @include p.link;
-}
 .empty {
   @include p.note;
   margin: 0;

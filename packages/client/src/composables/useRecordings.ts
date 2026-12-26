@@ -25,7 +25,7 @@ import { createKeyedQueue } from "../keyedQueue";
 import { recordingFilename } from "../recordingFile";
 import { createReload } from "../reload";
 import { transcribe } from "../transcriber";
-import { markAnswered } from "./useEntries";
+import { markAnswered, useEntries } from "./useEntries";
 
 type Playing = { id: string; url: string };
 
@@ -231,8 +231,8 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     playing.value = null;
   }
 
-  function fail(e: unknown) {
-    error.value = messageOf(e);
+  function fail(what: string, e: unknown) {
+    error.value = `${what}: ${messageOf(e)}`;
   }
 
   const list = (id: string | undefined) =>
@@ -334,7 +334,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       stopPlaying();
       playing.value = { id: recording.id, url: URL.createObjectURL(blob) };
     } catch (e) {
-      fail(e);
+      fail("Voice note didn't play", e);
     } finally {
       fetching.value = null;
     }
@@ -351,7 +351,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       const blob = await api.recording.audio(recording.id, recording.mime_type);
       await download(recordingFilename(recording), blob);
     } catch (e) {
-      fail(e);
+      fail("Voice note not downloaded", e);
     } finally {
       fetching.value = null;
     }
@@ -394,7 +394,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     } catch (e) {
       if (!signal.aborted) {
         actionKey.value = targetKey(recording.prompt_response_id);
-        fail(e);
+        fail("Not turned into text", e);
       }
     } finally {
       if (transcriptionAbort === controller) cancelTranscription();
@@ -409,7 +409,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       const updated = await api.recording.setTranscript(recording.id, null);
       replaceRecording(updated);
     } catch (e) {
-      fail(e);
+      fail("Text not removed", e);
     }
   }
 
@@ -425,8 +425,12 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       await api.recording.remove(id);
       if (playing.value?.id === id) stopPlaying();
       recordings.value = recordings.value.filter((r) => r.id !== id);
+      // The day may hold nothing now.
+      useEntries()
+        .reloadEntries()
+        .catch(() => {});
     } catch (e) {
-      fail(e);
+      fail("Voice note not deleted", e);
     }
   }
 
@@ -490,6 +494,7 @@ export function provideRecordings(
 
 export function injectRecordings(): EntryRecordings {
   const recordings = inject(recordingsKey);
-  if (!recordings) throw new Error("VoiceNotes needs EntryDetail's recordings");
+  if (!recordings)
+    throw new Error("injectRecordings needs a provideRecordings above it");
   return recordings;
 }

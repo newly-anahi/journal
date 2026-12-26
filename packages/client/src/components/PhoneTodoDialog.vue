@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   Choice,
-  Confirm,
   Field,
   FormDialog,
   Icon,
@@ -184,8 +183,12 @@ async function save() {
   if (saved) emit("close");
 }
 
+const deleting = ref(false);
+
 async function remove() {
+  deleting.value = true;
   const removed = await attemptOnce(id, () => removeTask(id));
+  deleting.value = false;
   if (removed) emit("close");
 }
 </script>
@@ -197,6 +200,9 @@ async function remove() {
     :can-save="text.trim() !== '' && (choice !== 'other' || date !== '')"
     :error="error"
     :focus-first="!task"
+    :deletes="task && { title: 'Delete this todo?' }"
+    :deleting="deleting"
+    @delete="remove"
     @save="save"
     @close="emit('close')"
   >
@@ -251,17 +257,6 @@ async function remove() {
         </div>
       </div>
     </Field>
-    <template v-if="task" #delete>
-      <Confirm
-        title="Delete this todo?"
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <IconButton variant="danger" aria-label="Delete" @click="remove">
-          <Icon :icon="Trash2" :size="20" />
-        </IconButton>
-      </Confirm>
-    </template>
   </FormDialog>
 </template>
 

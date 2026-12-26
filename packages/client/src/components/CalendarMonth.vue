@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Button, Icon, IconButton } from "@journal/ui-common";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
-import { DateTime } from "luxon";
 import { computed } from "vue";
 
 import {
@@ -10,6 +9,7 @@ import {
   formatMonthTitle,
   shiftMonth,
 } from "../calendarMonth";
+import { useToday } from "../composables/useToday";
 import { formatIsoWeekday, WEEKDAYS_SHOWN } from "../dates";
 import DayCell from "./DayCell.vue";
 
@@ -25,7 +25,7 @@ const month = defineModel<string>("month", { required: true });
 const WEEKDAYS = WEEKDAYS_SHOWN.map(formatIsoWeekday);
 
 const grid = computed(() => buildMonthGrid(month.value));
-const today = computed(() => DateTime.now().toISODate());
+const today = useToday();
 const isCurrentMonth = computed(() => month.value === currentMonth());
 </script>
 

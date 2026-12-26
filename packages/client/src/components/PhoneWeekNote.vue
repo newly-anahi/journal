@@ -15,10 +15,10 @@ const { text, pending, error, flush } = useWeekNoteBox(props.weekStart);
 </script>
 
 <template>
-  <Section title="What to change next week" class="phone-week-note">
-    <template v-if="ready">
-      <slot />
-      <div>
+  <div class="phone-week-note">
+    <Section title="What to change next week">
+      <template v-if="ready">
+        <slot />
         <GrowingText
           v-model="text"
           plain
@@ -28,16 +28,18 @@ const { text, pending, error, flush } = useWeekNoteBox(props.weekStart);
           :disabled="!loaded"
           @blur="flush"
         />
-        <PhoneSaveStatus
-          class="status"
-          :pending="pending"
-          :failed="error !== null"
-          stored
-          @retry="flush"
-        />
-      </div>
-    </template>
-  </Section>
+      </template>
+    </Section>
+    <!-- Its line is kept under the card, so nothing moves while typing. -->
+    <PhoneSaveStatus
+      v-if="ready"
+      class="status"
+      :pending="pending"
+      :failed="error !== null"
+      stored
+      @retry="flush"
+    />
+  </div>
 </template>
 
 <style scoped lang="scss">

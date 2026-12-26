@@ -23,6 +23,7 @@ import { download } from "./download";
 import { messageOf } from "./errors";
 import { weekAsked, weekOf } from "./habitWeek";
 import { MOODS } from "./mood";
+import { oneLine } from "./oneLine";
 import { sortBucketItems, sortHabits } from "./sort";
 import { weekHabits, weekStartOf } from "./weekReview";
 
@@ -132,10 +133,6 @@ export type ExportData = {
 
 const isBlank = (text: string | null | undefined): boolean => {
   return (text ?? "").trim() === "";
-};
-
-const oneLine = (text: string): string => {
-  return text.replace(/\r\n|[\r\n]/g, " ");
 };
 
 /**
@@ -273,6 +270,14 @@ const toDayBlocks = (data: ExportData, date: string): string[] => {
   return titled(`# ${formatFullDay(date)}`, blocks);
 };
 
+// A week's note under its heading, empty without one.
+const noteSections = (data: ExportData, start: string): string[] => {
+  const note = data.notes.find((n) => n.week_start === start)?.text;
+  const noted = isBlank(note) ? [] : [contain(note!, 2)];
+
+  return titled("## What to change next week", noted);
+};
+
 const toWeekBlocks = (data: ExportData, start: string): string[] => {
   const days = weekOf(start).flatMap((date) => {
     const sections = daySections(data, date, 3);
@@ -281,8 +286,7 @@ const toWeekBlocks = (data: ExportData, start: string): string[] => {
 
   const isThisWeek = start === weekStartOf(data.today);
   const rows = weekHabits(sortHabits(data.habits), start, isThisWeek);
-  const note = data.notes.find((n) => n.week_start === start)?.text;
-  const noted = isBlank(note) ? [] : [contain(note!, 2)];
+  const noted = noteSections(data, start);
 
   const hasTicks = rows.some((row) => row.days.length > 0);
   if (days.length === 0 && !hasTicks && noted.length === 0) return [];
@@ -301,19 +305,31 @@ const toWeekBlocks = (data: ExportData, start: string): string[] => {
     `# ${formatWeekTitle(start)}`,
     ...days,
     ...titled("## Habits", habits.length === 0 ? [] : [habits.join("\n")]),
-    ...titled("## What to change next week", noted),
+    ...noted,
   ];
 };
 
-// Every page by its day, oldest first: the diary and the questions alone.
-const toPageBlocks = (data: ExportData): string[] => {
-  const oldestFirst = [...data.pages].sort((a, b) =>
-    a.entry_date.localeCompare(b.entry_date),
-  );
+// The Sundays of the weeks anything is in, oldest first.
+const weeksHeld = (data: ExportData): string[] => {
+  const dates = [
+    ...data.pages.map((page) => page.entry_date),
+    ...data.moods.map((mood) => mood.mood_date),
+    ...data.tasks.flatMap((task) => task.done_date ?? []),
+    ...data.bucket.flatMap((item) => item.completions.map((c) => c.done_date)),
+    ...data.habits.flatMap((habit) => habit.done_dates),
+    ...data.notes.map((note) => note.week_start),
+  ];
 
-  return oldestFirst.flatMap((page) => {
-    const sections = [...nameSections(page), ...pageSections(page, 2)];
-    return titled(`# ${formatFullDay(page.entry_date)}`, sections);
+  return [...new Set(dates.map(weekStartOf))].sort();
+};
+
+// Each day as its own file has it, oldest first, a week's note after its days.
+const toAllBlocks = (data: ExportData): string[] => {
+  return weeksHeld(data).flatMap((start) => {
+    const days = weekOf(start).flatMap((date) => toDayBlocks(data, date));
+    const week = `# ${formatWeekTitle(start)}`;
+
+    return [...days, ...titled(week, noteSections(data, start))];
   });
 };
 
@@ -324,7 +340,7 @@ const toBlocks = (data: ExportData, range: ExportRange): string[] => {
     case "week":
       return toWeekBlocks(data, range.start);
     case "all":
-      return toPageBlocks(data);
+      return toAllBlocks(data);
   }
 };
 
@@ -367,16 +383,19 @@ const loadPages = async (
 
 const loadData = async (range: ExportRange): Promise<ExportData> => {
   const today = DateTime.now().toISODate();
-  if (range.kind === "all") {
-    const pages = await loadPages(() => true);
-    const none = { moods: [], tasks: [], bucket: [], habits: [], notes: [] };
+  const isWanted = (date: string): boolean => {
+    switch (range.kind) {
+      case "day":
+        return date === range.date;
+      case "week":
+        return weekOf(range.start).includes(date);
+      case "all":
+        return true;
+    }
+  };
 
-    return { pages, ...none, today };
-  }
-
-  const dates = range.kind === "day" ? [range.date] : weekOf(range.start);
   const [pages, moods, tasks, bucket, habits, notes] = await Promise.all([
-    loadPages((date) => dates.includes(date)),
+    loadPages(isWanted),
     loadPart("the moods", api.mood.list()),
     loadPart("the todos", api.task.list()),
     loadPart("the bucket list", api.bucketList.list()),

@@ -12,7 +12,7 @@ import {
 } from "../dayQuestions";
 import { paramFromSlideIndex } from "../questionPager";
 
-// A row per set of the day, opening its questions, then "Another set".
+// A row per set of the day, opening its questions, then one to pick another.
 const props = defineProps<{
   date: string;
   sets: DayQuestionSet[];
@@ -68,8 +68,16 @@ const rows = computed(() =>
 
 const choosing = ref(false);
 
+// With no set above it, there is none to be another of.
+const chooseLabel = computed(() =>
+  props.sets.length === 0 ? "Pick a set" : "Another set",
+);
 const choices = computed(() =>
-  props.others.map((set) => ({ id: set.id, label: set.name })),
+  props.others.map((set) => ({
+    id: set.id,
+    label: set.name,
+    ...(set.questions.length === 0 && { note: "No questions yet" }),
+  })),
 );
 
 function pick(id: string) {
@@ -114,11 +122,11 @@ function open(set: DayQuestionSet) {
     </template>
   </ListRow>
   <template v-if="others.length > 0">
-    <AddRow label="Another set" @add="choosing = true" />
+    <AddRow :label="chooseLabel" @add="choosing = true" />
   </template>
   <PickDialog
     v-if="choosing"
-    title="Another set"
+    :title="chooseLabel"
     :options="choices"
     @pick="pick"
     @close="choosing = false"

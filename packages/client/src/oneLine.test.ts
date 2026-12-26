@@ -1,7 +1,7 @@
 // Guards a text kept to one line: a paste must not join its words.
 import { describe, expect, it } from "vitest";
 
-import { oneLine } from "./setBox";
+import { oneLine } from "./oneLine";
 
 describe("oneLine", () => {
   it("puts pasted lines on one", () => {

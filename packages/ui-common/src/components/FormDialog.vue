@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { Trash2 } from "lucide-vue-next";
 import { onMounted, ref, useTemplateRef } from "vue";
 
 import Alert from "./Alert.vue";
 import AskDialog from "./AskDialog.vue";
 import Button from "./Button.vue";
+import Confirm from "./Confirm.vue";
+import Icon from "./Icon.vue";
+import IconButton from "./IconButton.vue";
 import Modal from "./Modal.vue";
 
 // A form's title and fields, then one foot: delete, one more action,
@@ -15,9 +19,13 @@ const props = defineProps<{
   error: string | null;
   /** The cursor starts in the first box. */
   focusFirst?: boolean;
+  /** What deleting asks first. None: no bin. */
+  deletes?: { title: string; message?: string };
+  /** The delete is under way. */
+  deleting?: boolean;
 }>();
 
-const emit = defineEmits<{ save: []; close: [] }>();
+const emit = defineEmits<{ save: []; close: []; delete: [] }>();
 
 const changed = ref(false);
 // Whether "Discard your changes?" is open.
@@ -39,8 +47,13 @@ function onInput() {
   changed.value = true;
 }
 
+// Days, pills and a list's bins are buttons, which send no input.
+function onClick(e: MouseEvent) {
+  if ((e.target as Element).closest("button")) changed.value = true;
+}
+
 function save() {
-  if (!props.saving && props.canSave) emit("save");
+  if (!props.saving && !props.deleting && props.canSave) emit("save");
 }
 
 // Enter in a single-line box saves.
@@ -65,19 +78,39 @@ function leave() {
         ref="fields"
         class="fields"
         @input="onInput"
+        @click="onClick"
         @keydown.enter="onEnter"
       >
         <slot />
       </div>
       <div class="foot">
         <Alert v-if="error !== null">{{ error }}</Alert>
+        <p v-if="deleting" class="deleting" role="status">Deleting...</p>
         <div class="actions">
           <div class="others">
-            <slot name="delete" />
+            <Confirm
+              v-if="deletes"
+              :title="deletes.title"
+              :message="deletes.message"
+              confirm-label="Delete"
+              variant="danger"
+            >
+              <IconButton
+                variant="danger"
+                aria-label="Delete"
+                @click="emit('delete')"
+              >
+                <Icon :icon="Trash2" :size="20" />
+              </IconButton>
+            </Confirm>
             <slot name="action" />
           </div>
           <Button @click="leave">Cancel</Button>
-          <Button variant="accent" :disabled="saving || !canSave" @click="save">
+          <Button
+            variant="accent"
+            :disabled="saving || deleting || !canSave"
+            @click="save"
+          >
             {{ saving ? "Saving..." : "Save" }}
           </Button>
         </div>
@@ -113,6 +146,10 @@ function leave() {
   :deep(.text-input) {
     @include m.box;
   }
+}
+.deleting {
+  @include m.note;
+  margin: 0;
 }
 // Stays in view while the fields scroll.
 // Reaches into Modal's padding, so nothing shows under it.

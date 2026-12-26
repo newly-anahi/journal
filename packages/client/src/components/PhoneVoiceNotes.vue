@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
       <template v-if="clip.error !== null" #end>
         <RetryButton @click="sendRecording(clip)" />
         <Confirm
-          title="Delete this recording?"
+          :title="`Delete the ${formatClipLength(clip.durationMs)} voice note?`"
           message="It was never saved, so the audio will be gone for good."
           confirm-label="Delete"
           variant="danger"

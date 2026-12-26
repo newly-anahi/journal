@@ -88,12 +88,12 @@ describe("scheduled notifications", () => {
     expect([...phone.scheduled]).toEqual([101]);
   });
 
-  it("doesn't schedule over a listed one that is showing", async () => {
+  it("schedules a moved listed one over the one showing", async () => {
     phone.showing = new Set([112]);
 
     await scheduleListed([planned(112), planned(113)]);
 
-    expect([...phone.scheduled]).toEqual([113]);
+    expect([...phone.scheduled]).toEqual([112, 113]);
   });
 
   it("clears one notification's listed ones only", async () => {

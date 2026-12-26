@@ -73,7 +73,7 @@ function setOn(notification: JournalNotification, on: boolean) {
 
 <template>
   <div class="notification-list">
-    <Section title="Notifications" class="section-notifications">
+    <Section title="Notifications">
       <div v-if="blocked" class="blocked">
         <Alert>Android doesn't allow Journal's notifications</Alert>
         <Button v-if="notificationSettingsAvailable" @click="openSettings">
@@ -107,15 +107,14 @@ function setOn(notification: JournalNotification, on: boolean) {
           />
         </template>
       </ListRow>
+      <Alert v-if="error !== null">{{ error }}</Alert>
+      <PhoneLoadFailure
+        v-if="!loaded && loadError !== null"
+        :message="`Habits didn't load: ${loadError}`"
+        :retry="() => load(loadHabits)"
+      />
       <AddRow label="Add a notification" @add="dialog = {}" />
     </Section>
-    <Alert v-if="error !== null">{{ error }}</Alert>
-    <PhoneLoadFailure
-      v-if="!loaded && loadError !== null"
-      :message="`Habits didn't load: ${loadError}`"
-      :retry="() => load(loadHabits)"
-    />
-
     <NotificationDialog
       v-if="dialog"
       :notification="dialog.notification"
@@ -125,16 +124,6 @@ function setOn(notification: JournalNotification, on: boolean) {
 </template>
 
 <style scoped lang="scss">
-.notification-list {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-
-  .section-notifications {
-    align-self: stretch;
-  }
-}
 .blocked {
   display: flex;
   flex-direction: column;

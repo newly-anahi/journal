@@ -1,4 +1,4 @@
-import { ref, shallowReactive } from "vue";
+import { ref } from "vue";
 
 import {
   api,
@@ -6,7 +6,7 @@ import {
   type Task,
   type UpdateTaskBody,
 } from "../api";
-import { createDrafts, trackUnsaved } from "../drafts";
+import { createDrafts } from "../drafts";
 import { isGone } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
@@ -124,35 +124,15 @@ async function saveTask(id: string, changed: UpdateTaskBody) {
   }
 }
 
-// The deletes that failed, by task id. Only a tap sends one again.
-const failedDeletes = shallowReactive(new Set<string>());
-const isDeleteFailed = (id: string) => failedDeletes.has(id);
-
 function removeTask(id: string) {
   return inOrder(id, async () => {
-    failedDeletes.delete(id);
-    try {
-      await api.task.remove(id);
-    } catch (e) {
-      failedDeletes.add(id);
-      throw e;
-    }
+    await api.task.remove(id);
     taskTextDrafts.discard(id);
     taskChanges.discard(id);
     taskDetailsDrafts.discard(id);
     tasks.value = tasks.value.filter((t) => t.id !== id);
   });
 }
-
-// Its row, or the strip, says so: nothing more to do with a failure here.
-const retryRemove = (id: string) => removeTask(id).catch(() => {});
-
-trackUnsaved({
-  kind: "changes",
-  hasUnsaved: () => failedDeletes.size > 0,
-  hasFailed: () => failedDeletes.size > 0,
-  retry: () => [...failedDeletes].forEach(retryRemove),
-});
 
 export function useTasks() {
   return {
@@ -166,7 +146,5 @@ export function useTasks() {
     saveTask,
     changeTask,
     removeTask,
-    retryRemove,
-    isDeleteFailed,
   };
 }

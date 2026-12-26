@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Field } from "@journal/ui-common";
 import { computed } from "vue";
 
 import type { Habit } from "../api";
@@ -15,31 +16,23 @@ const shown = computed(() => habitWeeks(props.habit, today.value));
 
 <template>
   <div class="phone-habit-weeks">
-    <span class="label">Last 12 weeks</span>
-    <div
-      class="slots"
-      role="img"
-      :aria-label="`${shown.met} of ${shown.asked} weeks met`"
-    >
-      <HabitSlot
-        v-for="week in shown.weeks"
-        :key="week.start"
-        :state="week.state"
-      />
-    </div>
+    <Field label="Last 12 weeks" group>
+      <div
+        class="slots"
+        role="img"
+        :aria-label="`${shown.met} of ${shown.asked} weeks met`"
+      >
+        <HabitSlot
+          v-for="week in shown.weeks"
+          :key="week.start"
+          :state="week.state"
+        />
+      </div>
+    </Field>
   </div>
 </template>
 
 <style scoped lang="scss">
-.phone-habit-weeks {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.label {
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
-}
 .slots {
   display: flex;
   justify-content: space-between;

@@ -14,7 +14,7 @@ import { createTextDrafts, type TextDrafts } from "./textDrafts";
 
 // The set id of a question that has no set.
 const NO_SET = "other";
-const NO_SET_NAME = "Questions";
+const NO_SET_NAME = "Other questions";
 
 const { entries, findEntry, ensureEntry, reloadEntries } = useEntries();
 
@@ -313,6 +313,8 @@ export const questionDrafts: TextDrafts = createTextDrafts(
       response: text.trim() === "" ? null : text,
     });
     if (saved.response !== null) markAnswered(saved.entry_id);
+    // The day may hold nothing now.
+    else reloadEntries().catch(() => {});
     shareRows([saved]);
   },
 );

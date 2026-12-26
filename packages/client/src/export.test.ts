@@ -177,6 +177,30 @@ describe("buildExport", () => {
     );
   });
 
+  it("holds in all days what each day's file does, and each week's note", () => {
+    const markdown = buildExport(
+      data({
+        habits: [run],
+        notes: [{ week_start: "2026-12-20", text: "Sleep" }],
+      }),
+      { kind: "all" },
+    );
+
+    expect(markdown).toBe(
+      [
+        "# Monday 21 December 2026",
+        "## Habits",
+        "- Run",
+        "# Wednesday 23 December 2026",
+        "## Habits",
+        "- Run",
+        "# Week of 20 to 26 December 2026",
+        "## What to change next week",
+        "Sleep",
+      ].join("\n\n") + "\n",
+    );
+  });
+
   it("keeps the diary's headings under its own", () => {
     const body = "# Top\nWords\n---\n```\n# code";
     const markdown = buildExport(

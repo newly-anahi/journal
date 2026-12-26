@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-vue-next";
 import { computed } from "vue";
 
 import type { UnsentRecording } from "../composables/useRecordings";
-import { formatRecordingLabel } from "../dates";
+import { formatClipLength, formatRecordingLabel } from "../dates";
 import RetryButton from "./RetryButton.vue";
 
 // A recording the server doesn't have yet: when, how long, and that it's
@@ -26,7 +26,7 @@ const label = computed(() =>
       <div v-else class="recording-actions">
         <RetryButton @click="emit('retry')" />
         <Confirm
-          title="Delete this recording?"
+          :title="`Delete the ${formatClipLength(clip.durationMs)} voice note?`"
           message="It was never saved, so the audio will be gone for good."
           confirm-label="Delete"
           variant="danger"

@@ -104,10 +104,12 @@ async function createQuestion(id: string, setId: string, text: string) {
   );
 
   const set = bank.value.find((g) => g.id === setId);
-  // A load may have brought it first.
-  if (set && !set.prompts.some((p) => p.id === prompt.id)) {
-    set.prompts.push(prompt);
-  }
+  if (!set) return;
+
+  // A load, or an earlier send, may have listed it.
+  const index = set.prompts.findIndex((p) => p.id === prompt.id);
+  if (index === -1) set.prompts.push(prompt);
+  else set.prompts[index] = prompt;
 }
 
 async function rewordQuestion(id: string, text: string) {

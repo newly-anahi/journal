@@ -93,7 +93,7 @@ const searchedAll = computed(
 
       <Section v-if="results.length > 0 || searchedAll" class="results">
         <PhoneEmptyNote v-if="results.length === 0">
-          {{ entries.length === 0 ? "No entries yet" : "No entries match" }}
+          {{ entries.length === 0 ? "No pages yet" : "No pages match" }}
         </PhoneEmptyNote>
         <PhoneEntryRow
           v-for="{ entry, line } in results"

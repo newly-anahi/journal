@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FormDialog, TextInput } from "@journal/ui-common";
+import { Field, FormDialog, TextInput } from "@journal/ui-common";
 import { ref } from "vue";
 
 import { useAction } from "../composables/useAction";
@@ -60,10 +60,12 @@ async function save() {
     :saving="saving"
     :can-save="name.trim() !== ''"
     :error="error"
-    focus-first
+    :focus-first="!set"
     @save="save"
     @close="emit('close')"
   >
-    <TextInput v-model="name" placeholder="Name" aria-label="Set name" />
+    <Field label="Name">
+      <TextInput v-model="name" />
+    </Field>
   </FormDialog>
 </template>

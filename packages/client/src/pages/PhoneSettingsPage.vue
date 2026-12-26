@@ -100,7 +100,7 @@ watch(isAllSaved, (isSaved) => {
         </template>
       </ListRow>
       <ExportButton
-        label="Export all pages"
+        label="Export all days"
         :range="{ kind: 'all' }"
         :save="saveAll"
       />
@@ -117,7 +117,7 @@ watch(isAllSaved, (isSaved) => {
     <AskDialog
       v-model="asking"
       :title="question"
-      :confirm-label="locking ? 'Locking...' : 'Lock and lose it'"
+      :confirm-label="locking ? 'Locking...' : 'Lock anyway'"
       variant="danger"
       :busy="locking"
       @confirm="lockNow"

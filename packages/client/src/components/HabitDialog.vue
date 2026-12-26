@@ -3,14 +3,10 @@ import {
   Button,
   Chip,
   Choice,
-  Confirm,
   Field,
   FormDialog,
-  Icon,
-  IconButton,
   TextInput,
 } from "@journal/ui-common";
-import { Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
@@ -96,8 +92,12 @@ async function save(active?: boolean) {
   emit("close");
 }
 
+const deleting = ref(false);
+
 async function remove(id: string) {
+  deleting.value = true;
   const removed = await attemptOnce(id, () => removeHabit(id));
+  deleting.value = false;
   if (!removed) return;
 
   removeHabitFromNotifications(id);
@@ -111,10 +111,23 @@ async function remove(id: string) {
     :saving="saving"
     :can-save="name.trim() !== ''"
     :error="error"
+    :focus-first="!habit"
+    :deletes="
+      habit && {
+        title: 'Delete this habit?',
+        message: habit.active
+          ? 'Its history is deleted too. Stop it instead to keep it.'
+          : 'Its history is deleted too.',
+      }
+    "
+    :deleting="deleting"
+    @delete="habit && remove(habit.id)"
     @save="save()"
     @close="emit('close')"
   >
-    <TextInput v-model="name" placeholder="Name" aria-label="Habit name" />
+    <Field label="Habit">
+      <TextInput v-model="name" />
+    </Field>
     <Field label="Smallest version that counts">
       <TextInput v-model="minimum" />
     </Field>
@@ -141,26 +154,6 @@ async function remove(id: string) {
       </div>
     </Field>
     <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
-    <template v-if="habit" #delete>
-      <Confirm
-        title="Delete this habit?"
-        :message="
-          habit.active
-            ? 'Its history is deleted too. Stop it instead to keep it.'
-            : 'Its history is deleted too.'
-        "
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <IconButton
-          variant="danger"
-          aria-label="Delete"
-          @click="remove(habit.id)"
-        >
-          <Icon :icon="Trash2" :size="20" />
-        </IconButton>
-      </Confirm>
-    </template>
     <template v-if="habit" #action>
       <Button
         :disabled="saving || name.trim() === ''"

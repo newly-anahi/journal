@@ -3,7 +3,7 @@ import { computed } from "vue";
 
 import type { BucketListItem } from "../api";
 import { doneBefore, isDoneOn } from "../bucketDay";
-import { bucketTicks, useBucketList } from "../composables/useBucketList";
+import { bucketTicks } from "../composables/useBucketList";
 import { shownTick } from "../drafts";
 import PhoneDetailsRow from "./PhoneDetailsRow.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
@@ -13,8 +13,6 @@ import PhoneTick from "./PhoneTick.vue";
 const props = defineProps<{ item: BucketListItem; date: string }>();
 
 defineEmits<{ open: [] }>();
-
-const { retryRemove, isDeleteFailed } = useBucketList();
 
 const before = computed(() => doneBefore(props.item, props.date));
 
@@ -58,10 +56,5 @@ function toggle() {
       </template>
     </PhoneDetailsRow>
     <PhoneNotSaved v-if="tickFailed" @retry="bucketTicks.flush(key)" />
-    <PhoneNotSaved
-      v-if="isDeleteFailed(item.id)"
-      message="Not deleted."
-      @retry="retryRemove(item.id)"
-    />
   </div>
 </template>

@@ -323,9 +323,9 @@ Exists today
 - `health`: GET
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
-- Markdown export (one entry, "Export entries (text)", and on the phone a day or a week) is built in the client from decrypted data
-  - The entry exports stay entry text: no recordings, moods, weeks, tasks, habits, bucket list, lessons or prompt groups
-  - A day or a week adds voice note transcripts, mood, todos done and habits, and a week its note
+- Markdown export (one entry, "Export entries (text)", and on the phone a day, a week or all days) is built in the client from decrypted data
+  - The laptop's two stay entry text: no recordings, moods, weeks, tasks, habits, bucket list, lessons or prompt groups
+  - The phone's add voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 

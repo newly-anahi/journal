@@ -2,12 +2,12 @@ import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
 import { doneOn, lastDayAhead } from "./dayTodos";
-import { isWeekMet, weekAsked, weekOf } from "./habitWeek";
+import { weekAsked, weekOf } from "./habitWeek";
 import { todoGroups } from "./todoGroups";
 
 type QueryParam = string | null | Array<string | null> | undefined;
 
-export type HabitRow = { habit: Habit; days: string[]; met: boolean };
+export type HabitRow = { habit: Habit; days: string[] };
 
 /** The Sunday of the week `date` falls in. */
 export const weekStartOf = (date: string): string => {
@@ -47,7 +47,7 @@ export const weekHabits = (
   const week = weekOf(weekStart);
   const rows = habits.map((habit) => {
     const days = week.filter((day) => habit.done_dates.includes(day));
-    return { habit, days, met: isWeekMet(habit, weekStart) };
+    return { habit, days };
   });
 
   return rows.filter(({ habit, days }) => {

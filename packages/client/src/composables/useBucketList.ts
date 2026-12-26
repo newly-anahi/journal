@@ -1,4 +1,4 @@
-import { ref, shallowReactive } from "vue";
+import { ref } from "vue";
 
 import {
   api,
@@ -6,7 +6,7 @@ import {
   type CreateBucketListItemBody,
   type UpdateBucketListItemBody,
 } from "../api";
-import { createDrafts, trackUnsaved } from "../drafts";
+import { createDrafts } from "../drafts";
 import { isGone } from "../errors";
 import { createReload } from "../reload";
 
@@ -44,32 +44,12 @@ async function updateBucketListItem(
   if (index !== -1) items.value[index] = updated;
 }
 
-// The deletes that failed, by item id. Only a tap sends one again.
-const failedDeletes = shallowReactive(new Set<string>());
-const isDeleteFailed = (id: string) => failedDeletes.has(id);
-
 async function removeBucketListItem(id: string) {
-  failedDeletes.delete(id);
-  try {
-    await api.bucketList.remove(id);
-  } catch (e) {
-    failedDeletes.add(id);
-    throw e;
-  }
+  await api.bucketList.remove(id);
   const ticks = bucketTicks.keys().filter((key) => key.startsWith(`${id}/`));
   ticks.forEach(bucketTicks.discard);
   items.value = items.value.filter((item) => item.id !== id);
 }
-
-// Its row, or the strip, says so: nothing more to do with a failure here.
-const retryRemove = (id: string) => removeBucketListItem(id).catch(() => {});
-
-trackUnsaved({
-  kind: "changes",
-  hasUnsaved: () => failedDeletes.size > 0,
-  hasFailed: () => failedDeletes.size > 0,
-  retry: () => [...failedDeletes].forEach(retryRemove),
-});
 
 async function logCompletion(itemId: string, entryDate: string) {
   const completion = await api.bucketList.addCompletion(itemId, {
@@ -122,8 +102,6 @@ export function useBucketList() {
     createBucketListItem,
     updateBucketListItem,
     removeBucketListItem,
-    retryRemove,
-    isDeleteFailed,
     logCompletion,
     unlogCompletion,
   };

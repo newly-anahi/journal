@@ -19,6 +19,7 @@ import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayHabits from "../components/PhoneDayHabits.vue";
 import PhoneDayName from "../components/PhoneDayName.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
+import PhoneDaySection from "../components/PhoneDaySection.vue";
 import PhoneDayTodos from "../components/PhoneDayTodos.vue";
 import PhoneLessonDialog from "../components/PhoneLessonDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
@@ -324,41 +325,32 @@ watch(isQuestion, async (question) => {
         @settled="bucketSettled = true"
       />
 
-      <Section title="Questions">
-        <template v-if="isToday" #link>
-          <RouterLink
-            :to="{
-              name: 'phone-lists',
-              query: { list: 'questions', from: 'day' },
-            }"
-            class="link"
-          >
-            All questions
-          </RouterLink>
-        </template>
-        <template v-if="ready">
-          <PhoneLoadFailure
-            v-if="isHeld"
-            :message="
-              questionsFailure === null
-                ? 'Loading...'
-                : `Questions didn't load: ${questionsFailure}`
-            "
-            :retry="retryQuestions"
-          />
-          <PhoneAddSet
-            v-else-if="
-              questions.sets.length === 0 && questions.others.length === 0
-            "
-          />
-          <PhoneDayQuestions
-            v-else
-            :date="date"
-            :sets="questions.sets"
-            :others="questions.others"
-          />
-        </template>
-      </Section>
+      <PhoneDaySection
+        title="Questions"
+        all="All questions"
+        list="questions"
+        :is-today="isToday"
+        :ready="ready"
+        :is-empty="false"
+        :failure="
+          !isHeld
+            ? null
+            : questionsFailure === null
+              ? 'Loading...'
+              : `Questions didn't load: ${questionsFailure}`
+        "
+        :retry="retryQuestions"
+      >
+        <PhoneAddSet
+          v-if="questions.sets.length === 0 && questions.others.length === 0"
+        />
+        <PhoneDayQuestions
+          v-else
+          :date="date"
+          :sets="questions.sets"
+          :others="questions.others"
+        />
+      </PhoneDaySection>
 
       <Section v-if="ready && lesson" class="lesson">
         <ListRow opens @open="openedLesson = lesson">

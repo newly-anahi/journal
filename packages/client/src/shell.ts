@@ -208,20 +208,10 @@ const withoutUnchangedShowing = async (
   });
 };
 
-// A dated one that has fired has no schedule to compare: showing, it stays.
-const withoutShowing = async (
-  wanted: LocalNotificationSchema[],
-): Promise<LocalNotificationSchema[]> => {
-  const showing = await showingIds();
-
-  return wanted.filter((next) => !showing.has(next.id));
-};
-
 // Makes the scheduled ones of a kind, the ids `isOwn` picks, the planned ones.
 const replaceScheduled = async (
   planned: LocalNotificationSchema[],
   isOwn: (id: number) => boolean,
-  toWrite: typeof withoutShowing,
 ): Promise<void> => {
   const plannedIds = new Set(planned.map((n) => n.id));
   await cancelWhere((id) => isOwn(id) && !plannedIds.has(id));
@@ -236,7 +226,7 @@ const replaceScheduled = async (
     isExactNotification,
   }));
 
-  const notifications = await toWrite(wanted);
+  const notifications = await withoutUnchangedShowing(wanted);
   if (notifications.length === 0) return;
 
   await LocalNotifications.schedule({ notifications });
@@ -260,9 +250,7 @@ export const scheduleNameAlone = (
 ): Promise<void> => {
   const isNameAloneId = (id: number) => !isListedId(id);
 
-  return queued(() =>
-    replaceScheduled(planned, isNameAloneId, withoutUnchangedShowing),
-  );
+  return queued(() => replaceScheduled(planned, isNameAloneId));
 };
 
 /** Makes the phone's scheduled todo and habit notifications exactly these. */
@@ -272,7 +260,7 @@ export const scheduleListed = (
   return queued(async () => {
     if (listedClosed) return;
 
-    await replaceScheduled(planned, isListedId, withoutShowing);
+    await replaceScheduled(planned, isListedId);
   });
 };
 

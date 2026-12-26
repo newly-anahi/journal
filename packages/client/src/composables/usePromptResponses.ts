@@ -5,7 +5,7 @@ import { createDrafts, flushDrafts } from "../drafts";
 import { messageOf } from "../errors";
 import { createReload } from "../reload";
 import { useAction } from "./useAction";
-import { markAnswered } from "./useEntries";
+import { markAnswered, useEntries } from "./useEntries";
 
 // The latest answer saved, for the lists on screen.
 const lastSaved = shallowRef<PromptResponse>();
@@ -33,6 +33,12 @@ export const answerDrafts = createDrafts<string>(async (id, text) => {
     response: text.trim() === "" ? null : text,
   });
   if (saved.response !== null) markAnswered(saved.entry_id);
+  // The day may hold nothing now.
+  else {
+    useEntries()
+      .reloadEntries()
+      .catch(() => {});
+  }
   lastSaved.value = saved;
 });
 

@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import {
   Choice,
-  Confirm,
   Field,
   FormDialog,
   Icon,
-  IconButton,
   ListRow,
   Switch,
   TextInput,
   WeekdayPicker,
 } from "@journal/ui-common";
-import { Calendar, Trash2 } from "lucide-vue-next";
+import { Calendar } from "lucide-vue-next";
 import { computed, ref } from "vue";
 
 import { blockTime } from "../blockTime";
@@ -23,6 +21,7 @@ import {
   isTime,
   type JournalNotification,
   MAX_NAME_LENGTH,
+  nameForTime,
   notifiedHabits,
 } from "../notifications";
 
@@ -47,18 +46,19 @@ const minutes = ref(props.notification?.minutes ?? undefined);
 const days = ref(props.notification?.days ?? ALL_DAYS);
 const todos = ref(props.notification?.todos ?? false);
 
-const trimmed = computed(() =>
-  name.value.trim().slice(0, MAX_NAME_LENGTH).trim(),
-);
+// What a name left blank is saved as, shown grey in its box.
+const timeName = computed(() => nameForTime(time.value));
+const trimmed = computed(() => {
+  const typed = name.value.trim().slice(0, MAX_NAME_LENGTH).trim();
+  return typed === "" ? timeName.value : typed;
+});
 const habitNames = computed(() => {
   if (props.notification === undefined) return [];
 
   const held = notifiedHabits(props.notification, habits.value);
   return held.map((habit) => habit.text);
 });
-const canSave = computed(
-  () => trimmed.value !== "" && isTime(time.value) && days.value.length > 0,
-);
+const canSave = computed(() => isTime(time.value) && days.value.length > 0);
 
 // ============= Calendar =============
 
@@ -106,6 +106,17 @@ function remove(id: number) {
     :saving="false"
     :can-save="canSave"
     :error="error"
+    :focus-first="!notification"
+    :deletes="
+      notification && {
+        title: 'Delete this notification?',
+        message:
+          habitNames.length > 0
+            ? `No longer reminds you of: ${habitNames.join(', ')}`
+            : '',
+      }
+    "
+    @delete="notification && remove(notification.id)"
     @save="save"
     @close="emit('close')"
   >
@@ -113,7 +124,7 @@ function remove(id: number) {
       <TextInput
         v-model="name"
         :maxlength="MAX_NAME_LENGTH"
-        placeholder="Morning"
+        :placeholder="timeName"
       />
     </Field>
     <Field label="Time">
@@ -147,26 +158,6 @@ function remove(id: number) {
     <p v-if="habitNames.length > 0" class="habits">
       Habits: {{ habitNames.join(", ") }}
     </p>
-    <template v-if="notification" #delete>
-      <Confirm
-        title="Delete this notification?"
-        :message="
-          habitNames.length > 0
-            ? `No longer reminds you of: ${habitNames.join(', ')}`
-            : ''
-        "
-        confirm-label="Delete"
-        variant="danger"
-      >
-        <IconButton
-          variant="danger"
-          aria-label="Delete"
-          @click="remove(notification.id)"
-        >
-          <Icon :icon="Trash2" :size="20" />
-        </IconButton>
-      </Confirm>
-    </template>
   </FormDialog>
 </template>
 
