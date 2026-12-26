@@ -1,23 +1,36 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { useLongPress } from "../composables/useLongPress";
 import { formatDisplayDate } from "../dates";
+import FavoriteMark from "./FavoriteMark.vue";
 
-// One day of the month grid, as a button. A dot marks a written day, an outline
-// today. Attrs (the click listener) fall through to the button.
+// One day of the month grid, as a button. A dot marks a written day, a flower a
+// favorite one, an outline today. Held, a written day asks to be marked.
 const props = defineProps<{
   date: string;
   written: boolean;
+  favorite: boolean;
   today: boolean;
   muted?: boolean;
 }>();
+
+const emit = defineEmits<{ press: []; hold: [] }>();
+
+const longPress = useLongPress({
+  canHold: () => props.written,
+  hold: () => emit("hold"),
+  press: () => emit("press"),
+});
 
 const dayOfMonth = computed(() => Number(props.date.slice(-2)));
 
 const label = computed(() => {
   const entry = props.written ? ", has an entry" : "";
 
-  return `${formatDisplayDate(props.date)}${entry}`;
+  const favorite = props.favorite ? ", favorite" : "";
+
+  return `${formatDisplayDate(props.date)}${entry}${favorite}`;
 });
 </script>
 
@@ -27,9 +40,17 @@ const label = computed(() => {
     class="day"
     :class="{ muted, today }"
     :aria-label="label"
+    @pointerdown="longPress.onPointerDown"
+    @pointermove="longPress.onPointerMove"
+    @pointerup="longPress.onPointerUp"
+    @pointercancel="longPress.onPointerCancel"
+    @click="longPress.onClick"
   >
     <span>{{ dayOfMonth }}</span>
-    <span class="dot" :class="{ visible: written }" />
+    <span class="under">
+      <FavoriteMark v-if="favorite" filled :size="12" />
+      <span v-else class="dot" :class="{ visible: written }" />
+    </span>
   </button>
 </template>
 
@@ -63,6 +84,12 @@ const label = computed(() => {
   &.today {
     border-color: var(--color-accent);
   }
+}
+// The dot's and the flower's place, so the number stays put.
+.under {
+  display: flex;
+  align-items: center;
+  height: 12px;
 }
 .dot {
   width: 5px;

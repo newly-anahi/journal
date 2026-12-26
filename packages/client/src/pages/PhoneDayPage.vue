@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Habit, Lesson, Task } from "../api";
+import FavoriteMark from "../components/FavoriteMark.vue";
 import HabitDialog from "../components/HabitDialog.vue";
 import PhoneAddSet from "../components/PhoneAddSet.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
@@ -18,7 +19,11 @@ import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
 import PhoneTodoRow from "../components/PhoneTodoRow.vue";
 import { onAppReturn } from "../composables/useAppReturn";
 import { useDateParam } from "../composables/useDateParam";
-import { useEntries } from "../composables/useEntries";
+import {
+  isFavorite,
+  toggleFavorite,
+  useEntries,
+} from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
@@ -44,7 +49,8 @@ const isToday = date === today;
 const isQuestion = computed(() => route.name === "phone-question");
 
 const { entries, loaded, loadError, loadEntries, findEntry } = useEntries();
-const entryId = computed(() => findEntry(date)?.id);
+const entry = computed(() => findEntry(date));
+const entryId = computed(() => entry.value?.id);
 
 // ============= To do =============
 
@@ -414,10 +420,24 @@ watch(isQuestion, async (question) => {
       </button>
 
       <PhoneSection title="Diary">
-        <template v-if="ready && entryId !== undefined" #link>
-          <button type="button" class="link" @click="optionsId = entryId">
-            Page options
-          </button>
+        <template #link>
+          <!-- Always as tall as its buttons, so none moves the diary. -->
+          <div class="diary-actions">
+            <template v-if="ready && entry">
+              <button type="button" class="link" @click="optionsId = entry.id">
+                Page options
+              </button>
+              <button
+                type="button"
+                class="favorite"
+                aria-label="Favorite day"
+                :aria-pressed="isFavorite(entry)"
+                @click="toggleFavorite(entry)"
+              >
+                <FavoriteMark :filled="isFavorite(entry)" :size="22" />
+              </button>
+            </template>
+          </div>
         </template>
         <template v-if="ready">
           <PhoneLoadFailure
@@ -499,6 +519,16 @@ watch(isQuestion, async (question) => {
 }
 .link {
   @include p.link;
+}
+.diary-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.favorite {
+  @include p.link;
+  justify-content: center;
 }
 .add-habit {
   @include p.link;

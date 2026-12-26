@@ -2,8 +2,10 @@
 import { computed } from "vue";
 
 import type { Entry } from "../api";
+import { isFavorite } from "../composables/useEntries";
 import { formatDisplayDate } from "../dates";
 import type { FoundLine } from "../entrySearch";
+import FavoriteMark from "./FavoriteMark.vue";
 
 // One day's page in a list, the whole row opening it.
 const props = defineProps<{ entry: Entry; line?: FoundLine }>();
@@ -16,7 +18,12 @@ const day = computed(() => formatDisplayDate(props.entry.entry_date));
 <template>
   <button type="button" class="phone-entry-row" @click="$emit('open')">
     <span class="body">
-      <span class="day">{{ day }}</span>
+      <span class="day">
+        {{ day }}
+        <span v-if="isFavorite(entry)" role="img" aria-label="favorite">
+          <FavoriteMark filled :size="14" />
+        </span>
+      </span>
       <span v-if="entry.name !== day" class="name">{{ entry.name }}</span>
       <span v-if="line?.source !== undefined" class="source">
         {{ line.source }}

@@ -81,18 +81,34 @@ const firstLine = (body: string): string | undefined => {
   return lines.find((line) => line !== "");
 };
 
-/** The month's entries, newest first, each with its diary's first line if any. */
-export const monthEntries = <
-  T extends { entry_date: string; body: string | null },
->(
-  entries: T[],
-  month: string,
-): Array<{ entry: T; line?: FoundLine }> => {
-  const inMonth = entries.filter((e) => e.entry_date.startsWith(`${month}-`));
-  inMonth.sort((a, b) => b.entry_date.localeCompare(a.entry_date));
+type Page = { entry_date: string; body: string | null };
 
-  return inMonth.map((entry) => {
+type ListedPage<T> = { entry: T; line?: FoundLine };
+
+// Newest first, each with its diary's first line if any.
+const listPages = <T extends Page>(pages: T[]): ListedPage<T>[] => {
+  const sorted = [...pages].sort((a, b) =>
+    b.entry_date.localeCompare(a.entry_date),
+  );
+
+  return sorted.map((entry) => {
     const text = firstLine(entry.body ?? "");
     return text === undefined ? { entry } : { entry, line: { text } };
   });
+};
+
+/** The month's entries, newest first, each with its diary's first line if any. */
+export const monthEntries = <T extends Page>(
+  entries: T[],
+  month: string,
+): ListedPage<T>[] => {
+  return listPages(entries.filter((e) => e.entry_date.startsWith(`${month}-`)));
+};
+
+/** Every entry `isMarked` picks, listed as `monthEntries` lists them. */
+export const favoriteEntries = <T extends Page>(
+  entries: T[],
+  isMarked: (entry: T) => boolean,
+): ListedPage<T>[] => {
+  return listPages(entries.filter(isMarked));
 };

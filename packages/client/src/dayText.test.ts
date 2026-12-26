@@ -15,7 +15,13 @@ const { loadEntries } = useEntries();
 let server: Map<string, Entry>;
 
 const written = (date: string, body: string | null): Entry => {
-  const entry = { id: date, entry_date: date, name: date, body };
+  const entry = {
+    id: date,
+    entry_date: date,
+    name: date,
+    body,
+    favorite: false,
+  };
   server.set(date, entry);
   return entry;
 };
@@ -90,7 +96,13 @@ describe("a day's typed text", () => {
     server.delete("2026-12-08");
     server.set("2026-12-08", { ...entry, entry_date: "2026-12-09" });
     vi.mocked(api.entry.create).mockImplementation(async ({ entry_date }) => {
-      const made = { id: "new", entry_date, name: "", body: null };
+      const made = {
+        id: "new",
+        entry_date,
+        name: "",
+        body: null,
+        favorite: false,
+      };
       server.set("new", made);
       return made;
     });

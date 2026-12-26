@@ -84,6 +84,8 @@ export namespace Entry {
         "created_at": DateTime;
         /** Client-side ciphertext, never readable by the server. Short label for the entry, editable independently of body. */
         "name": string;
+        /** True when the owner marked the day to find it again. */
+        "favorite": boolean;
     };
     
     export const spec = {
@@ -94,6 +96,7 @@ export namespace Entry {
             ["body", String],
             ["created_at", Date],
             ["name", String],
+            ["favorite", Boolean],
         ] as const,
     };
 }

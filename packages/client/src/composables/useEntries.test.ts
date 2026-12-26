@@ -18,6 +18,7 @@ describe("patchEntry", () => {
       entry_date: "2026-12-24",
       name: "December 24, 2026",
       body: "old",
+      favorite: false,
     };
     vi.mocked(api.entry.list).mockResolvedValue([before]);
     let stored = before;
@@ -38,6 +39,7 @@ describe("patchEntry", () => {
       entry_date: "2026-12-23",
       name: "Lisbon",
       body: "new",
+      favorite: false,
     });
   });
 });

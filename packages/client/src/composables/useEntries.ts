@@ -2,7 +2,7 @@ import { ref, shallowRef } from "vue";
 
 import { api, type Entry, type UpdateEntryBody } from "../api";
 import { createDrafts } from "../drafts";
-import { messageOf } from "../errors";
+import { isGone, messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
 
@@ -117,9 +117,36 @@ function patchEntry(id: string, change: EntryChange) {
 /** Each entry's typed name, date and body until the server has them, by entry id. */
 export const entryDrafts = createDrafts<EntryChange>(patchEntry);
 
+/** Each day's mark until the server has it, by entry id. */
+export const favoriteTicks = createDrafts<boolean>(async (id, favorite) => {
+  // A page deleted meanwhile has no mark to keep.
+  if (!entries.value.some((e) => e.id === id)) return;
+
+  try {
+    await patchEntry(id, { favorite });
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    // Deleted elsewhere: the mark is dropped.
+    await refreshEntries();
+  }
+}, "changes");
+
+/** Whether the day is marked, a mark still on its way included. */
+export const isFavorite = (entry: Entry): boolean => {
+  return favoriteTicks.get(entry.id) ?? entry.favorite;
+};
+
+/** Marks or unmarks the day, shown at once. */
+export const toggleFavorite = (entry: Entry): Promise<void> => {
+  favoriteTicks.schedule(entry.id, !isFavorite(entry));
+  return favoriteTicks.flush(entry.id);
+};
+
 async function removeEntry(id: string) {
   await api.entry.remove(id);
   entryDrafts.discard(id);
+  favoriteTicks.discard(id);
   lastRemoved.value = entries.value.find((e) => e.id === id);
   entries.value = entries.value.filter((e) => e.id !== id);
 }

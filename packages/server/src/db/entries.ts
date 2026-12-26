@@ -28,10 +28,11 @@ export const updateEntrySchema = z
     entry_date: calendarDate.optional(),
     name: ciphertext.optional(),
     body: ciphertext.nullable().optional(),
+    favorite: z.boolean().optional(),
   })
   .refine(
     (body) => Object.values(body).some((value) => value !== undefined),
-    "Must send at least one of entry_date, name, body",
+    "Must send at least one of entry_date, name, body, favorite",
   );
 
 // entry_date comes back as a DateTime at UTC midnight of the stored day.
@@ -40,6 +41,7 @@ const toApiEntry = (row: Entry.t) => ({
   entry_date: row.entry_date.toISODate(),
   name: row.name,
   body: row.body,
+  favorite: row.favorite,
 });
 
 // Explicit return types: c.json() inference drops arrays and `undefined` unions.
@@ -95,6 +97,7 @@ export const updateEntry = async (
       ...(entryDate !== undefined ? { entry_date: entryDate } : {}),
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.body !== undefined ? { body: input.body } : {}),
+      ...(input.favorite !== undefined ? { favorite: input.favorite } : {}),
     })
     .where(Op.eq(EntryTable.c.id, id))
     .returning(...EntryTable.star)

@@ -1,0 +1,3 @@
+version = "entry-favorite#43a959"
+isolatedTx = false
+parents = [ "lesson#596983" ]

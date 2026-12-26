@@ -1,22 +1,32 @@
 <script setup lang="ts">
+import { Chip } from "@journal/ui-common";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { currentMonth, monthEntries, readMonthParam } from "../calendarMonth";
+import {
+  currentMonth,
+  favoriteEntries,
+  monthEntries,
+  readMonthParam,
+} from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
 import PhoneEntryRow from "../components/PhoneEntryRow.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
-import { useEntries } from "../composables/useEntries";
+import {
+  isFavorite,
+  toggleFavorite,
+  useEntries,
+} from "../composables/useEntries";
 import { useKeptScroll } from "../composables/useKeptScroll";
 
 const route = useRoute();
 const router = useRouter();
-const { entries, loaded, loadError, loadEntries } = useEntries();
+const { entries, loaded, loadError, loadEntries, findEntry } = useEntries();
 
-// The query and month live in the URL (`?q=walk&month=2026-12`), so Back from
-// a day brings them back.
-function replaceQuery(next: { q?: string; month?: string }) {
+// The query, month and list live in the URL (`?q=walk&month=2026-12`,
+// `?list=favorites`), so Back from a day brings them back.
+function replaceQuery(next: { q?: string; month?: string; list?: string }) {
   router.replace({ name: "phone-past", query: { ...route.query, ...next } });
 }
 
@@ -48,7 +58,28 @@ const entryDates = computed(
   () => new Set(entries.value.map((e) => e.entry_date)),
 );
 
-const listed = computed(() => monthEntries(entries.value, month.value));
+const favoriteDates = computed(
+  () => new Set(entries.value.filter(isFavorite).map((e) => e.entry_date)),
+);
+
+const showsFavorites = computed(() => route.query.list === "favorites");
+const listed = computed(() => {
+  if (showsFavorites.value) {
+    return favoriteEntries(entries.value, isFavorite);
+  }
+
+  return monthEntries(entries.value, month.value);
+});
+const emptyText = computed(() =>
+  showsFavorites.value
+    ? "Hold a day in the calendar, or tap the flower on it, to keep it here"
+    : "Nothing written this month",
+);
+
+function hold(date: string) {
+  const entry = findEntry(date);
+  if (entry) toggleFavorite(entry);
+}
 
 function openDay(date: string) {
   const query = { from: "past" };
@@ -78,13 +109,29 @@ useKeptScroll(scroller);
           <CalendarMonth
             v-model:month="month"
             :entry-dates="entryDates"
+            :favorite-dates="favoriteDates"
             @select="openDay"
+            @hold="hold"
           />
         </div>
+        <div class="switch" role="group" aria-label="Days listed">
+          <Chip
+            :active="!showsFavorites"
+            :aria-pressed="!showsFavorites"
+            @click="replaceQuery({ list: undefined })"
+          >
+            This month
+          </Chip>
+          <Chip
+            :active="showsFavorites"
+            :aria-pressed="showsFavorites"
+            @click="replaceQuery({ list: 'favorites' })"
+          >
+            Favorites
+          </Chip>
+        </div>
         <div class="days">
-          <p v-if="listed.length === 0" class="empty">
-            Nothing written this month
-          </p>
+          <p v-if="listed.length === 0" class="empty">{{ emptyText }}</p>
           <PhoneEntryRow
             v-for="{ entry, line } in listed"
             :key="entry.id"
@@ -116,6 +163,12 @@ useKeptScroll(scroller);
 }
 .month {
   padding-block: 0.5rem;
+}
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
 }
 .days > :not(:last-child) {
   border-bottom: 1px solid var(--color-border-soft);

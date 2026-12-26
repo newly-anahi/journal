@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildMonthGrid,
+  favoriteEntries,
   monthEntries,
   readMonthParam,
   shiftMonth,
@@ -112,5 +113,27 @@ describe("monthEntries", () => {
   it("gives no line for no diary text", () => {
     expect(lineOf(null)).toBeUndefined();
     expect(lineOf("  \n# \n")).toBeUndefined();
+  });
+});
+
+describe("favoriteEntries", () => {
+  it("picks every marked day of any month, newest first", () => {
+    const page = (entry_date: string, marked: boolean) => ({
+      entry_date,
+      body: null,
+      marked,
+    });
+    const pages = [
+      page("2025-03-04", true),
+      page("2026-12-01", false),
+      page("2026-11-30", true),
+    ];
+
+    const picked = favoriteEntries(pages, (p) => p.marked);
+
+    expect(picked.map((row) => row.entry.entry_date)).toEqual([
+      "2026-11-30",
+      "2025-03-04",
+    ]);
   });
 });

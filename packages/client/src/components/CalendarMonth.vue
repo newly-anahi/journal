@@ -13,12 +13,12 @@ import {
 import { formatIsoWeekday, WEEKDAYS_SHOWN } from "../dates";
 import DayCell from "./DayCell.vue";
 
-// A month grid, weeks starting Sunday. A dot marks a day in `entryDates`, an
-// outline today. A day after today can't be tapped, nor a later month opened.
-// The parent owns the month.
-defineProps<{ entryDates: Set<string> }>();
+// A month grid, weeks starting Sunday. A dot marks a day in `entryDates`, a
+// flower one in `favoriteDates`, an outline today. A day after today can't be
+// tapped, nor a later month opened. The parent owns the month.
+defineProps<{ entryDates: Set<string>; favoriteDates: Set<string> }>();
 
-const emit = defineEmits<{ select: [date: string] }>();
+const emit = defineEmits<{ select: [date: string]; hold: [date: string] }>();
 
 const month = defineModel<string>("month", { required: true });
 
@@ -55,16 +55,23 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
       <span v-for="weekday in WEEKDAYS" :key="weekday">{{ weekday }}</span>
     </div>
 
-    <div v-for="week in grid" :key="week[0]?.date" class="week">
+    <div
+      v-for="week in grid"
+      :key="week[0]?.date"
+      class="week"
+      @contextmenu.prevent
+    >
       <DayCell
         v-for="day in week"
         :key="day.date"
         :date="day.date"
         :written="entryDates.has(day.date)"
+        :favorite="favoriteDates.has(day.date)"
         :today="day.date === today"
         :muted="!day.inMonth"
         :disabled="day.date > today"
-        @click="emit('select', day.date)"
+        @press="emit('select', day.date)"
+        @hold="emit('hold', day.date)"
       />
     </div>
   </div>
@@ -75,6 +82,9 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  // A held day must not select text or open Android's menu.
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .month-header {
   display: flex;
