@@ -37,7 +37,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - Four tabs: Today, Week, Lists, Past
   - Settings, a question set and a question open over them, with a Back of their own
-- A day is one screen: its name, to do, habits, bucket list, questions, a lesson, diary, then links to the same day a month and years ago
+- A day is one screen: its name, to do, habits, bucket list, questions, a lesson, diary, then links to the same day a month and years ago, where something was written
+  - A past day leaves out to do, habits or bucket list when it has none
   - Its first line, name, answer, voice note or favorite mark creates the entry, so looking at a day stores nothing
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
@@ -46,29 +47,28 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Any day up to today can be a favorite, marked in its top bar
   - The phone neither moves nor deletes a day
 - Week: last week's note, the habits day by day, the todos done each day, a note for next week, and this week the seven days ahead
-  - A past week lists the habits it asked for or that were done in it: a new habit didn't fail in old weeks
+  - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
 - Lists: todos, habits, question sets, the bucket list and lessons, each added and edited here. A tick counts for today
 - Past: a month grid, then every favorite, and a search over names, diary, answers and voice texts
   - A long press on a day in the grid marks it a favorite, or unmarks it
-  - Answers and voice texts load when the search is first used
 - Settings: notifications, theme, export, Lock
-- Exports are markdown files, made on the device
-  - From Settings: every diary page with its answers
-  - Of one day or week, at the bottom of its screen: all it holds, like its todos, habits, mood and voice texts
+- Exports are markdown files, made on the device: a day or a week from the bottom of its screen, every day from Settings
+  - All each day holds, like its todos, habits, mood and voice texts
+  - What's typed and recorded is saved first. Something that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
-  - A list opened from a day, or a day opened from Week or Past, goes back there, scrolled as it was left
+  - A list or a day opened from a day, Week or Past goes back there, scrolled as it was left
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
-- Each return to the app loads the lists again and renews the session. On a new date it opens today, once no dialog is open
+- Each return to the app loads the lists again and renews the session. On a new date, after half an hour away, it opens today, once no dialog is open
 - Signed out: login leads back to the phone's screens
 
 ### What a phone screen is made of
 
 - `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
-  - A form: `FormDialog`, `Field` (a label over its control), `GrowingText`, `Choice` (one of a few), `WeekdayPicker`, `Switch`
-  - A pick from a longer list: `PickDialog`
-- A new screen uses them, never a row or card of its own
-- Its top bar buttons are teleported into `PhoneLayout`'s `#phone-bar-slot`
+  - A form: `FormDialog`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
+  - A pick from a longer list: `PickDialog`. A yes or no: `Confirm` around a button, else `AskDialog`
+- `PhoneList` frames each list in Lists, `PhoneDaySection` a day's part: both say what didn't load
+- A new screen uses them, never a row, card or dialog of its own
 - Rose means it can be tapped. A picture that only says something is violet (`--color-flower`)
 
 ## Saving
@@ -78,8 +78,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Kept until the save works, its editor open or not. One that failed goes out again once the server is reachable
   - In memory only: a page reload loses it
 - A form dialog, like a habit's or the phone's for a todo, sends nothing until Save
-  - A failed save leaves it open with what was typed. Closing it asks before dropping typed text
-  - A new todo, lesson or bucket-list item from the phone carries its own id, so saving again after a lost reply adds no second one
+  - A failed save leaves it open with what was typed. Closing it asks before dropping any change
+  - Anything new from the phone carries its own id, so saving again after a lost reply adds no second one
 - Writes to one entry, task or draft run one at a time, so a late response can't put old text back
 - An entry's save holds only the fields that changed
 - The phone's diary, answers and week notes keep what another device added since the box showed them
@@ -108,7 +108,6 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Nothing comes from outside: the model from `/models/`, the engine's two files from the build
   - The library keeps both in the Cache API (`transformers-cache`), so the download happens once
 - `vite.config.ts` swaps the library's WebGPU engine for the plain WASM one
-- The worker chunk, the engine and the model are never precached
 - One run at a time for the whole app; leaving the entry or the phone's day, deleting the note or "Cancel" aborts and saves nothing
   - A save already sent still lands
 - Whisper can hear a word in silence ("you"), so a silent note may get a text rather than "No speech found"
@@ -123,12 +122,12 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - One with no todos or habits repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes
+  - With nothing left to list it still fires, its name alone
   - As this phone last knew them: a todo added elsewhere shows after the app is next opened
   - Lock and a lost session take these off the phone: the names are for whoever is unlocked
-- Scheduling an id clears it from the shade: `shell.ts` skips one still showing, unless it's a name alone and changed
+- Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
 - Android refuses notifications: the list is kept, nothing is scheduled, and Settings says so
 - A tap on one opens today, unless a dialog is open
-- Exact alarms not allowed: Settings says notifications can be late and opens Android's setting on a tap
 - Every page load schedules them again: a force stop drops alarms
 - An installed app too old for a plugin hides what needs it
 
@@ -149,8 +148,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - A tick marks the shown day, and counts toward the Sunday-to-Saturday week of that day
   - `weekOf` gives that week, not luxon's `startOf("week")`: that starts on Monday
 - The server keeps which habits each week asked for and how often. Loading the habits opens the current week there first
-  - A phone clock more than a day off is refused, and the habits load anyway
-- A stopped habit keeps its history, and this week and new ones don't ask for it. Deleting a habit deletes its history
+  - A phone clock in another week is refused, and the habits load anyway
+- A stopped habit keeps its history. New weeks don't ask for it, nor does this one unless its number was reached. Deleting a habit deletes its history
 - A habit's optional minimum shows under its name. Doing the minimum is a normal tick
 - "Block time", only in the full app, links out to the calendar: nothing there comes back
 
@@ -160,7 +159,6 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - A tap shows at once, and writes to one day are sent in order
   - The latest tap fails: the day goes back to what was last saved
   - An earlier tap fails: ignored
-- Colours are `--color-mood-1..5` in ui-common's palette, lighter for each level in both themes
 
 ## Screens
 

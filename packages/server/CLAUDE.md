@@ -29,10 +29,12 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 - A week keeps which habits it asked for and how often, so a later change to a habit leaves past weeks alone
   - PUT `/weeks/:start_date` opens the current week: it gets every active habit, and so does each week missed since the last one with habits
   - Adding a habit, or changing how often it's asked for or whether it's active, sends the current `week_start` and changes that week too
+    - A stopped habit stays in that week once its number is reached
   - Both take only the week around the server's today, a day either way for the timezone
   - Setting a note can create a week, but gives it no habits
 - Safe to send twice, for a client whose first reply got lost
-  - A task, lesson or bucket-list item can be created with the client's own id: a repeat replaces the fields a create takes and returns that row
+  - A task, habit, lesson, bucket-list item, question group or prompt can be created with the client's own id: a repeat replaces the fields a create takes and returns that row
+    - A repeated prompt changes only its text
   - An entry for a day that has one returns that entry
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day
