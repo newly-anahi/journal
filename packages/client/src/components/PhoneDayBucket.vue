@@ -49,8 +49,15 @@ const choices = computed(() =>
 const choosing = ref(false);
 // Whether the dialog for a new item is open.
 const adding = ref(false);
+// The same, for one done on the day and not on the list yet.
+const addingDone = ref(false);
 // The item as opened: one deleted meanwhile keeps its dialog.
 const opened = ref<BucketListItem | null>(null);
+
+function addDone() {
+  choosing.value = false;
+  addingDone.value = true;
+}
 
 function pick(id: string) {
   choosing.value = false;
@@ -89,7 +96,7 @@ function pick(id: string) {
           @add="adding = true"
         />
         <AddRow
-          v-else-if="choices.length > 0"
+          v-else
           label="Tick off a bucket list item"
           @add="choosing = true"
         />
@@ -100,10 +107,17 @@ function pick(id: string) {
       v-if="choosing"
       title="What did you do?"
       :options="choices"
+      add-label="Something new"
+      @add="addDone"
       @pick="pick"
       @close="choosing = false"
     />
     <PhoneBucketDialog v-if="adding" @close="adding = false" />
+    <PhoneBucketDialog
+      v-if="addingDone"
+      @created="pick"
+      @close="addingDone = false"
+    />
     <PhoneBucketDialog
       v-if="opened"
       :key="opened.id"

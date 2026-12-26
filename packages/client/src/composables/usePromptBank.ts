@@ -1,11 +1,21 @@
+import { DateTime } from "luxon";
 import { ref, shallowReactive } from "vue";
 
-import { api } from "../api";
+import { api, type Prompt } from "../api";
 import type { BankGroup } from "../dayQuestions";
 import { createDrafts } from "../drafts";
 import { isGone, messageOf } from "../errors";
 import { createReload } from "../reload";
 import { sortByName } from "../sort";
+import { useEntries } from "./useEntries";
+import { shareRows } from "./usePromptResponses";
+
+const {
+  loaded: entriesLoaded,
+  loadError: entriesError,
+  findEntry,
+  reloadEntries,
+} = useEntries();
 
 // Module-level singleton: every day shows the one bank.
 const bank = ref<BankGroup[]>([]);
@@ -98,18 +108,43 @@ export const shownSetDays = (set: { id: string; days: number[] }): number[] => {
   return setDayDrafts.get(set.id) ?? set.days;
 };
 
+// A day keeps a started set's stored rows, so today gets the new one too.
+async function addToToday(question: Prompt) {
+  // The day may have been started on another device.
+  await reloadEntries();
+  if (!entriesLoaded.value) {
+    throw new Error(entriesError.value ?? "Entries not loaded");
+  }
+
+  const entry = findEntry(DateTime.now().toISODate());
+  if (!entry) return;
+
+  const rows = await api.promptResponse.listForEntry(entry.id);
+  const own = rows.filter((row) => row.prompt_group_id === question.group_id);
+  const has = own.some((row) => row.prompt_text === question.text);
+  if (own.length === 0 || has) return;
+
+  const added = await api.promptResponse.create(entry.id, {
+    prompt_text: question.text,
+    prompt_group_id: question.group_id,
+  });
+  shareRows([added]);
+}
+
 async function createQuestion(id: string, setId: string, text: string) {
   const prompt = await reloadIfGone(() =>
     api.prompt.create({ id, group_id: setId, text }),
   );
 
   const set = bank.value.find((g) => g.id === setId);
-  if (!set) return;
+  if (set) {
+    // A load, or an earlier send, may have listed it.
+    const index = set.prompts.findIndex((p) => p.id === prompt.id);
+    if (index === -1) set.prompts.push(prompt);
+    else set.prompts[index] = prompt;
+  }
 
-  // A load, or an earlier send, may have listed it.
-  const index = set.prompts.findIndex((p) => p.id === prompt.id);
-  if (index === -1) set.prompts.push(prompt);
-  else set.prompts[index] = prompt;
+  await addToToday(prompt);
 }
 
 async function rewordQuestion(id: string, text: string) {

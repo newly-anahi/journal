@@ -95,17 +95,5 @@ async function remove() {
         @keydown.enter="onEnter"
       />
     </Field>
-    <p v-if="!question" class="note">
-      Shows on days where you haven't started this set
-    </p>
   </FormDialog>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.note {
-  @include p.note;
-  margin: 0;
-}
-</style>
