@@ -160,7 +160,9 @@ function leave() {
   flex-direction: column;
   gap: 0.5rem;
   margin-bottom: -1.5rem;
+  margin-inline: -1.5rem;
   padding-block: 0.75rem 1.5rem;
+  padding-inline: 1.5rem;
   background: var(--color-surface-raised);
 }
 .actions {

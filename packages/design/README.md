@@ -8,17 +8,17 @@ Every drawing the journal uses, one meaning each. Every rose is the app icon's f
 
 In `icons/`. Each takes the text colour around it, so one file does light and dark.
 
-| File               | Means                         | Where                                       | Size       |
-| ------------------ | ----------------------------- | ------------------------------------------- | ---------- |
-| `seed.svg`         | a habit's day, not done       | the week's grid                             | 16 to 18px |
-| `bud.svg`          | a habit's day, done           | the week's grid                             | 16 to 18px |
-| `bloom.svg`        | done, and the goal reached    | the week's grid                             | 16 to 18px |
-| `petal.svg`        | this day has a page           | under the number in the calendar            | 6 to 8px   |
-| `rose.svg`         | a favourite day               | the calendar and Week, alone, with no petal | 10 to 12px |
-| `rose.svg`         | a favourite day, button on    | the day's favourite button                  | 20 to 24px |
-| `rose-outline.svg` | not a favourite, button off   | the day's favourite button                  | 20 to 24px |
-| `sprig.svg`        | a lesson the user has learned | beside the day's lesson                     | 20px       |
-| `sprout.svg`       | nothing here yet              | an empty list                               | 48 to 64px |
+| File               | Means                               | Where                                       | Size       |
+| ------------------ | ----------------------------------- | ------------------------------------------- | ---------- |
+| `seed.svg`         | a habit's day up to today, not done | the week's grid                             | 16 to 18px |
+| `bud.svg`          | a habit's day, done                 | the week's grid                             | 16 to 18px |
+| `bloom.svg`        | done, and the goal reached          | the week's grid                             | 16 to 18px |
+| `petal.svg`        | this day has a page                 | under the number in the calendar            | 6 to 8px   |
+| `rose.svg`         | a favourite day                     | the calendar and Week, alone, with no petal | 10 to 12px |
+| `rose.svg`         | a favourite day, button on          | the day's favourite button                  | 20 to 24px |
+| `rose-outline.svg` | not a favourite, button off         | the day's favourite button                  | 20 to 24px |
+| `sprig.svg`        | a lesson the user has learned       | beside the day's lesson                     | 20px       |
+| `sprout.svg`       | nothing here yet                    | an empty list                               | 48 to 64px |
 
 - `rose` or `bloom`: leaves mean a habit, no leaves means a favourite day
 - Anything ordinary (cog, plus, bell, bin) is lucide's, never drawn here

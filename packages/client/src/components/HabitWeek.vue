@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import type { Habit } from "../api";
+import { useToday } from "../composables/useToday";
 import { formatShortWeekday } from "../dates";
 import { isWeekMet, weekOf, type SlotState } from "../habitWeek";
 import HabitSlot from "./HabitSlot.vue";
@@ -14,14 +15,15 @@ const props = defineProps<{
   marked?: string;
 }>();
 
+const today = useToday();
 const met = computed(() => isWeekMet(props.habit, props.date));
 const days = computed(() =>
   weekOf(props.date).map((date) => {
     const done = props.habit.done_dates.includes(date);
     const filled: SlotState = met.value ? "met" : "partial";
-    const state: SlotState = done ? filled : "empty";
+    const blank: SlotState = date > today.value ? "coming" : "empty";
 
-    return { date, done, state };
+    return { date, done, state: done ? filled : blank };
   }),
 );
 

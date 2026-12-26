@@ -8,14 +8,15 @@ const DRAWN = {
   met: "bloom",
   partial: "bud",
   empty: "seed",
+  coming: undefined,
+  none: undefined,
 } as const;
 
 // A day or a week of a habit as a drawing, a dash where none was asked.
+// A day to come is an empty place.
 const props = defineProps<{ state: SlotState }>();
 
-const drawn = computed(() =>
-  props.state === "none" ? undefined : DRAWN[props.state],
-);
+const drawn = computed(() => DRAWN[props.state]);
 </script>
 
 <template>
