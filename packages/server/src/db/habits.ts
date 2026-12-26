@@ -8,12 +8,23 @@ import {
   smartClient,
   Update,
 } from "@journal/db";
-import type { Habit, HabitCompletion } from "@journal/db";
+import type {
+  Habit,
+  HabitCompletion,
+  HabitWeek,
+  SmartClient,
+  Week,
+} from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
-import { calendarDate, calendarDateToDateTime } from "../validators.js";
+import {
+  calendarDate,
+  calendarDateToDateTime,
+  openWeekStart,
+} from "../validators.js";
+import { matchHabitWeek, openWeek } from "./weeks.js";
 
 const timesPerWeek = z.number().int().min(1).max(7);
 
@@ -21,6 +32,7 @@ export const createHabitSchema = z.object({
   text: ciphertext,
   minimum: ciphertext.nullable().optional(),
   times_per_week: timesPerWeek,
+  week_start: openWeekStart,
 });
 
 // Partial (PATCH): a field left out stays as it is, a null minimum clears it.
@@ -29,13 +41,22 @@ export const updateHabitSchema = z
     text: ciphertext.optional(),
     minimum: ciphertext.nullable().optional(),
     times_per_week: timesPerWeek.optional(),
+    active: z.boolean().optional(),
+    week_start: openWeekStart.optional(),
   })
   .refine(
     (body) =>
       body.text !== undefined ||
       body.minimum !== undefined ||
-      body.times_per_week !== undefined,
-    "Must send at least one of text, minimum, times_per_week",
+      body.times_per_week !== undefined ||
+      body.active !== undefined,
+    "Must send at least one of text, minimum, times_per_week, active",
+  )
+  .refine(
+    (body) =>
+      body.week_start !== undefined ||
+      (body.times_per_week === undefined && body.active === undefined),
+    "times_per_week and active need week_start",
   );
 
 export const habitDayParamSchema = z.object({
@@ -43,19 +64,63 @@ export const habitDayParamSchema = z.object({
   date: calendarDate,
 });
 
-const toApiHabit = (row: Habit.t, completions: HabitCompletion.t[]) => {
+type AskedWeek = Pick<HabitWeek.t, "habit_id" | "times_per_week"> &
+  Pick<Week.t, "start_date">;
+
+const toApiHabit = (
+  row: Habit.t,
+  completions: HabitCompletion.t[],
+  weeks: AskedWeek[],
+) => {
   const doneDates = completions.map((c) => c.done_date.toISODate());
+  const asked = weeks.map((week) => ({
+    start_date: week.start_date.toISODate(),
+    times_per_week: week.times_per_week,
+  }));
 
   return {
     id: row.id,
     text: row.text,
     minimum: row.minimum,
     times_per_week: row.times_per_week,
+    active: row.active,
     done_dates: doneDates.sort(),
+    weeks: asked,
   };
 };
 
-// Fetches both tables whole and joins in JS: the data is small. Oldest habit first.
+// Every habit's with a null id.
+const ASKED_WEEKS = `
+  SELECT habit_week.habit_id, habit_week.times_per_week, week.start_date
+  FROM habit_week
+  JOIN week ON week.id = habit_week.week_id
+  WHERE $1::uuid IS NULL
+    OR habit_week.habit_id = $1
+  ORDER BY week.start_date
+`;
+
+const listAskedWeeks = async (
+  client: SmartClient,
+  habitId: string | null,
+): Promise<AskedWeek[]> => {
+  const found = await client.query<AskedWeek>(ASKED_WEEKS, [habitId]);
+  return found.rows;
+};
+
+const byHabit = <T extends { habit_id: string }>(
+  rows: T[],
+): Map<string, T[]> => {
+  const grouped = new Map<string, T[]>();
+  for (const row of rows) {
+    const ofHabit = grouped.get(row.habit_id) ?? [];
+    ofHabit.push(row);
+    grouped.set(row.habit_id, ofHabit);
+  }
+
+  return grouped;
+};
+
+// Fetches the tables whole and joins in JS: the data is small. Oldest habit first.
 export const listHabits = async (): Promise<
   Array<ReturnType<typeof toApiHabit>>
 > => {
@@ -67,59 +132,83 @@ export const listHabits = async (): Promise<
   const completions = await Select(...HabitCompletionTable.star)
     .from(HabitCompletionTable)
     .many(client);
+  const weeks = await listAskedWeeks(client, null);
 
-  const completionsByHabit = new Map<string, HabitCompletion.t[]>();
-  for (const row of completions) {
-    const ofHabit = completionsByHabit.get(row.habit_id) ?? [];
-    ofHabit.push(row);
-    completionsByHabit.set(row.habit_id, ofHabit);
-  }
+  const completionsByHabit = byHabit(completions);
+  const weeksByHabit = byHabit(weeks);
 
   return habits.map((habit) =>
-    toApiHabit(habit, completionsByHabit.get(habit.id) ?? []),
+    toApiHabit(
+      habit,
+      completionsByHabit.get(habit.id) ?? [],
+      weeksByHabit.get(habit.id) ?? [],
+    ),
   );
 };
 
+/** The week is opened first, so the new habit is added to no missed one. */
 export const createHabit = async (
   input: z.infer<typeof createHabitSchema>,
 ): Promise<ReturnType<typeof toApiHabit>> => {
   using client = await smartClient();
-  const row = await Insert(HabitTable)
-    .values({
-      text: input.text,
-      minimum: input.minimum ?? null,
-      times_per_week: input.times_per_week,
-    })
-    .returning(...HabitTable.star)
-    .one(client);
 
-  return toApiHabit(row, []);
+  return await client.tx(async (tx) => {
+    await openWeek(tx, input.week_start);
+
+    const row = await Insert(HabitTable)
+      .values({
+        text: input.text,
+        minimum: input.minimum ?? null,
+        times_per_week: input.times_per_week,
+      })
+      .returning(...HabitTable.star)
+      .one(tx);
+    await matchHabitWeek(tx, input.week_start, row);
+
+    const weeks = await listAskedWeeks(tx, row.id);
+    return toApiHabit(row, [], weeks);
+  });
 };
 
+/** With `week_start`, missed weeks take the habit as it was before the change. */
 export const updateHabit = async (
   id: string,
   input: z.infer<typeof updateHabitSchema>,
 ): Promise<ReturnType<typeof toApiHabit>> => {
   using client = await smartClient();
-  const row = await Update(HabitTable)
-    .set({
-      ...(input.text !== undefined ? { text: input.text } : {}),
-      ...(input.minimum !== undefined ? { minimum: input.minimum } : {}),
-      ...(input.times_per_week !== undefined
-        ? { times_per_week: input.times_per_week }
-        : {}),
-    })
-    .where(Op.eq(HabitTable.c.id, id))
-    .returning(...HabitTable.star)
-    .opt(client);
-  if (row === undefined) throw new NotFound();
 
-  const completions = await Select(...HabitCompletionTable.star)
-    .from(HabitCompletionTable)
-    .where(Op.eq(HabitCompletionTable.c.habit_id, id))
-    .many(client);
+  return await client.tx(async (tx) => {
+    const { week_start: weekStart } = input;
+    const changesWeek =
+      input.times_per_week !== undefined || input.active !== undefined;
+    if (changesWeek && weekStart !== undefined) await openWeek(tx, weekStart);
 
-  return toApiHabit(row, completions);
+    const row = await Update(HabitTable)
+      .set({
+        ...(input.text !== undefined ? { text: input.text } : {}),
+        ...(input.minimum !== undefined ? { minimum: input.minimum } : {}),
+        ...(input.times_per_week !== undefined
+          ? { times_per_week: input.times_per_week }
+          : {}),
+        ...(input.active !== undefined ? { active: input.active } : {}),
+      })
+      .where(Op.eq(HabitTable.c.id, id))
+      .returning(...HabitTable.star)
+      .opt(tx);
+    if (row === undefined) throw new NotFound();
+
+    if (changesWeek && weekStart !== undefined) {
+      await matchHabitWeek(tx, weekStart, row);
+    }
+
+    const completions = await Select(...HabitCompletionTable.star)
+      .from(HabitCompletionTable)
+      .where(Op.eq(HabitCompletionTable.c.habit_id, id))
+      .many(tx);
+    const weeks = await listAskedWeeks(tx, id);
+
+    return toApiHabit(row, completions, weeks);
+  });
 };
 
 export const deleteHabit = async (id: string): Promise<void> => {

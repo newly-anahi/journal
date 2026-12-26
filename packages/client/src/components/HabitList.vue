@@ -7,6 +7,7 @@ import type { Habit } from "../api";
 import { blockTime } from "../blockTime";
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
+import { isActiveOrDone } from "../dayHabits";
 import { formatWeekday } from "../dates";
 import { countDoneInWeek, weekOf } from "../habitWeek";
 import HabitDialog from "./HabitDialog.vue";
@@ -28,14 +29,16 @@ onMounted(() => {
 
 const week = computed(() => weekOf(props.date));
 
-const rows = computed(() =>
-  habits.value.map((habit) => {
+const rows = computed(() => {
+  const listed = habits.value.filter((h) => isActiveOrDone(h, props.date));
+
+  return listed.map((habit) => {
     const count = countDoneInWeek(habit.done_dates, props.date);
     const done = habit.done_dates.includes(props.date);
 
     return { habit, count, done };
-  }),
-);
+  });
+});
 
 function dotsLabel(habit: Habit): string {
   const doneDays = week.value.filter((day) => habit.done_dates.includes(day));

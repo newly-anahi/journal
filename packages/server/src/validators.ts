@@ -28,6 +28,21 @@ export const weekStartDate = calendarDate.pipe(
     ),
 );
 
+// A day either side: near midnight a phone's date isn't the server's UTC one.
+const isAroundToday = (weekStart: string): boolean => {
+  const today = DateTime.utc().startOf("day");
+  const weeks = [-1, 0, 1].map((days) =>
+    today.plus({ days }).startOf("week").toISODate(),
+  );
+
+  return weeks.includes(weekStart);
+};
+
+/** The Monday of a week that can be opened: the one holding about today. */
+export const openWeekStart = weekStartDate.pipe(
+  z.string().refine(isAroundToday, "Not the current week"),
+);
+
 const formatIssues = (error: z.core.$ZodError): string => {
   const issues = error.issues.map((issue) => {
     const path = issue.path.join(".");

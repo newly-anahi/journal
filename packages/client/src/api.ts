@@ -1,5 +1,6 @@
 import { hc } from "hono/client";
 import type { InferRequestType, InferResponseType } from "hono/client";
+import { DateTime } from "luxon";
 
 import {
   decryptBytes,
@@ -17,6 +18,7 @@ import {
 } from "./checklist";
 import { markReachable, markUnreachable } from "./connection";
 import { formatDisplayDate } from "./dates";
+import { weekOf } from "./habitWeek";
 import { getDek } from "./keyStore";
 import { parseMood, type MoodLevel } from "./mood";
 import { sortByName } from "./sort";
@@ -221,21 +223,43 @@ type CreateCompletionBody = InferRequestType<
 const bucketListCompletionById = client["bucket-list-completions"][":id"];
 
 export type Habit = InferResponseType<typeof client.habits.$get>[number];
-export type CreateHabitBody = InferRequestType<
-  typeof client.habits.$post
->["json"];
+// `week_start` is added here, from the device's today.
+export type CreateHabitBody = Omit<
+  InferRequestType<typeof client.habits.$post>["json"],
+  "week_start"
+>;
 const habitById = client.habits[":id"];
-export type UpdateHabitBody = InferRequestType<typeof habitById.$patch>["json"];
+export type UpdateHabitBody = Omit<
+  InferRequestType<typeof habitById.$patch>["json"],
+  "week_start"
+>;
 const habitCompletion = habitById.completions[":date"];
 
 type MoodRow = InferResponseType<typeof client.moods.$get>[number];
 export type Mood = { mood_date: string; level: MoodLevel };
 const moodByDate = client.moods[":date"];
 
-export type WeekNote = InferResponseType<
-  (typeof client)["week-notes"]["$get"]
->[number];
-const weekNoteByWeek = client["week-notes"][":week_start"];
+type Week = InferResponseType<typeof client.weeks.$get>[number];
+export type WeekNote = { week_start: string; text: string };
+const weekByStart = client.weeks[":start_date"];
+
+// ============= Weeks =============
+
+// The week opened since the page loaded.
+let openedWeek: string | undefined;
+
+const thisWeek = (): string => {
+  return weekOf(DateTime.now().toISODate())[0]!;
+};
+
+// Gives the server's week its habits, once per week and page load.
+const openThisWeek = async (): Promise<void> => {
+  const start = thisWeek();
+  if (start === openedWeek) return;
+
+  await ok(weekByStart.$put({ param: { start_date: start } }));
+  openedWeek = start;
+};
 
 // ============= Encryption =============
 
@@ -352,8 +376,11 @@ const decryptMood = async (row: MoodRow): Promise<Mood> => {
   return { mood_date: row.mood_date, level: parseMood(value) };
 };
 
-const decryptWeekNote = async (note: WeekNote): Promise<WeekNote> => {
-  return { ...note, text: await decrypt(note.text) };
+const decryptWeekNote = async (week: {
+  start_date: string;
+  note: string;
+}): Promise<WeekNote> => {
+  return { week_start: week.start_date, text: await decrypt(week.note) };
 };
 
 const decryptBucketListItem = async (
@@ -750,6 +777,8 @@ export const api = {
 
   habit: {
     list: async (): Promise<Habit[]> => {
+      await openThisWeek();
+
       const res = await ok(client.habits.$get());
       const rows = await res.json();
       return decryptAll(rows, decryptHabit);
@@ -760,7 +789,9 @@ export const api = {
       const minimum = await encryptOptional(body.minimum);
 
       const res = await ok(
-        client.habits.$post({ json: { ...body, text, minimum } }),
+        client.habits.$post({
+          json: { ...body, text, minimum, week_start: thisWeek() },
+        }),
       );
       const row = await res.json();
       return decryptHabit(row);
@@ -770,10 +801,20 @@ export const api = {
       const text = await encryptOptional(body.text);
       const minimum = await encryptOptional(body.minimum);
 
+      // A wrong clock must not fail a change the week has no part in.
+      const changesWeek =
+        body.times_per_week !== undefined || body.active !== undefined;
+      const weekStart = changesWeek ? thisWeek() : undefined;
+
       const res = await ok(
         habitById.$patch({
           param: { id },
-          json: { ...body, text: text ?? undefined, minimum },
+          json: {
+            ...body,
+            text: text ?? undefined,
+            minimum,
+            week_start: weekStart,
+          },
         }),
       );
       const row = await res.json();
@@ -865,18 +906,21 @@ export const api = {
 
   weekNote: {
     list: async (): Promise<WeekNote[]> => {
-      const res = await ok(client["week-notes"].$get());
-      const rows = await res.json();
-      return decryptAll(rows, decryptWeekNote);
+      const res = await ok(client.weeks.$get());
+      const rows: Week[] = await res.json();
+      const noted = rows.flatMap(({ start_date, note }) =>
+        note === null ? [] : [{ start_date, note }],
+      );
+      return decryptAll(noted, decryptWeekNote);
     },
 
     set: async (weekStart: string, text: string): Promise<void> => {
       const encrypted = await encrypt(text);
 
       await ok(
-        weekNoteByWeek.$put({
-          param: { week_start: weekStart },
-          json: { text: encrypted },
+        weekByStart.note.$put({
+          param: { start_date: weekStart },
+          json: { note: encrypted },
         }),
       );
     },

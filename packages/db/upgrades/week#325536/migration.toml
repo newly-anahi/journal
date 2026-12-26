@@ -1,0 +1,3 @@
+version = "week#325536"
+isolatedTx = false
+parents = [ "prompt-group-days#1918e3" ]

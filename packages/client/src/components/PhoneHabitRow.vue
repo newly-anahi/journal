@@ -14,6 +14,8 @@ const props = defineProps<{
   note?: string;
   /** How often it's meant, under the name. */
   schedule?: string;
+  /** A stopped habit has no tick. */
+  stopped?: boolean;
 }>();
 
 defineEmits<{ open: [] }>();
@@ -37,6 +39,7 @@ function tick(next: boolean) {
   <div class="phone-habit-row">
     <div class="line">
       <PhoneTick
+        v-if="!stopped"
         :checked="checked"
         :label="habit.text"
         :disabled="pending !== undefined"
@@ -46,7 +49,7 @@ function tick(next: boolean) {
       <button
         type="button"
         class="text"
-        :class="{ done: checked }"
+        :class="{ done: checked && !stopped }"
         @click="$emit('open')"
       >
         <span class="body">

@@ -14,7 +14,7 @@ import { promptResponsesRouter } from "./routers/prompt-responses.js";
 import { promptsRouter } from "./routers/prompts.js";
 import { recordingsRouter } from "./routers/recordings.js";
 import { tasksRouter } from "./routers/tasks.js";
-import { weekNotesRouter } from "./routers/week-notes.js";
+import { weeksRouter } from "./routers/weeks.js";
 
 // Chain every route off one expression: AppType is inferred from it.
 // Each domain's routes live in routers/<domain>.ts (own chained Hono
@@ -42,6 +42,6 @@ export const app = new Hono()
   .route("/", bucketListRouter)
   .route("/", habitsRouter)
   .route("/", moodsRouter)
-  .route("/", weekNotesRouter);
+  .route("/", weeksRouter);
 
 export type AppType = typeof app;

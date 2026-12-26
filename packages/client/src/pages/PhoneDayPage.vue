@@ -69,6 +69,7 @@ const habitsFailure = computed(() =>
 const habitRows = computed(() =>
   dayHabits(sortHabits(habits.value), date, today),
 );
+const hasActiveHabit = computed(() => habits.value.some((h) => h.active));
 const addingHabit = ref(false);
 // The habit as opened: one deleted meanwhile keeps its dialog.
 const openedHabit = ref<Habit | null>(null);
@@ -315,7 +316,7 @@ watch(isQuestion, async (question) => {
             :retry="() => habitsLoad.load(loadHabits)"
           />
           <button
-            v-else-if="habits.length === 0"
+            v-else-if="habitRows.length === 0 && !hasActiveHabit"
             type="button"
             class="add-habit"
             @click="addingHabit = true"
@@ -424,6 +425,7 @@ watch(isQuestion, async (question) => {
       :key="openedHabit.id"
       :habit="openedHabit"
       show-block-time
+      show-weeks
       @close="openedHabit = null"
     />
     <PhonePageDialog

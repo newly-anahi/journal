@@ -18,7 +18,9 @@ const habit = (id: string, doneDates: string[]): Habit => ({
   text: id,
   minimum: null,
   times_per_week: 2,
+  active: true,
   done_dates: doneDates,
+  weeks: [],
 });
 
 const task = (id: string, doneDate: string | null): Task => ({
@@ -67,10 +69,33 @@ describe("weekHabits", () => {
     ]);
   });
 
-  it("lists only done habits in another week", () => {
+  it("lists only done habits in a week that asked for none", () => {
     const rows = weekHabits(habits, "2026-12-21", false);
 
     expect(rows.map((row) => row.habit.id)).toEqual(["twice"]);
+  });
+
+  it("lists those another week asked for", () => {
+    const asked = {
+      ...habit("asked", []),
+      active: false,
+      weeks: [{ start_date: "2026-12-14", times_per_week: 2 }],
+    };
+
+    const rows = weekHabits([asked, habit("new", [])], "2026-12-14", false);
+
+    expect(rows.map((row) => row.habit.id)).toEqual(["asked"]);
+  });
+
+  it("drops a stopped habit from this week unless done in it", () => {
+    const stopped = [
+      { ...habit("done", ["2026-12-21"]), active: false },
+      { ...habit("not", []), active: false },
+    ];
+
+    const rows = weekHabits(stopped, "2026-12-21", true);
+
+    expect(rows.map((row) => row.habit.id)).toEqual(["done"]);
   });
 });
 

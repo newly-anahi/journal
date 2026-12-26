@@ -1,6 +1,6 @@
 import type { Habit } from "./api";
 import { formatShortWeekday } from "./dates";
-import { weekOf } from "./habitWeek";
+import { weekAsked, weekOf } from "./habitWeek";
 
 // What a habit still asks of the week, seen from today.
 const weekNote = (habit: Habit, today: string): string | undefined => {
@@ -20,9 +20,23 @@ const weekNote = (habit: Habit, today: string): string | undefined => {
   return doneDays.map((day) => formatShortWeekday(day)).join(" ");
 };
 
-/** The habits the screen of `date` shows: today those still asking or ticked, any other day all. */
+/** An active habit, or one ticked on `date`. */
+export const isActiveOrDone = (habit: Habit, date: string): boolean => {
+  return habit.active || habit.done_dates.includes(date);
+};
+
+/**
+ * The habits the screen of `date` shows. Today: active or ticked ones still
+ * asking or ticked. Another day: active, done that day or asked by its week.
+ */
 export const dayHabits = (habits: Habit[], date: string, today: string) => {
-  const rows = habits.map((habit) => {
+  const shown = habits.filter(
+    (habit) =>
+      isActiveOrDone(habit, date) ||
+      (date !== today && weekAsked(habit, date) !== undefined),
+  );
+
+  const rows = shown.map((habit) => {
     const done = habit.done_dates.includes(date);
     const note = date === today ? weekNote(habit, today) : undefined;
 

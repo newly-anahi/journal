@@ -8,13 +8,14 @@ export type {
   Entry,
   Habit,
   HabitCompletion,
+  HabitWeek,
   Mood,
   Prompt,
   PromptGroup,
   PromptResponse,
   Recording,
   Task,
-  WeekNote,
+  Week,
 } from "./postgres.js";
 
 // Re-exported so consumers needn't depend on @piqued/client.

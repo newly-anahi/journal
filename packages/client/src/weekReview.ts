@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
-import { weekOf } from "./habitWeek";
+import { weekAsked, weekOf } from "./habitWeek";
 import { oldestFirst } from "./todoGroups";
 
 type QueryParam = string | null | Array<string | null> | undefined;
@@ -37,9 +37,8 @@ export const shiftWeek = (weekStart: string, weeks: number): string => {
 };
 
 /**
- * The habits of one week with the days each was done. The current week lists
- * every habit, another week only those done in it: a new habit didn't fail in
- * old weeks.
+ * The habits of one week with the days each was done: any done in it, plus the
+ * active ones for the current week, else those the week asked for.
  */
 export const weekHabits = (
   habits: Habit[],
@@ -52,7 +51,13 @@ export const weekHabits = (
     return { habit, days };
   });
 
-  return rows.filter((row) => isCurrentWeek || row.days.length > 0);
+  return rows.filter(({ habit, days }) => {
+    if (days.length > 0) return true;
+
+    return isCurrentWeek
+      ? habit.active
+      : weekAsked(habit, weekStart) !== undefined;
+  });
 };
 
 /** The tasks done in the week, in the order they were done. */

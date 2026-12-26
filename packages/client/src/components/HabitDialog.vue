@@ -12,12 +12,17 @@ import type { Habit } from "../api";
 import { blockTime } from "../blockTime";
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
+import PhoneHabitWeeks from "./PhoneHabitWeeks.vue";
 
 const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7];
 
 // Mounted only while open, so the drafts start from the habit each time.
 // Without a habit it adds one.
-const props = defineProps<{ habit?: Habit; showBlockTime?: boolean }>();
+const props = defineProps<{
+  habit?: Habit;
+  showBlockTime?: boolean;
+  showWeeks?: boolean;
+}>();
 
 const emit = defineEmits<{ close: [] }>();
 
@@ -53,6 +58,12 @@ function block(text: string) {
   return attempt(() => blockTime(text));
 }
 
+// Starting again undoes a stop, so neither asks.
+async function setActive(id: string, active: boolean) {
+  const saved = await attemptOnce(id, () => updateHabit(id, { active }));
+  if (saved) emit("close");
+}
+
 async function remove(id: string) {
   const removed = await attemptOnce(id, () => removeHabit(id));
   if (removed) emit("close");
@@ -69,6 +80,7 @@ async function remove(id: string) {
     @close="emit('close')"
   >
     <div class="habit-dialog">
+      <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
       <TextInput v-model="name" placeholder="Name" aria-label="Habit name" />
       <span class="field-label">Smallest version that counts (optional)</span>
       <TextInput
@@ -94,6 +106,14 @@ async function remove(id: string) {
       >
         Block time
       </Button>
+      <template v-if="habit">
+        <Button class="stop" @click="setActive(habit.id, !habit.active)">
+          {{ habit.active ? "Stop this habit" : "Start again" }}
+        </Button>
+        <span class="field-label">
+          Keeps its history. Deleting it doesn't.
+        </span>
+      </template>
     </div>
     <template v-if="habit" #delete>
       <Confirm
@@ -121,7 +141,8 @@ async function remove(id: string) {
   min-height: r.$touch-target;
   font-size: 16px;
 }
-.block {
+.block,
+.stop {
   justify-content: center;
   min-height: r.$touch-target;
 }

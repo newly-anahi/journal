@@ -1,7 +1,8 @@
 // Guards the week's edges: a Sunday counted into the next week, or a week cut at
 // New Year, would show a wrong count with no error.
 import { describe, expect, it } from "vitest";
-import { countDoneInWeek, weekOf } from "./habitWeek";
+
+import { countDoneInWeek, habitWeeks, isWeekMet, weekOf } from "./habitWeek";
 
 describe("weekOf", () => {
   it("starts on the day itself for a Monday", () => {
@@ -43,5 +44,67 @@ describe("countDoneInWeek", () => {
     const doneDates = ["2026-12-31", "2027-01-01"];
 
     expect(countDoneInWeek(doneDates, "2026-12-28")).toBe(2);
+  });
+});
+
+// A Thursday, its week Dec 21 to 27.
+const TODAY = "2026-12-24";
+
+const asked = (start_date: string, times_per_week: number) => ({
+  start_date,
+  times_per_week,
+});
+
+describe("isWeekMet", () => {
+  const done_dates = ["2026-12-14", "2026-12-15", "2026-12-22"];
+
+  it("holds each week to its own number", () => {
+    const weeks = [asked("2026-12-14", 2), asked("2026-12-21", 3)];
+
+    expect(isWeekMet({ done_dates, weeks }, "2026-12-18")).toBe(true);
+    expect(isWeekMet({ done_dates, weeks }, TODAY)).toBe(false);
+  });
+
+  it("is false for a week that asked for none", () => {
+    expect(isWeekMet({ done_dates, weeks: [] }, TODAY)).toBe(false);
+  });
+});
+
+describe("habitWeeks", () => {
+  const states = (habit: Parameters<typeof habitWeeks>[0]) =>
+    habitWeeks(habit, TODAY).weeks.map((week) => week.state);
+
+  it("gives twelve weeks, a changed number judged by each", () => {
+    const habit = {
+      done_dates: ["2026-12-07", "2026-12-14"],
+      weeks: [asked("2026-12-07", 1), asked("2026-12-14", 2)],
+    };
+
+    expect(habitWeeks(habit, TODAY).weeks.at(0)?.start).toBe("2026-10-05");
+    expect(states(habit)).toHaveLength(12);
+    expect(states(habit).slice(9)).toEqual(["met", "partial", "none"]);
+  });
+
+  it("shows days done before weeks were kept, uncounted", () => {
+    const habit = { done_dates: ["2026-12-08"], weeks: [] };
+
+    expect(states(habit).slice(9)).toEqual(["partial", "none", "none"]);
+    expect(habitWeeks(habit, TODAY)).toMatchObject({ met: 0, asked: 0 });
+  });
+
+  it("counts no week after a habit stopped", () => {
+    const habit = { done_dates: [], weeks: [asked("2026-12-07", 3)] };
+
+    expect(states(habit).slice(9)).toEqual(["empty", "none", "none"]);
+    expect(habitWeeks(habit, TODAY)).toMatchObject({ met: 0, asked: 1 });
+  });
+
+  it("counts this week only once met", () => {
+    const weeks = [asked("2026-12-14", 1), asked("2026-12-21", 2)];
+    const unmet = { done_dates: ["2026-12-14", "2026-12-21"], weeks };
+    const met = { done_dates: [...unmet.done_dates, TODAY], weeks };
+
+    expect(habitWeeks(unmet, TODAY)).toMatchObject({ met: 1, asked: 1 });
+    expect(habitWeeks(met, TODAY)).toMatchObject({ met: 2, asked: 2 });
   });
 });

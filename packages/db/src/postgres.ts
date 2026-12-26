@@ -268,11 +268,13 @@ export namespace Habit {
         "id": string;
         /** Client-side ciphertext, never readable by the server. */
         "text": string;
-        /** Days per week the habit is meant to happen, 7 for daily. */
+        /** Days per week each new week asks for, 7 for daily. */
         "times_per_week": number;
         "created_at": DateTime;
         /** Smallest version that still counts as done, NULL = none. Client-side ciphertext. */
         "minimum": string | null;
+        /** False once stopped: new weeks don't ask for it. */
+        "active": boolean;
     };
     
     export const spec = {
@@ -283,6 +285,7 @@ export namespace Habit {
             ["times_per_week", Number],
             ["created_at", Date],
             ["minimum", String],
+            ["active", Boolean],
         ] as const,
     };
 }
@@ -324,21 +327,43 @@ export namespace Mood {
     };
 }
 
-export namespace WeekNote {
-    export const name = "week_note";
+export namespace Week {
+    export const name = "week";
     
     export type t = {
-        /** The Monday of the week it looks back on -- a calendar date, not an instant. */
-        "week_start": DateTime;
-        /** Client-side ciphertext, never readable by the server. */
-        "text": string;
+        "id": string;
+        /** The Monday it starts on -- a calendar date, not an instant. */
+        "start_date": DateTime;
+        /** What to change after it, NULL = none. Client-side ciphertext. */
+        "note": string | null;
     };
     
     export const spec = {
         kind: "composite" as const,
         fields: () => [
-            ["week_start", Date],
-            ["text", String],
+            ["id", String],
+            ["start_date", Date],
+            ["note", String],
+        ] as const,
+    };
+}
+
+export namespace HabitWeek {
+    export const name = "habit_week";
+    
+    export type t = {
+        "week_id": string;
+        "habit_id": string;
+        /** Days that week asked for, 7 for daily. */
+        "times_per_week": number;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["week_id", String],
+            ["habit_id", String],
+            ["times_per_week", Number],
         ] as const,
     };
 }
