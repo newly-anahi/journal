@@ -8,7 +8,7 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
   - Logging is off: a debug build would log every plugin call's data, decrypted audio included
 - `www/index.html` -- the error page (`server.errorPath`), shown when the journal's page fails to load or the server answers it with an error
   - It has no Capacitor bridge: its buttons are plain `journal-shell://` links
-- `assets/` -- icon sources copied from `packages/client/public/icon.svg`; `yarn workspace @journal/android icons` regenerates the launcher icons
+- `assets/` -- icon sources, copies of the originals in `packages/design/app-icon/`; `yarn workspace @journal/android icons` regenerates the launcher icons
 - `android/` -- the Capacitor-generated Android Studio project, committed
   - Gitignored inside it: build outputs, `local.properties`, and the synced `capacitor.config.json` (holds the real URL) and `assets/public`
   - `AndroidManifest.xml` -- adds the microphone permissions, and keeps the app's data out of backups and transfers to a new phone

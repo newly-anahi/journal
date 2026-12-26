@@ -20,7 +20,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An entry's answers and voice notes load with that entry
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
-- `icons/` -- the journal's own drawings, like the rose, shown by `RoseIcon`
+- `icons/` -- the journal's own drawings, like the rose, shown by `RoseIcon`. Copies: the originals are in `packages/design/icons/`
 
 ## Flow
 
@@ -40,6 +40,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - A repeating todo planned for a later day isn't one of them until that day
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
+      - Except a question added to the set: today gets it too
   - Its lesson is worked out from the date, not stored: the one shown longest ago, so all of them come before any repeats
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
@@ -68,7 +69,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A pick from a longer list: `PickDialog`. A yes or no: `Confirm` around a button, else `AskDialog`
 - `PhoneList` frames each list in Lists, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
-- Rose means it can be tapped. A picture that only says something is violet (`--color-flower`)
+- Rose means it can be tapped. A picture that only says something takes the muted text's colour
+  - A week's goal reached or a favorite is gold (`--color-special`)
 - Inside `PhoneLayout`, what can be tapped is at least 44px tall at any window width
 
 ## Saving

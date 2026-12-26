@@ -11,6 +11,7 @@ Journal -- a personal journaling app, single user per instance (friends can run 
 - `packages/server` -- Hono RPC backend: `packages/server/CLAUDE.md`
 - `packages/client` -- Vite + Vue client: `packages/client/CLAUDE.md`
 - `packages/android` -- the Android app, a Capacitor shell around the client: `packages/android/CLAUDE.md`
+- `packages/design` -- the sources of the roses and the app icon: `packages/design/README.md`. Not a workspace, and nothing loads it: the app reads copies
 - TypeScript 6 everywhere (vue-tsc issues: rollback path in README)
 
 ## Commands
@@ -30,5 +31,5 @@ Journal -- a personal journaling app, single user per instance (friends can run 
 - Built, awaiting the owner's hands-on check
   - Auth, E2E encryption, voice, hosting, PWA (PLAN.md roadmap)
   - The phone redesign and its second round: on the owner's phone and live journal since 2026-12-25
-  - The phone's third round: every screen built from one shared kit of parts
+  - The phone's third round, every screen built from one shared kit of parts: on the owner's phone and live journal since 2026-12-26
 - Data model, resolved decisions, rationale: PLAN.md
