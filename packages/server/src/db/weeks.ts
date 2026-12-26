@@ -98,6 +98,11 @@ const DELETE_HABIT_WEEK = `
   WHERE habit_week.week_id = week.id
     AND week.start_date = $1::date
     AND habit_week.habit_id = $2::uuid
+    AND habit_week.times_per_week > (
+      SELECT count(*) FROM habit_completion
+      WHERE habit_id = $2::uuid
+        AND done_date BETWEEN $1::date AND $1::date + 6
+    )
 `;
 
 /** Makes the week of Sunday `start` ask for the habit as it now is. */
@@ -106,6 +111,7 @@ export const matchHabitWeek = async (
   start: string,
   habit: { id: string; active: boolean; times_per_week: number },
 ): Promise<void> => {
+  // A stopped habit leaves a week only while its number isn't reached.
   if (!habit.active) {
     await client.query(DELETE_HABIT_WEEK, [start, habit.id]);
     return;

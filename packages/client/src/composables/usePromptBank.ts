@@ -49,12 +49,12 @@ async function loadPromptBank(): Promise<void> {
 
 // ============= Changes =============
 
-async function createSet(name: string): Promise<string> {
-  const group = await api.promptGroup.create({ name, description: null });
-  // A load may have brought it first.
-  if (!bank.value.some((g) => g.id === group.id)) {
-    bank.value = sortByName([...bank.value, { ...group, prompts: [] }]);
-  }
+async function createSet(id: string, name: string): Promise<string> {
+  const group = await api.promptGroup.create({ id, name, description: null });
+  // A load, or an earlier send, may have listed it.
+  const prompts = bank.value.find((g) => g.id === group.id)?.prompts ?? [];
+  const others = bank.value.filter((g) => g.id !== group.id);
+  bank.value = sortByName([...others, { ...group, prompts }]);
   return group.id;
 }
 
@@ -110,8 +110,8 @@ export const shownSetDays = (set: { id: string; days: number[] }): number[] => {
   return setDayDrafts.get(set.id) ?? set.days;
 };
 
-async function createQuestion(setId: string, text: string) {
-  const prompt = await api.prompt.create({ group_id: setId, text });
+async function createQuestion(id: string, setId: string, text: string) {
+  const prompt = await api.prompt.create({ id, group_id: setId, text });
 
   const set = bank.value.find((g) => g.id === setId);
   // A load may have brought it first.
@@ -152,7 +152,8 @@ async function removeQuestion(id: string) {
 
 // ============= New questions =============
 
-type NewQuestion = { key: number; text: string; failed: boolean };
+// The id is made once, so a question sent again is the same one.
+type NewQuestion = { id: string; text: string; failed: boolean };
 
 type NewQuestions = {
   /** What's in the box, not added yet. */
@@ -164,7 +165,6 @@ type NewQuestions = {
 
 // By set id. Module-level: they outlive the screen.
 const newQuestions = reactive(new Map<string, NewQuestions>());
-let lastKey = 0;
 
 function newQuestionsOf(setId: string): NewQuestions {
   if (!newQuestions.has(setId)) {
@@ -183,7 +183,7 @@ async function sendWaiting(setId: string) {
   while (next) {
     next.failed = false;
     try {
-      await createQuestion(setId, next.text);
+      await createQuestion(next.id, setId, next.text);
     } catch (e) {
       if (!isGone(e)) {
         next.failed = true;
@@ -208,7 +208,7 @@ async function addQuestion(setId: string) {
   if (text === "") return;
 
   queue.text = "";
-  queue.waiting.push({ key: ++lastKey, text, failed: false });
+  queue.waiting.push({ id: crypto.randomUUID(), text, failed: false });
   // A failed one waits for its retry.
   if (!queue.waiting.at(0)?.failed) await sendWaiting(setId);
 }

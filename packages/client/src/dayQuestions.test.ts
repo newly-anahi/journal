@@ -87,7 +87,14 @@ beforeEach(async () => {
   );
   vi.mocked(api.entry.create).mockImplementation(async ({ entry_date }) => {
     const id = `entry${++made}`;
-    entry ??= { id, entry_date, name: "", body: null, favorite: false };
+    entry ??= {
+      id,
+      entry_date,
+      name: "",
+      body: null,
+      favorite: false,
+      has_answer_or_recording: false,
+    };
     return entry;
   });
   vi.mocked(api.entry.addPromptGroup).mockImplementation(

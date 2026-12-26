@@ -3,7 +3,6 @@ import { AddRow, Section } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
 import type { BucketListItem as Item } from "../api";
-import { isDoneOn } from "../bucketDay";
 import { useBucketList } from "../composables/useBucketList";
 import { useLoad } from "../composables/useLoad";
 import { useToday } from "../composables/useToday";
@@ -24,13 +23,7 @@ onMounted(() => {
   if (!loaded.value) load(loadBucketList);
 });
 
-const sorted = computed(() => sortBucketItems(items.value));
-const open = computed(() =>
-  sorted.value.filter((item) => !isDoneOn(item, today.value)),
-);
-const doneThisDay = computed(() =>
-  sorted.value.filter((item) => isDoneOn(item, today.value)),
-);
+const sorted = computed(() => sortBucketItems(items.value, today.value));
 
 // Whether the dialog for a new item is open.
 const adding = ref(false);
@@ -50,7 +43,7 @@ const opened = ref<Item | null>(null);
       <Section>
         <AddRow label="Add an item" @add="adding = true" />
         <PhoneBucketRow
-          v-for="item in open"
+          v-for="item in sorted"
           :key="item.id"
           :item="item"
           :date="today"
@@ -60,17 +53,6 @@ const opened = ref<Item | null>(null);
       <PhoneEmptyNote v-if="sorted.length === 0">
         Nothing left on the list
       </PhoneEmptyNote>
-      <p v-else-if="open.length === 0" class="note">Nothing left on the list</p>
-
-      <Section v-if="doneThisDay.length > 0" title="Done today">
-        <PhoneBucketRow
-          v-for="item in doneThisDay"
-          :key="item.id"
-          :item="item"
-          :date="today"
-          @open="opened = item"
-        />
-      </Section>
 
       <PhoneBucketDialog v-if="adding" @close="adding = false" />
       <PhoneBucketDialog

@@ -4,6 +4,7 @@ import { computed } from "vue";
 
 import type { Habit } from "../api";
 import { habitTicks } from "../composables/useHabits";
+import { shownTick } from "../drafts";
 import HabitWeek from "./HabitWeek.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
@@ -27,11 +28,11 @@ defineEmits<{ open: [] }>();
 const key = computed(() => `${props.habit.id}/${props.date}`);
 // A tick that failed shows as not made, until a retry works.
 const failed = computed(() => habitTicks.errorOf(key.value) !== null);
-// The tick on its way.
-const pending = computed(() =>
-  failed.value ? undefined : habitTicks.get(key.value),
+// The tick hasn't reached the server.
+const saving = computed(
+  () => habitTicks.get(key.value) !== undefined && !failed.value,
 );
-const checked = computed(() => pending.value ?? props.done);
+const checked = computed(() => shownTick(habitTicks, key.value, props.done));
 
 function tick(next: boolean) {
   habitTicks.schedule(key.value, next);
@@ -46,7 +47,7 @@ function tick(next: boolean) {
         <PhoneTick
           :checked="checked"
           :label="habit.text"
-          :disabled="pending !== undefined"
+          :disabled="saving"
           round
           @change="tick"
         />

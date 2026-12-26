@@ -64,17 +64,18 @@ const canSave = computed(
 
 const eventTimes = computed(() => {
   const length = minutes.value;
-  const isSet = isTime(time.value) && days.value.length > 0;
-  if (length === undefined || !isSet) return null;
+  if (length === undefined || !canSave.value) return null;
 
   return { time: time.value, minutes: length, days: days.value };
 });
 
-function addToCalendar() {
+// Saved too, so the event matches what's kept. Not opened: the dialog stays.
+async function addToCalendar() {
   const times = eventTimes.value;
   if (times === null) return;
 
-  return attempt(() => blockTime(trimmed.value, times));
+  const opened = await attempt(() => blockTime(trimmed.value, times));
+  if (opened) save();
 }
 
 // ============= Saving =============
@@ -119,7 +120,7 @@ function remove(id: number) {
       <Field label="Time">
         <TextInput v-model="time" type="time" />
       </Field>
-      <Field label="How long, in minutes" group>
+      <Field label="Time to block, in minutes" group>
         <Choice v-model="minutes" :options="MINUTE_CHOICES" label="Minutes" />
         <button
           v-if="eventTimes !== null"
@@ -128,7 +129,7 @@ function remove(id: number) {
           @click="addToCalendar"
         >
           <Icon :icon="Calendar" :size="18" />
-          Add to calendar
+          Save and add to calendar
         </button>
       </Field>
       <Field label="Days" group>

@@ -43,6 +43,14 @@ describe("backStep", () => {
     expect(step({ name: "phone-lists" })).toBe("today");
   });
 
+  it("returns from a day another day opened", () => {
+    // "On this day": Back goes to the day it was tapped on.
+    const opened = { name: "phone-day", date: "2025-12-24", from: "day" };
+
+    expect(step(opened)).toBe("previous");
+    expect(step(opened, false)).toBe("today");
+  });
+
   it("goes to today from a tab or another day, then leaves", () => {
     expect(step({ name: "phone-past" })).toBe("today");
     expect(step({ name: "phone-day", date: "2026-12-23" })).toBe("today");

@@ -49,11 +49,19 @@ describe("sortBucketItems", () => {
       item("Climb"),
     ];
 
-    expect(sortBucketItems(items).map((i) => i.text)).toEqual([
+    expect(sortBucketItems(items, "2026-12-24").map((i) => i.text)).toEqual([
       "Climb",
       "sail",
       "hike",
       "kayak",
     ]);
+  });
+
+  it("moves nothing for a tick on the shown day", () => {
+    const items = [item("sail", "2026-12-24"), item("swim")];
+
+    const sorted = sortBucketItems(items, "2026-12-24");
+
+    expect(sorted.map((i) => i.text)).toEqual(["sail", "swim"]);
   });
 });

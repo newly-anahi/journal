@@ -8,6 +8,7 @@ import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
 import { sendClipsOf, useUnsentRecordings } from "../composables/useRecordings";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
+import { saveAll } from "../pageSave";
 import { reminderAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
@@ -90,7 +91,11 @@ watch(isAllSaved, (isSaved) => {
         />
       </div>
       <div class="settings-row">
-        <ExportButton label="Export all pages" />
+        <ExportButton
+          label="Export all pages"
+          :range="{ kind: 'all' }"
+          :save="saveAll"
+        />
       </div>
       <div class="settings-row">
         <span>Lock</span>

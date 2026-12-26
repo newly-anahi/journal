@@ -15,6 +15,7 @@ import type {
   SmartClient,
   Week,
 } from "@journal/db";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -28,7 +29,9 @@ import { matchHabitWeek, openWeek } from "./weeks.js";
 
 const timesPerWeek = z.number().int().min(1).max(7);
 
+// `id` is the client's own, so a create can be sent again.
 export const createHabitSchema = z.object({
+  id: z.uuid().optional(),
   text: ciphertext,
   minimum: ciphertext.nullable().optional(),
   times_per_week: timesPerWeek,
@@ -146,7 +149,10 @@ export const listHabits = async (): Promise<
   );
 };
 
-/** The week is opened first, so the new habit is added to no missed one. */
+/**
+ * Creates the habit, or replaces these fields on the one with its id.
+ * The week is opened first, so the new habit is added to no missed one.
+ */
 export const createHabit = async (
   input: z.infer<typeof createHabitSchema>,
 ): Promise<ReturnType<typeof toApiHabit>> => {
@@ -155,18 +161,26 @@ export const createHabit = async (
   return await client.tx(async (tx) => {
     await openWeek(tx, input.week_start);
 
+    const id = input.id ?? randomUUID();
+    const fields = {
+      text: input.text,
+      minimum: input.minimum ?? null,
+      times_per_week: input.times_per_week,
+    };
     const row = await Insert(HabitTable)
-      .values({
-        text: input.text,
-        minimum: input.minimum ?? null,
-        times_per_week: input.times_per_week,
-      })
+      .values({ id, ...fields })
+      .onConflictDoUpdate([HabitTable.c.id], fields)
       .returning(...HabitTable.star)
       .one(tx);
     await matchHabitWeek(tx, input.week_start, row);
 
+    // A create sent again can have ticks by now.
+    const completions = await Select(...HabitCompletionTable.star)
+      .from(HabitCompletionTable)
+      .where(Op.eq(HabitCompletionTable.c.habit_id, row.id))
+      .many(tx);
     const weeks = await listAskedWeeks(tx, row.id);
-    return toApiHabit(row, [], weeks);
+    return toApiHabit(row, completions, weeks);
   });
 };
 

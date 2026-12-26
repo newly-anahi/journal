@@ -56,6 +56,10 @@ const dates = (planned: ReturnType<typeof planListed>) =>
     DateTime.fromJSDate(n.schedule!.at!, { zone: "utc" }).toISODate(),
   );
 
+// The days whose notification lists something.
+const listingDates = (planned: ReturnType<typeof planListed>) =>
+  dates(planned.filter((n) => n.body !== ""));
+
 describe("planNameAlone", () => {
   it("repeats weekly on each day, counted from Sunday", () => {
     const planned = planNameAlone([
@@ -106,10 +110,15 @@ describe("planListed", () => {
     ]);
   });
 
-  it("leaves out a day with nothing left to list", () => {
-    const planned = planListed(todos, [pay], [], early);
+  it("fires with its name alone on a day with nothing left to list", () => {
+    const list = [notification({ name: "Take pills", todos: true })];
 
-    expect(dates(planned)[0]).toBe("2027-01-05");
+    const bodies = planListed(list, [], [], early).map((n) => n.body);
+
+    expect(bodies).toEqual(Array(14).fill(""));
+    expect(listingDates(planListed(todos, [pay], [], early))[0]).toBe(
+      "2027-01-05",
+    );
   });
 
   it("never lists a todo with no day, or a done one", () => {
@@ -118,7 +127,7 @@ describe("planListed", () => {
       task("done", "2026-12-24", "2026-12-24"),
     ];
 
-    expect(planListed(todos, tasks, [], early)).toEqual([]);
+    expect(listingDates(planListed(todos, tasks, [], early))).toEqual([]);
   });
 
   it.each([
@@ -142,7 +151,9 @@ describe("planListed", () => {
       weeks: [{ start_date: "2026-12-20", times_per_week: 1 }],
     });
 
-    expect(dates(planListed(list, [], [run], early))[0]).toBe("2026-12-27");
+    const planned = planListed(list, [], [run], early);
+
+    expect(listingDates(planned)[0]).toBe("2026-12-27");
   });
 
   it("asks a week not opened yet for the habit's number now", () => {
@@ -152,7 +163,7 @@ describe("planListed", () => {
       done_dates: ["2026-12-28"],
     });
 
-    const days = dates(planListed(list, [], [run], early));
+    const days = listingDates(planListed(list, [], [run], early));
 
     expect(days).not.toContain("2026-12-29");
     expect(days).toContain("2027-01-03");

@@ -547,10 +547,15 @@ export const api = {
       const name = await encrypt(body.name);
       const description = await encryptOptional(body.description);
 
+      // With an id it's safe to send again. Without one it would add twice.
+      const options =
+        body.id === undefined ? undefined : giveUpAfter(REPLY_TIMEOUT_MS);
+
       const res = await ok(
-        client["prompt-groups"].$post({
-          json: { name, description, days: body.days },
-        }),
+        client["prompt-groups"].$post(
+          { json: { id: body.id, name, description, days: body.days } },
+          options,
+        ),
       );
       const row = await res.json();
       return decryptPromptGroup(row);
@@ -585,7 +590,13 @@ export const api = {
     create: async (body: CreatePromptBody): Promise<Prompt> => {
       const text = await encrypt(body.text);
 
-      const res = await ok(client.prompts.$post({ json: { ...body, text } }));
+      // With an id it's safe to send again. Without one it would add twice.
+      const options =
+        body.id === undefined ? undefined : giveUpAfter(REPLY_TIMEOUT_MS);
+
+      const res = await ok(
+        client.prompts.$post({ json: { ...body, text } }, options),
+      );
       const row = await res.json();
       return decryptPrompt(row);
     },
@@ -812,10 +823,15 @@ export const api = {
       const text = await encrypt(body.text);
       const minimum = await encryptOptional(body.minimum);
 
+      // With an id it's safe to send again. Without one it would add twice.
+      const options =
+        body.id === undefined ? undefined : giveUpAfter(REPLY_TIMEOUT_MS);
+
       const res = await ok(
-        client.habits.$post({
-          json: { ...body, text, minimum, week_start: thisWeek() },
-        }),
+        client.habits.$post(
+          { json: { ...body, text, minimum, week_start: thisWeek() } },
+          options,
+        ),
       );
       const row = await res.json();
       return decryptHabit(row);
@@ -964,7 +980,11 @@ export const api = {
       body: CreateCompletionBody,
     ): Promise<BucketListCompletion> => {
       const res = await ok(
-        bucketListCompletions.$post({ param: { id: itemId }, json: body }),
+        bucketListCompletions.$post(
+          { param: { id: itemId }, json: body },
+          // Safe to send again: a day already logged returns its completion.
+          giveUpAfter(REPLY_TIMEOUT_MS),
+        ),
       );
       return res.json();
     },

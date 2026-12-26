@@ -70,7 +70,9 @@ describe("dayTodos", () => {
     ];
 
     expect(ids(tasks)).toEqual(["stale"]);
-    expect(planListed(list, tasks, [], morning)).toEqual([]);
+    const bodies = planListed(list, tasks, [], morning).map((n) => n.body);
+
+    expect(new Set(bodies)).toEqual(new Set([""]));
   });
 
   it("shows all of today's own past five, and no others", () => {

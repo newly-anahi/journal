@@ -41,14 +41,17 @@ withDefaults(defineProps<{ variant?: "default" | "danger" }>(), {
     cursor: not-allowed;
   }
 
-  &:hover:not(:disabled) {
-    background: var(--color-surface-raised);
-    color: var(--color-accent-strong);
-  }
+  // A touch screen holds a hover until the next tap elsewhere.
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: var(--color-surface-raised);
+      color: var(--color-accent-strong);
+    }
 
-  &.danger:hover:not(:disabled) {
-    background: var(--color-danger);
-    color: var(--color-danger-ink);
+    &.danger:hover:not(:disabled) {
+      background: var(--color-danger);
+      color: var(--color-danger-ink);
+    }
   }
 }
 </style>

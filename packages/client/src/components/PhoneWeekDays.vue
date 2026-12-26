@@ -3,7 +3,7 @@ import { ListRow } from "@journal/ui-common";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 
-import { isFavorite, useEntries } from "../composables/useEntries";
+import { isFavorite, isWritten, useEntries } from "../composables/useEntries";
 import { useTasks } from "../composables/useTasks";
 import { formatDayOfMonth } from "../dates";
 import { weekDays } from "../weekReview";
@@ -18,11 +18,12 @@ const { tasks } = useTasks();
 const { findEntry } = useEntries();
 
 const days = computed(() =>
-  weekDays(tasks.value, props.week, props.today).map((day) => ({
-    ...day,
-    written: findEntry(day.date) !== undefined,
-    favorite: isFavorite(day.date),
-  })),
+  weekDays(tasks.value, props.week, props.today).map((day) => {
+    const entry = findEntry(day.date);
+    const written = entry !== undefined && isWritten(entry);
+
+    return { ...day, written, favorite: isFavorite(day.date) };
+  }),
 );
 
 function open(date: string) {

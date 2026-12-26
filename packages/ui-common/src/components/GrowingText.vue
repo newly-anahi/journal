@@ -44,8 +44,11 @@ defineExpose({
   resize: none;
   field-sizing: content;
 
-  &:not(.plain):focus {
+  &:focus {
     outline: none;
+  }
+
+  &:not(.plain):focus {
     border-color: var(--color-accent);
   }
 

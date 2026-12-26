@@ -11,7 +11,14 @@ const model = defineModel<string>({ required: true });
 </script>
 
 <template>
-  <input v-model="model" class="text-input" :class="variant" :type="type" />
+  <!-- Not v-model: it holds text back while a phone keyboard composes a word. -->
+  <input
+    :value="model"
+    class="text-input"
+    :class="variant"
+    :type="type"
+    @input="model = ($event.target as HTMLInputElement).value"
+  />
 </template>
 
 <style scoped lang="scss">

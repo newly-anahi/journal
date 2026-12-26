@@ -4,7 +4,7 @@ import { noteDrafts } from "./composables/useWeekNotes";
 import { newNameDrafts } from "./dayName";
 import { dayDrafts } from "./dayText";
 import { questionDrafts } from "./dayQuestions";
-import type { Drafts } from "./drafts";
+import { flushDrafts, hasFailedDrafts, type Drafts } from "./drafts";
 import { weekOf } from "./habitWeek";
 
 // Whether the server has the draft of `key` after trying.
@@ -79,4 +79,18 @@ export const saveWeek = async (weekStart: string): Promise<string[]> => {
   const unsaved = new Set(days.flat());
   if (!noteSaved) unsaved.add("the week's note");
   return [...unsaved];
+};
+
+/** Saves everything typed and recorded, as `savePage` does for one page. */
+export const saveAll = async (): Promise<string[]> => {
+  const [, clips] = await Promise.all([
+    // Twice: a save that merged in stored text leaves the two still to send.
+    flushDrafts().then(flushDrafts),
+    sendClipsOf(""),
+  ]);
+
+  const unsaved: string[] = [];
+  if (hasFailedDrafts("text")) unsaved.push("some text");
+  if (clips > 0) unsaved.push(counted(clips, "voice note"));
+  return unsaved;
 };

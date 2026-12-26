@@ -25,6 +25,7 @@ import { createKeyedQueue } from "../keyedQueue";
 import { recordingFilename } from "../recordingFile";
 import { createReload } from "../reload";
 import { transcribe } from "../transcriber";
+import { markAnswered } from "./useEntries";
 
 type Playing = { id: string; url: string };
 
@@ -69,6 +70,7 @@ const uploadClip = async (clip: UnsentRecording): Promise<void> => {
 
     const { entryId, answerId } = await clip.locate();
     lastUploaded.value = await api.recording.upload(entryId, clip, answerId);
+    markAnswered(entryId);
     unsent.delete(clip.id);
     forgetClip(clip.id);
   } catch (e) {

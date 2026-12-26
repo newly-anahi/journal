@@ -8,7 +8,7 @@ import {
   smartClient,
   Update,
 } from "@journal/db";
-import type { Entry } from "@journal/db";
+import type { Entry, SmartClient } from "@journal/db";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
@@ -35,13 +35,36 @@ export const updateEntrySchema = z
     "Must send at least one of entry_date, name, body, favorite",
   );
 
+// Every entry's with a null id. A cleared answer is stored as null.
+const FILLED_ENTRIES = `
+  SELECT entry_id FROM prompt_response
+  WHERE response IS NOT NULL
+    AND ($1::uuid IS NULL OR entry_id = $1)
+  UNION
+  SELECT entry_id FROM recording
+  WHERE $1::uuid IS NULL OR entry_id = $1
+`;
+
+// The entries with an answer or a recording.
+const listFilledIds = async (
+  client: SmartClient,
+  entryId: string | null,
+): Promise<Set<string>> => {
+  const found = await client.query<{ entry_id: string }>(FILLED_ENTRIES, [
+    entryId,
+  ]);
+
+  return new Set(found.rows.map((row) => row.entry_id));
+};
+
 // entry_date comes back as a DateTime at UTC midnight of the stored day.
-const toApiEntry = (row: Entry.t) => ({
+const toApiEntry = (row: Entry.t, filled: Set<string>) => ({
   id: row.id,
   entry_date: row.entry_date.toISODate(),
   name: row.name,
   body: row.body,
   favorite: row.favorite,
+  has_answer_or_recording: filled.has(row.id),
 });
 
 // Explicit return types: c.json() inference drops arrays and `undefined` unions.
@@ -53,7 +76,9 @@ export const listEntries = async (): Promise<
     .from(EntryTable)
     .orderBy(EntryTable.c.created_at, "desc")
     .many(client);
-  return rows.map(toApiEntry);
+  const filled = await listFilledIds(client, null);
+
+  return rows.map((row) => toApiEntry(row, filled));
 };
 
 // entry_date is UNIQUE: a date that already has an entry returns it instead of erroring.
@@ -72,13 +97,13 @@ export const createEntry = async (
     .onConflictDoNothing([EntryTable.c.entry_date])
     .returning(...EntryTable.star)
     .opt(client);
-  if (inserted !== undefined) return toApiEntry(inserted);
+  if (inserted !== undefined) return toApiEntry(inserted, new Set());
 
   const existing = await Select(...EntryTable.star)
     .from(EntryTable)
     .where(Op.eq(EntryTable.c.entry_date, entryDate))
     .one(client);
-  return toApiEntry(existing);
+  return toApiEntry(existing, await listFilledIds(client, existing.id));
 };
 
 /** Moving the entry onto a date another entry has is a 409. */
@@ -104,7 +129,7 @@ export const updateEntry = async (
     .opt(client);
   if (row === undefined) throw new NotFound();
 
-  return toApiEntry(row);
+  return toApiEntry(row, await listFilledIds(client, id));
 };
 
 /**

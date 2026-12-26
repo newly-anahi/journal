@@ -17,6 +17,7 @@ import PhoneScreen from "../components/PhoneScreen.vue";
 import {
   favoriteTicks,
   isFavorite,
+  isWritten,
   toggleFavorite,
   useEntries,
 } from "../composables/useEntries";
@@ -55,13 +56,15 @@ const month = computed({
   set: (next: string) => replaceQuery({ month: next }),
 });
 
-const entryDates = computed(
-  () => new Set(entries.value.map((e) => e.entry_date)),
-);
+const entryDates = computed(() => {
+  const written = entries.value.filter(isWritten);
+  return new Set(written.map((e) => e.entry_date));
+});
 
 // A day just marked has its rose before its page is made.
 const favoriteDates = computed(() => {
-  const dates = [...entryDates.value, ...favoriteTicks.keys()];
+  const listed = entries.value.map((e) => e.entry_date);
+  const dates = [...listed, ...favoriteTicks.keys()];
 
   return new Set(dates.filter(isFavorite));
 });

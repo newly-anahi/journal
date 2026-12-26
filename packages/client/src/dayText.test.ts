@@ -21,6 +21,7 @@ const written = (date: string, body: string | null): Entry => {
     name: date,
     body,
     favorite: false,
+    has_answer_or_recording: false,
   };
   server.set(date, entry);
   return entry;
@@ -102,6 +103,7 @@ describe("a day's typed text", () => {
         name: "",
         body: null,
         favorite: false,
+        has_answer_or_recording: false,
       };
       server.set("new", made);
       return made;

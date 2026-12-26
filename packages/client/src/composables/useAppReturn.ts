@@ -12,6 +12,9 @@ import { useLessons } from "./useLessons";
 import { useTasks } from "./useTasks";
 import { useWeekNotes } from "./useWeekNotes";
 
+// A return this soon after leaving stays on the day being written.
+const SHORT_ABSENCE_MS = 30 * 60_000;
+
 // What the screens now open load again on a return.
 const refreshes = new Set<() => Promise<unknown>>();
 
@@ -33,6 +36,7 @@ export function trackReturns() {
   const { reloadNotes } = useWeekNotes();
 
   let lastDate = DateTime.now().toISODate();
+  let hiddenAt = 0;
 
   async function refreshAll() {
     await Promise.allSettled([
@@ -49,11 +53,15 @@ export function trackReturns() {
   }
 
   async function onVisibilityChange() {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") {
+      hiddenAt = Date.now();
+      return;
+    }
 
     const date = DateTime.now().toISODate();
+    const wasBrief = Date.now() - hiddenAt < SHORT_ABSENCE_MS;
     // Something open keeps its screen: a later return moves.
-    if (date !== lastDate && !hasOverlay()) {
+    if (date !== lastDate && !hasOverlay() && !wasBrief) {
       lastDate = date;
       await router.replace({ name: "phone-home" });
     }

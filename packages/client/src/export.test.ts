@@ -11,6 +11,7 @@ const data = (fields: Partial<ExportData>): ExportData => ({
   pages: [],
   moods: [],
   tasks: [],
+  bucket: [],
   habits: [],
   notes: [],
   today: "2027-01-10",
@@ -138,6 +139,42 @@ describe("buildExport", () => {
     expect(
       buildExport(data({}), { kind: "day", date: "2026-12-23" }),
     ).toBeNull();
+  });
+
+  it("holds a day with only a bucket list item ticked", () => {
+    const item = {
+      id: "swim",
+      text: "Swim",
+      description: null,
+      location: null,
+      completions: [{ id: "c", done_date: "2026-12-23" }],
+    };
+    const markdown = buildExport(data({ bucket: [item] }), {
+      kind: "day",
+      date: "2026-12-23",
+    });
+
+    expect(markdown).toContain("## Bucket list\n\n- Swim\n");
+  });
+
+  it("holds every page with something on it, oldest first", () => {
+    const pages = [
+      page("2026-12-23", { name: "December 23, 2026", body: "Later" }),
+      page("2026-12-21", { name: "December 21, 2026" }),
+      page("2026-01-02", { name: "Snow", body: "First" }),
+    ];
+
+    expect(buildExport(data({ pages }), { kind: "all" })).toBe(
+      [
+        "# Friday 2 January 2026",
+        "Page name: Snow",
+        "## Diary",
+        "First",
+        "# Wednesday 23 December 2026",
+        "## Diary",
+        "Later",
+      ].join("\n\n") + "\n",
+    );
   });
 
   it("keeps the diary's headings under its own", () => {

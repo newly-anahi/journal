@@ -30,7 +30,11 @@ describe("dayHabits", () => {
     expect(rows(habit(1, [TODAY]))).toHaveLength(1);
   });
 
-  it("shows every active habit on another day", () => {
+  it("leaves an older week's day to what it asked or saw done", () => {
+    expect(rows(habit(7, []), "2026-12-10")).toEqual([]);
+  });
+
+  it("shows every active habit on another day of this week", () => {
     const met = habit(1, ["2026-12-22"]);
 
     expect(rows(met, "2026-12-22")).toEqual([{ habit: met, done: true }]);

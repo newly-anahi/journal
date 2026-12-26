@@ -11,6 +11,8 @@ const emit = defineEmits<{ close: []; added: [id: string] }>();
 const { createSet } = usePromptBank();
 const { error, attemptOnce } = useAction();
 
+// Made once, so a create sent again is the same set.
+const newId = crypto.randomUUID();
 const name = ref("");
 const saving = ref(false);
 
@@ -20,7 +22,7 @@ async function save() {
 
   saving.value = true;
   await attemptOnce("new", async () => {
-    id = await createSet(name.value.trim());
+    id = await createSet(newId, name.value.trim());
   });
   saving.value = false;
   if (id !== undefined) emit("added", id);

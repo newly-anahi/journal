@@ -1,7 +1,8 @@
 import { ref, shallowRef } from "vue";
 
 import { api, type Entry, type UpdateEntryBody } from "../api";
-import { createDrafts } from "../drafts";
+import { formatDisplayDate } from "../dates";
+import { createDrafts, shownTick } from "../drafts";
 import { isGone, messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
 import { createReload } from "../reload";
@@ -60,6 +61,21 @@ function upsertEntry(entry: Entry) {
 function findEntry(date: string): Entry | undefined {
   return entries.value.find((e) => e.entry_date === date);
 }
+
+/** Whether the page holds anything: an answer, a recording, a body or a name. */
+export const isWritten = (entry: Entry): boolean => {
+  return (
+    entry.has_answer_or_recording ||
+    (entry.body ?? "").trim() !== "" ||
+    entry.name !== formatDisplayDate(entry.entry_date)
+  );
+};
+
+/** Marks a listed entry as holding an answer or a recording, as just stored. */
+export const markAnswered = (id: string): void => {
+  const entry = entries.value.find((e) => e.id === id);
+  if (entry) upsertEntry({ ...entry, has_answer_or_recording: true });
+};
 
 /** Creates the entry for a `YYYY-MM-DD` date and lists it. */
 async function createEntry(date: string): Promise<Entry> {
@@ -136,9 +152,8 @@ export const favoriteTicks = createDrafts<boolean>(async (date, favorite) => {
 /** Whether the day is marked, one on its way included, a failed one not. */
 export const isFavorite = (date: string): boolean => {
   const stored = findEntry(date)?.favorite ?? false;
-  if (favoriteTicks.errorOf(date) !== null) return stored;
 
-  return favoriteTicks.get(date) ?? stored;
+  return shownTick(favoriteTicks, date, stored);
 };
 
 /** Marks or unmarks the day, shown at once. */

@@ -15,7 +15,7 @@ export type PhonePlace = {
   name: unknown;
   /** The route's day, on a day or a question. */
   date?: string;
-  /** The tab a day was opened from, or "day" on a list opened from one. */
+  /** The tab a day was opened from, or "day" on what a day opened. */
   from?: unknown;
 };
 
@@ -36,7 +36,9 @@ export const backStep = (
   }
 
   const fromTab = place.from === "past" || place.from === "week";
-  const fromDay = place.name === "phone-lists" && place.from === "day";
+  const fromDay =
+    (place.name === "phone-lists" || place.name === "phone-day") &&
+    place.from === "day";
   if (
     fromDay ||
     place.name === "phone-settings" ||

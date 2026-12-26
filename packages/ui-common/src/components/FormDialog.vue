@@ -16,8 +16,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ save: []; close: [] }>();
 
-const typed = ref(false);
-// Whether "Discard what you typed?" is open.
+const changed = ref(false);
+// Whether "Discard your changes?" is open.
 const asking = ref(false);
 
 // A radio or a tick box: picking one isn't typing.
@@ -25,10 +25,8 @@ const isChoice = (input: HTMLInputElement): boolean => {
   return input.type === "radio" || input.type === "checkbox";
 };
 
-function onInput(e: Event) {
-  if (e.target instanceof HTMLInputElement && isChoice(e.target)) return;
-
-  typed.value = true;
+function onInput() {
+  changed.value = true;
 }
 
 function save() {
@@ -45,7 +43,7 @@ function onEnter(e: KeyboardEvent) {
 }
 
 function leave() {
-  if (typed.value) asking.value = true;
+  if (changed.value) asking.value = true;
   else emit("close");
 }
 </script>
@@ -72,9 +70,9 @@ function leave() {
       </div>
     </div>
   </Modal>
-  <Modal v-model="asking" label="Discard what you typed?">
+  <Modal v-model="asking" label="Discard your changes?">
     <div class="form-dialog-discard">
-      <h2 class="title">Discard what you typed?</h2>
+      <h2 class="title">Discard your changes?</h2>
       <div class="actions">
         <Button @click="asking = false">Keep editing</Button>
         <Button variant="danger" @click="emit('close')">Discard</Button>

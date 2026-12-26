@@ -2,7 +2,11 @@ import { DateTime } from "luxon";
 import { watch } from "vue";
 
 import { api, type Prompt, type PromptGroup, type PromptResponse } from "./api";
-import { lastRemoved, useEntries } from "./composables/useEntries";
+import {
+  lastRemoved,
+  markAnswered,
+  useEntries,
+} from "./composables/useEntries";
 import {
   goneSets,
   shownSetDays,
@@ -312,6 +316,7 @@ export const questionDrafts: TextDrafts = createTextDrafts(
     const saved = await api.promptResponse.update(id, {
       response: text.trim() === "" ? null : text,
     });
+    if (saved.response !== null) markAnswered(saved.entry_id);
     shareRows([saved]);
   },
 );

@@ -95,13 +95,12 @@ const oneLine = (text: string): string => {
   return text.replace(/\r\n|[\r\n]/g, " ");
 };
 
-// None when it lists things and has none left.
 const toDated = (
   notification: JournalNotification,
   tasks: Task[],
   habits: Habit[],
   at: DateTime,
-): LocalNotificationSchema[] => {
+): LocalNotificationSchema => {
   const { id, name, todos } = notification;
   const date = at.toISODate()!;
 
@@ -111,10 +110,6 @@ const toDated = (
   const asking = held.filter((habit) => isStillAsking(habit, date));
   const habitNames = asking.map((habit) => oneLine(habit.text));
   const names = [...todoNames, ...habitNames];
-  // Stopped or deleted habits alone leave just the name.
-  const hasThings = todos || held.length > 0;
-  if (hasThings && names.length === 0) return [];
-
   const isTitleTheOne = names.length === 1 && name === names[0];
   const shown = isTitleTheOne ? [] : names;
 
@@ -122,15 +117,13 @@ const toDated = (
   const whole = isLong ? [name] : [];
   const expanded = shown.length > 0 ? shown : whole;
 
-  return [
-    {
-      id: toDayId(id, date),
-      title: name,
-      body: shown.join(", "),
-      ...(expanded.length > 0 && { largeBody: expanded.join("\n") }),
-      schedule: { at: at.toJSDate(), allowWhileIdle: true },
-    },
-  ];
+  return {
+    id: toDayId(id, date),
+    title: name,
+    body: shown.join(", "),
+    ...(expanded.length > 0 && { largeBody: expanded.join("\n") }),
+    schedule: { at: at.toJSDate(), allowWhileIdle: true },
+  };
 };
 
 /**
@@ -156,6 +149,6 @@ export const planListed = (
     const ahead = times.filter((at) => at > now).slice(0, DAYS_AHEAD);
     const firing = ahead.filter((at) => notification.days.includes(at.weekday));
 
-    return firing.flatMap((at) => toDated(notification, tasks, habits, at));
+    return firing.map((at) => toDated(notification, tasks, habits, at));
   });
 };

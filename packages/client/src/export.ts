@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 
 import {
   api,
+  type BucketListItem,
   type Entry,
   type Habit,
   type Mood,
@@ -10,6 +11,7 @@ import {
   type Task,
   type WeekNote,
 } from "./api";
+import { isDoneOn } from "./bucketDay";
 import {
   formatDisplayDate,
   formatFullDay,
@@ -21,7 +23,7 @@ import { download } from "./download";
 import { messageOf } from "./errors";
 import { weekAsked, weekOf } from "./habitWeek";
 import { MOODS } from "./mood";
-import { sortHabits } from "./sort";
+import { sortBucketItems, sortHabits } from "./sort";
 import { weekHabits, weekStartOf } from "./weekReview";
 
 // The server only holds ciphertext, so markdown is built here from decrypted
@@ -102,10 +104,12 @@ export const downloadEntriesMarkdown = async (): Promise<void> => {
   await download(`journal-export-${today}.md`, toMarkdownBlob(markdown));
 };
 
-// ============= A day or a week =============
+// ============= A day, a week or every page =============
 
 export type ExportRange =
-  { kind: "day"; date: string } | { kind: "week"; start: string };
+  | { kind: "day"; date: string }
+  | { kind: "week"; start: string }
+  | { kind: "all" };
 
 type Page = Pick<Entry, "entry_date" | "name" | "body"> & {
   responses: Array<Pick<PromptResponse, "id" | "prompt_text" | "response">>;
@@ -121,6 +125,7 @@ export type ExportData = {
   pages: Page[];
   moods: Mood[];
   tasks: Task[];
+  bucket: BucketListItem[];
   habits: Habit[];
   notes: WeekNote[];
   today: string;
@@ -225,6 +230,13 @@ const pageSections = (page: Page, level: number): string[] => {
   ];
 };
 
+// The page's typed name, none when it's the date.
+const nameSections = (page: Page): string[] => {
+  const isNamed = page.name !== formatDisplayDate(page.entry_date);
+
+  return isNamed ? [`Page name: ${oneLine(page.name)}`] : [];
+};
+
 // Everything of one day but its habits, empty when the day holds nothing.
 const daySections = (
   data: ExportData,
@@ -235,16 +247,19 @@ const daySections = (
   const mood = data.moods.find((m) => m.mood_date === date);
   const done = doneOn(data.tasks, date, data.today);
 
-  const isNamed =
-    page !== undefined && page.name !== formatDisplayDate(page.entry_date);
   const label = MOODS.find((option) => option.level === mood?.level)?.label;
   const todos = done.map((task) => `- ${oneLine(task.text)}`).join("\n");
+  const ticked = data.bucket.filter((item) => isDoneOn(item, date));
+  const items = sortBucketItems(ticked, date)
+    .map((item) => `- ${oneLine(item.text)}`)
+    .join("\n");
 
   return [
-    ...(isNamed ? [`Page name: ${oneLine(page.name)}`] : []),
+    ...(page === undefined ? [] : nameSections(page)),
     ...(label === undefined ? [] : [`Mood: ${label}`]),
     ...(page === undefined ? [] : pageSections(page, level)),
     ...titled(`${"#".repeat(level)} Todos done`, todos === "" ? [] : [todos]),
+    ...titled(`${"#".repeat(level)} Bucket list`, items === "" ? [] : [items]),
   ];
 };
 
@@ -291,15 +306,35 @@ const toWeekBlocks = (data: ExportData, start: string): string[] => {
   ];
 };
 
-/** A day or a week as markdown that reads alone, null when it holds nothing. */
+// Every page by its day, oldest first: the diary and the questions alone.
+const toPageBlocks = (data: ExportData): string[] => {
+  const oldestFirst = [...data.pages].sort((a, b) =>
+    a.entry_date.localeCompare(b.entry_date),
+  );
+
+  return oldestFirst.flatMap((page) => {
+    const sections = [...nameSections(page), ...pageSections(page, 2)];
+    return titled(`# ${formatFullDay(page.entry_date)}`, sections);
+  });
+};
+
+const toBlocks = (data: ExportData, range: ExportRange): string[] => {
+  switch (range.kind) {
+    case "day":
+      return toDayBlocks(data, range.date);
+    case "week":
+      return toWeekBlocks(data, range.start);
+    case "all":
+      return toPageBlocks(data);
+  }
+};
+
+/** The range as markdown that reads alone, null when it holds nothing. */
 export const buildExport = (
   data: ExportData,
   range: ExportRange,
 ): string | null => {
-  const blocks =
-    range.kind === "day"
-      ? toDayBlocks(data, range.date)
-      : toWeekBlocks(data, range.start);
+  const blocks = toBlocks(data, range);
 
   return blocks.length === 0 ? null : blocks.join("\n\n") + "\n";
 };
@@ -322,38 +357,57 @@ const loadPage = async (entry: Entry): Promise<Page> => {
   return { ...entry, responses, recordings };
 };
 
+const loadPages = async (
+  isWanted: (date: string) => boolean,
+): Promise<Page[]> => {
+  const entries = await loadPart("the diary", api.entry.list());
+  const wanted = entries.filter((e) => isWanted(e.entry_date));
+
+  return Promise.all(wanted.map(loadPage));
+};
+
 const loadData = async (range: ExportRange): Promise<ExportData> => {
+  const today = DateTime.now().toISODate();
+  if (range.kind === "all") {
+    const pages = await loadPages(() => true);
+    const none = { moods: [], tasks: [], bucket: [], habits: [], notes: [] };
+
+    return { pages, ...none, today };
+  }
+
   const dates = range.kind === "day" ? [range.date] : weekOf(range.start);
-  const loadPages = async () => {
-    const entries = await loadPart("the diary", api.entry.list());
-    const inRange = entries.filter((e) => dates.includes(e.entry_date));
-
-    return Promise.all(inRange.map(loadPage));
-  };
-
-  const [pages, moods, tasks, habits, notes] = await Promise.all([
-    loadPages(),
+  const [pages, moods, tasks, bucket, habits, notes] = await Promise.all([
+    loadPages((date) => dates.includes(date)),
     loadPart("the moods", api.mood.list()),
     loadPart("the todos", api.task.list()),
+    loadPart("the bucket list", api.bucketList.list()),
     loadPart("the habits", api.habit.list()),
     range.kind === "day"
       ? []
       : loadPart("the week's note", api.weekNote.list()),
   ]);
-  const today = DateTime.now().toISODate();
 
-  return { pages, moods, tasks, habits, notes, today };
+  return { pages, moods, tasks, bucket, habits, notes, today };
 };
 
-/** Saves a day or a week as a file. Resolves to false when there's nothing in it. */
+const toFilename = (range: ExportRange, today: string): string => {
+  switch (range.kind) {
+    case "day":
+      return `journal-${range.date}.md`;
+    case "week":
+      return `journal-week-${range.start}.md`;
+    case "all":
+      return `journal-export-${today}.md`;
+  }
+};
+
+/** Saves the range as a file. Resolves to false when there's nothing in it. */
 export const downloadExport = async (range: ExportRange): Promise<boolean> => {
-  const markdown = buildExport(await loadData(range), range);
+  const data = await loadData(range);
+  const markdown = buildExport(data, range);
   if (markdown === null) return false;
 
-  const filename =
-    range.kind === "day"
-      ? `journal-${range.date}.md`
-      : `journal-week-${range.start}.md`;
+  const filename = toFilename(range, data.today);
   await download(filename, toMarkdownBlob(markdown));
 
   return true;

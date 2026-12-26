@@ -3,6 +3,7 @@ import { Section } from "@journal/ui-common";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 
+import ExportButton from "../components/ExportButton.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
@@ -25,6 +26,9 @@ const today = useToday();
 // The week lives in the URL, so back and reload keep it.
 const week = computed(() => reviewedWeek(route.query.week, today.value));
 const isThisWeek = computed(() => week.value === weekStartOf(today.value));
+// Read as the week is shown: at midnight an open todo dialog stays.
+const plansAhead = ref(isThisWeek.value);
+watch(week, () => (plansAhead.value = isThisWeek.value));
 
 // ============= Loading =============
 
@@ -144,7 +148,7 @@ watch(week, () => {
       />
     </PhoneWeekNote>
 
-    <Section v-if="isThisWeek" title="Coming up">
+    <Section v-if="plansAhead" title="Coming up">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="tasksFailure !== null"

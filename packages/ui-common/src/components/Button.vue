@@ -38,9 +38,12 @@ withDefaults(
     min-height: r.$touch-target;
   }
 
-  &:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent-strong);
+  // A touch screen holds a hover until the next tap elsewhere.
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      border-color: var(--color-accent);
+      color: var(--color-accent-strong);
+    }
   }
 
   &:disabled {
@@ -56,9 +59,11 @@ withDefaults(
     color: var(--color-accent-ink);
     font-weight: 600;
 
-    &:hover:not(:disabled) {
-      background: var(--color-accent-hover);
-      border-color: var(--color-accent-hover);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background: var(--color-accent-hover);
+        border-color: var(--color-accent-hover);
+      }
     }
 
     &:disabled {
@@ -72,9 +77,11 @@ withDefaults(
     border-color: var(--color-danger);
     color: var(--color-danger);
 
-    &:hover:not(:disabled) {
-      background: var(--color-danger);
-      color: var(--color-danger-ink);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background: var(--color-danger);
+        color: var(--color-danger-ink);
+      }
     }
 
     &:disabled {

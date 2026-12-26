@@ -28,10 +28,10 @@ async function reloadHabits() {
 
 async function createHabit(body: CreateHabitBody) {
   const created = await api.habit.create(body);
-  // A reload may have brought it first.
-  if (!habits.value.some((h) => h.id === created.id)) {
-    habits.value.push(created);
-  }
+  // A reload, or an earlier send, may have listed it.
+  const index = habits.value.findIndex((h) => h.id === created.id);
+  if (index === -1) habits.value.push(created);
+  else habits.value[index] = created;
 
   return created;
 }

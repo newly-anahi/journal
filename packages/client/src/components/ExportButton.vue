@@ -4,19 +4,14 @@ import { Download } from "lucide-vue-next";
 import { onBeforeUnmount, ref } from "vue";
 
 import { messageOf } from "../errors";
-import {
-  downloadEntriesMarkdown,
-  downloadExport,
-  type ExportRange,
-} from "../export";
+import { downloadExport, type ExportRange } from "../export";
 
 // A button that saves pages as a file, and says why when it can't.
 const props = defineProps<{
   label: string;
-  /** A day or a week. Without one, every diary page. */
-  range?: ExportRange;
+  range: ExportRange;
   /** Sends what's typed. Resolves to what still isn't saved, in words. */
-  save?: () => Promise<string[]>;
+  save: () => Promise<string[]>;
   disabled?: boolean;
 }>();
 
@@ -32,18 +27,13 @@ onBeforeUnmount(() => {
 
 // Resolves to why there's no file, null when there is one.
 async function write(): Promise<string | null> {
-  const range = props.range;
-  const unsaved = (await props.save?.()) ?? [];
+  const unsaved = await props.save();
   if (closed) return null;
   if (unsaved.length > 0) {
     return `Not saved: ${unsaved.join(", ")}. Nothing was exported.`;
   }
 
-  if (range === undefined) {
-    await downloadEntriesMarkdown();
-    return null;
-  }
-  return (await downloadExport(range)) ? null : "Nothing to export";
+  return (await downloadExport(props.range)) ? null : "Nothing to export";
 }
 
 async function run() {

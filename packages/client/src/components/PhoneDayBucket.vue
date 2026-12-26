@@ -22,7 +22,7 @@ const { failure, retry } = useSectionLoad(loaded, loadBucketList, () =>
 );
 
 const isToday = computed(() => props.date === props.today);
-const sorted = computed(() => sortBucketItems(items.value));
+const sorted = computed(() => sortBucketItems(items.value, props.date));
 
 // One just picked shows before the server answers.
 const isListed = (item: BucketListItem) => {
@@ -99,7 +99,7 @@ function pick(id: string) {
             />
             <AddRow
               v-else-if="choices.length > 0"
-              label="Something from the bucket list"
+              label="Tick off a bucket list item"
               @add="choosing = true"
             />
           </template>
@@ -109,7 +109,7 @@ function pick(id: string) {
 
     <PickDialog
       v-if="choosing"
-      title="Something from the bucket list"
+      title="What did you do?"
       :options="choices"
       @pick="pick"
       @close="choosing = false"

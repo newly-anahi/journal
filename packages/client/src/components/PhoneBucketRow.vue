@@ -4,6 +4,7 @@ import { computed } from "vue";
 import type { BucketListItem } from "../api";
 import { doneBefore, isDoneOn } from "../bucketDay";
 import { bucketTicks, useBucketList } from "../composables/useBucketList";
+import { shownTick } from "../drafts";
 import PhoneDetailsRow from "./PhoneDetailsRow.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
@@ -15,13 +16,15 @@ defineEmits<{ open: [] }>();
 
 const { retryRemove, isDeleteFailed } = useBucketList();
 
-const done = computed(() => isDoneOn(props.item, props.date));
 const before = computed(() => doneBefore(props.item, props.date));
 
 // ============= Tick =============
 
 const key = computed(() => `${props.item.id}/${props.date}`);
 const tickFailed = computed(() => bucketTicks.errorOf(key.value) !== null);
+const done = computed(() =>
+  shownTick(bucketTicks, key.value, isDoneOn(props.item, props.date)),
+);
 // The tick hasn't reached the server.
 const saving = computed(
   () => bucketTicks.get(key.value) !== undefined && !tickFailed.value,
@@ -58,9 +61,8 @@ const label = computed(() => {
         />
       </template>
       {{ item.text }}
-      <template v-if="before !== '' || saving" #below>
-        <small v-if="before !== ''">{{ before }}</small>
-        <small v-if="saving" role="status">Saving...</small>
+      <template v-if="before !== ''" #below>
+        <span>{{ before }}</span>
       </template>
     </PhoneDetailsRow>
     <PhoneNotSaved v-if="tickFailed" @retry="bucketTicks.flush(key)" />

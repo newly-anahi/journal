@@ -21,6 +21,7 @@ import { onAppReturn } from "../composables/useAppReturn";
 import { useDateParam } from "../composables/useDateParam";
 import {
   isFavorite,
+  isWritten,
   toggleFavorite,
   useEntries,
 } from "../composables/useEntries";
@@ -143,8 +144,11 @@ async function retryQuestions() {
 
 const diaryFailure = computed(() => (loaded.value ? null : loadError.value));
 const pastDays = computed(() => {
-  const entryDates = entries.value.map((e) => e.entry_date);
-  return onThisDay(entryDates, date);
+  const written = entries.value.filter(isWritten);
+  return onThisDay(
+    written.map((e) => e.entry_date),
+    date,
+  );
 });
 
 // ============= Export =============
@@ -369,7 +373,7 @@ watch(isQuestion, async (question) => {
           :to="{
             name: 'phone-day',
             params: { date: past.date },
-            query: route.query,
+            query: { from: 'day' },
           }"
           class="link"
         >

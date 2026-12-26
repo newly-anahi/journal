@@ -35,6 +35,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [] }>();
 
+// Made once, so a create sent again is the same habit.
+const newId = crypto.randomUUID();
+
 const { createHabit, updateHabit, removeHabit } = useHabits();
 const { error, attemptOnce } = useAction();
 
@@ -82,7 +85,8 @@ async function save(active?: boolean) {
 
   saving.value = true;
   const saved = await attemptOnce(id ?? "new", async () => {
-    if (id === undefined) savedId = (await createHabit(body)).id;
+    if (id === undefined)
+      savedId = (await createHabit({ id: newId, ...body })).id;
     else await updateHabit(id, { ...body, active });
   });
   saving.value = false;

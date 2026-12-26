@@ -34,21 +34,25 @@ type BucketRow = Row & {
 };
 
 // `YYYY-MM-DD` strings sort like the days they name.
-const lastDone = (item: BucketRow): string | undefined => {
+const lastDone = (item: BucketRow, before: string): string | undefined => {
   return item.completions
     .map((c) => c.done_date)
+    .filter((day) => day < before)
     .sort()
     .at(-1);
 };
 
 /**
  * A sorted copy: never done first, then the latest done first. Ties by name,
- * then id.
+ * then id. A tick on `date` or later doesn't count, so ticking moves nothing.
  */
-export const sortBucketItems = <T extends BucketRow>(items: T[]): T[] => {
+export const sortBucketItems = <T extends BucketRow>(
+  items: T[],
+  date: string,
+): T[] => {
   return [...items].sort((a, b) => {
-    const aDone = lastDone(a);
-    const bDone = lastDone(b);
+    const aDone = lastDone(a, date);
+    const bDone = lastDone(b, date);
     if (aDone === bDone) {
       return compareNames(a.text, b.text) || a.id.localeCompare(b.id);
     }

@@ -8,12 +8,15 @@ import {
   Update,
 } from "@journal/db";
 import type { Prompt } from "@journal/db";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
 
+// `id` is the client's own, so a create can be sent again.
 export const createPromptSchema = z.object({
+  id: z.uuid().optional(),
   group_id: z.uuid(),
   text: ciphertext,
 });
@@ -44,14 +47,18 @@ export const listPrompts = async (): Promise<
 
 // Position and insert in one statement, so the max is read after the group lock.
 const INSERT_PROMPT_AT_END = `
-  INSERT INTO prompt (group_id, text, position)
-  SELECT $1::uuid, $2, COALESCE(MAX(position), 0) + 1
+  INSERT INTO prompt (id, group_id, text, position)
+  SELECT $3::uuid, $1::uuid, $2, COALESCE(MAX(position), 0) + 1
   FROM prompt
   WHERE group_id = $1
+  ON CONFLICT (id) DO UPDATE SET text = EXCLUDED.text
   RETURNING *
 `;
 
-/** Appends the prompt to its group. A missing group is a 404. */
+/**
+ * Appends the prompt to its group, or rewords the one with its id, where it is.
+ * A missing group is a 404.
+ */
 export const createPrompt = async (
   input: z.infer<typeof createPromptSchema>,
 ): Promise<ReturnType<typeof toApiPrompt>> => {
@@ -69,6 +76,7 @@ export const createPrompt = async (
     const inserted = await tx.query<Prompt.t>(INSERT_PROMPT_AT_END, [
       input.group_id,
       input.text,
+      input.id ?? randomUUID(),
     ]);
     return inserted.rows.at(0);
   });

@@ -5,6 +5,7 @@ import { createDrafts, flushDrafts } from "../drafts";
 import { messageOf } from "../errors";
 import { createReload } from "../reload";
 import { useAction } from "./useAction";
+import { markAnswered } from "./useEntries";
 
 // The latest answer saved, for the lists on screen.
 const lastSaved = shallowRef<PromptResponse>();
@@ -28,9 +29,11 @@ export const lastLoaded = shallowRef<{
  * cleared back to blank is saved as "unanswered" (null), not an empty string.
  */
 export const answerDrafts = createDrafts<string>(async (id, text) => {
-  lastSaved.value = await api.promptResponse.update(id, {
+  const saved = await api.promptResponse.update(id, {
     response: text.trim() === "" ? null : text,
   });
+  if (saved.response !== null) markAnswered(saved.entry_id);
+  lastSaved.value = saved;
 });
 
 /**

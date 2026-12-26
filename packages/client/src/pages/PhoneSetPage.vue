@@ -99,7 +99,7 @@ async function remove() {
         :question="prompt"
         :number="index + 1"
       />
-      <div v-for="(question, index) in added.waiting" :key="question.key">
+      <div v-for="(question, index) in added.waiting" :key="question.id">
         <div class="line">
           <p class="waiting" :class="{ failed: question.failed }">
             {{ question.text }}

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef, watch } from "vue";
-import { onBeforeRouteLeave } from "vue-router";
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  useRoute,
+  type NavigationGuard,
+  type RouteLocationNormalized,
+} from "vue-router";
 
 // A screen's scroller. Keeps its place while another screen is open over it.
 const props = withDefaults(
@@ -13,30 +19,45 @@ const props = withDefaults(
 
 const scroller = useTemplateRef("scroller");
 
-const kept: unknown = window.history.state?.keptScroll;
+const route = useRoute();
+// The router's number for this screen's history entry.
+const position: unknown = window.history.state?.position;
+const kept = window.history.state?.keptScroll as
+  { path: string; top: number } | undefined;
 let restored = false;
 
 function restore() {
   if (restored || !props.ready || !scroller.value) return;
 
   restored = true;
-  if (typeof kept === "number") scroller.value.scrollTop = kept;
+  if (kept?.path === route.fullPath) scroller.value.scrollTop = kept.top;
 }
 
 onMounted(restore);
 watch(() => props.ready, restore, { flush: "post" });
 
-// The router restores no scroll inside the layout: kept on the history entry.
-onBeforeRouteLeave((to) => {
-  // What one screen opens of another says `from`; a tab tap doesn't.
-  const opensOver =
+// What one screen opens of another says `from`; a tab tap doesn't.
+const opensOver = (to: RouteLocationNormalized): boolean => {
+  return (
     to.query.from !== undefined ||
     to.name === "phone-settings" ||
-    to.name === "phone-set";
-  // Cleared else: a tab tap copies this entry's state to the next tab.
-  const keptScroll = opensOver ? scroller.value?.scrollTop : undefined;
+    to.name === "phone-set"
+  );
+};
+
+// The router restores no scroll inside the layout: kept on the history entry.
+const keep: NavigationGuard = (to, from) => {
+  // On Back the entry is already the next screen's.
+  if (!opensOver(to) || window.history.state?.position !== position) return;
+
+  const keptScroll = {
+    path: from.fullPath,
+    top: scroller.value?.scrollTop ?? 0,
+  };
   window.history.replaceState({ ...window.history.state, keptScroll }, "");
-});
+};
+onBeforeRouteLeave(keep);
+onBeforeRouteUpdate(keep);
 
 defineExpose({ scroller });
 </script>

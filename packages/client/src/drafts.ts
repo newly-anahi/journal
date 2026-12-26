@@ -125,6 +125,15 @@ export const createDrafts = <T>(
 
 export type Drafts<T> = ReturnType<typeof createDrafts<T>>;
 
+/** A tick as made, its failed one as not made. */
+export const shownTick = (
+  ticks: Drafts<boolean>,
+  key: string,
+  stored: boolean,
+): boolean => {
+  return ticks.errorOf(key) !== null ? stored : (ticks.get(key) ?? stored);
+};
+
 /** Saves every unsaved value now; resolves once each was tried. Never rejects. */
 export const flushDrafts = async (): Promise<void> => {
   await Promise.all(stores.map((store) => store.flushAll?.()));
