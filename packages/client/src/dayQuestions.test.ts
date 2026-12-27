@@ -93,7 +93,7 @@ beforeEach(async () => {
       name: "",
       body: null,
       favorite: false,
-      has_answer_or_recording: false,
+      has_content: false,
     };
     return entry;
   });

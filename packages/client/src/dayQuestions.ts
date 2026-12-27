@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 import { watch } from "vue";
 
 import { api, type Prompt, type PromptGroup, type PromptResponse } from "./api";
-import { markAnswered, useEntries } from "./composables/useEntries";
+import { markHasContent, useEntries } from "./composables/useEntries";
 import { goneSets, shownSetDays } from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
 import type { RecordingStrip } from "./composables/useRecordings";
@@ -308,7 +308,7 @@ export const questionDrafts: TextDrafts = createTextDrafts(
     const saved = await api.promptResponse.update(id, {
       response: text.trim() === "" ? null : text,
     });
-    if (saved.response !== null) markAnswered(saved.entry_id);
+    if (saved.response !== null) markHasContent(saved.entry_id);
     // The day may hold nothing now.
     else reloadEntries().catch(() => {});
     shareRows([saved]);

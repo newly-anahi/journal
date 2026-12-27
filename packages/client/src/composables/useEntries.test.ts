@@ -19,7 +19,7 @@ describe("patchEntry", () => {
       name: "December 24, 2026",
       body: "old",
       favorite: false,
-      has_answer_or_recording: false,
+      has_content: false,
     };
     vi.mocked(api.entry.list).mockResolvedValue([before]);
     let stored = before;
@@ -41,7 +41,7 @@ describe("patchEntry", () => {
       name: "Lisbon",
       body: "new",
       favorite: false,
-      has_answer_or_recording: false,
+      has_content: false,
     });
   });
 });

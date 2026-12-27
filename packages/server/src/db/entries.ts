@@ -3,6 +3,7 @@ import {
   EntryTable,
   Insert,
   Op,
+  PhotoTable,
   RecordingTable,
   Select,
   smartClient,
@@ -13,8 +14,8 @@ import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
+import { deleteStoredFiles } from "../storage.js";
 import { calendarDate, calendarDateToDateTime } from "../validators.js";
-import { deleteStoredFiles } from "./recordings.js";
 
 export const createEntrySchema = z.object({
   entry_date: calendarDate,
@@ -43,9 +44,12 @@ const FILLED_ENTRIES = `
   UNION
   SELECT entry_id FROM recording
   WHERE $1::uuid IS NULL OR entry_id = $1
+  UNION
+  SELECT entry_id FROM photo
+  WHERE $1::uuid IS NULL OR entry_id = $1
 `;
 
-// The entries with an answer or a recording.
+// The entries with an answer, a recording or a photo.
 const listFilledIds = async (
   client: SmartClient,
   entryId: string | null,
@@ -64,7 +68,9 @@ const toApiEntry = (row: Entry.t, filled: Set<string>) => ({
   name: row.name,
   body: row.body,
   favorite: row.favorite,
-  has_answer_or_recording: filled.has(row.id),
+  // An answer, a recording or a photo.
+  // Not the body: the server can't tell an emptied one.
+  has_content: filled.has(row.id),
 });
 
 // Explicit return types: c.json() inference drops arrays and `undefined` unions.
@@ -132,19 +138,31 @@ export const updateEntry = async (
   return toApiEntry(row, await listFilledIds(client, id));
 };
 
+// FOR SHARE: uploads don't block each other, but a delete of the entry
+// (FOR UPDATE) waits for them, or makes them see the row gone.
+export const lockEntryShared = async (
+  tx: SmartClient,
+  entryId: string,
+): Promise<void> => {
+  const entry = await tx.query("SELECT id FROM entry WHERE id = $1 FOR SHARE", [
+    entryId,
+  ]);
+  if (entry.rows.length === 0) throw new NotFound("No such entry");
+};
+
 /**
- * Deletes the entry with its prompt responses and recordings. A recording
+ * Deletes the entry with its prompt responses, recordings and photos. A stored
  * file that can't be removed stays on disk as an orphan of ciphertext no row
  * points at; the delete still succeeds.
  */
 export const deleteEntry = async (id: string): Promise<void> => {
   using client = await smartClient();
 
-  // The recordings go first, in the same transaction, so their file keys come
-  // from the statement that deletes the rows.
+  // Recordings and photos go first, in the same transaction, so their file
+  // keys come from the statements that delete the rows.
   const keys = await client.tx(async (tx) => {
     // Locks the entry row: an upload that holds a share lock on it commits
-    // first, so its recording is deleted below; a later one gets a 404.
+    // first, so its row is deleted below; a later one gets a 404.
     await Select(EntryTable.c.id)
       .from(EntryTable)
       .where(Op.eq(EntryTable.c.id, id))
@@ -155,9 +173,13 @@ export const deleteEntry = async (id: string): Promise<void> => {
       .where(Op.eq(RecordingTable.c.entry_id, id))
       .returning(RecordingTable.c.path)
       .many(tx);
+    const photos = await Delete(PhotoTable)
+      .where(Op.eq(PhotoTable.c.entry_id, id))
+      .returning(PhotoTable.c.path)
+      .many(tx);
     await Delete(EntryTable).where(Op.eq(EntryTable.c.id, id)).execute(tx);
 
-    return recordings.map((recording) => recording.path);
+    return [...recordings, ...photos].map((row) => row.path);
   });
 
   await deleteStoredFiles(keys);

@@ -10,16 +10,16 @@ A personal journaling app for one person (the owner): voice recordings, free-for
 
 ## Stack
 
-| Layer           | Choice                                       | Notes                                                                                                             |
-| --------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Package manager | Yarn 4                                       | Pinned by `packageManager` and the `volta` field (Corepack only in the Docker image), `nodeLinker: node-modules`. |
-| Frontend        | Vite + Vue 3 (Composition API) + TypeScript  | vue-router; Pinia only if state outgrows composables.                                                             |
-| Server          | Hono on Node (`@hono/node-server`)           | Typed RPC via `hono/client`, zero codegen. Validation with zod (`@hono/zod-validator`).                           |
-| Database        | Postgres + piqued                            | Typed SQL, own workspace (`packages/db`). Docker Compose.                                                         |
-| Auth            | One user                                     | Passphrase-derived auth key + signed session cookie. See Key design.                                              |
-| Audio           | Client-encrypted blobs on the VPS filesystem | Behind a small `Storage` interface.                                                                               |
-| Hosting         | VPS + Docker Compose + Tailscale serve       | No public ports. `tailscale serve` gives HTTPS on the tailnet.                                                    |
-| Phone           | Android app (Capacitor shell) or PWA         | The shell loads the phone's screens from the server. See `packages/android`.                                      |
+| Layer           | Choice                                                  | Notes                                                                                                             |
+| --------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Package manager | Yarn 4                                                  | Pinned by `packageManager` and the `volta` field (Corepack only in the Docker image), `nodeLinker: node-modules`. |
+| Frontend        | Vite + Vue 3 (Composition API) + TypeScript             | vue-router; Pinia only if state outgrows composables.                                                             |
+| Server          | Hono on Node (`@hono/node-server`)                      | Typed RPC via `hono/client`, zero codegen. Validation with zod (`@hono/zod-validator`).                           |
+| Database        | Postgres + piqued                                       | Typed SQL, own workspace (`packages/db`). Docker Compose.                                                         |
+| Auth            | One user                                                | Passphrase-derived auth key + signed session cookie. See Key design.                                              |
+| Files           | Client-encrypted audio and photos on the VPS filesystem | Behind a small `Storage` interface.                                                                               |
+| Hosting         | VPS + Docker Compose + Tailscale serve                  | No public ports. `tailscale serve` gives HTTPS on the tailnet.                                                    |
+| Phone           | Android app (Capacitor shell) or PWA                    | The shell loads the phone's screens from the server. See `packages/android`.                                      |
 
 ## Threat model
 
@@ -30,6 +30,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
 - What still leaks (plaintext by design)
   - Dates, row ids, `done_date`, `planned_date`, `position`
   - Recording mime types and durations
+  - How many photos a day has, when each was picked, and its size
   - Which days have entries, and how many prompts, tasks, items and lessons exist
   - Which days are favorites
   - The weekdays each question set shows on, never which set
@@ -98,6 +99,7 @@ Encrypted columns
 - `week.note`
 - `recording.transcript`
 - Recording audio bytes on disk
+- Photo bytes on disk, beside the recordings
 
 Plaintext columns
 
@@ -108,6 +110,7 @@ Plaintext columns
 - `habit.times_per_week`, `habit.active`, `habit_week.times_per_week`
 - `prompt.position`, `prompt_group.days`
 - `recording.mime_type`, `duration_ms`, `path`
+- `photo.path`
 
 ## Hosting
 
@@ -194,6 +197,7 @@ mood                   mood_date (date, PK), value
 week                   id, start_date (date, UNIQUE, a Sunday), note (null = none)
 recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
 prompt_response        id, entry_id, prompt_group_id (null = none), prompt_text, response, created_at, UNIQUE (id, entry_id)
+photo                  id (made by the client), entry_id (ON DELETE CASCADE), path (UNIQUE), created_at (when picked)
 
 task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), checklist (null = none), repeat_every, repeat_unit (both null = doesn't repeat), repeat_on (null = counted from done), repeat_month_day, repeated_from (UNIQUE, ON DELETE SET NULL), created_at
 bucket_list_item       id, text, description, location (null = none), created_at
@@ -235,6 +239,9 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - Several recordings per target are allowed, listed by `created_at`
   - `transcript` is the text of what was said, made on the device on request; the phone's search and its day and week exports read it
   - `path` is a server-generated storage key (a uuid), never client input
+- `photo` is a picture of the day: a JPEG the client makes and encrypts, so no mime type
+  - Its file sits beside the recordings, under the same kind of `path`
+  - A day's photos are listed by `created_at`, then `id`
 - Bucket list
   - `bucket_list_completion` is one row per time an item was done
 - Habits
@@ -281,10 +288,10 @@ Rules
 - Every `:id` is a uuid and every day a `YYYY-MM-DD` with year 1 or later: otherwise 400
 - Every error body is `{ error: string }`
   - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
-- Request bodies are capped at 1 MB; a recording upload at 50 MB
+- Request bodies are capped at 1 MB; a recording upload at 50 MB, a photo upload at 10 MB
 - Deletes are idempotent: a missing id is still 204
 - Free-text fields accept only ciphertext (`v1.` + base64 of at least 28 bytes), anything else is a 400
-- Responses carry no `created_at`, except a recording's, a task's and a lesson's
+- Responses carry no `created_at`, except a recording's, a photo's, a task's and a lesson's
 
 Exists today
 
@@ -292,7 +299,7 @@ Exists today
   - GET all (by `created_at` desc), unpaginated: fine for one user
   - POST create for a date (returns the existing entry if the date has one)
   - PATCH `/:id` (any of `entry_date`, `name`, `body`, `favorite`); a date another entry has is a 409
-  - DELETE: also removes its prompt responses, recordings and their files
+  - DELETE: also removes its prompt responses, recordings, photos and their files
 - `prompt-responses`
   - GET `/entries/:id/prompt-responses`
   - POST `/entries/:id/prompt-responses`: add a one-off typed prompt
@@ -331,6 +338,12 @@ Exists today
   - GET `/recordings/:id/audio`: whole ciphertext bytes, no Range
   - PATCH `/recordings/:id` (`transcript`: ciphertext, or null to remove it): returns the row, 404 when missing
   - DELETE `/recordings/:id`: row, then file
+- `photos`
+  - POST `/entries/:id/photos`: multipart upload (`photo` ciphertext, `id`, `picked_at`), 413 over 10 MB
+    - 404 when the entry doesn't exist; an `id` another entry's photo has is a 409
+  - GET `/entries/:id/photos`: the day's rows by `created_at`, then `id`
+  - GET `/photos/:id/image`: whole ciphertext bytes, cached by the browser for a year as `immutable`
+  - DELETE `/photos/:id`: row, then file
 - `health`: GET
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
@@ -641,6 +654,8 @@ Later, separate item
 - 2026-12-27: a backup copies each stored file once a month, not every night
   - Photos are coming, and a nightly archive would copy every one again
   - One folder of files kept for good lost: deleted files would then stay in Google for good
+- 2026-12-27: photos are encrypted files beside the database
+  - In the database, every nightly dump would hold each of them again
 
 ## Noted, not built
 

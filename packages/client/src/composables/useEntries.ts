@@ -60,19 +60,19 @@ function findEntry(date: string): Entry | undefined {
   return entries.value.find((e) => e.entry_date === date);
 }
 
-/** Whether the page holds anything: an answer, a recording, a body or a name. */
+/** Whether the page holds anything: an answer, recording, photo, body or name. */
 export const isWritten = (entry: Entry): boolean => {
   return (
-    entry.has_answer_or_recording ||
+    entry.has_content ||
     (entry.body ?? "").trim() !== "" ||
     entry.name !== formatDisplayDate(entry.entry_date)
   );
 };
 
-/** Marks a listed entry as holding an answer or a recording, as just stored. */
-export const markAnswered = (id: string): void => {
+/** Marks a listed entry as holding an answer, recording or photo. */
+export const markHasContent = (id: string): void => {
   const entry = entries.value.find((e) => e.id === id);
-  if (entry) upsertEntry({ ...entry, has_answer_or_recording: true });
+  if (entry) upsertEntry({ ...entry, has_content: true });
 };
 
 /** Creates the entry for a `YYYY-MM-DD` date and lists it. */

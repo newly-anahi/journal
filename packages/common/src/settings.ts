@@ -21,7 +21,7 @@ export type Settings = {
     sessionSecret: string;
   };
   storage: {
-    /** Where recording files live. A relative path resolves against the server's working directory. */
+    /** Where recording files and photos live. A relative path resolves against the server's working directory. */
     dir: string;
   };
   db: {

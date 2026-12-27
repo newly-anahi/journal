@@ -12,7 +12,7 @@ const KEY_PATTERN =
 export type Storage = {
   put: (key: string, bytes: Uint8Array) => Promise<void>;
   /** Resolves to undefined when no file has this key. */
-  get: (key: string) => Promise<Uint8Array | undefined>;
+  get: (key: string) => Promise<Uint8Array<ArrayBuffer> | undefined>;
   /** Deleting a key that has no file is not an error. */
   delete: (key: string) => Promise<void>;
 };
@@ -58,3 +58,15 @@ const isMissingFile = (error: unknown): boolean => {
 };
 
 export const storage: Storage = createFilesystemStorage(settings.storage.dir);
+
+/** Removes each file, logging the ones that fail: the caller's delete never fails over a file. */
+export const deleteStoredFiles = async (keys: string[]): Promise<void> => {
+  const removals = keys.map((key) => storage.delete(key));
+  const results = await Promise.allSettled(removals);
+
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      console.error(`Orphaned stored file ${keys.at(index)}`, result.reason);
+    }
+  });
+};

@@ -12,7 +12,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 - `src/validators.ts` -- shared param/date schemas and the `validate` wrapper every route uses
 - `src/body-limit.ts` -- request size limits
 - `src/session.ts` -- the signed session cookie and the `requireSession` middleware
-- `src/storage.ts` -- recording files on disk, by server-made key
+- `src/storage.ts` -- recording and photo files on disk, by server-made key
 - `src/ciphertext.ts` -- the schema every free-text field must pass
 
 ## Rules
@@ -42,6 +42,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day
   - A recording upload carries the client's own id and recording time: a repeat returns the stored row, the same id for another entry or prompt is a 409
+    - So does a photo upload, with the time it was picked: the same id for another entry is a 409
 - Errors and validation
   - Every error body is `{ error: string }`
   - A db function reports a missing row or a clash by throwing `NotFound` / `Conflict`; a route never branches on it
@@ -49,16 +50,17 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - Every route that takes input validates through `validate(...)`, so a failure is a 400 `{ error }`
     - Every id in a path must be a UUID, every day uses `calendarDate`, a week's Sunday `weekStartDate`
 - Deletes are idempotent: a missing id is still 204
-- The client calls every route but four: PUT and DELETE `/moods/:date`, DELETE `/entries/:id`, DELETE `/prompt-responses/:id`
+- The client calls every route but the photo routes and four more: PUT and DELETE `/moods/:date`, DELETE `/entries/:id`, DELETE `/prompt-responses/:id`
 - Dates cross the wire as strings (`.toISODate()` for a day, `.toISO()` for an instant) and become `DateTime` right after validation
 - In production a missing file under `/models/` or `/assets/` is a 404, never `index.html`: the client would cache the page as that file
-- A recording's file is written before its row, and removed after it
+- A recording's or photo's file is written before its row, and removed after it
   - A failed removal is logged, never a failed request. It leaves an orphan ciphertext file, and so does a crash between the two steps
+- A photo's image is the one response with a cache header: the browser can keep it for a year, since its bytes never change under its id
 
 ## Flow
 
 1. `index.ts` builds `app`, adds the JSON 404 and, in production, the static client
-2. `limitBody` caps every request at 1 MB, except a recording upload, which has its own 50 MB cap
+2. `limitBody` caps every request at 1 MB, except a recording upload, capped at 50 MB, and a photo upload, at 10 MB
 3. A router above `requireSession` answers, or `requireSession` rejects with 401
 4. A route validates its param and body, then calls one `src/db` function
 5. The db function queries through `@journal/db` and throws a typed error when the row is missing or taken

@@ -31,7 +31,7 @@ it("stores a new question on today once, though saved twice", async () => {
       name: "",
       body: null,
       favorite: false,
-      has_answer_or_recording: false,
+      has_content: false,
     },
   ]);
   vi.mocked(api.prompt.create).mockResolvedValue({

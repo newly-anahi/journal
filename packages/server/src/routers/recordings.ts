@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 
-import { limitUpload } from "../body-limit.js";
+import { limitRecordingUpload } from "../body-limit.js";
 import {
   createRecording,
   deleteRecording,
@@ -24,7 +24,7 @@ export const recordingsRouter = new Hono()
   )
   .post(
     "/entries/:id/recordings",
-    limitUpload,
+    limitRecordingUpload,
     validate("param", idParamSchema),
     validate("form", uploadRecordingSchema),
     async (c) => {
@@ -43,7 +43,7 @@ export const recordingsRouter = new Hono()
     const bytes = await getRecordingAudio(c.req.valid("param").id);
 
     // Whole file, no Range support: the client decrypts it in one piece.
-    return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
+    return c.body(bytes, 200, {
       "Content-Type": "application/octet-stream",
     });
   })

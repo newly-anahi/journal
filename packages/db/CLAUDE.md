@@ -39,7 +39,8 @@
 - `habit.minimum` is the smallest version that still counts, NULL = none. A completion doesn't record which version was done
 - `task.repeat_on` NULL on a repeating task = the next one is counted from the day it's done
 - `prompt_response.prompt_group_id` is the question group the row came from, NULL = typed onto the entry, older than the column, or its group was deleted
-- Deleting a parent row cascades to its children (prompts, a week's habits, bucket list and habit completions, recordings, prompt responses): callers don't delete children first
+- Deleting a parent row cascades to its children (prompts, a week's habits, bucket list and habit completions, recordings, photos, prompt responses): callers don't delete children first
+  - Except recordings and photos: a cascade leaves their files on disk, so the server deletes these rows first to get the file names
   - Except a deleted question group: its prompts go, the answers stay with a NULL group
   - Except a deleted task: the one made from it by a tick stays, with a NULL `repeated_from`
 - An applied migration is history: never edit one, add a new one

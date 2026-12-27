@@ -11,6 +11,7 @@ export type {
   HabitWeek,
   Lesson,
   Mood,
+  Photo,
   Prompt,
   PromptGroup,
   PromptResponse,

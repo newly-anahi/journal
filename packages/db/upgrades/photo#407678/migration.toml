@@ -1,0 +1,3 @@
+version = "photo#407678"
+isolatedTx = false
+parents = [ "task-repeat#c29876" ]

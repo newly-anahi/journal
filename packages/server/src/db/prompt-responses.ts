@@ -15,7 +15,7 @@ import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
-import { deleteStoredFiles } from "./recordings.js";
+import { deleteStoredFiles } from "../storage.js";
 
 export const createPromptResponseSchema = z.object({
   prompt_text: ciphertext,

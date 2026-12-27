@@ -344,7 +344,7 @@ gcloud auth revoke
 
 Good to know:
 
-- Google can read dates, ids, counts and lengths, like how much you wrote on a day, how long each voice note is, or how many days a week a habit is for
+- Google can read dates, ids, counts and lengths, like how much you wrote on a day, how long each voice note is, how many photos a day has, when you picked each and how big it is, or how many days a week a habit is for
   - Never what was written or said
 - Whoever holds a copy can try passphrases against it, so it has to be a strong one
 - Lose the passphrase, and nobody can read what you wrote, you included

@@ -15,7 +15,8 @@ import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
 import { Conflict, NotFound } from "../errors.js";
-import { storage } from "../storage.js";
+import { deleteStoredFiles, storage } from "../storage.js";
+import { lockEntryShared } from "./entries.js";
 
 // Form fields arrive as strings, so `duration_ms` stays one here and
 // `createRecording` converts it. Nine digits fit the integer column.
@@ -98,10 +99,7 @@ const lockParentsShared = async (
   entryId: string,
   promptResponseId: string | undefined,
 ): Promise<void> => {
-  const entry = await tx.query("SELECT id FROM entry WHERE id = $1 FOR SHARE", [
-    entryId,
-  ]);
-  if (entry.rows.length === 0) throw new NotFound("No such entry");
+  await lockEntryShared(tx, entryId);
   if (promptResponseId === undefined) return;
 
   const response = await tx.query(
@@ -189,7 +187,9 @@ export const updateRecording = async (
 };
 
 /** A missing row, or a row whose file is missing, is a 404. */
-export const getRecordingAudio = async (id: string): Promise<Uint8Array> => {
+export const getRecordingAudio = async (
+  id: string,
+): Promise<Uint8Array<ArrayBuffer>> => {
   using client = await smartClient();
   const row = await Select(RecordingTable.c.path)
     .from(RecordingTable)
@@ -215,16 +215,4 @@ export const deleteRecording = async (id: string): Promise<void> => {
     .many(client);
 
   await deleteStoredFiles(rows.map((row) => row.path));
-};
-
-/** Removes each file, logging the ones that fail: the caller's delete never fails over a file. */
-export const deleteStoredFiles = async (keys: string[]): Promise<void> => {
-  const removals = keys.map((key) => storage.delete(key));
-  const results = await Promise.allSettled(removals);
-
-  results.forEach((result, index) => {
-    if (result.status === "rejected") {
-      console.error(`Orphaned recording file ${keys.at(index)}`, result.reason);
-    }
-  });
 };

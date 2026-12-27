@@ -413,3 +413,26 @@ export namespace Lesson {
     };
 }
 
+export namespace Photo {
+    export const name = "photo";
+    
+    export type t = {
+        /** Made by the client, so a photo sent twice is one row. */
+        "id": string;
+        "entry_id": string;
+        "path": string;
+        /** When it was picked, not when it arrived. A millisecond apart in the picker's order, which orders a day's photos. */
+        "created_at": DateTime;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["entry_id", String],
+            ["path", String],
+            ["created_at", Date],
+        ] as const,
+    };
+}
+
