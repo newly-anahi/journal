@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AddRow } from "@journal/ui-common";
+import { AddRow, Section } from "@journal/ui-common";
 import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
@@ -26,17 +26,18 @@ const rows = computed(() =>
   dayHabits(sortHabits(habits.value), props.date, props.today),
 );
 const hasActiveHabit = computed(() => habits.value.some((h) => h.active));
-// Today those that can't wait come first, apart. Another day has none.
-const groups = computed(() => {
-  const all = [
-    { name: "Needed today", rows: rows.value.filter((row) => row.cantWait) },
-    { name: "Can wait", rows: rows.value.filter((row) => !row.cantWait) },
-  ];
-
-  return all.filter((group) => group.rows.length > 0);
-});
-// A lone group is just the list, and isn't named.
-const isSplit = computed(() => groups.value.length > 1);
+// Today those that can't wait have a card first. Another day has none.
+const needed = computed(() => rows.value.filter((row) => row.cantWait));
+const canWait = computed(() => rows.value.filter((row) => !row.cantWait));
+// Two cards only once rows show and there are some of each.
+const isSplit = computed(
+  () =>
+    props.ready &&
+    failure.value === null &&
+    needed.value.length > 0 &&
+    canWait.value.length > 0,
+);
+const firstRows = computed(() => (isSplit.value ? needed.value : rows.value));
 
 // Read as the day goes: past midnight nothing here can be held.
 const currentDay = useToday();
@@ -57,6 +58,7 @@ const opened = ref<Habit | null>(null);
       :is-empty="rows.length === 0"
       :failure="failure === null ? null : `Habits didn't load: ${failure}`"
       :retry="retry"
+      :aria-label="isSplit ? 'Needed today' : undefined"
     >
       <AddRow
         v-if="rows.length === 0 && !hasActiveHabit"
@@ -65,26 +67,30 @@ const opened = ref<Habit | null>(null);
       />
       <p v-else-if="rows.length === 0" class="empty">All done this week</p>
       <template v-else>
-        <div
-          v-for="group in groups"
-          :key="group.name"
-          class="group"
-          :role="isSplit ? 'group' : undefined"
-          :aria-label="isSplit ? group.name : undefined"
-        >
-          <PhoneHabitRow
-            v-for="row in group.rows"
-            :key="row.habit.id"
-            :habit="row.habit"
-            :date="date"
-            :done="row.done"
-            week
-            :holdable="date === currentDay"
-            @open="opened = row.habit"
-          />
-        </div>
+        <PhoneHabitRow
+          v-for="row in firstRows"
+          :key="row.habit.id"
+          :habit="row.habit"
+          :date="date"
+          :done="row.done"
+          week
+          :holdable="date === currentDay"
+          @open="opened = row.habit"
+        />
       </template>
     </PhoneDaySection>
+    <Section v-if="isSplit" class="can-wait" aria-label="Can wait">
+      <PhoneHabitRow
+        v-for="row in canWait"
+        :key="row.habit.id"
+        :habit="row.habit"
+        :date="date"
+        :done="row.done"
+        week
+        :holdable="date === currentDay"
+        @open="opened = row.habit"
+      />
+    </Section>
 
     <HabitDialog v-if="adding" @close="adding = false" />
     <HabitDialog
@@ -105,13 +111,7 @@ const opened = ref<Habit | null>(null);
   margin: 0;
   padding-block: 0.75rem;
 }
-// The card divides its own children only, so the rows are divided here.
-.group > :not(:last-child) {
-  border-bottom: 1px solid var(--color-border-soft);
-}
-// Two groups have a gap between them, and no line.
-.phone-day-habits .group:not(:last-child) {
-  margin-bottom: 1rem;
-  border-bottom: none;
+.can-wait {
+  margin-top: 1rem;
 }
 </style>

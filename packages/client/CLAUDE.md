@@ -40,7 +40,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
     - A repeating todo planned for a later day isn't one of them until that day
     - Held ones take their room first, and keep it until the screen is left, even once let go
-  - Today's habits come in two groups, a gap between them and no headings: first those that can't be skipped today without missing the week's number, then the rest
+  - Today's habits come in two cards under one heading: first those that can't be skipped today without missing the week's number, then the rest. All of one kind: one card
     - One whose number is already out of reach stays in the first
     - Today's own tick isn't counted, so ticking never moves a row
   - On today, a long press on an open todo or habit holds it: its row is highlighted in its place. Several can be held

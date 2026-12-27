@@ -679,7 +679,8 @@ Later, separate item
 - 2026-12-27: a long press on today's screen holds a todo or habit, which stands out where it is
   - Not a list of its own: Today had enough to read through already
   - Kept on the phone for that day only, as ids, and never sent to the server
-- 2026-12-27: today's habits are in two groups, those that can't wait first, with only a gap between
+- 2026-12-27: today's habits are in two groups, those that can't wait first, in two cards with no headings between them
+  - A gap inside one card read as poor spacing
   - One can't wait when the days left in its week, today included, are no more than the days it still needs
   - Today's own tick isn't counted, so ticking never moves a row
 - 2026-12-27: the bucket list is on a day only when something was ticked on it
