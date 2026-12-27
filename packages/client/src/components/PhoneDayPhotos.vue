@@ -72,11 +72,12 @@ const labelOf = (item: DayPhoto, place: number) => {
   return state === null ? titleOf(place) : `${titleOf(place)}, ${state}`;
 };
 
-function tap(item: DayPhoto) {
-  if (unloaded.has(item.id)) loadImage(item.id);
+// A tap on a square, or a swipe in the dialog.
+function show(id: string) {
+  if (unloaded.has(id)) loadImage(id);
 
   error.value = null;
-  openedId.value = item.id;
+  openedId.value = id;
 }
 
 function downloadOpened() {
@@ -107,7 +108,7 @@ function removeOpened() {
           class="square"
           :class="{ unsent: item.unsent }"
           :aria-label="labelOf(item, i + 1)"
-          @click="tap(item)"
+          @click="show(item.id)"
         >
           <img v-if="urls.has(item.id)" :src="urls.get(item.id)" alt="" />
           <span v-if="stateOf(item) !== null" class="state">
@@ -135,12 +136,14 @@ function removeOpened() {
 
     <PhonePhotoDialog
       v-if="opened"
+      :photos="items"
       :photo="opened"
-      :title="titleOf(openedPlace)"
-      :url="urls.get(opened.id)"
-      :failed="unloaded.has(opened.id)"
+      :title-of="titleOf"
+      :urls="urls"
+      :unloaded="unloaded"
       :error="error"
       :downloading="downloading"
+      @show="show"
       @close="openedId = null"
       @download="downloadOpened"
       @remove="removeOpened"

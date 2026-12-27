@@ -16,15 +16,3 @@ export const slideIndexFromParam = (
 export const paramFromSlideIndex = (slide: number): string => {
   return String(slide + 1);
 };
-
-/** The slide a scroll position has settled on: the nearest one, since scroll-snap can leave a sub-pixel remainder. */
-export const slideIndexAt = (
-  scrollLeft: number,
-  slideWidth: number,
-  total: number,
-): number => {
-  if (slideWidth <= 0) return 0;
-
-  const nearest = Math.round(scrollLeft / slideWidth);
-  return Math.max(0, Math.min(nearest, total - 1));
-};

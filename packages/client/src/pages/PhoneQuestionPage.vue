@@ -1,26 +1,13 @@
 <script setup lang="ts">
 import { Button } from "@journal/ui-common";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  useTemplateRef,
-  watch,
-} from "vue";
+import { computed, nextTick, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import PhoneQuestionSlide from "../components/PhoneQuestionSlide.vue";
 import { usePhoneBack } from "../composables/usePhoneBack";
+import { useSnapRow } from "../composables/useSnapRow";
 import type { DayQuestionSet } from "../dayQuestions";
-import {
-  paramFromSlideIndex,
-  slideIndexAt,
-  slideIndexFromParam,
-} from "../questionPager";
-
-// Browsers without `scrollend` get a timeout after the last scroll event.
-const SETTLE_FALLBACK_MS = 150;
-const hasScrollEnd = "onscrollend" in window;
+import { paramFromSlideIndex, slideIndexFromParam } from "../questionPager";
 
 // One set's questions, one per screen in a native scroll-snap row. The route's
 // `:index` follows the slide the row settles on, and a route change scrolls
@@ -33,7 +20,6 @@ const route = useRoute();
 const router = useRouter();
 const back = usePhoneBack();
 const pager = useTemplateRef("pager");
-let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
 const questions = computed(() => props.set?.questions ?? []);
 const total = computed(() => questions.value.length);
@@ -41,21 +27,17 @@ const current = computed(() =>
   slideIndexFromParam([route.params.index].flat().at(0), total.value),
 );
 
+// ============= Scroll -> route =============
+
+const { shownSlide, scrollToSlide, settle, onScroll } = useSnapRow(
+  pager,
+  total,
+  (slide) => {
+    if (slide !== current.value) goToSlide(slide);
+  },
+);
+
 // ============= Route -> scroll =============
-
-function shownSlide(): number {
-  const row = pager.value;
-  if (!row) return 0;
-
-  return slideIndexAt(row.scrollLeft, row.clientWidth, total.value);
-}
-
-function scrollToSlide(slide: number, behavior: "instant" | "smooth") {
-  const row = pager.value;
-  if (!row) return;
-
-  row.scrollTo({ left: slide * row.clientWidth, behavior });
-}
 
 function goToSlide(slide: number) {
   // Not while the route is leaving.
@@ -92,24 +74,6 @@ watch(
     if (index !== -1 && index !== current.value) goToSlide(index);
   },
 );
-
-// ============= Scroll -> route =============
-
-function settle() {
-  clearTimeout(settleTimer);
-
-  const slide = shownSlide();
-  if (slide !== current.value) goToSlide(slide);
-}
-
-function onScroll() {
-  if (hasScrollEnd) return;
-
-  clearTimeout(settleTimer);
-  settleTimer = setTimeout(settle, SETTLE_FALLBACK_MS);
-}
-
-onBeforeUnmount(() => clearTimeout(settleTimer));
 
 // The buttons animate the scroll; the route follows once it settles.
 function step(delta: number) {

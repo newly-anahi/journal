@@ -1,36 +1,87 @@
 <script setup lang="ts">
 import { Alert, Button, Confirm, Modal } from "@journal/ui-common";
+import { computed, nextTick, useTemplateRef, watch } from "vue";
 
 import type { DayPhoto } from "../composables/usePhotos";
+import { useSnapRow } from "../composables/useSnapRow";
 import RetryButton from "./RetryButton.vue";
 
-// One photo whole, with what can be done with it. Emits intent, owns no data.
-// Mounted only while open.
-defineProps<{
+// The day's photos whole, one per swipe, with what can be done with the shown
+// one. Emits intent, owns no data. Mounted only while open.
+const props = defineProps<{
+  photos: DayPhoto[];
+  /** The one shown: one of `photos`. */
   photo: DayPhoto;
-  title: string;
-  url: string | undefined;
-  /** The image didn't load. */
-  failed: boolean;
+  /** Names the photo at a place, from 1. */
+  titleOf: (place: number) => string;
+  /** Image URLs by photo id. */
+  urls: ReadonlyMap<string, string>;
+  /** The photos whose image didn't load. */
+  unloaded: ReadonlySet<string>;
   error: string | null;
   downloading: boolean;
 }>();
 
 const emit = defineEmits<{
+  /** A swipe settled on another photo. */
+  show: [id: string];
   close: [];
   download: [];
   remove: [];
   retry: [];
 }>();
+
+const index = computed(() =>
+  props.photos.findIndex((item) => item.id === props.photo.id),
+);
+const title = computed(() => props.titleOf(index.value + 1));
+
+// ============= Scrolling =============
+
+const row = useTemplateRef("row");
+const total = computed(() => props.photos.length);
+
+const { shownSlide, scrollToSlide, settle, onScroll } = useSnapRow(
+  row,
+  total,
+  (slide) => {
+    const shown = props.photos.at(slide);
+    if (shown && shown.id !== props.photo.id) emit("show", shown.id);
+  },
+);
+
+// Opens on the photo, and keeps it in view as the list changes.
+watch(
+  [index, total],
+  async () => {
+    await nextTick();
+    if (shownSlide() !== index.value) scrollToSlide(index.value, "instant");
+  },
+  { immediate: true, flush: "post" },
+);
 </script>
 
 <template>
   <Modal :model-value="true" :title="title" @update:model-value="emit('close')">
     <div class="phone-photo-dialog">
-      <img v-if="url !== undefined" :src="url" :alt="title" class="image" />
-      <p v-else class="status" role="status">
-        {{ failed ? "Didn't load" : "Loading..." }}
-      </p>
+      <div
+        ref="row"
+        class="slides"
+        @scroll.passive="onScroll"
+        @scrollend="settle"
+      >
+        <div v-for="(item, i) in photos" :key="item.id" class="slide">
+          <img
+            v-if="urls.has(item.id)"
+            :src="urls.get(item.id)"
+            :alt="titleOf(i + 1)"
+            class="image"
+          />
+          <p v-else class="status" role="status">
+            {{ unloaded.has(item.id) ? "Didn't load" : "Loading..." }}
+          </p>
+        </div>
+      </div>
       <Alert v-if="error !== null">{{ error }}</Alert>
 
       <template v-if="photo.unsent">
@@ -76,6 +127,29 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+// As tall as the tallest photo.
+.slides {
+  display: flex;
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+.slide {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 .image {
   width: 100%;
