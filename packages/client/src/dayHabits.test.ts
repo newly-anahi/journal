@@ -37,7 +37,62 @@ describe("dayHabits", () => {
   it("shows every active habit on another day of this week", () => {
     const met = habit(1, ["2026-12-22"]);
 
-    expect(rows(met, "2026-12-22")).toEqual([{ habit: met, done: true }]);
+    expect(rows(met, "2026-12-22")).toEqual([
+      { habit: met, done: true, cantWait: false },
+    ]);
+  });
+});
+
+describe("today's habits that can't wait", () => {
+  const cantWait = (h: Habit, today: string) =>
+    dayHabits([h], today, today)[0]!.cantWait;
+
+  // The fewest days a week that can't wait, nothing done.
+  it.each([
+    ["Sunday", "2026-12-20", 7],
+    ["Monday", "2026-12-21", 6],
+    ["Tuesday", "2026-12-22", 5],
+    ["Wednesday", "2026-12-23", 4],
+    ["Thursday", "2026-12-24", 3],
+    ["Friday", "2026-12-25", 2],
+    ["Saturday", "2026-12-26", 1],
+  ])("on %s are those the days left can't spare", (_name, today, fewest) => {
+    const targets = [1, 2, 3, 4, 5, 6, 7];
+
+    const late = targets.filter((times) => cantWait(habit(times, []), today));
+
+    expect(late).toEqual(targets.filter((times) => times >= fewest));
+  });
+
+  it("count the days already done", () => {
+    const once = habit(2, ["2026-12-21"]);
+
+    expect(cantWait(once, "2026-12-25")).toBe(false);
+    expect(cantWait(once, "2026-12-26")).toBe(true);
+  });
+
+  it.each([
+    ["one that can wait", 2, false],
+    ["one that can't", 3, true],
+  ])("keep %s where it is as today is ticked", (_case, times, expected) => {
+    expect(cantWait(habit(times, []), TODAY)).toBe(expected);
+    expect(cantWait(habit(times, [TODAY]), TODAY)).toBe(expected);
+  });
+
+  it("take one already out of reach", () => {
+    expect(cantWait(habit(5, []), "2026-12-25")).toBe(true);
+  });
+
+  it("leave a met one ticked today, and a stopped one", () => {
+    const met = habit(1, ["2026-12-22", TODAY]);
+    const stopped = { ...habit(7, [TODAY]), active: false };
+
+    expect(cantWait(met, TODAY)).toBe(false);
+    expect(cantWait(stopped, TODAY)).toBe(false);
+  });
+
+  it("mark none on another day", () => {
+    expect(rows(habit(7, []), "2026-12-23")[0]!.cantWait).toBe(false);
   });
 });
 

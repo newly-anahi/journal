@@ -26,6 +26,17 @@ const rows = computed(() =>
   dayHabits(sortHabits(habits.value), props.date, props.today),
 );
 const hasActiveHabit = computed(() => habits.value.some((h) => h.active));
+// Today those that can't wait come first, apart. Another day has none.
+const groups = computed(() => {
+  const all = [
+    { name: "Needed today", rows: rows.value.filter((row) => row.cantWait) },
+    { name: "Can wait", rows: rows.value.filter((row) => !row.cantWait) },
+  ];
+
+  return all.filter((group) => group.rows.length > 0);
+});
+// A lone group is just the list, and isn't named.
+const isSplit = computed(() => groups.value.length > 1);
 
 const { today: now, ids: held, isAnyShown, show, toggle } = useHeld();
 // Past midnight this screen is no longer today's.
@@ -61,19 +72,27 @@ const opened = ref<Habit | null>(null);
       />
       <p v-else-if="rows.length === 0" class="empty">All done this week</p>
       <template v-else>
-        <PhoneHabitRow
-          v-for="row in rows"
-          :key="row.habit.id"
-          :habit="row.habit"
-          :date="date"
-          :done="row.done"
-          week
-          :holdable="onToday"
-          :held="onToday && held.has(row.habit.id)"
-          :quiet="onToday && isAnyShown"
-          @open="opened = row.habit"
-          @hold="toggle(row.habit.id)"
-        />
+        <div
+          v-for="group in groups"
+          :key="group.name"
+          class="group"
+          :role="isSplit ? 'group' : undefined"
+          :aria-label="isSplit ? group.name : undefined"
+        >
+          <PhoneHabitRow
+            v-for="row in group.rows"
+            :key="row.habit.id"
+            :habit="row.habit"
+            :date="date"
+            :done="row.done"
+            week
+            :holdable="onToday"
+            :held="onToday && held.has(row.habit.id)"
+            :quiet="onToday && isAnyShown"
+            @open="opened = row.habit"
+            @hold="toggle(row.habit.id)"
+          />
+        </div>
       </template>
     </PhoneDaySection>
 
@@ -95,5 +114,14 @@ const opened = ref<Habit | null>(null);
   @include p.note;
   margin: 0;
   padding-block: 0.75rem;
+}
+// The card divides its own children only, so the rows are divided here.
+.group > :not(:last-child) {
+  border-bottom: 1px solid var(--color-border-soft);
+}
+// Two groups have a gap between them, and no line.
+.phone-day-habits .group:not(:last-child) {
+  margin-bottom: 1rem;
+  border-bottom: none;
 }
 </style>
