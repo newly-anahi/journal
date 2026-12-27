@@ -1,4 +1,8 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import {
+  Capacitor,
+  type PermissionState,
+  registerPlugin,
+} from "@capacitor/core";
 import {
   LocalNotifications,
   type LocalNotificationSchema,
@@ -31,10 +35,49 @@ type JournalShellPlugin = {
 
 type NotificationSettingsPlugin = { open(): Promise<void> };
 
+/**
+ * One occurrence in the phone's calendar store. `title`, `place` and
+ * `description` are someone else's text.
+ */
+export type CalendarEvent = {
+  /** The event's: a repeating one's occurrences share it. */
+  id: number;
+  title: string | null;
+  place: string | null;
+  description: string | null;
+  calendar: string | null;
+  /** "#RRGGBB" */
+  color: string | null;
+  declined: boolean;
+} & (
+  | { allDay: false; start: number; end: number }
+  // `YYYY-MM-DD`, the end on the day after its last.
+  | { allDay: true; start: string; end: string }
+);
+
+export type DeviceCalendar = {
+  name: string | null;
+  accountType: string | null;
+  visible: boolean;
+  synced: boolean;
+};
+
+type CalendarEventsPlugin = {
+  checkPermissions(): Promise<{ calendar: PermissionState }>;
+  requestPermissions(): Promise<{ calendar: PermissionState }>;
+  events(options: {
+    from: number;
+    to: number;
+  }): Promise<{ events: CalendarEvent[] }>;
+  calendars(): Promise<{ calendars: DeviceCalendar[] }>;
+  openSettings(): Promise<void>;
+};
+
 const journalShell = registerPlugin<JournalShellPlugin>("JournalShell");
 const notificationSettings = registerPlugin<NotificationSettingsPlugin>(
   "NotificationSettings",
 );
+const calendarEvents = registerPlugin<CalendarEventsPlugin>("CalendarEvents");
 
 export const inShell = Capacitor.isNativePlatform();
 
@@ -45,6 +88,9 @@ export const reminderAvailable =
 
 export const notificationSettingsAvailable =
   inShell && Capacitor.isPluginAvailable("NotificationSettings");
+
+export const calendarEventsAvailable =
+  inShell && Capacitor.isPluginAvailable("CalendarEvents");
 
 // An earlier version's lists of todos had ids up to this.
 const OLD_TODOS_MAX_ID = 10;
@@ -95,6 +141,40 @@ export const insertWeeklyEvent = (
 /** Android's notification settings for this app. Rejects when the phone has no such screen. */
 export const openNotificationSettings = (): Promise<void> => {
   return notificationSettings.open();
+};
+
+/** "denied" is refused for good: Android shows no prompt. */
+export const calendarPermission = async (): Promise<PermissionState> => {
+  const { calendar } = await calendarEvents.checkPermissions();
+
+  return calendar;
+};
+
+/** Shows Android's prompt if it still can. */
+export const requestCalendarPermission = async (): Promise<void> => {
+  await calendarEvents.requestPermissions();
+};
+
+/** Every occurrence overlapping the range, epoch ms. Rejects when unread. */
+export const readCalendarEvents = async (
+  from: number,
+  to: number,
+): Promise<CalendarEvent[]> => {
+  const { events } = await calendarEvents.events({ from, to });
+
+  return events;
+};
+
+/** Every calendar on the phone, hidden ones too. Rejects when unread. */
+export const readCalendars = async (): Promise<DeviceCalendar[]> => {
+  const { calendars } = await calendarEvents.calendars();
+
+  return calendars;
+};
+
+/** This app's page in Android's settings, which leads to its permissions. */
+export const openAppSettings = (): Promise<void> => {
+  return calendarEvents.openSettings();
 };
 
 export const keepScreenOn = async (on: boolean): Promise<void> => {

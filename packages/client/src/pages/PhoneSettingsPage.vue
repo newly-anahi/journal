@@ -9,12 +9,14 @@ import {
 } from "@journal/ui-common";
 import { computed, ref, watch } from "vue";
 
+import CalendarCheck from "../components/CalendarCheck.vue";
 import ExportButton from "../components/ExportButton.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
 import { sendUnsentOf, useUnsent } from "../composables/useUploads";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
 import { saveAll } from "../pageSave";
+import { calendarEventsAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
 const SAVE_WAIT_MS = 5000;
@@ -114,6 +116,7 @@ watch(isAllSaved, (isSaved) => {
         </template>
       </ListRow>
     </Section>
+    <CalendarCheck v-if="calendarEventsAvailable" />
     <AskDialog
       v-model="asking"
       :title="question"

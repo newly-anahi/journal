@@ -1,6 +1,6 @@
 # packages/android -- Capacitor Android shell
 
-A WebView that loads the live server's web app (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, two small native plugins of our own and Capacitor's local notifications.
+A WebView that loads the live server's web app (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, three small native plugins of our own and Capacitor's local notifications.
 
 ## Where things live
 
@@ -11,12 +11,13 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - `assets/` -- icon sources, copies of the originals in `packages/design/app-icon/`; `yarn workspace @journal/android icons` regenerates the launcher icons
 - `android/` -- the Capacitor-generated Android Studio project, committed
   - Gitignored inside it: build outputs, `local.properties`, and the synced `capacitor.config.json` (holds the real URL) and `assets/public`
-  - `AndroidManifest.xml` -- adds the microphone permissions, and keeps the app's data out of backups and transfers to a new phone
+  - `AndroidManifest.xml` -- adds the microphone permissions and `READ_CALENDAR`, and keeps the app's data out of backups and transfers to a new phone
     - Lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
   - `MainActivity.java` -- the Back button (Capacitor core has no handling), the system bars' icons, and registering our plugins
   - `JournalShellPlugin.java` -- what the page asks of the phone: Tailscale, saving a file, a new calendar event, the screen kept on while recording, bar icons that match the page's theme
   - `NotificationSettingsPlugin.java` -- opens Android's notification settings for the app
-    - A plugin of its own: the page can tell which plugins an installed app has, not which methods
+  - `CalendarEventsPlugin.java` -- reads the phone's calendars
+    - Like the one above, a plugin of its own: the page can tell which plugins an installed app has, not which methods
   - `res/drawable/ic_stat_journal.xml` -- the notification's status bar icon, set as `smallIcon` in the config
   - Excluded from prettier and eslint
 
@@ -60,13 +61,21 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 
 - `blockTime` opens the calendar app's editor on a new weekly event with the given title
   - Also given a start, a length and weekdays, it fills those in. Without them the user picks the time there
-- No calendar permission: the user saves it there
+- Needs no calendar permission: the user saves the event there
 - No calendar app: the call rejects with a message
+
+## Reading the calendar
+
+- Events come from Android's own calendar store, where Google's sync puts them. Nothing is written to it
+  - Every calendar shown on the phone, not only Google's
+- Android asks for `READ_CALENDAR` only when the user taps "Allow"
+- An all-day event is handed over as dates, never a time, its end the day after its last
+- A failed read rejects, never an empty or short list
 
 ## Notifications
 
 - The page schedules them through `@capacitor/local-notifications`
-  - One with no todos or habits repeats weekly: the plugin sets the next week's alarm when one fires
+  - One with no todos and no active habit repeats weekly: the plugin sets the next week's alarm when one fires
   - One that lists todos or habits fires once, on its date: the page schedules up to 14 days ahead
 - The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
 - The plugin sets alarms again after a reboot. A force stop drops them until the app is next opened

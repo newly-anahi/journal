@@ -56,6 +56,8 @@ A personal journaling app for one person (the owner): voice recordings, free-for
 - Not covered
   - A compromised phone or browser while unlocked
   - A malicious server that serves altered client code (the client JS comes from the same host)
+  - Once the Android app is allowed to read the calendar, the app's pages, which the server sends, can read every event on the phone
+    - The journal's own pages keep events in memory: never sent to the server, stored or exported
   - No login rate limit: Tailscale is the outer wall
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - The server gets a notification's name encrypted, and has the todo and habit names encrypted already
@@ -621,6 +623,8 @@ Later, separate item
   - Search is client-side over entry names and bodies
 - 2026-12-24: time blocks live in Google Calendar, the journal only links out (a "Block time" button on a habit)
   - No calendar of its own
+  - Replaced from 2026-12-27: the journal reads events from the phone's own calendar store, where Google's sync puts them
+    - Never from Google's servers, with a Google sign-in or through the journal's server
 - 2026-12-24: habits are one kind, N days a week (daily = 7)
   - Shown on Today, in Week and under Lists
   - No streaks: a missed day resets nothing

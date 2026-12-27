@@ -50,7 +50,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Lists: todos, habits with the notifications under them, question sets, the bucket list and lessons, each added and edited here. A tick counts for today
 - Past: a month grid, then every favorite, and a search over names, diary, answers and voice texts
   - A long press on a day in the grid marks it a favorite, or unmarks it
-- Settings: theme, export, Lock
+- Settings: theme, export, Lock, and in the Android app "Google Calendar", a list to check that the phone's events can be read
+  - Events stay in memory: never sent to the server, exported or stored on the device
+  - Their text is someone else's, so it's only ever shown as plain text
 - Exports are markdown files, made on the device: a day or a week from the bottom of its screen, every day from Settings
   - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also lists the notifications
     - A saved mood shows only here: no screen sets or shows one

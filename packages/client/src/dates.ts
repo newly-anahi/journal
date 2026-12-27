@@ -90,6 +90,11 @@ export const formatFullDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(FULL_DAY_FORMAT);
 };
 
+/** "09:05" in the viewer's zone, from epoch ms. */
+export const formatClockTime = (millis: number): string => {
+  return DateTime.fromMillis(millis).toFormat("HH:mm");
+};
+
 /** "Week of 21 to 27 December 2026" from its Sunday, a second month or year spelled out. */
 export const formatWeekTitle = (weekStart: string): string => {
   const first = DateTime.fromISO(weekStart, { zone: "utc" });
