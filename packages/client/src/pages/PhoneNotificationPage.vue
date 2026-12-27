@@ -27,9 +27,9 @@ import { usePhoneBack } from "../composables/usePhoneBack";
 import { formatTimeRange, formatWeekdays } from "../dates";
 import { endAfter } from "../notificationEnd";
 import {
-  flippedHabitIds,
   type NotificationFields,
   notifiedHabits,
+  switchedHabitIds,
 } from "../notifications";
 import { sortHabits } from "../sort";
 
@@ -81,13 +81,12 @@ function change(changes: Partial<NotificationFields>) {
   return attempt(() => updateNotification(notificationId, changes));
 }
 
-// Flips what's stored at its turn, so quick taps don't undo each other.
-function toggleHabit(habitId: string) {
+// `isOn` is from what the pill showed, so a second tap changes nothing.
+function setHabit(habitId: string, isOn: boolean) {
   return attempt(() =>
-    updateNotification(notificationId, (current) => {
-      const { habitIds } = current;
-      return { habitIds: flippedHabitIds(habitIds, habits.value, habitId) };
-    }),
+    updateNotification(notificationId, ({ habitIds }) => ({
+      habitIds: switchedHabitIds(habitIds, habits.value, habitId, isOn),
+    })),
   );
 }
 
@@ -190,7 +189,9 @@ async function remove() {
             :key="habit.id"
             :active="notification.habitIds.includes(habit.id)"
             :aria-pressed="notification.habitIds.includes(habit.id)"
-            @click="toggleHabit(habit.id)"
+            @click="
+              setHabit(habit.id, !notification.habitIds.includes(habit.id))
+            "
           >
             {{ habit.text }}
           </Chip>

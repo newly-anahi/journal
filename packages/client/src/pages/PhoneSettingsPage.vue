@@ -15,11 +15,11 @@ import CalendarCheck from "../components/CalendarCheck.vue";
 import ExportButton from "../components/ExportButton.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
-import { sendAllUnsent, useUnsent } from "../composables/useUploads";
+import { useUnsent } from "../composables/useUploads";
 import { formatWeekOf } from "../dates";
-import { flushDrafts, hasUnsavedDrafts } from "../drafts";
+import { hasUnsavedDrafts } from "../drafts";
 import { exportRangeOf, type ExportRange } from "../export";
-import { saveAll } from "../pageSave";
+import { saveAll } from "../saveAll";
 import { calendarEventsAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
@@ -46,6 +46,8 @@ const exportDate = ref(today);
 const exportRange = computed(() =>
   exportRangeOf(exportKind.value, exportDate.value),
 );
+// The choice and the date are off while one runs.
+const exporting = ref(false);
 
 // ============= Lock =============
 
@@ -87,8 +89,7 @@ async function saveThenLock() {
 
   saving.value = true;
   const waited = new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS));
-  const sent = Promise.all([flushDrafts(), sendAllUnsent()]);
-  await Promise.race([sent, waited]);
+  await Promise.race([saveAll(), waited]);
   saving.value = false;
 
   if (isAllSaved.value) return lockNow();
@@ -132,23 +133,24 @@ watch(isAllSaved, (isSaved) => {
     </Section>
     <Section title="Export">
       <div class="export">
-        <Choice
-          v-model="exportKind"
-          :options="EXPORT_CHOICES"
-          label="What to export"
-        />
-        <template v-if="exportKind !== 'all'">
-          <TextInput v-model="exportDate" type="date" aria-label="Date" />
-          <p v-if="exportRange?.kind === 'week'" class="week">
-            {{ formatWeekOf(exportRange.start, today) }}
-          </p>
-        </template>
+        <fieldset class="range" :disabled="exporting">
+          <Choice
+            v-model="exportKind"
+            :options="EXPORT_CHOICES"
+            label="What to export"
+          />
+          <template v-if="exportKind !== 'all'">
+            <TextInput v-model="exportDate" type="date" aria-label="Date" />
+            <p v-if="exportRange?.kind === 'week'" class="week">
+              {{ formatWeekOf(exportRange.start, today) }}
+            </p>
+          </template>
+        </fieldset>
         <!-- Keyed: a message about one range goes with it. -->
         <ExportButton
           :key="JSON.stringify(exportRange)"
-          label="Export"
+          v-model:working="exporting"
           :range="exportRange"
-          :save="saveAll"
         />
       </div>
     </Section>
@@ -171,11 +173,21 @@ watch(isAllSaved, (isSaved) => {
   display: flex;
   flex-direction: column;
 }
-.export {
+.export,
+.range {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+.export {
   padding-block: 0.75rem;
+}
+// A fieldset only to turn its controls off together.
+.range {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
 }
 .week {
   @include p.note;

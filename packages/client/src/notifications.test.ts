@@ -2,33 +2,39 @@
 import { describe, expect, it } from "vitest";
 
 import type { Habit } from "./api";
-import { flippedHabitIds, nameForTime } from "./notifications";
+import { nameForTime, switchedHabitIds } from "./notifications";
 
 const habit = (id: string, active: boolean) => ({ id, active }) as Habit;
 
-describe("flippedHabitIds", () => {
+describe("switchedHabitIds", () => {
   const habits = [
     habit("run", true),
     habit("walk", true),
     habit("read", false),
   ];
+  const on = (held: string[], id: string) =>
+    switchedHabitIds(held, habits, id, true);
+  const off = (held: string[], id: string) =>
+    switchedHabitIds(held, habits, id, false);
 
-  it("adds one not held, and takes out one held", () => {
-    expect(flippedHabitIds(["run"], habits, "walk")).toEqual(["run", "walk"]);
-    expect(flippedHabitIds(["run", "walk"], habits, "run")).toEqual(["walk"]);
+  it("adds one switched on, and takes out one switched off", () => {
+    expect(on(["run"], "walk")).toEqual(["run", "walk"]);
+    expect(off(["run", "walk"], "run")).toEqual(["walk"]);
+  });
+
+  it("keeps one as first tapped through a second tap", () => {
+    expect(on(on([], "walk"), "walk")).toEqual(["walk"]);
+    expect(off(off(["walk"], "walk"), "walk")).toEqual([]);
   });
 
   it("keeps a held habit that's stopped, and drops a deleted one", () => {
-    expect(flippedHabitIds(["read", "gone"], habits, "run")).toEqual([
-      "read",
-      "run",
-    ]);
+    expect(on(["read", "gone"], "run")).toEqual(["read", "run"]);
   });
 
   it("neither adds nor takes out one stopped or deleted", () => {
-    expect(flippedHabitIds(["read"], habits, "read")).toEqual(["read"]);
-    expect(flippedHabitIds(["run"], habits, "read")).toEqual(["run"]);
-    expect(flippedHabitIds(["run"], habits, "gone")).toEqual(["run"]);
+    expect(off(["read"], "read")).toEqual(["read"]);
+    expect(on(["run"], "read")).toEqual(["run"]);
+    expect(on(["run"], "gone")).toEqual(["run"]);
   });
 });
 

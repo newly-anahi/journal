@@ -109,21 +109,20 @@ export const withSaved = (
 };
 
 /**
- * `held` with `habitId` added or taken out, and deleted habits dropped.
+ * `held` with `habitId` in it when `isOn`, else out, and deleted habits dropped.
  * A `habitId` that isn't an active habit is neither added nor taken out.
  */
-export const flippedHabitIds = (
+export const switchedHabitIds = (
   held: string[],
   habits: Habit[],
   habitId: string,
+  isOn: boolean,
 ): string[] => {
   const kept = held.filter((id) => habits.some((h) => h.id === id));
   const isActive = habits.some((h) => h.id === habitId && h.active);
-  if (!isActive) return kept;
+  if (!isActive || kept.includes(habitId) === isOn) return kept;
 
-  return kept.includes(habitId)
-    ? kept.filter((id) => id !== habitId)
-    : [...kept, habitId];
+  return isOn ? [...kept, habitId] : kept.filter((id) => id !== habitId);
 };
 
 /** The habit in exactly the notifications in `chosen`. */

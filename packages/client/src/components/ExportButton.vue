@@ -5,17 +5,16 @@ import { onBeforeUnmount, ref } from "vue";
 
 import { messageOf } from "../errors";
 import { downloadExport, type ExportRange } from "../export";
+import { saveAll } from "../saveAll";
 
 // A button that saves pages as a file, and says why when it can't.
 const props = defineProps<{
-  label: string;
   /** Null turns the button off. */
   range: ExportRange | null;
-  /** Sends what's typed. Resolves to what still isn't saved, in words. */
-  save: () => Promise<string[]>;
 }>();
 
-const working = ref(false);
+// Whether an export is running.
+const working = defineModel<boolean>("working", { required: true });
 const message = ref<string | null>(null);
 let closed = false;
 
@@ -25,7 +24,7 @@ onBeforeUnmount(() => {
 
 // Resolves to why there's no file, null when there is one.
 async function write(range: ExportRange): Promise<string | null> {
-  const unsaved = await props.save();
+  const unsaved = await saveAll();
   if (closed) return null;
   if (unsaved.length > 0) {
     return `Not saved: ${unsaved.join(", ")}. Nothing was exported.`;
@@ -57,7 +56,7 @@ async function run() {
         @click="run"
       >
         <Icon :icon="Download" :size="18" />
-        {{ working ? "Exporting..." : label }}
+        {{ working ? "Exporting..." : "Export" }}
       </Button>
       <p class="note">Saved as a file anyone can read</p>
     </div>
