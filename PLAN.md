@@ -279,7 +279,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - Sunday to Saturday, a row each, keyed by its Sunday
   - `note` is what to change after it: an emptied box saves an encrypted empty string
 - Notifications
-  - The phone schedules every one itself: the server never rings
+  - The phone schedules every one itself, one-off blocks too: the server never rings
   - `time` is the phone's local time, with no date or zone
   - Android names an alarm by a number, made from `number`
 - Single user, so nothing is owner-scoped
@@ -380,7 +380,7 @@ Exists today
 - Markdown export (a day, a week or all days) is built in the client from decrypted data
   - All three are asked for in Settings, and each saves everything unsaved first
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
-  - The one of all days also holds the notes and lists the notifications
+  - The one of all days also holds the notes and lists the notifications and the one-off blocks
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -418,7 +418,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - 1 or 3 days are columns of hours, a year each way. Month is the search, a month grid and the favorites
   - A day to come holds only the todos planned for it, and a button to see it in the columns
     - A tick there is dated today
-  - The phone's Google events, and blocked time: each notification with a length, on none of the days gone
+  - The phone's Google events, and blocked time
+    - Each notification with a length, on none of the days gone, and each one-off block, on its own day
+  - A tap on an empty hour, today or later, opens "Block time": once, or every week as a new notification
+    - A one-off block opens the same form, to change or delete it
+    - One that rings does so once, at its start, its name alone
   - What didn't load, or can't be read, is said above the columns
   - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links
 - Today has a line under the day's name: the next event or blocked time that starts before midnight. It opens the calendar

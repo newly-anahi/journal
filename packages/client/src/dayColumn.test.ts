@@ -3,13 +3,15 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
+import type { Block } from "./api";
 import {
   calendarDates,
   dayFromQuery,
   dayItems,
   eventColor,
+  hourAt,
   nextTimed,
-  type TimedItem,
+  timedTitle,
 } from "./dayColumn";
 import type { JournalNotification } from "./notifications";
 import type { CalendarEvent } from "./shell";
@@ -55,12 +57,9 @@ const block = (
   habitIds: [],
 });
 
-const nameOf = (item: TimedItem): string | null =>
-  item.kind === "event" ? item.event.title : item.notification.name;
-
 const widths = (events: CalendarEvent[]) =>
-  dayItems(TODAY, events, [], TODAY, ZONE).timed.map((item) => [
-    nameOf(item),
+  dayItems(TODAY, events, [], [], TODAY, ZONE).timed.map((item) => [
+    timedTitle(item),
     item.lane,
     item.lanes,
   ]);
@@ -70,7 +69,7 @@ const hours = (
   events: CalendarEvent[],
   blocks: JournalNotification[] = [],
 ) =>
-  dayItems(date, events, blocks, TODAY, ZONE).timed.map((item) => [
+  dayItems(date, events, blocks, [], TODAY, ZONE).timed.map((item) => [
     item.start / 60,
     item.end / 60,
   ]);
@@ -121,7 +120,7 @@ describe("sharing the width", () => {
       today("next", "09:30", "10:30"),
     ];
 
-    const [short] = dayItems(TODAY, events, [], TODAY, ZONE).timed;
+    const [short] = dayItems(TODAY, events, [], [], TODAY, ZONE).timed;
 
     expect([short!.end, short!.bottom]).toEqual([550, 585]);
     expect(widths(events)).toEqual([
@@ -133,7 +132,7 @@ describe("sharing the width", () => {
   it("keeps a short one at the day's end inside it", () => {
     const events = [timed("late", `${TODAY}T23:50`, "2026-12-25T00:00")];
 
-    const [late] = dayItems(TODAY, events, [], TODAY, ZONE).timed;
+    const [late] = dayItems(TODAY, events, [], [], TODAY, ZONE).timed;
 
     expect([late!.top, late!.bottom]).toEqual([1395, 1440]);
   });
@@ -157,7 +156,7 @@ describe("across midnight", () => {
     const event = timed("long", `${TODAY}T12:00`, "2026-12-25T12:00");
 
     const days = [TODAY, "2026-12-25"].map((date) =>
-      dayItems(date, [event], [], TODAY, ZONE),
+      dayItems(date, [event], [], [], TODAY, ZONE),
     );
 
     expect(days.map((d) => [d.allDay.length, d.timed.length])).toEqual([
@@ -257,7 +256,7 @@ describe("nextTimed", () => {
     events: CalendarEvent[],
     blocks: JournalNotification[] = [],
     now = NOON,
-  ) => nextTimed(TODAY, now, events, blocks, ZONE);
+  ) => nextTimed(TODAY, now, events, blocks, [], ZONE);
 
   it("takes the soonest of events and blocks", () => {
     const events = [at("dentist", "13:30", "14:00")];
@@ -298,6 +297,69 @@ describe("nextTimed", () => {
 
     expect(next([], late)?.title).toBe("late");
     expect(next([trip], late)?.start).toBe(18 * 60);
+  });
+});
+
+describe("one-off blocks", () => {
+  const once = (
+    block_date: string,
+    time: string,
+    minutes = 60,
+    name = "dentist",
+  ): Block => ({
+    id: name,
+    number: 1,
+    name,
+    block_date,
+    time,
+    minutes,
+    notifies: true,
+  });
+  const drawn = (date: string, blocks: Block[]) =>
+    dayItems(date, [], [], blocks, TODAY, ZONE).timed.map((item) => [
+      timedTitle(item),
+      item.start / 60,
+      item.end / 60,
+    ]);
+
+  it("is on its own day, a day gone too", () => {
+    const blocks = [once("2026-12-17", "09:00")];
+
+    expect(drawn("2026-12-17", blocks)).toEqual([["dentist", 9, 10]]);
+    expect(drawn("2026-12-24", blocks)).toEqual([]);
+  });
+
+  it("is on both days across midnight", () => {
+    const blocks = [once(TODAY, "23:00", 120)];
+
+    expect(drawn(TODAY, blocks)).toEqual([["dentist", 23, 24]]);
+    expect(drawn("2026-12-25", blocks)).toEqual([["dentist", 0, 1]]);
+  });
+
+  it("keeps its time on the clock the day that changes", () => {
+    const blocks = [once("2027-03-14", "09:00")];
+
+    expect(drawn("2027-03-14", blocks)).toEqual([["dentist", 9, 10]]);
+  });
+
+  it("is next when it starts first, and not once started", () => {
+    const events = [today("call", "15:00", "16:00")];
+    const blocks = [once(TODAY, "13:00")];
+    const next = (now: number) =>
+      nextTimed(TODAY, now * 60, events, [], blocks, ZONE)?.title;
+
+    expect(next(12)).toBe("dentist");
+    expect(next(13)).toBe("call");
+  });
+});
+
+describe("hourAt", () => {
+  it("gives the hour under a point, inside the day", () => {
+    const offsets = [-1, 0, 63, 64, 1535, 1536];
+
+    expect(offsets.map((offset) => hourAt(offset, 1536))).toEqual([
+      0, 0, 0, 1, 23, 23,
+    ]);
   });
 });
 

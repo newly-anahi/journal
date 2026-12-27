@@ -10,6 +10,8 @@ import { DateTime } from "luxon";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import type { Block } from "../api";
+import BlockDialog from "../components/BlockDialog.vue";
 import { eventTitle, missingCalendars } from "../calendarEvents";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
@@ -17,10 +19,9 @@ import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAction } from "../composables/useAction";
+import { useBlockedTime } from "../composables/useBlockedTime";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
 import { useCalendarView } from "../composables/useCalendarView";
-import { useLoad } from "../composables/useLoad";
-import { useNotifications } from "../composables/useNotifications";
 import { useNow } from "../composables/useNow";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay } from "../dates";
@@ -43,6 +44,8 @@ import {
 const BUFFER_DAYS = 7;
 const OTHER_DAY_MINUTES = 7 * 60;
 const BEFORE_NOW_MINUTES = 60;
+// The grid scrolled this lately was still moving.
+const STILL_MS = 100;
 const HOURS = Array.from(
   { length: 24 },
   (_, hour) => `${String(hour).padStart(2, "0")}:00`,
@@ -76,32 +79,20 @@ const missing = computed(() => {
   return missingCalendars(calendar.calendars.value);
 });
 
-const eventsPending = computed(() => {
-  if (calendar === null || eventsError.value !== null) return false;
-  if (permission.value === null) return true;
-
-  return permission.value === "granted" && !calendar.loaded.value;
-});
-
 // ============= Blocked time =============
 
 const {
   notifications,
-  loaded: notificationsLoaded,
-  loadNotifications,
-} = useNotifications();
-const { error: loadError, load } = useLoad();
-if (!notificationsLoaded.value) load(loadNotifications);
-
-// Loaded elsewhere meanwhile: the failure is old.
-const notificationsError = computed(() =>
-  notificationsLoaded.value ? null : loadError.value,
-);
+  blocks,
+  settled: blockedSettled,
+  notificationsError,
+  blocksError,
+  retryNotifications,
+  retryBlocks,
+} = useBlockedTime();
 
 const isPending = computed(
-  () =>
-    eventsPending.value ||
-    (!notificationsLoaded.value && notificationsError.value === null),
+  () => (calendar !== null && !calendar.settled.value) || !blockedSettled.value,
 );
 const hasProblems = computed(
   () =>
@@ -111,6 +102,7 @@ const hasProblems = computed(
     missing.value.length > 0 ||
     eventsError.value !== null ||
     notificationsError.value !== null ||
+    blocksError.value !== null ||
     actionError.value !== null,
 );
 
@@ -198,7 +190,16 @@ watch(
   { flush: "post" },
 );
 
+let scrolledAt = 0;
+// A tap that caught the grid moving.
+let caughtMoving = false;
+
+function onPointerDown() {
+  caughtMoving = performance.now() - scrolledAt < STILL_MS;
+}
+
 function onScroll() {
+  scrolledAt = performance.now();
   const scroller = screen.value?.scroller;
   const width = columnWidth();
   if (!scroller || width === 0) return;
@@ -230,6 +231,20 @@ const allDayOptions = computed(() => {
     label: eventTitle(event),
   }));
 });
+
+// The form's block, or where a new one starts.
+type Form = { block?: Block; date: string; time: string };
+const form = ref<Form | null>(null);
+
+function openBlock(block: Block) {
+  form.value = { block, date: block.block_date, time: block.time };
+}
+
+function openHour(date: string, time: string, isPlaced: boolean) {
+  if (isPlaced && caughtMoving) return;
+
+  form.value = { date, time };
+}
 
 function openAllDay(date: string, list: CalendarEvent[]) {
   allDayList.value = { date, events: list };
@@ -278,7 +293,12 @@ function pickAllDay(id: string) {
       <PhoneLoadFailure
         v-if="notificationsError !== null"
         :message="`Notifications didn't load: ${notificationsError}`"
-        :retry="() => load(loadNotifications)"
+        :retry="retryNotifications"
+      />
+      <PhoneLoadFailure
+        v-if="blocksError !== null"
+        :message="`Blocked time didn't load: ${blocksError}`"
+        :retry="retryBlocks"
       />
       <Alert v-if="actionError !== null">{{ actionError }}</Alert>
     </Section>
@@ -289,6 +309,7 @@ function pickAllDay(id: string) {
         class="grid"
         :style="{ '--days': shown }"
         :ready="ready"
+        @pointerdown.capture="onPointerDown"
         @scroll="onScroll"
         @scrollend="onScrollEnd"
       >
@@ -308,9 +329,12 @@ function pickAllDay(id: string) {
               :today="today"
               :events="events"
               :notifications="notifications"
+              :blocks="blocks"
               :now-minutes="nowMinutes"
               @event="openEvent = $event"
               @all-day="openAllDay"
+              @block="openBlock"
+              @hour="openHour"
             />
             <div v-else class="calendar-column" />
           </template>
@@ -320,6 +344,13 @@ function pickAllDay(id: string) {
       <p v-if="isPending" class="loading" role="status">Loading...</p>
     </div>
 
+    <BlockDialog
+      v-if="form !== null"
+      :block="form.block"
+      :date="form.date"
+      :time="form.time"
+      @close="form = null"
+    />
     <PickDialog
       v-if="allDayList !== null"
       :title="formatHeaderDay(allDayList.date, today)"

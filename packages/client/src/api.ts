@@ -1077,7 +1077,10 @@ export const api = {
 
   blocks: {
     list: async (): Promise<Block[]> => {
-      const res = await ok(client.blocks.$get());
+      // Limits the body too: a stalled one would hold the alarms back.
+      const res = await ok(
+        client.blocks.$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
       const rows = await res.json();
       return decryptAll(rows, decryptBlock);
     },

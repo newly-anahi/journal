@@ -21,6 +21,7 @@ const data = (fields: Partial<ExportData>): ExportData => ({
   weekNotes: [],
   notes: [],
   notifications: [],
+  oneOffBlocks: [],
   today: "2027-01-10",
   ...fields,
 });
@@ -161,6 +162,41 @@ describe("buildExport", () => {
     expect(markdown).toContain(
       "# Notifications\n\n- Morning: 08:00, 2 h 30 min, Mon, Tue, Today's todos, Run, off\n",
     );
+  });
+
+  it("lists blocked time after the notifications, by day", () => {
+    const block = (name: string, date: string, time: string) => ({
+      id: name,
+      number: 1,
+      name,
+      block_date: date,
+      time,
+      minutes: 90,
+      notifies: name !== "Call",
+    });
+    const oneOffBlocks = [
+      block("Late", "2027-01-02", "23:00"),
+      block("Call", "2026-12-24", "09:00"),
+    ];
+    const morning = {
+      id: "n",
+      number: 1,
+      time: "08:00",
+      days: [1],
+      notifies: true,
+      name: "Morning",
+      minutes: null,
+      todos: false,
+      habitIds: [],
+    };
+    const everything = data({ oneOffBlocks, notifications: [morning] });
+
+    expect(buildExport(everything, { kind: "all" })).toContain(
+      "- Morning: 08:00, Mon\n\n# Blocked time\n\n" +
+        "- Call: Thursday 24 December 2026, 09:00\u201310:30, off\n" +
+        "- Late: Saturday 2 January 2027, 23:00\u201300:30\n",
+    );
+    expect(buildExport(everything, week)).toBeNull();
   });
 
   it("holds the notes in the export of everything only", () => {

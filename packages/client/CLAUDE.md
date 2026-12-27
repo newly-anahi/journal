@@ -16,7 +16,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `src/router.ts` -- every route, and the guard (setup, login, status-load failure)
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
-  - Entries, tasks, habits, notifications, notes, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
+  - Entries, tasks, habits, notifications, one-off blocks of time, notes, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
   - An entry's answers, voice notes and photos load with that entry
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
@@ -54,6 +54,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
   - On today, one line under the name for the next event or blocked time that starts before midnight. It opens the calendar
+    - The day waits at most a second for it. After that it says "Loading calendar..." until the answer is in
     - Events or blocked time that failed to load: the line says so. Events Android doesn't allow are left out without a word
 - A day to come is a screen of its own: its todos alone, and a button to that day in the calendar
   - A tick there is dated today
@@ -69,8 +70,11 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
 - Calendar: 1 day, 3 days or Month. The view used last is kept on the device
   - 1 and 3 days are columns of hours, a year each way: the events of the phone's calendars, Google's among them, and blocked time
-    - Blocked time is each notification with an end, from today on
+    - Blocked time is each notification with an end, from today on, and each one-off block on its own day, days gone too
+      - A tap on an empty hour, today or later, opens "Block time": once, or every week, which makes a notification for that weekday
+      - A tap on a one-off block opens the same form, to change or delete it
     - What didn't load, or isn't allowed, is said above the columns: a day is never empty without a word
+      - So is each Google calendar shown on the phone but not synced to it, by name
     - Events stay in memory: never sent to the server, exported or stored on the device
     - An event's text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
   - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts
@@ -78,7 +82,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - A long press on a day up to today in the grid marks it a favorite, or unmarks it
 - Settings: theme, export, Lock
 - Exports are markdown files, made on the device from Settings: every day, or the day or week of a picked date
-  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications
+  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications and one-off blocks
     - A saved mood shows only here: no screen sets or shows one
   - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
@@ -146,13 +150,13 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Notifications
 
-- Only inside the Android app: a browser shows them only as blocked time, in today's next line and in the calendar, which opens their screens
+- Only inside the Android app: a browser shows them only as blocked time, in today's next line and in the calendar, which opens their screens and can add one
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is in the journal, their names encrypted
 - One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits
   - The end is stored as a length. One before the start is the next day's
   - Off only stops it ringing: its blocked time stays in the calendar, and its habits still name it in Lists
-  - Made in Lists. Each has a screen of its own, where its switches and habits save as they're tapped. Its dialog holds only name, start, end and days
+  - Made in Lists, or by the calendar's "Block time". Each has a screen of its own, where its switches and habits save as they're tapped. Its dialog holds only name, start, end and days
   - Which habits it holds is picked on its screen or in a habit's dialog
 - One with no todos and no active habit repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
@@ -160,11 +164,12 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - With nothing left to list it still fires, its name alone
   - As this phone last knew them: a todo added elsewhere shows after the app is next opened
   - Lock and a lost session take these off the phone: the names are for whoever is unlocked
+- A one-off block set to notify rings once, at its start, its name alone. Lock leaves it
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
 - Android refuses notifications: the list is kept, nothing is scheduled, and Lists and each one's screen say so
 - A tap on one opens today, unless a dialog is open
-- Every page load, return to the app, and change to the notifications, todos or habits schedules them again: a force stop drops alarms
-  - Only once the notifications and habits have loaded, and the todos when one that rings lists them. A locked or offline start leaves what is set
+- Every page load, return to the app, and change to the notifications, one-off blocks, todos or habits schedules them all again: a force stop drops alarms
+  - Only once the notifications, blocks and habits have loaded, and the todos when one that rings lists them. A locked or offline start leaves what is set
 - An installed app too old for a plugin hides what needs it
 
 ## Tasks

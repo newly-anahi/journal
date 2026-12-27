@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 
 import {
   api,
+  type Block,
   type BucketListItem,
   type Entry,
   type Habit,
@@ -17,6 +18,7 @@ import {
   formatDisplayDate,
   formatFullDay,
   formatShortWeekday,
+  formatTimeRange,
   formatWeekTitle,
 } from "./dates";
 import { doneOn } from "./dayTodos";
@@ -31,6 +33,7 @@ import {
   scheduleOf,
   sortByTime,
 } from "./notifications";
+import { endAfter } from "./notificationEnd";
 import { oneLine } from "./oneLine";
 import { sortBucketItems, sortHabits } from "./sort";
 import { weekHabits, weekStartOf } from "./weekReview";
@@ -83,6 +86,8 @@ export type ExportData = {
   notes: Note[];
   /** Only the export of everything lists them. */
   notifications: JournalNotification[];
+  /** Only the export of everything lists them. */
+  oneOffBlocks: Block[];
   today: string;
 };
 
@@ -311,6 +316,27 @@ const notificationSections = (data: ExportData): string[] => {
   return titled("# Notifications", list);
 };
 
+const toOneOffLine = (block: Block): string => {
+  const { name, block_date, time, minutes, notifies } = block;
+  const times = formatTimeRange(time, endAfter(time, minutes));
+  const off = notifies ? "" : ", off";
+
+  return `- ${oneLine(name)}: ${formatFullDay(block_date)}, ${times}${off}`;
+};
+
+const blockedSections = (data: ExportData): string[] => {
+  const byDay = [...data.oneOffBlocks].sort(
+    (a, b) =>
+      a.block_date.localeCompare(b.block_date) ||
+      a.time.localeCompare(b.time) ||
+      a.number - b.number,
+  );
+  const lines = byDay.map(toOneOffLine);
+  const list = lines.length === 0 ? [] : [lines.join("\n")];
+
+  return titled("# Blocked time", list);
+};
+
 // Each note under its name, the last changed first.
 const noteSections = (data: ExportData): string[] => {
   const blocks = sortNotes(data.notes).flatMap((note) => {
@@ -333,7 +359,12 @@ const toAllBlocks = (data: ExportData): string[] => {
     return [...days, ...titled(week, weekNoteSections(data, start))];
   });
 
-  return [...dated, ...noteSections(data), ...notificationSections(data)];
+  return [
+    ...dated,
+    ...noteSections(data),
+    ...notificationSections(data),
+    ...blockedSections(data),
+  ];
 };
 
 const toBlocks = (data: ExportData, range: ExportRange): string[] => {
@@ -398,21 +429,31 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     }
   };
 
-  const [pages, moods, tasks, bucket, habits, weekNotes, notes, notifications] =
-    await Promise.all([
-      loadPages(isWanted),
-      loadPart("the moods", api.mood.list()),
-      loadPart("the todos", api.task.list()),
-      loadPart("the bucket list", api.bucketList.list()),
-      loadPart("the habits", api.habit.list()),
-      range.kind === "day"
-        ? []
-        : loadPart("the week's note", api.weekNote.list()),
-      range.kind === "all" ? loadPart("the notes", api.notes.list()) : [],
-      range.kind === "all"
-        ? loadPart("the notifications", api.notification.list())
-        : [],
-    ]);
+  const [
+    pages,
+    moods,
+    tasks,
+    bucket,
+    habits,
+    weekNotes,
+    notes,
+    notifications,
+    oneOffBlocks,
+  ] = await Promise.all([
+    loadPages(isWanted),
+    loadPart("the moods", api.mood.list()),
+    loadPart("the todos", api.task.list()),
+    loadPart("the bucket list", api.bucketList.list()),
+    loadPart("the habits", api.habit.list()),
+    range.kind === "day"
+      ? []
+      : loadPart("the week's note", api.weekNote.list()),
+    range.kind === "all" ? loadPart("the notes", api.notes.list()) : [],
+    range.kind === "all"
+      ? loadPart("the notifications", api.notification.list())
+      : [],
+    range.kind === "all" ? loadPart("the blocked time", api.blocks.list()) : [],
+  ]);
 
   return {
     pages,
@@ -423,6 +464,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     weekNotes,
     notes,
     notifications,
+    oneOffBlocks,
     today,
   };
 };

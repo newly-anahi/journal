@@ -18,11 +18,13 @@ const app = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  listBlocks: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
   api: {
     notification: { list: app.list, create: app.create, update: app.update },
+    blocks: { list: app.listBlocks },
   },
 }));
 vi.mock("../shell", () => ({
@@ -121,6 +123,7 @@ beforeEach(() => {
   app.habitsLoaded = ref(false);
   app.loadHabits.mockImplementation(() => new Promise(() => {}));
   app.list.mockImplementation(async () => [...rows.values()]);
+  app.listBlocks.mockResolvedValue([]);
   app.create.mockImplementation(store);
   app.update.mockImplementation(async (id: string, changes: object) =>
     store(id, { ...rows.get(id)!, ...changes }),
@@ -130,6 +133,36 @@ beforeEach(() => {
 });
 
 describe("useNotifications", () => {
+  it("writes nothing while the blocks don't load", async () => {
+    app.listBlocks.mockRejectedValue(new Error("down"));
+    const { createNotification } = await load();
+    await haveLoaded();
+
+    await createNotification("water", water);
+    await app.comeBack().catch(() => {});
+    await settle();
+
+    expect(written).not.toHaveBeenCalled();
+  });
+
+  it("plans the blocks still ahead with the notifications", async () => {
+    const block = {
+      id: "b",
+      number: 1,
+      name: "Dentist",
+      block_date: "2999-01-01",
+      time: "09:00",
+      minutes: 60,
+      notifies: true,
+    };
+    app.listBlocks.mockResolvedValue([block]);
+
+    await load();
+    await haveLoaded();
+
+    expect(writtenNames()).toEqual(["Dentist"]);
+  });
+
   it("schedules a change, and the last of two quick ones stays", async () => {
     const { createNotification, updateNotification } = await load();
     await haveLoaded();

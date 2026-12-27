@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import {
-  Alert,
   Field,
   FormDialog,
   TextInput,
   WeekdayPicker,
 } from "@journal/ui-common";
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 
 import { useAction } from "../composables/useAction";
 import { useNotifications } from "../composables/useNotifications";
-import { endAfter, lengthBetween, movedEnd } from "../notificationEnd";
+import { endAfter, lengthBetween } from "../notificationEnd";
 import {
   ALL_DAYS,
   isTime,
@@ -18,6 +17,7 @@ import {
   MAX_NAME_LENGTH,
   nameForTime,
 } from "../notifications";
+import TimeSpanFields from "./TimeSpanFields.vue";
 
 // Mounted only while open, so the drafts start from the notification each time.
 // Without a notification it adds one.
@@ -40,26 +40,14 @@ const end = ref(
 );
 const days = ref(props.notification?.days ?? ALL_DAYS);
 
-// The last whole start, as a box being retyped reads "".
-let start = time.value;
-watch(time, (next) => {
-  if (!isTime(next)) return;
-
-  if (start !== "") end.value = movedEnd(end.value, start, next);
-  start = next;
-});
-
 // What a name left blank is saved as, shown grey in its box.
 const timeName = computed(() => nameForTime(time.value));
 const trimmed = computed(() => {
   const typed = name.value.trim().slice(0, MAX_NAME_LENGTH).trim();
   return typed === "" ? timeName.value : typed;
 });
-const isEndAtStart = computed(
-  () => isTime(time.value) && end.value === time.value,
-);
 const canSave = computed(
-  () => isTime(time.value) && !isEndAtStart.value && days.value.length > 0,
+  () => isTime(time.value) && end.value !== time.value && days.value.length > 0,
 );
 
 const saving = ref(false);
@@ -110,13 +98,11 @@ async function save() {
         :placeholder="timeName"
       />
     </Field>
-    <Field label="Start">
-      <TextInput v-model="time" type="time" />
-    </Field>
-    <Field label="End, to block time">
-      <TextInput v-model="end" type="time" />
-      <Alert v-if="isEndAtStart">The end can't be the same as the start</Alert>
-    </Field>
+    <TimeSpanFields
+      v-model:time="time"
+      v-model:end="end"
+      end-label="End, to block time"
+    />
     <Field label="Days" group>
       <WeekdayPicker v-model="days" aria-label="Days" />
     </Field>

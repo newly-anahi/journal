@@ -1,5 +1,5 @@
 import type { PermissionState } from "@capacitor/core";
-import { ref, shallowRef } from "vue";
+import { computed, ref, shallowRef } from "vue";
 
 import { type DayRange, toPaddedMillis } from "../calendarEvents";
 import { messageOf } from "../errors";
@@ -29,6 +29,13 @@ export function useCalendarEvents(range: () => DayRange) {
   const error = ref<string | null>(null);
   // A return during a load starts another: only the last one's answer counts.
   let latest = 0;
+  // True once there's an answer: the events, a refusal or a failure.
+  const settled = computed(() => {
+    if (error.value !== null) return true;
+    if (permission.value === null) return false;
+
+    return permission.value !== "granted" || loaded.value;
+  });
 
   async function load() {
     const mine = ++latest;
@@ -68,5 +75,14 @@ export function useCalendarEvents(range: () => DayRange) {
   load();
   onAppReturn(load);
 
-  return { permission, events, calendars, loaded, error, load, allow };
+  return {
+    permission,
+    events,
+    calendars,
+    loaded,
+    settled,
+    error,
+    load,
+    allow,
+  };
 }

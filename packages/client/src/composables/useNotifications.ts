@@ -4,7 +4,7 @@ import { computed, ref, watch } from "vue";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
-import { planListed, planNameAlone } from "../notificationPlan";
+import { planBlocks, planListed, planNameAlone } from "../notificationPlan";
 import {
   type JournalNotification,
   type NotificationFields,
@@ -23,6 +23,7 @@ import {
   scheduleNotifications,
 } from "../shell";
 import { onAppReturn } from "./useAppReturn";
+import { useBlocks } from "./useBlocks";
 import { useHabits } from "./useHabits";
 import { useTasks } from "./useTasks";
 
@@ -34,7 +35,6 @@ type Change =
 const notifications = ref<JournalNotification[]>([]);
 // Until then nothing on the phone is scheduled or cancelled.
 const loaded = ref(false);
-const anyOn = computed(() => notifications.value.some((n) => n.notifies));
 
 // Android doesn't allow notifications.
 const blocked = ref(false);
@@ -44,11 +44,18 @@ const actionError = ref<string | null>(null);
 
 const { tasks, loaded: tasksLoaded, loadTasks } = useTasks();
 const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
+const { blocks, loaded: blocksLoaded, loadBlocks } = useBlocks();
+
+// Whether anything is set to ring.
+const anyOn = () => {
+  const weekly = notifications.value.some((n) => n.notifies);
+  return weekly || planBlocks(blocks.value, DateTime.now()).length > 0;
+};
 
 const checkPermission = async (ask: boolean): Promise<boolean> => {
   const allowed = await (ask ? requestNotifications() : notificationsAllowed());
   // One left on was allowed once, however Android words it now.
-  blocked.value = !allowed && (anyOn.value || (await notificationsRefused()));
+  blocked.value = !allowed && (anyOn() || (await notificationsRefused()));
 
   return allowed;
 };
@@ -89,6 +96,7 @@ const planAll = () => {
   return [
     ...planNameAlone(list, habits.value),
     ...planListed(list, tasks.value, habits.value, now),
+    ...planBlocks(blocks.value, now),
   ];
 };
 
@@ -98,7 +106,7 @@ const writer = oneAtATime(async () => {
   inexact.value = !(await exactAlarmsAllowed());
 
   // Before what it plans from loads, what's scheduled stays.
-  if (!loaded.value || !habitsLoaded.value) return;
+  if (!loaded.value || !habitsLoaded.value || !blocksLoaded.value) return;
   const needsTodos = notifications.value.some((n) => n.notifies && n.todos);
   if (needsTodos && !tasksLoaded.value) return;
 
@@ -141,6 +149,7 @@ const refresh = async () => {
     reloadNotifications(),
     tasksLoaded.value ? undefined : loadTasks(),
     habitsLoaded.value ? undefined : loadHabits(),
+    blocksLoaded.value ? undefined : loadBlocks(),
   ]);
 };
 
@@ -155,6 +164,8 @@ export function trackNotifications() {
     tasksLoaded,
     habits,
     habitsLoaded,
+    blocks,
+    blocksLoaded,
   ];
   watch(sources, () => writer.run(), { deep: true });
   onAppReturn(refresh);
@@ -163,6 +174,23 @@ export function trackNotifications() {
 }
 
 // ============= Editing =============
+
+// Asks Android if `ask`, then writes: Android may have just answered.
+const writeAsking = async (ask: boolean) => {
+  if (ask) {
+    try {
+      await checkPermission(true);
+    } catch (e) {
+      actionError.value = messageOf(e);
+    }
+  }
+  writer.run();
+};
+
+// For a ring just turned on outside this list, like a block's.
+const askToRing = async () => {
+  if (reminderAvailable) await writeAsking(true);
+};
 
 // Takes a list the server already has. The watcher brings the phone in step.
 const apply = async (next: JournalNotification[]) => {
@@ -175,15 +203,7 @@ const apply = async (next: JournalNotification[]) => {
   actionError.value = null;
 
   // Once refused, only turning one on asks Android again.
-  if (anyOn.value && (turnsOn || !blocked.value)) {
-    try {
-      await checkPermission(true);
-    } catch (e) {
-      actionError.value = messageOf(e);
-    }
-  }
-  // Android may have just answered.
-  writer.run();
+  await writeAsking(anyOn() && (turnsOn || !blocked.value));
 };
 
 // Writes to one notification, or one habit's, go in order.
@@ -258,6 +278,7 @@ export function useNotifications() {
     error,
     removeNotification,
     setHabitNotifications,
+    askToRing,
     allowExactAlarms,
     openSettings,
   };

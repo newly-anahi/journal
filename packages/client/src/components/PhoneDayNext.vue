@@ -3,10 +3,9 @@ import { ListRow, Section } from "@journal/ui-common";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 
+import { useBlockedTime } from "../composables/useBlockedTime";
 import { useBoundedWait } from "../composables/useBoundedWait";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
-import { useLoad } from "../composables/useLoad";
-import { useNotifications } from "../composables/useNotifications";
 import { useNow } from "../composables/useNow";
 import { formatDayMinutes } from "../dates";
 import { nextTimed } from "../dayColumn";
@@ -31,24 +30,14 @@ const calendar = calendarEventsAvailable
 
 const {
   notifications,
-  loaded: notificationsLoaded,
-  loadNotifications,
-} = useNotifications();
-const { error: loadError, load } = useLoad();
-if (!notificationsLoaded.value) load(loadNotifications);
+  blocks,
+  settled: blockedSettled,
+  notificationsError,
+  blocksError,
+} = useBlockedTime();
 
-const eventsSettled = computed(() => {
-  if (calendar === null || calendar.error.value !== null) return true;
-
-  const permission = calendar.permission.value;
-  if (permission === null) return false;
-
-  return permission !== "granted" || calendar.loaded.value;
-});
 const isLoaded = computed(
-  () =>
-    eventsSettled.value &&
-    (notificationsLoaded.value || loadError.value !== null),
+  () => (calendar === null || calendar.settled.value) && blockedSettled.value,
 );
 useBoundedWait(
   () => isLoaded.value,
@@ -61,7 +50,9 @@ const hasFailed = computed(() => {
   const eventsFailed = calendar !== null && calendar.error.value !== null;
 
   return (
-    eventsFailed || (!notificationsLoaded.value && loadError.value !== null)
+    eventsFailed ||
+    notificationsError.value !== null ||
+    blocksError.value !== null
   );
 });
 
@@ -76,6 +67,7 @@ const line = computed(() => {
     now.value.minutes,
     calendar?.events.value ?? [],
     notifications.value,
+    blocks.value,
   );
   if (next === undefined) return null;
 

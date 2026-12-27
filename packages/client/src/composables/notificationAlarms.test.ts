@@ -64,6 +64,7 @@ vi.mock("@capacitor/local-notifications", () => {
 });
 vi.mock("../api", () => ({
   api: {
+    blocks: { list: async () => [] },
     notification: {
       list: async () => [...app.rows.values()],
       update: async (id: string, changes: object) => {

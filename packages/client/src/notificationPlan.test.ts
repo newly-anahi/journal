@@ -3,8 +3,13 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import type { Habit, Task } from "./api";
-import { isListedId, planListed, planNameAlone } from "./notificationPlan";
+import type { Block, Habit, Task } from "./api";
+import {
+  isListedId,
+  planBlocks,
+  planListed,
+  planNameAlone,
+} from "./notificationPlan";
 import { ALL_DAYS, type JournalNotification } from "./notifications";
 
 // A Thursday.
@@ -175,5 +180,63 @@ describe("planListed", () => {
 
     expect(days).not.toContain("2026-12-29");
     expect(days).toContain("2027-01-03");
+  });
+});
+
+describe("planBlocks", () => {
+  const block = (number: number, fields: Partial<Block> = {}): Block => ({
+    id: String(number),
+    number,
+    name: "Dentist",
+    block_date: "2026-12-24",
+    time: "08:00",
+    minutes: 60,
+    notifies: true,
+    ...fields,
+  });
+  const ids = (blocks: Block[], now = early) =>
+    planBlocks(blocks, now).map((n) => n.id);
+
+  it("plans each one ahead, under an id no notification has", () => {
+    const planned = planBlocks([block(3)], early);
+    const weekly = planNameAlone([notification({ number: 3 })], []);
+
+    expect(planned).toEqual([
+      {
+        id: 300,
+        title: "Dentist",
+        body: "",
+        schedule: {
+          at: new Date("2026-12-24T08:00:00Z"),
+          allowWhileIdle: true,
+        },
+      },
+    ]);
+    expect(isListedId(300)).toBe(false);
+    expect(weekly.map((n) => n.id)).not.toContain(300);
+  });
+
+  it("plans none that's past, started or silent", () => {
+    const blocks = [
+      block(1, { block_date: "2026-12-23" }),
+      block(2, { time: "09:00" }),
+      block(3, { notifies: false }),
+      block(4, { block_date: "2027-03-01" }),
+    ];
+
+    expect(ids(blocks, late)).toEqual([400]);
+  });
+
+  it("keeps the time on the clock the day that changes", () => {
+    const now = DateTime.fromISO("2027-03-13T12:00", {
+      zone: "America/New_York",
+    });
+    const [planned] = planBlocks(
+      [block(1, { block_date: "2027-03-14", time: "09:00" })],
+      now,
+    );
+
+    // 09:00 there is 13:00 UTC once the clock went forward.
+    expect(planned!.schedule!.at).toEqual(new Date("2027-03-14T13:00:00Z"));
   });
 });

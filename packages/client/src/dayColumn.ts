@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 
+import type { Block } from "./api";
 import { eventsOn, eventTitle } from "./calendarEvents";
 import type { JournalNotification } from "./notifications";
 import type { CalendarEvent } from "./shell";
@@ -21,7 +22,8 @@ const DAY_MILLIS = DAY_MINUTES * MINUTE_MILLIS;
 
 type Source =
   | { kind: "event"; event: CalendarEvent }
-  | { kind: "block"; notification: JournalNotification };
+  | { kind: "notification"; notification: JournalNotification }
+  | { kind: "block"; block: Block };
 
 type Span = Source & { start: number; end: number };
 
@@ -94,28 +96,52 @@ const eventSpan = (
   return { kind: "event", event, start, end };
 };
 
-// The parts of a weekly block on `date`, from that day or the one before.
-const blockSpans = (
+// The parts on `date` of time blocked from that day or the one before.
+const blockedParts = (
+  date: string,
+  time: string,
+  minutes: number,
+  startsOn: (day: string) => boolean,
+): { start: number; end: number }[] => {
+  const [hour, minute] = time.split(":").map(Number);
+  const startOfDay = hour! * 60 + minute!;
+
+  return [-1, 0].flatMap((offset) => {
+    if (!startsOn(shiftDay(date, offset))) return [];
+
+    const from = startOfDay + offset * DAY_MINUTES;
+    const start = Math.max(0, from);
+    const end = Math.min(DAY_MINUTES, from + minutes);
+    return end <= start ? [] : [{ start, end }];
+  });
+};
+
+// A notification's weekly blocked time on `date`.
+const notificationSpans = (
   notification: JournalNotification,
   date: string,
 ): Span[] => {
   const { time, minutes, days } = notification;
   if (minutes === null) return [];
 
-  const [hour, minute] = time.split(":").map(Number);
-  const startOfDay = hour! * 60 + minute!;
+  const startsOn = (day: string) => {
+    const { weekday } = DateTime.fromISO(day, { zone: "utc" });
+    return days.includes(weekday);
+  };
+  const parts = blockedParts(date, time, minutes, startsOn);
 
-  return [-1, 0].flatMap((offset): Span[] => {
-    const { weekday } = DateTime.fromISO(shiftDay(date, offset), {
-      zone: "utc",
-    });
-    const from = startOfDay + offset * DAY_MINUTES;
-    const start = Math.max(0, from);
-    const end = Math.min(DAY_MINUTES, from + minutes);
-    if (!days.includes(weekday) || end <= start) return [];
+  return parts.map((part) => ({
+    kind: "notification",
+    notification,
+    ...part,
+  }));
+};
 
-    return [{ kind: "block", notification, start, end }];
-  });
+const blockSpans = (block: Block, date: string): Span[] => {
+  const startsOn = (day: string) => day === block.block_date;
+  const parts = blockedParts(date, block.time, block.minutes, startsOn);
+
+  return parts.map((part) => ({ kind: "block", block, ...part }));
 };
 
 // Those drawn over each other, in a chain, share one set of widths.
@@ -154,13 +180,14 @@ const layOut = (spans: Span[]): TimedItem[] => {
 };
 
 /**
- * The day's events and blocked time. Blocked time is each notification with a
- * length, on none of the days before `today`.
+ * The day's events and blocked time: each block, and each notification with a
+ * length on none of the days before `today`.
  */
 export const dayItems = (
   date: string,
   events: CalendarEvent[],
   notifications: JournalNotification[],
+  blocks: Block[],
   today: string,
   zone = "system",
 ): DayItems => {
@@ -175,10 +202,23 @@ export const dayItems = (
     }
   }
   if (date >= today) {
-    spans.push(...notifications.flatMap((n) => blockSpans(n, date)));
+    spans.push(...notifications.flatMap((n) => notificationSpans(n, date)));
   }
+  spans.push(...blocks.flatMap((block) => blockSpans(block, date)));
 
   return { allDay, timed: layOut(spans) };
+};
+
+/** What a timed thing is called on screen. */
+export const timedTitle = (item: Source): string => {
+  switch (item.kind) {
+    case "event":
+      return eventTitle(item.event);
+    case "notification":
+      return item.notification.name;
+    case "block":
+      return item.block.name;
+  }
 };
 
 /**
@@ -190,9 +230,17 @@ export const nextTimed = (
   nowMinutes: number,
   events: CalendarEvent[],
   notifications: JournalNotification[],
+  blocks: Block[],
   zone = "system",
 ): { start: number; title: string } | undefined => {
-  const { allDay, timed } = dayItems(today, events, notifications, today, zone);
+  const { allDay, timed } = dayItems(
+    today,
+    events,
+    notifications,
+    blocks,
+    today,
+    zone,
+  );
   // A timed event of a day or more sits with the all-day ones.
   const long = allDay.flatMap((event) =>
     event.allDay ? [] : [eventSpan(event, today, zone)],
@@ -201,13 +249,17 @@ export const nextTimed = (
   const next = ahead.sort((a, b) => a.start - b.start).at(0);
   if (next === undefined) return undefined;
 
-  const title =
-    next.kind === "event" ? eventTitle(next.event) : next.notification.name;
-
-  return { start: next.start, title };
+  return { start: next.start, title: timedTitle(next) };
 };
 
 /** An event's color as a style may take it, undefined for any other text. */
 export const eventColor = (color: string | null): string | undefined => {
   return color !== null && COLOR_PATTERN.test(color) ? color : undefined;
+};
+
+/** The hour, 0 to 23, at `offset` down a day's hours drawn `height` tall. */
+export const hourAt = (offset: number, height: number): number => {
+  const hour = Math.floor((offset / height) * 24);
+
+  return Math.min(23, Math.max(0, hour));
 };

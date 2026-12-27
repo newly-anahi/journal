@@ -1,7 +1,7 @@
 import type { LocalNotificationSchema } from "@capacitor/local-notifications";
 import { DateTime } from "luxon";
 
-import type { Habit, Task } from "./api";
+import type { Block, Habit, Task } from "./api";
 import { countDoneInWeek, isWeekMet, weekAsked } from "./habitWeek";
 import {
   type JournalNotification,
@@ -54,6 +54,33 @@ const toWeekly = (
       allowWhileIdle: true,
     },
   };
+};
+
+/**
+ * One notification for each block still ahead that notifies, its name alone.
+ * Its id is the `number * 100` no notification uses.
+ */
+export const planBlocks = (
+  blocks: Block[],
+  now: DateTime,
+): LocalNotificationSchema[] => {
+  return blocks.flatMap((block): LocalNotificationSchema[] => {
+    const { number, name, block_date, time, notifies } = block;
+    const at = DateTime.fromISO(`${block_date}T${time}`, { zone: now.zone });
+    if (!notifies || at <= now) return [];
+
+    const isLong = name.length > TITLE_LINE_LENGTH;
+
+    return [
+      {
+        id: number * IDS_PER_NOTIFICATION,
+        title: name,
+        body: "",
+        ...(isLong && { largeBody: name }),
+        schedule: { at: at.toJSDate(), allowWhileIdle: true },
+      },
+    ];
+  });
 };
 
 /**
