@@ -203,7 +203,8 @@ const apply = async (next: JournalNotification[]) => {
   actionError.value = null;
 
   // Once refused, only turning one on asks Android again.
-  await writeAsking(anyOn() && (turnsOn || !blocked.value));
+  const asks = reminderAvailable && anyOn() && (turnsOn || !blocked.value);
+  await writeAsking(asks);
 };
 
 // Writes to one notification, or one habit's, go in order.

@@ -425,6 +425,8 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
     - One that rings does so once, at its start, its name alone
   - What didn't load, or can't be read, is said above the columns
   - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links
+    - "Open in calendar" opens it in the phone's calendar app, on that day of a repeating one
+    - An app installed earlier doesn't show it
 - Today has a line under the day's name: the next event or blocked time that starts before midnight. It opens the calendar
 - On this day: a line at the bottom of a day linking to a month ago and to the same day in earlier years
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`

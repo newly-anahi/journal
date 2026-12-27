@@ -1,6 +1,6 @@
 # packages/android -- Capacitor Android shell
 
-A WebView that loads the live server's web app (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, three small native plugins of our own and Capacitor's local notifications.
+A WebView that loads the live server's web app (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, four small native plugins of our own and Capacitor's local notifications.
 
 ## Where things live
 
@@ -14,10 +14,11 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
   - `AndroidManifest.xml` -- adds the microphone permissions and `READ_CALENDAR`, and keeps the app's data out of backups and transfers to a new phone
     - Lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
   - `MainActivity.java` -- the Back button (Capacitor core has no handling), the system bars' icons, and registering our plugins
-  - `JournalShellPlugin.java` -- what the page asks of the phone: Tailscale, saving a file, a new calendar event, the screen kept on while recording, bar icons that match the page's theme
+  - `JournalShellPlugin.java` -- what the page asks of the phone: Tailscale, saving a file, the screen kept on while recording, bar icons that match the page's theme
   - `NotificationSettingsPlugin.java` -- opens Android's notification settings for the app
   - `CalendarEventsPlugin.java` -- reads the phone's calendars
-    - Like the one above, a plugin of its own: the page can tell which plugins an installed app has, not which methods
+  - `OpenEventPlugin.java` -- opens an event in the phone's calendar app
+    - Like the two above, a plugin of its own: the page can tell which plugins an installed app has, not which methods
   - `res/drawable/ic_stat_journal.xml` -- the notification's status bar icon, set as `smallIcon` in the config
   - Excluded from prettier and eslint
 
@@ -57,13 +58,6 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
   - `saveFile` removes them from the call before "Save as", since Capacitor puts the call's data in saved instance state
   - App killed behind "Save as": the empty document is deleted and a toast says to try again
 
-## Block time
-
-- `blockTime` opens the calendar app's editor on a new weekly event with the given title. The client doesn't call it
-  - Also given a start, a length and weekdays, it fills those in. Without them the user picks the time there
-- Needs no calendar permission: the user saves the event there
-- No calendar app: the call rejects with a message
-
 ## Reading the calendar
 
 - Events come from Android's own calendar store, where Google's sync puts them. Nothing is written to it
@@ -71,6 +65,12 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - Android asks for `READ_CALENDAR` only when the user taps "Allow"
 - An all-day event is handed over as dates, never a time, its end the day after its last
 - A failed read rejects, never an empty or short list
+
+## Opening an event
+
+- `OpenEvent` opens one event in the phone's calendar app, a repeating one on the day it's given
+- Needs no permission: opening isn't writing
+- No calendar app: the call rejects with a message
 
 ## Notifications
 

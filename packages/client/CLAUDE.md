@@ -75,6 +75,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
       - A tap on a one-off block opens the same form, to change or delete it
     - What didn't load, or isn't allowed, is said above the columns: a day is never empty without a word
       - So is each Google calendar shown on the phone but not synced to it, by name
+    - A tap on an event opens it to read. "Open in calendar" there opens it in the phone's calendar app
+      - An app installed earlier doesn't show that button
     - Events stay in memory: never sent to the server, exported or stored on the device
     - An event's text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
   - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts

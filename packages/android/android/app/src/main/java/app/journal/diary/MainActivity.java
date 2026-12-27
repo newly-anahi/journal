@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(JournalShellPlugin.class);
         registerPlugin(NotificationSettingsPlugin.class);
         registerPlugin(CalendarEventsPlugin.class);
+        registerPlugin(OpenEventPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Back goes to the page first, then the background. Never the WebView's

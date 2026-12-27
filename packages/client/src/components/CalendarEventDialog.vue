@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { Button, Modal } from "@journal/ui-common";
+import { Alert, Button, Modal } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { computed } from "vue";
 
 import { eventTitle } from "../calendarEvents";
+import { useAction } from "../composables/useAction";
 import { formatClockTime, formatHeaderDay, formatTimeRange } from "../dates";
 import { descriptionText, linkParts } from "../eventDescription";
-import type { CalendarEvent } from "../shell";
+import {
+  type CalendarEvent,
+  openCalendarEvent,
+  openEventAvailable,
+} from "../shell";
 import LinkedText from "./LinkedText.vue";
 import MapLink from "./MapLink.vue";
 
@@ -15,6 +20,8 @@ import MapLink from "./MapLink.vue";
 const props = defineProps<{ event: CalendarEvent; today: string }>();
 
 const emit = defineEmits<{ close: [] }>();
+
+const { error, attempt } = useAction();
 
 const dayName = (date: string) => formatHeaderDay(date, props.today);
 
@@ -68,8 +75,15 @@ const parts = computed(() => {
         <LinkedText :parts="parts" />
       </p>
       <p class="calendar">{{ event.calendar }}</p>
+      <Alert v-if="error !== null">{{ error }}</Alert>
       <div class="actions">
         <Button @click="emit('close')">Close</Button>
+        <Button
+          v-if="openEventAvailable"
+          @click="attempt(() => openCalendarEvent(event))"
+        >
+          Open in calendar
+        </Button>
       </div>
     </div>
   </Modal>
@@ -99,5 +113,6 @@ const parts = computed(() => {
 .actions {
   display: flex;
   justify-content: flex-end;
+  gap: 0.5rem;
 }
 </style>

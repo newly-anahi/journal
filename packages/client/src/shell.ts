@@ -7,6 +7,7 @@ import {
   LocalNotifications,
   type LocalNotificationSchema,
 } from "@capacitor/local-notifications";
+import { DateTime } from "luxon";
 
 import { createKeyedQueue } from "./keyedQueue";
 import { isListedId } from "./notificationPlan";
@@ -30,6 +31,10 @@ type JournalShellPlugin = {
 };
 
 type NotificationSettingsPlugin = { open(): Promise<void> };
+
+type OpenEventPlugin = {
+  open(options: { id: number; begin: number; end: number }): Promise<void>;
+};
 
 /**
  * One occurrence in the phone's calendar store. `title`, `place` and
@@ -74,6 +79,7 @@ const notificationSettings = registerPlugin<NotificationSettingsPlugin>(
   "NotificationSettings",
 );
 const calendarEvents = registerPlugin<CalendarEventsPlugin>("CalendarEvents");
+const openEvent = registerPlugin<OpenEventPlugin>("OpenEvent");
 
 export const inShell = Capacitor.isNativePlatform();
 
@@ -87,6 +93,9 @@ export const notificationSettingsAvailable =
 
 export const calendarEventsAvailable =
   inShell && Capacitor.isPluginAvailable("CalendarEvents");
+
+export const openEventAvailable =
+  inShell && Capacitor.isPluginAvailable("OpenEvent");
 
 const REMINDER_CHANNEL_ID = "reminders";
 // Android's IMPORTANCE_HIGH: pops up on screen.
@@ -160,6 +169,19 @@ export const readCalendars = async (): Promise<DeviceCalendar[]> => {
 /** This app's page in Android's settings, which leads to its permissions. */
 export const openAppSettings = (): Promise<void> => {
   return calendarEvents.openSettings();
+};
+
+/** This occurrence in the phone's calendar app. Rejects when it has none. */
+export const openCalendarEvent = (event: CalendarEvent): Promise<void> => {
+  const { id, start, end } = event;
+  // An all-day one's days are stored as UTC midnights.
+  const toMillis = (at: number | string): number => {
+    if (typeof at === "number") return at;
+
+    return DateTime.fromISO(at, { zone: "utc" }).toMillis();
+  };
+
+  return openEvent.open({ id, begin: toMillis(start), end: toMillis(end) });
 };
 
 export const keepScreenOn = async (on: boolean): Promise<void> => {

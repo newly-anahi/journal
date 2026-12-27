@@ -3,11 +3,12 @@
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hideListed, scheduleNotifications } from "./shell";
+import { hideListed, openCalendarEvent, scheduleNotifications } from "./shell";
 
 const phone = vi.hoisted(() => ({
   scheduled: new Set<number>(),
   showing: new Set<number>(),
+  openEvent: vi.fn(),
 }));
 
 vi.mock("@capacitor/core", () => ({
@@ -15,7 +16,7 @@ vi.mock("@capacitor/core", () => ({
     isNativePlatform: () => true,
     isPluginAvailable: () => true,
   },
-  registerPlugin: () => ({}),
+  registerPlugin: () => ({ open: phone.openEvent }),
 }));
 vi.mock("@capacitor/local-notifications", () => {
   const listed = (ids: Set<number>) => ({
@@ -104,5 +105,28 @@ describe("scheduled notifications", () => {
 
     expect([...phone.scheduled]).toEqual([101]);
     expect([...phone.showing]).toEqual([102]);
+  });
+});
+
+describe("openCalendarEvent", () => {
+  it("sends an all-day one's days as UTC midnights", async () => {
+    await openCalendarEvent({
+      id: 7,
+      title: null,
+      place: null,
+      description: null,
+      calendar: null,
+      color: null,
+      declined: false,
+      allDay: true,
+      start: "2026-12-24",
+      end: "2026-12-26",
+    });
+
+    expect(phone.openEvent).toHaveBeenCalledExactlyOnceWith({
+      id: 7,
+      begin: Date.UTC(2026, 11, 24),
+      end: Date.UTC(2026, 11, 26),
+    });
   });
 });
