@@ -181,8 +181,8 @@ export const updatePromptResponse = async (
 
 /**
  * Deletes the response with its recordings. A recording file that can't be
- * removed stays on disk (and in backups) as an orphan of ciphertext no row
- * points at; the delete still succeeds.
+ * removed stays on disk as an orphan of ciphertext no row points at; the
+ * delete still succeeds.
  */
 export const deletePromptResponse = async (id: string): Promise<void> => {
   using client = await smartClient();

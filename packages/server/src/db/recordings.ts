@@ -127,9 +127,11 @@ export const createRecording = async (
 
   const key = randomUUID();
   const bytes = new Uint8Array(await input.audio.arrayBuffer());
-  await storage.put(key, bytes);
 
   try {
+    // Inside: a half-written file is removed too.
+    await storage.put(key, bytes);
+
     const row = await client.tx(async (tx) => {
       await lockParentsShared(tx, entryId, input.prompt_response_id);
 
@@ -203,8 +205,7 @@ export const getRecordingAudio = async (id: string): Promise<Uint8Array> => {
 
 /**
  * Deletes the row, then its file. A file that can't be removed stays on disk
- * (and in backups) as an orphan of ciphertext no row points at; the delete
- * still succeeds.
+ * as an orphan of ciphertext no row points at; the delete still succeeds.
  */
 export const deleteRecording = async (id: string): Promise<void> => {
   using client = await smartClient();

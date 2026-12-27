@@ -134,8 +134,8 @@ export const updateEntry = async (
 
 /**
  * Deletes the entry with its prompt responses and recordings. A recording
- * file that can't be removed stays on disk (and in backups) as an orphan of
- * ciphertext no row points at; the delete still succeeds.
+ * file that can't be removed stays on disk as an orphan of ciphertext no row
+ * points at; the delete still succeeds.
  */
 export const deleteEntry = async (id: string): Promise<void> => {
   using client = await smartClient();

@@ -244,9 +244,9 @@ tail backups/backup.log                                 # last run
 ls backups/*/                                           # a month's voice notes in files/, a dir per backup
 ```
 
-- A backup is `backups/<month>/<timestamp>/`, the database alone
+- A backup is `backups/<month>/<timestamp>/`: the database, and `files.txt` listing its voice notes
   - Its voice notes are in `backups/<month>/files/`, each copied once a month
-  - Ones made before this are `backups/<timestamp>/`, voice notes included
+  - Ones from before month folders are `backups/<timestamp>/`, voice notes included
 - To restore one, see "Restore a backup"
 
 _Aside: launchd runs a 03:00 job missed while the Mac slept right after it wakes, which cron does not. Remove it with `launchctl bootout gui/$(id -u)/com.journal.backup`._
@@ -370,12 +370,15 @@ Good to know:
 ```sh
 rclone lsf journal-offsite:                 # pick a month
 rclone lsf journal-offsite:<month>          # pick a timestamp
-rclone copy journal-offsite:<month>/files ~/journal-restore/<month>/files
-rclone copy journal-offsite:<month>/<timestamp> ~/journal-restore/<month>/<timestamp>
-bash scripts/restore.sh ~/journal-restore/<month>/<timestamp>
+rclone copy journal-offsite:<month>/files ~/journal-restore/<month>/files &&
+  rclone copy journal-offsite:<month>/<timestamp> ~/journal-restore/<month>/<timestamp> &&
+  bash scripts/restore.sh ~/journal-restore/<month>/<timestamp>
 ```
 
-- It ends by saying how many voice note files it put in
+- It ends by saying how many voice note files it put in, and whether any are missing
+  - Missing: the backup lists them, and its month's `files/` doesn't hold them
+  - Copy again and rerun `restore.sh`
+  - For a backup over about 150 days old, Google may have deleted them: accept it
 - A backup from before month folders is one folder: `rclone copy journal-offsite:<timestamp> ~/journal-restore/<timestamp>`, then restore that
 
 On a new machine:
@@ -446,8 +449,8 @@ Restoring a backup on the VPS (moving an existing instance):
 ```sh
 # old host
 bash scripts/backup.sh
-ssh <vps> mkdir -p journal/backups/<month>
-scp -r backups/<month>/files backups/<month>/<timestamp> <vps>:journal/backups/<month>/
+ssh <vps> mkdir -p journal/backups/<month> &&
+  scp -r backups/<month>/files backups/<month>/<timestamp> <vps>:journal/backups/<month>/
 
 # VPS, from the repo dir
 bash scripts/restore.sh backups/<month>/<timestamp>

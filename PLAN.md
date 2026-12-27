@@ -121,6 +121,7 @@ Plaintext columns
 - Deploy: `ssh`, `git pull`, `docker compose -f docker-compose.prod.yml up -d --build`
 - Backups: nightly `pg_dump` to `backups/<month>/<timestamp>/` on the VPS
   - The stored files the dump names go to `backups/<month>/files/`, each copied once a month
+  - Each backup's `files.txt` lists those it needs, so a restore says how many are missing
   - The newest 14 backups are kept, and a month goes whole with its last one
   - `scripts/backup.sh` then uploads what the bucket lacks to the `journal-offsite` rclone remote (README), a month's files before its dumps
     - Without the remote the run fails, with the local backup kept

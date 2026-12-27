@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { settings } from "@journal/common/node";
@@ -29,17 +28,9 @@ export const createFilesystemStorage = (root: string): Storage => {
   return {
     put: async (key, bytes) => {
       const file = pathFor(key);
-      // Not shaped like a key, so a backup never copies a half-written file.
-      const temporary = `${file}.${randomUUID()}.tmp`;
       await mkdir(absoluteRoot, { recursive: true });
-
-      try {
-        await writeFile(temporary, bytes);
-        await rename(temporary, file);
-      } catch (error) {
-        await rm(temporary, { force: true });
-        throw error;
-      }
+      // On disk before the row is, or a crash empties it.
+      await writeFile(file, bytes, { flush: true });
     },
 
     get: async (key) => {
