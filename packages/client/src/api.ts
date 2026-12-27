@@ -225,6 +225,9 @@ export type UpdateLessonBody = InferRequestType<
   typeof lessonById.$patch
 >["json"];
 
+export type Note = InferResponseType<typeof client.notes.$get>[number];
+const noteById = client.notes[":id"];
+
 export type BucketListItem = InferResponseType<
   (typeof client)["bucket-list"]["$get"]
 >[number];
@@ -432,6 +435,10 @@ const decryptBucketListItem = async (
 
 const decryptLesson = async (lesson: Lesson): Promise<Lesson> => {
   return { ...lesson, text: await decrypt(lesson.text) };
+};
+
+const decryptNote = async (note: Note): Promise<Note> => {
+  return { ...note, text: await decrypt(note.text) };
 };
 
 const decryptRecording = async (recording: Recording): Promise<Recording> => {
@@ -1031,6 +1038,29 @@ export const api = {
 
     remove: async (id: string): Promise<void> => {
       await ok(lessonById.$delete({ param: { id } }));
+    },
+  },
+
+  notes: {
+    list: async (): Promise<Note[]> => {
+      const res = await ok(client.notes.$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptNote);
+    },
+
+    // Creates or replaces, so it's safe to send again.
+    save: async (id: string, text: string): Promise<Note> => {
+      const json = { text: await encrypt(text) };
+
+      const res = await ok(
+        noteById.$put({ param: { id }, json }, giveUpAfter(REPLY_TIMEOUT_MS)),
+      );
+      const row = await res.json();
+      return decryptNote(row);
+    },
+
+    remove: async (id: string): Promise<void> => {
+      await ok(noteById.$delete({ param: { id } }));
     },
   },
 

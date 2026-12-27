@@ -32,6 +32,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Recording mime types and durations
   - How many photos a day has, when each was picked, and its size
   - Which days have entries, and how many prompts, tasks, items and lessons exist
+  - How many notes there are and when each last changed
   - Which days are favorites
   - The weekdays each question set shows on, never which set
   - How often each habit is meant to happen and which days it was ticked, never which habit it is
@@ -97,6 +98,7 @@ Encrypted columns
 - `task.text`, `task.description`, `task.location`, `task.checklist`
 - `bucket_list_item.text`, `bucket_list_item.description`, `bucket_list_item.location`
 - `lesson.text`
+- `note.text`
 - `habit.text`, `habit.minimum`
 - `mood.value`
 - `week.note`
@@ -107,6 +109,7 @@ Encrypted columns
 Plaintext columns
 
 - All ids and `created_at`
+- `note.updated_at`
 - `entry.entry_date`, `task.done_date`, `task.planned_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`, `week.start_date`
 - `entry.favorite`
 - `task.repeat_every`, `repeat_unit`, `repeat_on`, `repeat_month_day`, `repeated_from`
@@ -209,6 +212,7 @@ habit                  id, text, minimum (null = none), times_per_week (1 to 7),
 habit_completion       habit_id (ON DELETE CASCADE), done_date (composite PK)
 habit_week             week_id, habit_id (composite PK, both FKs ON DELETE CASCADE), times_per_week (1 to 7)
 lesson                 id, text, created_at
+note                   id (made by the client), text, updated_at
 notification           id (made by the phone), number (identity, UNIQUE), name, time, days (ISO weekdays, never empty), minutes (1 to 1439, null = blocks no time), todos, notifies, created_at
 notification_habit     notification_id, habit_id (composite PK, both FKs ON DELETE CASCADE)
 
@@ -293,7 +297,7 @@ Date/time typing
 
 Rules
 
-- What a day or a week names is PUT (a habit's day, a mood, a week, its note); every other update is PATCH (partial)
+- What a day or a week names is PUT (a habit's day, a mood, a week, its note), and so is a `notes` page; every other update is PATCH (partial)
 - Every `:id` is a uuid and every day a `YYYY-MM-DD` with year 1 or later: otherwise 400
 - Every error body is `{ error: string }`
   - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
@@ -301,6 +305,7 @@ Rules
 - Deletes are idempotent: a missing id is still 204
 - Free-text fields accept only ciphertext (`v1.` + base64 of at least 28 bytes), anything else is a 400
 - Responses carry no `created_at`, except a recording's, a photo's, a task's and a lesson's
+- A note's response carries its `updated_at`
 
 Exists today
 
@@ -345,6 +350,12 @@ Exists today
 - `lessons`
   - GET: every row, newest first
   - POST (`text`, optional `id`), PATCH `/:id` (`text`), DELETE
+- `notes`
+  - GET: every one, the last changed first, ties by `id`, each with `updated_at`
+  - PUT `/notes/:id` (`text`): creates or replaces under the client's `id`, returns the row
+    - One write for both: a save is the whole text, so it can be sent again
+    - A note another device deleted is stored again, so what was typed isn't lost
+  - DELETE `/notes/:id`: 204
 - `recordings`
   - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
     - 404 when the entry or `prompt_response_id` doesn't exist on it
@@ -688,6 +699,9 @@ Later, separate item
 - 2026-12-27: a day's photos are part of its Diary, with no heading of their own
 - 2026-12-27: exports are in Settings, not at the bottom of a day or a week
   - Each saves everything first, so something unsaved on another day stops it
+- 2026-12-27: notes are a table of their own, one page of text each, its first line its name
+  - Not lessons: a lesson is shown back with a day, a note is only looked up
+  - Not a day's page: a note belongs to no date
 
 ## Noted, not built
 

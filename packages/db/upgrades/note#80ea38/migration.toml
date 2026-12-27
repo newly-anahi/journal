@@ -1,0 +1,3 @@
+version = "note#80ea38"
+isolatedTx = false
+parents = [ "notification#d65630" ]

@@ -1,4 +1,4 @@
-import { AppUser, BucketListCompletion, BucketListItem, Entry, Habit, HabitCompletion, HabitWeek, Lesson, Mood, Notification, NotificationHabit, Photo, PiquedHead, Prompt, PromptGroup, PromptResponse, Recording, Task, Week } from "./postgres.js";
+import { AppUser, BucketListCompletion, BucketListItem, Entry, Habit, HabitCompletion, HabitWeek, Lesson, Mood, Note, Notification, NotificationHabit, Photo, PiquedHead, Prompt, PromptGroup, PromptResponse, Recording, Task, Week } from "./postgres.js";
 
 import { TableBuilder } from "@piqued/client";
 export const PiquedHeadTable = new TableBuilder<typeof PiquedHead.spec, PiquedHead.t, "_piqued_head">("_piqued_head", PiquedHead.spec);
@@ -11,6 +11,7 @@ export const HabitCompletionTable = new TableBuilder<typeof HabitCompletion.spec
 export const HabitWeekTable = new TableBuilder<typeof HabitWeek.spec, HabitWeek.t, "habit_week">("habit_week", HabitWeek.spec);
 export const LessonTable = new TableBuilder<typeof Lesson.spec, Lesson.t, "lesson">("lesson", Lesson.spec);
 export const MoodTable = new TableBuilder<typeof Mood.spec, Mood.t, "mood">("mood", Mood.spec);
+export const NoteTable = new TableBuilder<typeof Note.spec, Note.t, "note">("note", Note.spec);
 export const NotificationTable = new TableBuilder<typeof Notification.spec, Notification.t, "notification">("notification", Notification.spec);
 export const NotificationHabitTable = new TableBuilder<typeof NotificationHabit.spec, NotificationHabit.t, "notification_habit">("notification_habit", NotificationHabit.spec);
 export const PhotoTable = new TableBuilder<typeof Photo.spec, Photo.t, "photo">("photo", Photo.spec);

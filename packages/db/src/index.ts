@@ -11,6 +11,7 @@ export type {
   HabitWeek,
   Lesson,
   Mood,
+  Note,
   Notification,
   NotificationHabit,
   Photo,

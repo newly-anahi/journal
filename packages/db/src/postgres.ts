@@ -492,3 +492,25 @@ export namespace NotificationHabit {
     };
 }
 
+export namespace Note {
+    export const name = "note";
+    
+    export type t = {
+        /** Made by the client, so one sent twice is one row. */
+        "id": string;
+        /** The whole page. Client-side ciphertext. */
+        "text": string;
+        /** When it was last saved. */
+        "updated_at": DateTime;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["text", String],
+            ["updated_at", Date],
+        ] as const,
+    };
+}
+
