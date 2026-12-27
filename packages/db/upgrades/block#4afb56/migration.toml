@@ -1,0 +1,3 @@
+version = "block#4afb56"
+isolatedTx = false
+parents = [ "note#80ea38" ]

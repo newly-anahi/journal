@@ -514,3 +514,37 @@ export namespace Note {
     };
 }
 
+export namespace Block {
+    export const name = "block";
+    
+    export type t = {
+        /** Made by the phone, so one sent twice is one row. */
+        "id": string;
+        /** Android names an alarm by a number, made from this one. */
+        "number": number;
+        /** Client-side ciphertext, never readable by the server. */
+        "name": string;
+        /** The day it starts, by the phone's calendar. */
+        "block_date": DateTime;
+        /** The phone's local time. */
+        "time": DateTime;
+        /** How long it blocks, past midnight too. */
+        "minutes": number;
+        /** Whether the phone rings. */
+        "notifies": boolean;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["number", Number],
+            ["name", String],
+            ["block_date", Date],
+            ["time", Date],
+            ["minutes", Number],
+            ["notifies", Boolean],
+        ] as const,
+    };
+}
+

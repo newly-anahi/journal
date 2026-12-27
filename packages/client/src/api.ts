@@ -230,6 +230,10 @@ export type UpdateLessonBody = InferRequestType<
 export type Note = InferResponseType<typeof client.notes.$get>[number];
 const noteById = client.notes[":id"];
 
+export type Block = InferResponseType<typeof client.blocks.$get>[number];
+const blockById = client.blocks[":id"];
+export type SaveBlockBody = InferRequestType<typeof blockById.$put>["json"];
+
 export type BucketListItem = InferResponseType<
   (typeof client)["bucket-list"]["$get"]
 >[number];
@@ -441,6 +445,10 @@ const decryptLesson = async (lesson: Lesson): Promise<Lesson> => {
 
 const decryptNote = async (note: Note): Promise<Note> => {
   return { ...note, text: await decrypt(note.text) };
+};
+
+const decryptBlock = async (block: Block): Promise<Block> => {
+  return { ...block, name: await decrypt(block.name) };
 };
 
 const decryptRecording = async (recording: Recording): Promise<Recording> => {
@@ -1064,6 +1072,29 @@ export const api = {
 
     remove: async (id: string): Promise<void> => {
       await ok(noteById.$delete({ param: { id } }));
+    },
+  },
+
+  blocks: {
+    list: async (): Promise<Block[]> => {
+      const res = await ok(client.blocks.$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptBlock);
+    },
+
+    // Creates or replaces, so it's safe to send again.
+    save: async (id: string, body: SaveBlockBody): Promise<Block> => {
+      const json = { ...body, name: await encrypt(body.name) };
+
+      const res = await ok(
+        blockById.$put({ param: { id }, json }, giveUpAfter(REPLY_TIMEOUT_MS)),
+      );
+      const row = await res.json();
+      return decryptBlock(row);
+    },
+
+    remove: async (id: string): Promise<void> => {
+      await ok(blockById.$delete({ param: { id } }));
     },
   },
 

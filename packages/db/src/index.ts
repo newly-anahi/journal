@@ -3,6 +3,7 @@ export * from "./tables.js";
 
 // Row types of the generated tables: `Entry.t` is a whole `entry` row.
 export type {
+  Block,
   BucketListCompletion,
   BucketListItem,
   Entry,

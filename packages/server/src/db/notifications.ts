@@ -17,7 +17,9 @@ import { z } from "zod";
 import { ciphertext } from "../ciphertext.js";
 import { NotFound } from "../errors.js";
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be HH:MM");
+export const time = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be HH:MM");
 const days = z
   .array(z.number().int().min(1).max(7))
   .min(1)
@@ -53,7 +55,7 @@ export const habitNotificationsSchema = z.object({
 });
 
 // Sent as typed: Postgres reads no DateTime's ISO string as a time.
-const toColumnTime = (value: string) => {
+export const toColumnTime = (value: string) => {
   return cast<DateTime, "time">(value, "time");
 };
 

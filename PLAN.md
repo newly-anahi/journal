@@ -44,6 +44,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Which weeks have a note and about how long it is, never its text
   - Which voice notes have a transcript and about how long it is, never its text
   - Each notification's time, days, length, whether it rings or lists todos, and which habits it holds, never its name
+  - Each one-off block's day, time, length and whether it rings, never its name
 - Transcribing sends nothing out: the device runs the model, and the journal's own server serves the model and the engine
 - Single user per instance
   - Friends run their own instance
@@ -214,6 +215,7 @@ lesson                 id, text, created_at
 note                   id (made by the client), text, updated_at
 notification           id (made by the phone), number (identity, UNIQUE), name, time, days (ISO weekdays, never empty), minutes (1 to 1439, null = blocks no time), todos, notifies, created_at
 notification_habit     notification_id, habit_id (composite PK, both FKs ON DELETE CASCADE)
+block                  id (made by the phone), number (identity, UNIQUE), name, block_date, time, minutes (1 to 1439), notifies
 
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_hash_salt, wrapped_dek, created_at
 ```
@@ -337,6 +339,10 @@ Exists today
   - POST (every field, the client's `id`): a repeat replaces the fields, `number` unchanged
   - PATCH `/:id` (any field; `habit_ids` replaces the whole set), 404 when gone, DELETE
   - PUT `/habits/:id/notifications` (`notification_ids`): the habit in exactly these, 204; a missing habit or notification is a 404
+- `blocks`
+  - GET: every one, by day and time, then `number`
+  - PUT `/blocks/:id` (`name`, `block_date`, `time`, `minutes`, `notifies`): creates or replaces under the client's `id`, `number` unchanged, returns the row
+  - DELETE `/blocks/:id`: 204
 - `moods`
   - GET: every row, `{ mood_date, value }`
   - PUT `/moods/:date` (`value`): creates or replaces, returns the row

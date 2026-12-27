@@ -1,8 +1,9 @@
-import { AppUser, BucketListCompletion, BucketListItem, Entry, Habit, HabitCompletion, HabitWeek, Lesson, Mood, Note, Notification, NotificationHabit, Photo, PiquedHead, Prompt, PromptGroup, PromptResponse, Recording, Task, Week } from "./postgres.js";
+import { AppUser, Block, BucketListCompletion, BucketListItem, Entry, Habit, HabitCompletion, HabitWeek, Lesson, Mood, Note, Notification, NotificationHabit, Photo, PiquedHead, Prompt, PromptGroup, PromptResponse, Recording, Task, Week } from "./postgres.js";
 
 import { TableBuilder } from "@piqued/client";
 export const PiquedHeadTable = new TableBuilder<typeof PiquedHead.spec, PiquedHead.t, "_piqued_head">("_piqued_head", PiquedHead.spec);
 export const AppUserTable = new TableBuilder<typeof AppUser.spec, AppUser.t, "app_user">("app_user", AppUser.spec);
+export const BlockTable = new TableBuilder<typeof Block.spec, Block.t, "block">("block", Block.spec);
 export const BucketListCompletionTable = new TableBuilder<typeof BucketListCompletion.spec, BucketListCompletion.t, "bucket_list_completion">("bucket_list_completion", BucketListCompletion.spec);
 export const BucketListItemTable = new TableBuilder<typeof BucketListItem.spec, BucketListItem.t, "bucket_list_item">("bucket_list_item", BucketListItem.spec);
 export const EntryTable = new TableBuilder<typeof Entry.spec, Entry.t, "entry">("entry", Entry.spec);

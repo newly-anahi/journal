@@ -34,6 +34,7 @@
   - `habit_week` holds the habits that week asked for, each with its days a week. `habit.times_per_week` is only what each new week asks for
   - A week with no `habit_week` rows can be one that only has a note, or one from before the table: its habits were never stored
   - `habit.active` is false once the habit is stopped: new weeks don't ask for it, its history stays
+- `block` is time blocked on one day. Time blocked every week is a `notification` with `minutes`
 - A stored weekday is an ISO number, Monday 1 to Sunday 7, though weeks start on Sunday
   - `prompt_group.days`: the weekdays a question set shows on, empty = only when asked for
 - `recording.transcript` NULL = not transcribed
