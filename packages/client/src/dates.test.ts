@@ -6,7 +6,7 @@ import {
   formatDisplayDate,
   formatLength,
   formatWeekdays,
-  formatWeekDays,
+  formatWeekOf,
 } from "./dates";
 
 const ORIGINAL_TZ = process.env.TZ;
@@ -73,18 +73,14 @@ describe("formatLength", () => {
   });
 });
 
-describe("formatWeekDays", () => {
+describe("formatWeekOf", () => {
   const TODAY = "2026-12-24";
 
-  it("names the month once inside one month", () => {
-    expect(formatWeekDays("2026-12-20", TODAY)).toBe("20-26 Dec");
+  it("leaves out today's year", () => {
+    expect(formatWeekOf("2026-12-20", TODAY)).toBe("Week of 20 Dec");
   });
 
-  it("names both months across months", () => {
-    expect(formatWeekDays("2026-11-29", TODAY)).toBe("29 Nov-5 Dec");
-  });
-
-  it("names both years across years", () => {
-    expect(formatWeekDays("2026-12-27", TODAY)).toBe("27 Dec 2026-2 Jan 2027");
+  it("names another year", () => {
+    expect(formatWeekOf("2025-12-28", TODAY)).toBe("Week of 28 Dec 2025");
   });
 });

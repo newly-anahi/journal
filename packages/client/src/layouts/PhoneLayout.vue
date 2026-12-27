@@ -22,7 +22,7 @@ import { useKeyboardOpen } from "../composables/useKeyboardOpen";
 import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import { useToday } from "../composables/useToday";
-import { formatHeaderDay, formatWeekDays } from "../dates";
+import { formatHeaderDay, formatWeekOf } from "../dates";
 import { litTab } from "../phoneRoutes";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
@@ -91,12 +91,7 @@ const dayTitle = computed(() => {
 
 const week = computed(() => reviewedWeek(route.query.week, today.value));
 const thisWeek = computed(() => weekStartOf(today.value));
-const weekTitle = computed(() => {
-  const days = formatWeekDays(week.value, today.value);
-  if (week.value === thisWeek.value) return `This week, ${days}`;
-  if (week.value === shiftWeek(thisWeek.value, -1)) return `Last week, ${days}`;
-  return days;
-});
+const weekTitle = computed(() => formatWeekOf(week.value, today.value));
 
 function goToWeek(weeks: number) {
   const next = shiftWeek(week.value, weeks);

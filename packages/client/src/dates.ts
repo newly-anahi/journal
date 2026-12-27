@@ -102,17 +102,12 @@ export const formatWeekTitle = (weekStart: string): string => {
   return `Week of ${from} to ${last.toFormat("d LLLL yyyy")}`;
 };
 
-/** "20-26 Dec" from a week's Sunday. A second month, or a year that isn't `today`'s, is spelled out. */
-export const formatWeekDays = (weekStart: string, today: string): string => {
+/** "Week of 20 Dec" from a week's Sunday, with the year when it isn't `today`'s. */
+export const formatWeekOf = (weekStart: string, today: string): string => {
   const first = DateTime.fromISO(weekStart, { zone: "utc" });
-  const last = first.plus({ days: 6 });
-  const thisYear = Number(today.slice(0, 4));
+  const year = weekStart.slice(0, 4) === today.slice(0, 4) ? "" : " yyyy";
 
-  let fromFormat = first.month === last.month ? "d" : "d LLL";
-  if (first.year !== last.year) fromFormat = "d LLL yyyy";
-  const toFormat = last.year === thisYear ? "d LLL" : "d LLL yyyy";
-
-  return `${first.toFormat(fromFormat)}-${last.toFormat(toFormat)}`;
+  return `Week of ${first.toFormat(`d LLL${year}`)}`;
 };
 
 /** "Mon 28" from a `YYYY-MM-DD` date: a day whose month is clear from the screen. */
