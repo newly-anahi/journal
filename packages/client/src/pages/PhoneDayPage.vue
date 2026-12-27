@@ -12,13 +12,11 @@ import {
 import { useRoute, useRouter } from "vue-router";
 
 import type { Lesson } from "../api";
-import ExportButton from "../components/ExportButton.vue";
 import PhoneAddSet from "../components/PhoneAddSet.vue";
 import PhoneDayBucket from "../components/PhoneDayBucket.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayHabits from "../components/PhoneDayHabits.vue";
 import PhoneDayName from "../components/PhoneDayName.vue";
-import PhoneDayPhotos from "../components/PhoneDayPhotos.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
 import PhoneDaySection from "../components/PhoneDaySection.vue";
 import PhoneDayTodos from "../components/PhoneDayTodos.vue";
@@ -44,7 +42,6 @@ import { dayQuestions } from "../dayQuestions";
 import { diaryStrip } from "../dayText";
 import { lessonOf } from "../lessons";
 import { onThisDay } from "../onThisDay";
-import { savePage } from "../pageSave";
 import PhoneQuestionPage from "./PhoneQuestionPage.vue";
 
 // A faster load says nothing, so the word never flashes.
@@ -169,16 +166,6 @@ const pastDays = computed(() => {
     date,
   );
 });
-
-// ============= Export =============
-
-const diary = useTemplateRef("diary");
-
-// A recording still running goes into the file too.
-async function saveDay() {
-  await diary.value?.stopRecording();
-  return savePage(date, entry.value?.id ?? "");
-}
 
 // ============= Lesson =============
 
@@ -386,18 +373,7 @@ watch(isQuestion, async (question) => {
             :message="`The diary didn't load: ${diaryFailure}`"
             :retry="loadEntries"
           />
-          <PhoneDayDiary v-else ref="diary" :date="date" :shown="!isQuestion" />
-        </template>
-      </Section>
-
-      <Section title="Photos">
-        <template v-if="ready">
-          <PhoneLoadFailure
-            v-if="diaryFailure !== null"
-            :message="`Photos didn't load: ${diaryFailure}`"
-            :retry="loadEntries"
-          />
-          <PhoneDayPhotos v-else :date="date" />
+          <PhoneDayDiary v-else :date="date" :shown="!isQuestion" />
         </template>
       </Section>
 
@@ -416,13 +392,6 @@ watch(isQuestion, async (question) => {
           {{ past.label }}
         </RouterLink>
       </p>
-
-      <ExportButton
-        v-if="ready"
-        label="Export this day"
-        :range="{ kind: 'day', date }"
-        :save="saveDay"
-      />
     </PhoneScreen>
 
     <PhoneLessonDialog
@@ -472,9 +441,6 @@ watch(isQuestion, async (question) => {
   height: 44px;
   margin: 0;
   pointer-events: none;
-}
-.export-button {
-  margin-top: 1rem;
 }
 .on-this-day {
   display: flex;

@@ -5,16 +5,20 @@ import {
   Choice,
   ListRow,
   Section,
+  TextInput,
   useTheme,
 } from "@journal/ui-common";
+import { DateTime } from "luxon";
 import { computed, ref, watch } from "vue";
 
 import CalendarCheck from "../components/CalendarCheck.vue";
 import ExportButton from "../components/ExportButton.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
-import { sendUnsentOf, useUnsent } from "../composables/useUploads";
+import { sendAllUnsent, useUnsent } from "../composables/useUploads";
+import { formatWeekOf } from "../dates";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
+import { exportRangeOf, type ExportRange } from "../export";
 import { saveAll } from "../pageSave";
 import { calendarEventsAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
@@ -27,6 +31,21 @@ const THEMES = [
   { value: "light" as const, label: "Light" },
   { value: "dark" as const, label: "Dark" },
 ];
+
+// ============= Export =============
+
+const EXPORT_CHOICES: { value: ExportRange["kind"]; label: string }[] = [
+  { value: "all", label: "Everything" },
+  { value: "week", label: "A week" },
+  { value: "day", label: "A day" },
+];
+
+const today = DateTime.now().toISODate();
+const exportKind = ref<ExportRange["kind"]>("all");
+const exportDate = ref(today);
+const exportRange = computed(() =>
+  exportRangeOf(exportKind.value, exportDate.value),
+);
 
 // ============= Lock =============
 
@@ -68,7 +87,7 @@ async function saveThenLock() {
 
   saving.value = true;
   const waited = new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS));
-  const sent = Promise.all([flushDrafts(), sendUnsentOf("")]);
+  const sent = Promise.all([flushDrafts(), sendAllUnsent()]);
   await Promise.race([sent, waited]);
   saving.value = false;
 
@@ -101,11 +120,6 @@ watch(isAllSaved, (isSaved) => {
           />
         </template>
       </ListRow>
-      <ExportButton
-        label="Export all days"
-        :range="{ kind: 'all' }"
-        :save="saveAll"
-      />
       <ListRow>
         Lock
         <template #below>You'll need your passphrase again</template>
@@ -115,6 +129,28 @@ watch(isAllSaved, (isSaved) => {
           </Button>
         </template>
       </ListRow>
+    </Section>
+    <Section title="Export">
+      <div class="export">
+        <Choice
+          v-model="exportKind"
+          :options="EXPORT_CHOICES"
+          label="What to export"
+        />
+        <template v-if="exportKind !== 'all'">
+          <TextInput v-model="exportDate" type="date" aria-label="Date" />
+          <p v-if="exportRange?.kind === 'week'" class="week">
+            {{ formatWeekOf(exportRange.start, today) }}
+          </p>
+        </template>
+        <!-- Keyed: a message about one range goes with it. -->
+        <ExportButton
+          :key="JSON.stringify(exportRange)"
+          label="Export"
+          :range="exportRange"
+          :save="saveAll"
+        />
+      </div>
     </Section>
     <CalendarCheck v-if="calendarEventsAvailable" />
     <AskDialog
@@ -129,12 +165,21 @@ watch(isAllSaved, (isSaved) => {
 </template>
 
 <style scoped lang="scss">
+@use "../styles/phone" as p;
+
 .phone-settings {
   display: flex;
   flex-direction: column;
 }
-.export-button {
+.export {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   padding-block: 0.75rem;
+}
+.week {
+  @include p.note;
+  margin: 0;
 }
 .theme {
   flex-shrink: 0;

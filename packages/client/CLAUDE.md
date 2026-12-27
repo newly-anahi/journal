@@ -33,8 +33,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - Four tabs: Today, Week, Lists, Past
   - Settings, a question set, a notification and a question open over them, with a Back of their own
-- A day is one screen: its name, to do, habits, bucket list, questions, a lesson, diary, photos, then links to the same day a month and years ago, where something was written
-  - A past day leaves out to do, habits or bucket list when it has none
+- A day is one screen: its name, to do, habits, bucket list, questions, a lesson, the diary with its voice notes and photos, then links to the same day a month and years ago, where something was written
+  - A past day leaves out to do or habits when it has none
+  - The bucket list shows only once something was ticked off it that day, today too. Ticking and adding happen in Lists
   - Its first line, name, answer, voice note, photo or favorite mark creates the entry, so looking at a day stores nothing
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
     - A repeating todo planned for a later day isn't one of them until that day
@@ -60,10 +61,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Settings: theme, export, Lock, and in the Android app "Google Calendar", a list to check that the phone's events can be read
   - Events stay in memory: never sent to the server, exported or stored on the device
   - Their text is someone else's, so it's only ever shown as plain text
-- Exports are markdown files, made on the device: a day or a week from the bottom of its screen, every day from Settings
+- Exports are markdown files, made on the device from Settings: every day, or the day or week of a picked date
   - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also lists the notifications
     - A saved mood shows only here: no screen sets or shows one
-  - What's typed, recorded and picked is saved first. Something that won't save: no file
+  - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
   - A list or a day opened from a day, Week or Past goes back there, scrolled as it was left
   - From today it sends the app to the background, never closes it: unsaved text lives in the page

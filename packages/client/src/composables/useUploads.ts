@@ -152,18 +152,14 @@ export const countFiles = (items: Unsent[]): FileCounts => {
   return { notes, photos: items.length - notes };
 };
 
-const unsentUnder = (prefix: string): Unsent[] => {
-  return [...unsent.values()].filter((item) => item.target.startsWith(prefix));
-};
-
 /**
- * Sends everything waiting whose target starts with `prefix`, and waits for it.
+ * Sends every unsent file, and waits for it.
  * Resolves to how many of each are still unsaved.
  */
-export const sendUnsentOf = async (prefix: string): Promise<FileCounts> => {
-  await Promise.all(unsentUnder(prefix).map(sendUpload));
+export const sendAllUnsent = async (): Promise<FileCounts> => {
+  await Promise.all([...unsent.values()].map(sendUpload));
 
-  return countFiles(unsentUnder(prefix));
+  return countFiles([...unsent.values()]);
 };
 
 // Failed or still being sent, of every entry.

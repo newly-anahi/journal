@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import AddRow from "./AddRow.vue";
 import Button from "./Button.vue";
 import ListRow from "./ListRow.vue";
 import Modal from "./Modal.vue";
@@ -9,22 +8,15 @@ import Section from "./Section.vue";
 defineProps<{
   title: string;
   options: { id: string; label: string; note?: string }[];
-  /** Given, a row that asks to add comes first. */
-  addLabel?: string;
 }>();
 
-const emit = defineEmits<{ pick: [id: string]; add: []; close: [] }>();
+const emit = defineEmits<{ pick: [id: string]; close: [] }>();
 </script>
 
 <template>
   <Modal :model-value="true" :title="title" @update:model-value="emit('close')">
     <div class="pick-dialog">
       <Section>
-        <AddRow
-          v-if="addLabel !== undefined"
-          :label="addLabel"
-          @add="emit('add')"
-        />
         <ListRow
           v-for="option in options"
           :key="option.id"

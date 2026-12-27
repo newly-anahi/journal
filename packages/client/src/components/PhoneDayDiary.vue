@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { GrowingText } from "@journal/ui-common";
+import { AddRow, GrowingText } from "@journal/ui-common";
 import { computed, useTemplateRef } from "vue";
 
 import { useDraft } from "../composables/useDraft";
 import { useEntries } from "../composables/useEntries";
 import { dayDrafts, diaryStrip, typeDayText } from "../dayText";
+import PhoneDayPhotos from "./PhoneDayPhotos.vue";
 import PhoneSaveStatus from "./PhoneSaveStatus.vue";
 import PhoneVoiceNotes from "./PhoneVoiceNotes.vue";
 
-// The day's one diary box and its clips. Mounted once the entries list loaded.
+// The day's diary box, clips and photos. Mounted once the entries list loaded.
 // Keyed by date by the parent: the date is read once.
 const props = defineProps<{ date: string; shown: boolean }>();
 
@@ -25,13 +26,7 @@ function onInput(typed: string) {
   typeDayText(props.date, typed, entry.value?.body);
 }
 
-const notes = useTemplateRef("notes");
-
-async function stopRecording() {
-  await notes.value?.stopRecording();
-}
-
-defineExpose({ stopRecording });
+const photos = useTemplateRef("photos");
 </script>
 
 <template>
@@ -53,12 +48,12 @@ defineExpose({ stopRecording });
       :stored="entry !== undefined"
       @retry="flush"
     />
-    <PhoneVoiceNotes
-      ref="notes"
-      :strip="strip"
-      :response-id="null"
-      :shown="shown"
-    />
+    <PhoneVoiceNotes :strip="strip" :response-id="null" :shown="shown">
+      <PhoneDayPhotos ref="photos" :date="date" />
+      <template #beside>
+        <AddRow label="Add photos" @add="photos?.pick()" />
+      </template>
+    </PhoneVoiceNotes>
   </div>
 </template>
 
@@ -69,5 +64,9 @@ defineExpose({ stopRecording });
 }
 .status {
   min-height: 1.75rem;
+}
+// Centered in its half, as Record is in the other.
+.add-row {
+  justify-content: center;
 }
 </style>

@@ -30,8 +30,6 @@ let stream: MediaStream | undefined;
 let chunks: Blob[] = [];
 let startedAt = 0;
 let stopAsked = false;
-// Resolves once the running clip is handed to `save`.
-let handedOver = Promise.resolve();
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function pickMimeType(): string | undefined {
@@ -114,20 +112,13 @@ async function start() {
     elapsedMs.value = performance.now() - startedAt;
   }, TICK_MS);
   active.start();
-  // Heard after `onstop`, which saves.
-  handedOver = new Promise((resolve) => {
-    active.addEventListener("stop", () => resolve(), { once: true });
-  });
   recording.value = true;
   props.recordingChanged?.(true);
 }
 
-/** Resolves once a clip being recorded is handed to `save`. */
-function stop(): Promise<void> {
+function stop() {
   if (starting.value) stopAsked = true;
   else if (recorder && recorder.state !== "inactive") recorder.stop();
-
-  return handedOver;
 }
 
 // Leaving mid-recording saves the clip: onstop still runs after unmount.

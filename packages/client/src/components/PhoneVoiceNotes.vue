@@ -18,8 +18,9 @@ import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhoneRecordingRow from "./PhoneRecordingRow.vue";
 import RetryButton from "./RetryButton.vue";
 
-// One strip's clips as rows, then Record. `responseId` picks the saved clips:
-// null the diary's, undefined none yet. `shown` turning false stops recording.
+// One strip's clips as rows, the slot, then Record with `beside` next to it.
+// `responseId` picks the saved clips: null the diary's, undefined none yet.
+// `shown` turning false stops recording.
 const props = defineProps<{
   strip: Destination;
   responseId: string | null | undefined;
@@ -77,13 +78,6 @@ function stopWhenHidden() {
   if (document.visibilityState === "hidden") recorder.value?.stop();
 }
 
-/** Stops a running recording, resolving once its clip is on its way. */
-async function stopRecording() {
-  await recorder.value?.stop();
-}
-
-defineExpose({ stopRecording });
-
 document.addEventListener("visibilitychange", stopWhenHidden);
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", stopWhenHidden);
@@ -138,12 +132,16 @@ onBeforeUnmount(() => {
       </template>
     </ListRow>
     <Alert v-if="error !== null && isActionTarget">{{ error }}</Alert>
-    <AudioRecorder
-      ref="recorder"
-      class="record"
-      :save="onRecorded"
-      :recording-changed="inShell ? keepScreenOn : undefined"
-    />
+    <slot />
+    <div class="actions">
+      <AudioRecorder
+        ref="recorder"
+        class="record"
+        :save="onRecorded"
+        :recording-changed="inShell ? keepScreenOn : undefined"
+      />
+      <slot name="beside" />
+    </div>
   </div>
 </template>
 
@@ -153,6 +151,16 @@ onBeforeUnmount(() => {
 }
 .length {
   font-variant-numeric: tabular-nums;
+}
+// Equal halves, `beside` too.
+.actions {
+  display: flex;
+  align-items: center;
+
+  > :deep(*) {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .record {
   justify-content: center;

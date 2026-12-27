@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { AddRow, Alert } from "@journal/ui-common";
+import { Alert } from "@journal/ui-common";
 import { computed, ref, useTemplateRef } from "vue";
 
 import { injectPhotos, type DayPhoto } from "../composables/usePhotos";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 import PhonePhotoDialog from "./PhonePhotoDialog.vue";
 
-// A day's photos in squares, then "Add photos". One opens whole in a dialog.
+// A day's photos in squares, one opens whole in a dialog. `pick` adds more.
 const props = defineProps<{ date: string }>();
 
 const {
@@ -29,6 +29,8 @@ const {
 // ============= Adding =============
 
 const picker = useTemplateRef("picker");
+
+defineExpose({ pick: () => picker.value?.click() });
 
 function onPicked() {
   const input = picker.value!;
@@ -124,7 +126,6 @@ function removeOpened() {
       {{ unreadable }}
     </p>
     <Alert v-if="error !== null && !opened">{{ error }}</Alert>
-    <AddRow label="Add photos" @add="picker?.click()" />
     <input
       ref="picker"
       type="file"

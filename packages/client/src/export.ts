@@ -45,6 +45,19 @@ export type ExportRange =
   | { kind: "week"; start: string }
   | { kind: "all" };
 
+/** A week is named by any day of it. Null for a day or week of no real date. */
+export const exportRangeOf = (
+  kind: ExportRange["kind"],
+  date: string,
+): ExportRange | null => {
+  if (kind === "all") return { kind };
+  if (!DateTime.fromFormat(date, "yyyy-MM-dd", { zone: "utc" }).isValid) {
+    return null;
+  }
+
+  return kind === "day" ? { kind, date } : { kind, start: weekStartOf(date) };
+};
+
 type Page = Pick<Entry, "entry_date" | "name" | "body"> & {
   responses: Array<Pick<PromptResponse, "id" | "prompt_text" | "response">>;
   recordings: Array<

@@ -3,7 +3,6 @@ import { Section } from "@journal/ui-common";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 
-import ExportButton from "../components/ExportButton.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
@@ -16,7 +15,6 @@ import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
-import { saveWeek } from "../pageSave";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
 // One week to look back on, then the next one to plan.
@@ -158,21 +156,10 @@ watch(week, () => {
         <PhoneWeekAhead v-else-if="tasksLoaded" :today="today" />
       </template>
     </Section>
-
-    <ExportButton
-      v-if="ready"
-      :key="week"
-      label="Export this week"
-      :range="{ kind: 'week', start: week }"
-      :save="() => saveWeek(week)"
-    />
   </PhoneScreen>
 </template>
 
 <style scoped lang="scss">
-.export-button {
-  margin-top: 1rem;
-}
 // Padded and sized as next week's box, so one line sits centered.
 .last-note {
   display: flex;

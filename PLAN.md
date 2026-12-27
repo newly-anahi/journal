@@ -362,6 +362,7 @@ Exists today
 - `auth`: `GET /status`, `GET /salt`, `POST /setup`, `POST /login`, `POST /logout`
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
 - Markdown export (a day, a week or all days) is built in the client from decrypted data
+  - All three are asked for in Settings, and each saves everything unsaved first
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
   - The one of all days also lists the notifications
 
@@ -384,6 +385,8 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - They live under `/journal`, and every other address but login and setup leads to today
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
+- A day's Diary holds its text, voice notes and photos
+- The bucket list is on a day only with something ticked on it, or when it didn't load
 - Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
   - `PhoneDayPage` loads the day's recordings once and provides them, each strip filters its own
 - Todos: a day lists a few, Lists has all by day: Earlier, Today, Coming up, No date
@@ -551,8 +554,8 @@ Then the phone's screens on one shared kit, in branch order
 Built, awaiting the owner's check on the phone
 
 - One kit: every phone screen uses the same rows, sections, add rows, dialogs and pickers
-- Today: a name for the day, the bucket list, each habit's week, a button that makes the day a favorite, and its export
-- Week: habits drawn day by day, days that open, the coming todos as rows, and its export last
+- Today: a name for the day, the bucket list, each habit's week, and a button that makes the day a favorite
+- Week: habits drawn day by day, days that open, and the coming todos as rows
 - Lists: bucket list items hold a description and a location, habits say which notifications they are in
 - Past: a clearer search, the calendar, then Favorites
 - Drawings from seed to rose for habits and marks, each with one meaning
@@ -679,6 +682,11 @@ Later, separate item
 - 2026-12-27: today's habits are in two groups, those that can't wait first, with only a gap between
   - One can't wait when the days left in its week, today included, are no more than the days it still needs
   - Today's own tick isn't counted, so ticking never moves a row
+- 2026-12-27: the bucket list is on a day only when something was ticked on it
+  - Ticking and adding happen in Lists: a day had too much to scroll through
+- 2026-12-27: a day's photos are part of its Diary, with no heading of their own
+- 2026-12-27: exports are in Settings, not at the bottom of a day or a week
+  - Each saves everything first, so something unsaved on another day stops it
 
 ## Noted, not built
 

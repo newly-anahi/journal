@@ -9,7 +9,8 @@ import { downloadExport, type ExportRange } from "../export";
 // A button that saves pages as a file, and says why when it can't.
 const props = defineProps<{
   label: string;
-  range: ExportRange;
+  /** Null turns the button off. */
+  range: ExportRange | null;
   /** Sends what's typed. Resolves to what still isn't saved, in words. */
   save: () => Promise<string[]>;
 }>();
@@ -23,23 +24,23 @@ onBeforeUnmount(() => {
 });
 
 // Resolves to why there's no file, null when there is one.
-async function write(): Promise<string | null> {
+async function write(range: ExportRange): Promise<string | null> {
   const unsaved = await props.save();
   if (closed) return null;
   if (unsaved.length > 0) {
     return `Not saved: ${unsaved.join(", ")}. Nothing was exported.`;
   }
 
-  return (await downloadExport(props.range)) ? null : "Nothing to export";
+  return (await downloadExport(range)) ? null : "Nothing to export";
 }
 
 async function run() {
-  if (working.value) return;
+  if (working.value || props.range === null) return;
 
   working.value = true;
   message.value = null;
   try {
-    message.value = await write();
+    message.value = await write(props.range);
   } catch (e) {
     message.value = messageOf(e);
   }
@@ -50,7 +51,11 @@ async function run() {
 <template>
   <div class="export-button">
     <div class="line">
-      <Button variant="accent" :disabled="working" @click="run">
+      <Button
+        variant="accent"
+        :disabled="working || range === null"
+        @click="run"
+      >
         <Icon :icon="Download" :size="18" />
         {{ working ? "Exporting..." : label }}
       </Button>

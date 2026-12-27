@@ -12,7 +12,7 @@ import PhoneDetailsFields from "./PhoneDetailsFields.vue";
 // A bucket list item to edit, or none for a new one. Mounted only while open.
 const props = defineProps<{ item?: BucketListItem }>();
 
-const emit = defineEmits<{ created: [id: string]; close: [] }>();
+const emit = defineEmits<{ close: [] }>();
 
 const { createBucketListItem, updateBucketListItem, removeBucketListItem } =
   useBucketList();
@@ -70,10 +70,7 @@ async function save() {
   saving.value = true;
   const saved = await attemptOnce(id, props.item ? edit : create);
   saving.value = false;
-  if (!saved) return;
-
-  if (!props.item) emit("created", id);
-  emit("close");
+  if (saved) emit("close");
 }
 
 const deleting = ref(false);

@@ -3,7 +3,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Habit, Task } from "./api";
-import { buildExport, type ExportData, type ExportRange } from "./export";
+import {
+  buildExport,
+  exportRangeOf,
+  type ExportData,
+  type ExportRange,
+} from "./export";
 
 const week: ExportRange = { kind: "week", start: "2026-12-20" };
 
@@ -263,5 +268,29 @@ describe("buildExport", () => {
     expect(markdown).toContain(
       "# Week of 27 December 2026 to 2 January 2027\n",
     );
+  });
+});
+
+describe("exportRangeOf", () => {
+  it("names a week by any day of it", () => {
+    const week = { kind: "week", start: "2026-12-27" };
+
+    expect(exportRangeOf("week", "2026-12-27")).toEqual(week);
+    expect(exportRangeOf("week", "2027-01-02")).toEqual(week);
+  });
+
+  it("gives the day itself, and everything whatever the date", () => {
+    expect(exportRangeOf("day", "2026-12-23")).toEqual({
+      kind: "day",
+      date: "2026-12-23",
+    });
+    expect(exportRangeOf("all", "")).toEqual({ kind: "all" });
+  });
+
+  it("gives nothing for an empty or impossible date", () => {
+    for (const date of ["", "2026-02-30", "20266-01-01"]) {
+      expect(exportRangeOf("day", date)).toBeNull();
+      expect(exportRangeOf("week", date)).toBeNull();
+    }
   });
 });
