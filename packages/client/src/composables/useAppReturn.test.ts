@@ -27,9 +27,12 @@ vi.mock("./useHabits", () => ({
 vi.mock("./useLessons", () => ({
   useLessons: () => ({ reloadLessons: vi.fn() }),
 }));
+vi.mock("./useNotes", () => ({
+  useNotes: () => ({ reloadNotes: vi.fn() }),
+}));
 vi.mock("./useTasks", () => ({ useTasks: () => ({ reloadTasks: vi.fn() }) }));
 vi.mock("./useWeekNotes", () => ({
-  useWeekNotes: () => ({ reloadNotes: vi.fn() }),
+  useWeekNotes: () => ({ reloadWeekNotes: vi.fn() }),
 }));
 
 const HOUR_MS = 60 * 60_000;

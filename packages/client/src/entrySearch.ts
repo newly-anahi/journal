@@ -1,3 +1,5 @@
+import { splitNote } from "./notes";
+
 // How many characters show before a match in a long line.
 const LEAD = 20;
 // "…"
@@ -12,6 +14,9 @@ export type FoundLine = { source?: string; text: string };
 
 /** A matching entry. No line when its name is what matched. */
 export type SearchResult<T> = { entry: T; line?: FoundLine };
+
+/** A matching note. No line when its name is what matched. */
+export type NoteResult = { id: string; name: string; line?: FoundLine };
 
 /** Lowercased, accents stripped: "Café" and "cafe" normalize the same. */
 export const normalizeText = (text: string): string => {
@@ -108,5 +113,22 @@ export const searchEntries = <T extends Searchable>(
 
   return entries.flatMap((entry) => {
     return searchEntry(entry, answers, voiceTexts, needle) ?? [];
+  });
+};
+
+/** The notes matching the query, as `searchEntries` matches. */
+export const searchNotes = (
+  notes: { id: string; text: string }[],
+  query: string,
+): NoteResult[] => {
+  const needle = normalizeText(query.trim());
+  if (needle === "") return [];
+
+  return notes.flatMap(({ id, text }) => {
+    const { name } = splitNote(text);
+    if (normalizeText(name).includes(needle)) return { id, name };
+
+    const found = findLine(text, needle);
+    return found === undefined ? [] : { id, name, line: { text: found } };
   });
 };

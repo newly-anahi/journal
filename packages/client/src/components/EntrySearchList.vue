@@ -5,19 +5,25 @@ import { computed, onMounted } from "vue";
 
 import type { Entry } from "../api";
 import { onAppReturn } from "../composables/useAppReturn";
+import { useLoad } from "../composables/useLoad";
+import { useNotes } from "../composables/useNotes";
 import { useSearchTexts } from "../composables/useSearchTexts";
-import { searchEntries } from "../entrySearch";
+import { searchEntries, searchNotes } from "../entrySearch";
 import PhoneEmptyNote from "./PhoneEmptyNote.vue";
 import PhoneEntryRow from "./PhoneEntryRow.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
+import PhoneNoteRow from "./PhoneNoteRow.vue";
 
-// The search box, and with a query the matching days, in the order of `entries`.
-// Each row holds the first line that matches.
+// The search box, and with a query the matching days, in the order of `entries`,
+// then the matching notes. Each row holds the first line that matches.
 const props = defineProps<{ entries: Entry[] }>();
 
-const emit = defineEmits<{ select: [date: string] }>();
+const emit = defineEmits<{
+  select: [date: string];
+  selectNote: [id: string];
+}>();
 
-const NAME = "Search diary, answers, voice notes";
+const NAME = "Search days and notes";
 
 const query = defineModel<string>("query", { required: true });
 const searching = computed(() => query.value.trim() !== "");
@@ -30,19 +36,33 @@ const {
 } = answers;
 const { rows: voiceRows, loaded: voiceLoaded, error: voiceError } = voiceTexts;
 
+const { listed: notes, loaded: notesLoaded, reloadNotes } = useNotes();
+const { error: notesError, load } = useLoad();
+const loadNotes = () => load(reloadNotes);
+
+function loadTexts() {
+  loadSearchTexts();
+  loadNotes();
+}
+
 // Loads at first use, then again each time the search is reopened.
 onMounted(() => {
-  if (wasUsed() || searching.value) loadSearchTexts();
+  if (wasUsed() || searching.value) loadTexts();
 });
 function onFocus() {
-  if (!wasUsed()) loadSearchTexts();
+  if (!wasUsed()) loadTexts();
 }
+// The notes reload with the other lists.
 onAppReturn(async () => {
   if (wasUsed()) loadSearchTexts();
 });
 
 const results = computed(() =>
   searchEntries(props.entries, answerRows.value, voiceRows.value, query.value),
+);
+const noteResults = computed(() => searchNotes(notes.value, query.value));
+const found = computed(
+  () => results.value.length > 0 || noteResults.value.length > 0,
 );
 
 const answersPending = computed(
@@ -51,13 +71,18 @@ const answersPending = computed(
 const voicePending = computed(
   () => !voiceLoaded.value && voiceError.value === null,
 );
-// "No match" only when nothing was left out, or left old.
+const notesPending = computed(
+  () => !notesLoaded.value && notesError.value === null,
+);
+// "Nothing matches" only when nothing was left out, or left old.
 const searchedAll = computed(
   () =>
     !answersPending.value &&
     !voicePending.value &&
+    !notesPending.value &&
     answersError.value === null &&
-    voiceError.value === null,
+    voiceError.value === null &&
+    notesError.value === null,
 );
 </script>
 
@@ -80,6 +105,9 @@ const searchedAll = computed(
       <p v-else-if="voicePending" class="status" role="status">
         Voice notes are loading...
       </p>
+      <p v-else-if="notesPending" class="status" role="status">
+        Notes are loading...
+      </p>
       <PhoneLoadFailure
         v-if="answersError !== null"
         :message="`Answers didn't load: ${answersError}`"
@@ -91,16 +119,31 @@ const searchedAll = computed(
         :retry="voiceTexts.load"
       />
 
-      <Section v-if="results.length > 0 || searchedAll" class="results">
-        <PhoneEmptyNote v-if="results.length === 0">
-          {{ entries.length === 0 ? "No pages yet" : "No pages match" }}
-        </PhoneEmptyNote>
+      <PhoneLoadFailure
+        v-if="notesError !== null"
+        :message="`Notes didn't load: ${notesError}`"
+        :retry="loadNotes"
+      />
+
+      <Section v-if="!found && searchedAll" class="results">
+        <PhoneEmptyNote>Nothing matches</PhoneEmptyNote>
+      </Section>
+      <Section v-if="results.length > 0" class="results">
         <PhoneEntryRow
           v-for="{ entry, line } in results"
           :key="entry.id"
           :entry="entry"
           :line="line"
           @open="emit('select', entry.entry_date)"
+        />
+      </Section>
+      <Section v-if="noteResults.length > 0" title="Notes">
+        <PhoneNoteRow
+          v-for="note in noteResults"
+          :key="note.id"
+          :name="note.name"
+          :line="note.line"
+          @open="emit('selectNote', note.id)"
         />
       </Section>
     </template>

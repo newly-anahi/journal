@@ -30,6 +30,8 @@ import { sortByName } from "./sort";
 
 const HEALTH_TIMEOUT_MS = 5000;
 const REPLY_TIMEOUT_MS = 15_000;
+// A whole list's, long enough for a slow download.
+const LIST_TIMEOUT_MS = 60_000;
 // An upload's limit: this, plus a second per this many bytes.
 const UPLOAD_TIMEOUT_MS = 30_000;
 const UPLOAD_BYTES_PER_SECOND = 50_000;
@@ -1043,7 +1045,8 @@ export const api = {
 
   notes: {
     list: async (): Promise<Note[]> => {
-      const res = await ok(client.notes.$get());
+      // Limits the body too: a stalled one holds up that note's saves.
+      const res = await ok(client.notes.$get({}, giveUpAfter(LIST_TIMEOUT_MS)));
       const rows = await res.json();
       return decryptAll(rows, decryptNote);
     },

@@ -1,12 +1,27 @@
 // Guards the search's matching: a missed accent or case fold hides an entry
 // from search with no error.
 import { describe, expect, it } from "vitest";
-import { normalizeText, searchEntries } from "./entrySearch";
+import { normalizeText, searchEntries, searchNotes } from "./entrySearch";
 
 const entry = (id: string, name: string, body: string | null = null) => ({
   id,
   name,
   body,
+});
+
+describe("searchNotes", () => {
+  it("finds a note by its name, or by another line it then gives", () => {
+    const notes = [
+      { id: "named", text: "\nCafés\ncafe" },
+      { id: "line", text: "Films\nThe CAFE one" },
+      { id: "none", text: "Rent" },
+    ];
+
+    expect(searchNotes(notes, " cafe ")).toEqual([
+      { id: "named", name: "Cafés" },
+      { id: "line", name: "Films", line: { text: "The CAFE one" } },
+    ]);
+  });
 });
 
 describe("searchEntries", () => {

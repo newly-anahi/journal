@@ -1,6 +1,6 @@
 # Journal -- Project Plan
 
-A personal journaling app for one person (the owner): voice recordings, free-form entries, prompts, tasks, habits, a bucket list and lessons learned, organized by day.
+A personal journaling app for one person (the owner): voice recordings, free-form entries, prompts, tasks, habits, a bucket list and lessons learned, organized by day, and notes outside the days.
 
 - Single user
 - Hosted on a VPS, reachable only over Tailscale
@@ -375,7 +375,7 @@ Exists today
 - Markdown export (a day, a week or all days) is built in the client from decrypted data
   - All three are asked for in Settings, and each saves everything unsaved first
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
-  - The one of all days also lists the notifications
+  - The one of all days also holds the notes and lists the notifications
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -392,11 +392,12 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
-  - Four tabs: Today, Week, Lists, Past. Settings, a question set, a question and a notification open over them
+  - Four tabs: Today, Week, Lists, Past. Settings, a question set, a question, a notification and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
 - A day's Diary holds its text, voice notes and photos
+- Notes are under Lists, each a screen of its own, named by its first line. An emptied one is deleted
 - The bucket list is on a day only with something ticked on it, or when it didn't load
 - Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
   - `PhoneDayPage` loads the day's recordings once and provides them, each strip filters its own
@@ -573,6 +574,15 @@ Built, awaiting the owner's check on the phone
 - `bucket_list_item` gains `description` and `location`
 - A notification has a name, in place of its words, and optional minutes
 - Dropped: page options, planning a day from Week, the month's list in Past
+
+Then notes, in branch order
+
+`db/notes` > `client/notes`
+
+Built, awaiting the owner's check on the phone
+
+- A sixth list, and a screen for each note that saves as it's typed
+- Search on Past finds them, and the export of everything holds them
 
 Later, separate item
 

@@ -70,6 +70,7 @@ const overTitle = computed(() => {
     return formatHeaderDay(date.value, today.value);
   }
   if (route.name === "phone-notification") return "Notification";
+  if (route.name === "phone-note") return "Note";
   return route.name === "phone-set" ? "Question set" : undefined;
 });
 const title = computed(

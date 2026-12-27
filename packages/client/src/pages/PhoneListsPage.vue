@@ -6,6 +6,7 @@ import {
   Mountain,
   Repeat,
   SquareCheck,
+  StickyNote,
 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -14,6 +15,7 @@ import NotificationList from "../components/NotificationList.vue";
 import PhoneBucketList from "../components/PhoneBucketList.vue";
 import PhoneHabitList from "../components/PhoneHabitList.vue";
 import PhoneLessonList from "../components/PhoneLessonList.vue";
+import PhoneNoteList from "../components/PhoneNoteList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
@@ -25,6 +27,7 @@ const LISTS = [
   { value: "habits", label: "Habits", icon: Repeat },
   { value: "bucket", label: "Bucket", icon: Mountain },
   { value: "questions", label: "Questions", icon: MessageCircleQuestionMark },
+  { value: "notes", label: "Notes", icon: StickyNote },
   { value: "lessons", label: "Lessons", icon: Lightbulb },
 ];
 
@@ -51,6 +54,7 @@ function show(list: string | undefined) {
       :model-value="shown"
       :options="LISTS"
       label="List"
+      :columns="3"
       class="tabs"
       @update:model-value="show"
     />
@@ -60,6 +64,7 @@ function show(list: string | undefined) {
     </template>
     <PhoneSetList v-else-if="shown === 'questions'" @ready="ready = true" />
     <PhoneBucketList v-else-if="shown === 'bucket'" @ready="ready = true" />
+    <PhoneNoteList v-else-if="shown === 'notes'" @ready="ready = true" />
     <PhoneLessonList v-else-if="shown === 'lessons'" @ready="ready = true" />
     <PhoneTodoGroups v-else @ready="ready = true" />
   </PhoneScreen>

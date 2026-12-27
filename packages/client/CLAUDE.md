@@ -16,7 +16,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `src/router.ts` -- every route, and the guard (setup, login, status-load failure)
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
-  - Entries, tasks, habits, notifications, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
+  - Entries, tasks, habits, notifications, notes, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
   - An entry's answers, voice notes and photos load with that entry
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
@@ -32,7 +32,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 ## Screens
 
 - Four tabs: Today, Week, Lists, Past
-  - Settings, a question set, a notification and a question open over them, with a Back of their own
+  - Settings, a question set, a notification, a note and a question open over them, with a Back of their own
 - A day is one screen: its name, to do, habits, bucket list, questions, a lesson, the diary with its voice notes and photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do or habits when it has none
   - The bucket list shows only once something was ticked off it that day, today too. Ticking and adding happen in Lists
@@ -53,16 +53,21 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An open photo swipes to the day's others
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
-- Week: last week's note, the habits day by day, the todos done each day, a note for next week, and this week the seven days ahead
+- Week: last week's note, the habits day by day, the todos done each day, the week's own note for the next one, and this week the seven days ahead
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
-- Lists: todos, habits with the notifications under them, question sets, the bucket list and lessons, each added and edited here. A tick counts for today
+- Lists: todos, habits with the notifications under them, question sets, the bucket list, notes and lessons, each added and edited here. A tick counts for today
+  - A note is one page of text, its first line its name. Its box saves as it's typed
+    - Saved blank, it's deleted, and its bin does just that: a delete is a draft too, kept until it works
+      - What another device added to it since stays
+    - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
 - Past: a month grid, then every favorite, and a search over names, diary, answers and voice texts
+  - It finds notes too, by name or line, in a part of their own under the days
   - A long press on a day in the grid marks it a favorite, or unmarks it
 - Settings: theme, export, Lock, and in the Android app "Google Calendar", a list to check that the phone's events can be read
   - Events stay in memory: never sent to the server, exported or stored on the device
   - Their text is someone else's, so it's only ever shown as plain text
 - Exports are markdown files, made on the device from Settings: every day, or the day or week of a picked date
-  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also lists the notifications
+  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications
     - A saved mood shows only here: no screen sets or shows one
   - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
@@ -76,7 +81,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
-  - A form: `FormDialog`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
+  - A form: `FormDialog`, `Field`, `GrowingText`, `Choice` (one row, or in columns as on Lists), `WeekdayPicker`, `Switch`
   - A pick from a longer list: `PickDialog`. A yes or no: `Confirm` around a button, else `AskDialog`
 - `PhoneList` frames each list in Lists but the notifications, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
@@ -95,7 +100,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Anything new carries its own id, so saving again after a lost reply adds no second one
 - Writes to one entry, task or draft run one at a time, so a late response can't put old text back
 - An entry's save holds only the fields that changed
-- The diary, answers and week notes keep what another device added since the box showed them
+- The diary, answers, notes and week notes keep what another device added since the box showed them
 - A voice note or photo is kept on the device, encrypted, until the server has it
   - Sent again by itself, a page reload included. It carries its own id, so a repeat stores nothing twice
   - Both wait in one list of unsent files. Photos upload one at a time
@@ -124,9 +129,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Nothing comes from outside: the model from `/models/`, the engine's two files from the build
   - The library keeps both in the Cache API (`transformers-cache`), so the download happens once
 - `vite.config.ts` swaps the library's WebGPU engine for the plain WASM one
-- One run at a time for the whole app; leaving the day, deleting the note or "Cancel" aborts and saves nothing
+- One run at a time for the whole app; leaving the day, deleting the voice note or "Cancel" aborts and saves nothing
   - A save already sent still lands
-- Whisper can hear a word in silence ("you"), so a silent note may get a text rather than "No speech found"
+- Whisper can hear a word in silence ("you"), so a silent voice note may get a text rather than "No speech found"
 
 ## Notifications
 

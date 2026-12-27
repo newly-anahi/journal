@@ -29,6 +29,19 @@ describe("backStep", () => {
     expect(step({ name: "phone-notification" }, false)).toBe("habits");
   });
 
+  it("returns from a note, to the notes with nothing before", () => {
+    expect(step({ name: "phone-note" })).toBe("previous");
+    expect(step({ name: "phone-note", from: "past" })).toBe("previous");
+    expect(step({ name: "phone-note" }, false)).toBe("notes");
+  });
+
+  it("lights Lists on a note, and Past on one opened from there", () => {
+    expect(litTab({ name: "phone-note" }, TODAY)).toBe("phone-lists");
+    expect(litTab({ name: "phone-note", from: "past" }, TODAY)).toBe(
+      "phone-past",
+    );
+  });
+
   it("returns from a question, Settings, and a day opened from a tab", () => {
     const question = { name: "phone-question", date: "2026-12-01" };
     const opened = { name: "phone-day", date: TODAY, from: "week" };

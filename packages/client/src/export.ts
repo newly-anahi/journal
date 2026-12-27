@@ -6,6 +6,7 @@ import {
   type Entry,
   type Habit,
   type Mood,
+  type Note,
   type PromptResponse,
   type Recording,
   type Task,
@@ -23,6 +24,7 @@ import { download } from "./download";
 import { messageOf } from "./errors";
 import { weekAsked, weekOf } from "./habitWeek";
 import { MOODS } from "./mood";
+import { sortNotes, splitNote } from "./notes";
 import {
   type JournalNotification,
   notifiedHabits,
@@ -76,7 +78,9 @@ export type ExportData = {
   tasks: Task[];
   bucket: BucketListItem[];
   habits: Habit[];
-  notes: WeekNote[];
+  weekNotes: WeekNote[];
+  /** Only the export of everything lists them. */
+  notes: Note[];
   /** Only the export of everything lists them. */
   notifications: JournalNotification[];
   today: string;
@@ -230,8 +234,8 @@ const toDayBlocks = (data: ExportData, date: string): string[] => {
 };
 
 // A week's note under its heading, empty without one.
-const noteSections = (data: ExportData, start: string): string[] => {
-  const note = data.notes.find((n) => n.week_start === start)?.text;
+const weekNoteSections = (data: ExportData, start: string): string[] => {
+  const note = data.weekNotes.find((n) => n.week_start === start)?.text;
   const noted = isBlank(note) ? [] : [contain(note!, 2)];
 
   return titled("## What to change next week", noted);
@@ -245,7 +249,7 @@ const toWeekBlocks = (data: ExportData, start: string): string[] => {
 
   const isThisWeek = start === weekStartOf(data.today);
   const rows = weekHabits(sortHabits(data.habits), start, isThisWeek);
-  const noted = noteSections(data, start);
+  const noted = weekNoteSections(data, start);
 
   const hasTicks = rows.some((row) => row.days.length > 0);
   if (days.length === 0 && !hasTicks && noted.length === 0) return [];
@@ -276,7 +280,7 @@ const weeksHeld = (data: ExportData): string[] => {
     ...data.tasks.flatMap((task) => task.done_date ?? []),
     ...data.bucket.flatMap((item) => item.completions.map((c) => c.done_date)),
     ...data.habits.flatMap((habit) => habit.done_dates),
-    ...data.notes.map((note) => note.week_start),
+    ...data.weekNotes.map((note) => note.week_start),
   ];
 
   return [...new Set(dates.map(weekStartOf))].sort();
@@ -307,16 +311,29 @@ const notificationSections = (data: ExportData): string[] => {
   return titled("# Notifications", list);
 };
 
+// Each note under its name, the last changed first.
+const noteSections = (data: ExportData): string[] => {
+  const blocks = sortNotes(data.notes).flatMap((note) => {
+    const { name, rest } = splitNote(note.text);
+    if (name === "") return [];
+
+    const body = isBlank(rest) ? [] : [contain(rest, 2)];
+    return [`## ${name}`, ...body];
+  });
+
+  return titled("# Notes", blocks);
+};
+
 // Each day as its own file has it, oldest first, a week's note after its days.
 const toAllBlocks = (data: ExportData): string[] => {
   const dated = weeksHeld(data).flatMap((start) => {
     const days = weekOf(start).flatMap((date) => toDayBlocks(data, date));
     const week = `# ${formatWeekTitle(start)}`;
 
-    return [...days, ...titled(week, noteSections(data, start))];
+    return [...days, ...titled(week, weekNoteSections(data, start))];
   });
 
-  return [...dated, ...notificationSections(data)];
+  return [...dated, ...noteSections(data), ...notificationSections(data)];
 };
 
 const toBlocks = (data: ExportData, range: ExportRange): string[] => {
@@ -381,7 +398,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     }
   };
 
-  const [pages, moods, tasks, bucket, habits, notes, notifications] =
+  const [pages, moods, tasks, bucket, habits, weekNotes, notes, notifications] =
     await Promise.all([
       loadPages(isWanted),
       loadPart("the moods", api.mood.list()),
@@ -391,6 +408,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
       range.kind === "day"
         ? []
         : loadPart("the week's note", api.weekNote.list()),
+      range.kind === "all" ? loadPart("the notes", api.notes.list()) : [],
       range.kind === "all"
         ? loadPart("the notifications", api.notification.list())
         : [],
@@ -402,6 +420,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     tasks,
     bucket,
     habits,
+    weekNotes,
     notes,
     notifications,
     today,

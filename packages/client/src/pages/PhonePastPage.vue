@@ -77,6 +77,11 @@ function openDay(date: string) {
   const query = { from: "past" };
   return router.push({ name: "phone-day", params: { date }, query });
 }
+
+function openNote(id: string) {
+  const query = { from: "past" };
+  return router.push({ name: "phone-note", params: { id }, query });
+}
 </script>
 
 <template>
@@ -92,6 +97,7 @@ function openDay(date: string) {
         v-model:query="query"
         :entries="entries"
         @select="openDay"
+        @select-note="openNote"
       />
       <template v-if="query.trim() === ''">
         <Section class="calendar">

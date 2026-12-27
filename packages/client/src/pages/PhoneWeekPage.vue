@@ -40,8 +40,8 @@ const { loaded: tasksLoaded, loadTasks } = useTasks();
 const tasksLoad = useLoad();
 if (!tasksLoaded.value) tasksLoad.load(loadTasks);
 
-const notes = useWeekNotes();
-notes.loadNotes();
+const weekNotes = useWeekNotes();
+weekNotes.loadWeekNotes();
 
 const entriesFailure = computed(() =>
   entriesLoaded.value ? null : loadError.value,
@@ -52,17 +52,18 @@ const habitsFailure = computed(() =>
 const tasksFailure = computed(() =>
   tasksLoaded.value ? null : tasksLoad.error.value,
 );
-const notesFailure = computed(() =>
-  notes.loaded.value ? null : notes.loadError.value,
+const weekNotesFailure = computed(() =>
+  weekNotes.loaded.value ? null : weekNotes.loadError.value,
 );
 
 const settled = computed(() => {
   const entriesSettled = entriesLoaded.value || entriesFailure.value !== null;
   const habitsSettled = habitsLoaded.value || habitsFailure.value !== null;
   const tasksSettled = tasksLoaded.value || tasksFailure.value !== null;
-  const notesSettled = notes.loaded.value || notesFailure.value !== null;
+  const weekNotesSettled =
+    weekNotes.loaded.value || weekNotesFailure.value !== null;
 
-  return entriesSettled && habitsSettled && tasksSettled && notesSettled;
+  return entriesSettled && habitsSettled && tasksSettled && weekNotesSettled;
 });
 
 // Once shown, never back to headings only.
@@ -77,10 +78,14 @@ watch(
 
 // ============= The week =============
 
-const lastNote = computed(() => notes.noteOf(shiftWeek(week.value, -1)));
-const showLastNote = computed(
+const lastWeekNote = computed(() =>
+  weekNotes.weekNoteOf(shiftWeek(week.value, -1)),
+);
+const showLastWeekNote = computed(
   () =>
-    !ready.value || notesFailure.value !== null || lastNote.value.trim() !== "",
+    !ready.value ||
+    weekNotesFailure.value !== null ||
+    lastWeekNote.value.trim() !== "",
 );
 
 // ============= Scroll =============
@@ -95,14 +100,14 @@ watch(week, () => {
 
 <template>
   <PhoneScreen ref="screen" class="phone-week" :ready="ready">
-    <Section v-if="showLastNote" title="You wanted to change">
+    <Section v-if="showLastWeekNote" title="You wanted to change">
       <template v-if="ready">
         <PhoneLoadFailure
-          v-if="notesFailure !== null"
-          :message="`Your notes didn't load: ${notesFailure}`"
-          :retry="notes.loadNotes"
+          v-if="weekNotesFailure !== null"
+          :message="`The week's note didn't load: ${weekNotesFailure}`"
+          :retry="weekNotes.loadWeekNotes"
         />
-        <p v-else class="last-note">{{ lastNote }}</p>
+        <p v-else class="last-week-note">{{ lastWeekNote }}</p>
       </template>
     </Section>
 
@@ -140,9 +145,9 @@ watch(week, () => {
 
     <PhoneWeekNote :key="week" :week-start="week" :ready="ready">
       <PhoneLoadFailure
-        v-if="notesFailure !== null"
-        :message="`Your notes didn't load: ${notesFailure}`"
-        :retry="notes.loadNotes"
+        v-if="weekNotesFailure !== null"
+        :message="`The week's note didn't load: ${weekNotesFailure}`"
+        :retry="weekNotes.loadWeekNotes"
       />
     </PhoneWeekNote>
 
@@ -161,7 +166,7 @@ watch(week, () => {
 
 <style scoped lang="scss">
 // Padded and sized as next week's box, so one line sits centered.
-.last-note {
+.last-week-note {
   display: flex;
   align-items: center;
   min-height: 48px;

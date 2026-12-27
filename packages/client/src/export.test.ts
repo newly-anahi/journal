@@ -18,6 +18,7 @@ const data = (fields: Partial<ExportData>): ExportData => ({
   tasks: [],
   bucket: [],
   habits: [],
+  weekNotes: [],
   notes: [],
   notifications: [],
   today: "2027-01-10",
@@ -73,7 +74,7 @@ describe("buildExport", () => {
         tasks: [task("Post", "2026-12-25"), task("Call", "2026-12-22")],
         moods: [{ mood_date: "2026-12-22", level: 4 }],
         habits: [run],
-        notes: [{ week_start: "2026-12-20", text: "Sleep" }],
+        weekNotes: [{ week_start: "2026-12-20", text: "Sleep" }],
       }),
       week,
     );
@@ -162,6 +163,42 @@ describe("buildExport", () => {
     );
   });
 
+  it("holds the notes in the export of everything only", () => {
+    const notes = [
+      {
+        id: "a",
+        text: "Films\nAlien",
+        updated_at: "2026-12-22T10:00:00.000Z",
+      },
+      {
+        id: "b",
+        text: "\n\nLandlord\n# Heat",
+        updated_at: "2026-12-23T10:00:00.000Z",
+      },
+    ];
+    const morning = {
+      id: "n",
+      number: 1,
+      time: "08:00",
+      days: [1],
+      notifies: true,
+      name: "Morning",
+      minutes: null,
+      todos: false,
+      habitIds: [],
+    };
+    const tasks = [task("Call", "2026-12-23")];
+    const everything = data({ notes, tasks, notifications: [morning] });
+
+    expect(buildExport(everything, { kind: "all" })).toContain(
+      "- Call\n\n# Notes\n\n## Landlord\n\n### Heat\n\n## Films\n\nAlien\n\n# Notifications",
+    );
+    expect(buildExport(everything, week)).not.toContain("Films");
+    expect(
+      buildExport(everything, { kind: "day", date: "2026-12-23" }),
+    ).not.toContain("Films");
+  });
+
   it("gives no bracket to a habit with no number that week", () => {
     const habits = [{ ...run, weeks: [] }];
 
@@ -228,7 +265,7 @@ describe("buildExport", () => {
     const markdown = buildExport(
       data({
         habits: [run],
-        notes: [{ week_start: "2026-12-20", text: "Sleep" }],
+        weekNotes: [{ week_start: "2026-12-20", text: "Sleep" }],
       }),
       { kind: "all" },
     );

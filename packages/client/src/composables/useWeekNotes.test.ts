@@ -9,7 +9,7 @@ vi.mock("../api", () => ({
   api: { weekNote: { list: vi.fn(), set: vi.fn() } },
 }));
 
-const { loaded, loadError, loadNotes, noteOf } = useWeekNotes();
+const { loaded, loadError, loadWeekNotes, weekNoteOf } = useWeekNotes();
 
 // A box as mounted on screen; `leave` unmounts it.
 const openBox = (week: string) => {
@@ -39,13 +39,13 @@ describe("useWeekNotes", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce([{ week_start: "2026-11-02", text: "sleep" }]);
 
-    await loadNotes();
+    await loadWeekNotes();
     expect(loaded.value).toBe(false);
     expect(loadError.value).toBe("offline");
 
-    await loadNotes();
+    await loadWeekNotes();
     expect(loaded.value).toBe(true);
-    expect(noteOf("2026-11-02")).toBe("sleep");
+    expect(weekNoteOf("2026-11-02")).toBe("sleep");
   });
 
   it("saves a failed draft again when its box is opened", async () => {
@@ -55,7 +55,7 @@ describe("useWeekNotes", () => {
     box.text.value = "walk more";
     box.leave();
     await settle();
-    expect(noteOf("2026-11-09")).toBe("walk more");
+    expect(weekNoteOf("2026-11-09")).toBe("walk more");
 
     const again = openBox("2026-11-09");
     await settle();
@@ -103,7 +103,7 @@ describe("useWeekNotes", () => {
 
     expect(sent.at(-1)).toBe("three");
     expect(sent).not.toContain("two");
-    expect(noteOf("2026-11-16")).toBe("three");
+    expect(weekNoteOf("2026-11-16")).toBe("three");
     again.leave();
   });
 });
