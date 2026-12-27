@@ -92,8 +92,6 @@ export const notificationSettingsAvailable =
 export const calendarEventsAvailable =
   inShell && Capacitor.isPluginAvailable("CalendarEvents");
 
-// An earlier version's lists of todos had ids up to this.
-const OLD_TODOS_MAX_ID = 10;
 const REMINDER_CHANNEL_ID = "reminders";
 // Android's IMPORTANCE_HIGH: pops up on screen.
 const HIGH_IMPORTANCE = 4;
@@ -341,15 +339,11 @@ export const scheduleNotifications = (
   });
 };
 
-const holdsNames = (id: number): boolean => {
-  return isListedId(id) || id <= OLD_TODOS_MAX_ID;
-};
-
 const removeListed = async (): Promise<void> => {
-  await cancelWhere(holdsNames);
+  await cancelWhere(isListedId);
 
   const delivered = await LocalNotifications.getDeliveredNotifications();
-  const showing = delivered.notifications.filter((n) => holdsNames(n.id));
+  const showing = delivered.notifications.filter((n) => isListedId(n.id));
   if (showing.length === 0) return;
 
   await LocalNotifications.removeDeliveredNotifications({

@@ -94,8 +94,8 @@ describe("scheduled notifications", () => {
   });
 
   it("takes names off on Lock, and writes nothing after", async () => {
-    phone.scheduled = new Set([3, 101, 112]);
-    phone.showing = new Set([4, 102, 113]);
+    phone.scheduled = new Set([101, 112]);
+    phone.showing = new Set([102, 113]);
 
     const writing = scheduleNotifications([planned(101), planned(114)]);
     await hideListed();

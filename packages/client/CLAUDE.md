@@ -133,7 +133,6 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Only inside the Android app: in a browser, no screen lists them or leads to one
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is in the journal, their names encrypted
-  - One an earlier version kept in `localStorage` is moved there once. The phone's copy goes only when the journal has every one
 - One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits
   - The end is stored as a length. One before the start is the next day's
   - Off only stops it ringing: its calendar event stays, and its habits still name it in Lists

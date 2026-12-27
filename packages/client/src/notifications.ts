@@ -6,8 +6,6 @@ export const MAX_NAME_LENGTH = 100;
 export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-// The most the phone's list allowed an id.
-const MAX_ID = 20_000_000;
 
 export type JournalNotification = {
   id: string;
@@ -29,103 +27,14 @@ export type JournalNotification = {
 /** What one is saved with: the server makes `number`. */
 export type NotificationFields = Omit<JournalNotification, "id" | "number">;
 
-/** One of the list the phone kept before the journal held it. */
-export type PhoneNotification = Omit<NotificationFields, "notifies"> & {
-  id: number;
-  on: boolean;
-  /** Its id in the journal, given when the move starts. */
-  uuid?: string;
-};
-
-// One saved earlier has `words`, possibly blank, and neither new field.
-type StoredNotification = Omit<PhoneNotification, "name" | "minutes"> & {
-  name?: string;
-  words?: string;
-  minutes?: number | null;
-};
-
 export const isTime = (value: string): boolean => {
   return TIME_PATTERN.test(value);
-};
-
-const parseJson = (value: string): unknown => {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return undefined;
-  }
-};
-
-// The fields that say when it fires.
-const hasSlot = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== "object" || value === null) return false;
-  const { id, time, days, on } = value as Record<string, unknown>;
-
-  return (
-    typeof id === "number" &&
-    Number.isInteger(id) &&
-    id > 0 &&
-    id <= MAX_ID &&
-    typeof time === "string" &&
-    isTime(time) &&
-    Array.isArray(days) &&
-    days.length > 0 &&
-    new Set(days).size === days.length &&
-    days.every((day) => ALL_DAYS.includes(day)) &&
-    typeof on === "boolean"
-  );
-};
-
-const isMinutes = (value: unknown): boolean => {
-  return typeof value === "number" && Number.isInteger(value) && value > 0;
-};
-
-const isNotification = (value: unknown): value is StoredNotification => {
-  if (!hasSlot(value)) return false;
-  const { name, words, minutes, todos, habitIds } = value;
-  const text = name ?? words;
-
-  return (
-    typeof text === "string" &&
-    text.length <= MAX_NAME_LENGTH &&
-    (minutes === undefined || minutes === null || isMinutes(minutes)) &&
-    typeof todos === "boolean" &&
-    Array.isArray(habitIds) &&
-    habitIds.every((id) => typeof id === "string")
-  );
-};
-
-const hasOwnIds = (list: Array<{ id: unknown }>): boolean => {
-  const ids = new Set(list.map((item) => item.id));
-
-  return ids.size === list.length;
-};
-
-/** Whether a stored string is a readable list of notifications. */
-export const isStoredNotifications = (value: string): value is string => {
-  const list = parseJson(value);
-
-  return Array.isArray(list) && list.every(isNotification) && hasOwnIds(list);
 };
 
 /** The name a notification with none typed goes by. */
 export const nameForTime = (time: string): string => {
   if (time < "12:00") return "Morning";
   return time < "17:00" ? "Afternoon" : "Evening";
-};
-
-const toNotification = (stored: StoredNotification): PhoneNotification => {
-  const { id, uuid, time, days, on, todos, habitIds } = stored;
-  const text = stored.name ?? stored.words ?? "";
-  const name = text.trim() === "" ? nameForTime(time) : text;
-  const minutes = stored.minutes ?? null;
-
-  return { id, uuid, time, days, on, name, minutes, todos, habitIds };
-};
-
-/** The list in a string `isStoredNotifications` accepts, in today's shape. */
-export const readNotifications = (value: string): PhoneNotification[] => {
-  return (JSON.parse(value) as StoredNotification[]).map(toNotification);
 };
 
 // ============= Reading =============

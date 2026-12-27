@@ -4,7 +4,6 @@ import { computed, ref, watch } from "vue";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
-import { movePhoneList } from "../notificationMove";
 import { planListed, planNameAlone } from "../notificationPlan";
 import {
   type JournalNotification,
@@ -110,20 +109,12 @@ const error = computed(() => actionError.value ?? writer.error.value);
 
 // ============= Loading =============
 
-const habitIds = async (): Promise<Set<string>> => {
-  if (!habitsLoaded.value) await loadHabits();
-
-  return new Set(habits.value.map((habit) => habit.id));
-};
-
 const fetchNotifications = async () => {
-  // A browser stored none.
-  if (reminderAvailable) await movePhoneList(habitIds);
   notifications.value = await api.notification.list();
   loaded.value = true;
 };
 
-// One load at a time: a second would move the phone's list alongside.
+// One load at a time, so a slower one can't put an old list back.
 let loading: Promise<void> | undefined;
 
 const loadNotifications = (): Promise<void> => {

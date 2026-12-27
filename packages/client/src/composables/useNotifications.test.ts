@@ -1,6 +1,5 @@
 // Guards what the phone has scheduled: a stale or missing write means a wrong or
-// absent notification, and no sign of why. And the move of the phone's own list,
-// its only copy until the server has every one.
+// absent notification, and no sign of why.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, ref, type Ref } from "vue";
 
@@ -81,7 +80,6 @@ const todos = { ...water, name: "Morning", todos: true };
 // The server's rows, and the number the next new one gets.
 let rows = new Map<string, JournalNotification>();
 let nextNumber = 1;
-let storage = new Map<string, string>();
 
 const store = async (id: string, fields: NotificationFields) => {
   const number = rows.get(id)?.number ?? nextNumber++;
@@ -119,12 +117,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   rows = new Map();
   nextNumber = 1;
-  storage = new Map();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => storage.set(key, value),
-    removeItem: (key: string) => storage.delete(key),
-  });
   app.tasksLoaded = ref(false);
   app.habitsLoaded = ref(false);
   app.loadHabits.mockImplementation(() => new Promise(() => {}));
@@ -246,117 +238,5 @@ describe("useNotifications", () => {
     await load();
 
     expect(written).not.toHaveBeenCalled();
-  });
-});
-
-describe("moving the phone's list", () => {
-  const morning = {
-    id: 1,
-    time: "07:30",
-    days: [1, 2, 3, 4, 5, 6, 7],
-    on: true,
-    name: "Morning",
-    minutes: null,
-    todos: true,
-    habitIds: ["run", "gone"],
-  };
-  const plants = { ...morning, id: 2, name: "Plants", todos: false };
-  const phoneList = JSON.stringify([
-    { ...plants, habitIds: [] },
-    { ...morning },
-  ]);
-
-  // The phone numbers 1 and 2 differ from what the server will give.
-  beforeEach(() => {
-    storage.set("notifications", phoneList);
-    nextNumber = 40;
-    app.tasksLoaded.value = true;
-    app.loadHabits.mockImplementation(async () => {
-      app.habitsLoaded.value = true;
-    });
-  });
-
-  const expectMoved = () => {
-    expect([...rows.values()]).toMatchObject([
-      { number: 40, name: "Morning", habitIds: ["run"], notifies: true },
-      { number: 41, name: "Plants", habitIds: [] },
-    ]);
-    expect(storage.has("notifications")).toBe(false);
-    const ids = written.mock.lastCall![0].map((n) => n.id);
-    // Weekdays are the ids ending below 10.
-    const weekly = ids.filter((id) => id % 100 < 10);
-    const dated = ids.filter((id) => id % 100 >= 10);
-    expect(weekly).toContain(4101);
-    expect(weekly.every((id) => Math.floor(id / 100) === 41)).toBe(true);
-    expect(dated.length).toBeGreaterThan(0);
-    expect(dated.every((id) => Math.floor(id / 100) === 40)).toBe(true);
-  };
-
-  it("sends each with a uuid, then plans under the new numbers", async () => {
-    await load();
-
-    expectMoved();
-    expect(app.create).toHaveBeenCalledTimes(2);
-  });
-
-  const offline = () => {
-    throw new Error("offline");
-  };
-  // Saved, and the reply lost.
-  const lostReply = async (id: string, fields: NotificationFields) => {
-    await store(id, fields);
-    return offline();
-  };
-
-  it.each([
-    ["writing the ids", () => vi.spyOn(localStorage, "setItem")],
-    ["loading the habits", () => app.loadHabits],
-    ["the first send", () => app.create],
-    ["removing the key", () => vi.spyOn(localStorage, "removeItem")],
-    ["loading the list", () => app.list],
-  ])("stopped at %s, moves each once when run again", async (_, step) => {
-    const stopped = step();
-    stopped.mockImplementationOnce(offline);
-
-    await load();
-
-    expect(written).not.toHaveBeenCalled();
-    await load();
-    expectMoved();
-  });
-
-  it.each([
-    ["before the second is saved", async () => offline()],
-    ["after the second is saved", lostReply],
-  ])("stopped %s, moves each once when run again", async (_, second) => {
-    app.create.mockImplementationOnce(store).mockImplementationOnce(second);
-
-    await load();
-
-    expect(written).not.toHaveBeenCalled();
-    expect(storage.has("notifications")).toBe(true);
-    await load();
-    expectMoved();
-  });
-
-  it("leaves an unreadable key, and loads the list without it", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    storage.set("notifications", "[{");
-
-    const { loaded } = await load();
-
-    expect(loaded.value).toBe(true);
-    expect(storage.get("notifications")).toBe("[{");
-    expect(app.create).not.toHaveBeenCalled();
-  });
-
-  it("only removes an empty one", async () => {
-    storage.set("notifications", "[]");
-
-    const { loaded } = await load();
-
-    expect(loaded.value).toBe(true);
-    expect(storage.has("notifications")).toBe(false);
-    expect(app.create).not.toHaveBeenCalled();
   });
 });

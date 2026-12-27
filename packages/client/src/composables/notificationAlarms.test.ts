@@ -136,8 +136,6 @@ beforeEach(() => {
   app.alarms = new Map();
   app.history = [];
   app.callsLeft = Infinity;
-  // The phone holds no list of its own to move.
-  vi.stubGlobal("localStorage", { getItem: () => null });
 });
 
 describe("a notification's alarms", () => {
