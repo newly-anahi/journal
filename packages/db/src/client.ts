@@ -4,6 +4,7 @@ import { DateTime, Settings } from "luxon";
 import pg from "pg";
 
 const DATE_OID = 1082;
+const TIME_OID = 1083;
 const TIMESTAMP_OID = 1114;
 const TIMESTAMPTZ_OID = 1184;
 
@@ -24,11 +25,12 @@ const fromPostgresDate = (value: string): DateTime => {
   return DateTime.fromSQL(value, { zone: "utc" });
 };
 
-// Every date, timestamp and timestamptz column reads as a UTC DateTime. A
+// Every date, time, timestamp and timestamptz column reads as a UTC DateTime. A
 // `date` is UTC midnight of its day, so the process timezone never shifts it.
 // piqued's patched parser (.yarn/patches) does the same for composite and
 // array values, and serializes a DateTime parameter as its ISO string.
 pg.types.setTypeParser(DATE_OID, fromPostgresDate);
+pg.types.setTypeParser(TIME_OID, fromPostgresDate);
 pg.types.setTypeParser(TIMESTAMP_OID, fromPostgresDate);
 pg.types.setTypeParser(TIMESTAMPTZ_OID, fromPostgresDate);
 

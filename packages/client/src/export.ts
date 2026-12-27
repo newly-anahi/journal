@@ -23,6 +23,12 @@ import { download } from "./download";
 import { messageOf } from "./errors";
 import { weekAsked, weekOf } from "./habitWeek";
 import { MOODS } from "./mood";
+import {
+  type JournalNotification,
+  notifiedHabits,
+  scheduleOf,
+  sortByTime,
+} from "./notifications";
 import { oneLine } from "./oneLine";
 import { sortBucketItems, sortHabits } from "./sort";
 import { weekHabits, weekStartOf } from "./weekReview";
@@ -58,6 +64,8 @@ export type ExportData = {
   bucket: BucketListItem[];
   habits: Habit[];
   notes: WeekNote[];
+  /** Only the export of everything lists them. */
+  notifications: JournalNotification[];
   today: string;
 };
 
@@ -261,14 +269,41 @@ const weeksHeld = (data: ExportData): string[] => {
   return [...new Set(dates.map(weekStartOf))].sort();
 };
 
+const toNotificationLine = (
+  notification: JournalNotification,
+  habits: Habit[],
+): string => {
+  const { name, todos, notifies } = notification;
+  const held = notifiedHabits(notification, habits);
+  const parts = [
+    scheduleOf(notification),
+    ...(todos ? ["Today's todos"] : []),
+    ...held.map((habit) => oneLine(habit.text)),
+    ...(notifies ? [] : ["off"]),
+  ];
+
+  return `- ${oneLine(name)}: ${parts.join(", ")}`;
+};
+
+const notificationSections = (data: ExportData): string[] => {
+  const lines = sortByTime(data.notifications).map((notification) =>
+    toNotificationLine(notification, data.habits),
+  );
+  const list = lines.length === 0 ? [] : [lines.join("\n")];
+
+  return titled("# Notifications", list);
+};
+
 // Each day as its own file has it, oldest first, a week's note after its days.
 const toAllBlocks = (data: ExportData): string[] => {
-  return weeksHeld(data).flatMap((start) => {
+  const dated = weeksHeld(data).flatMap((start) => {
     const days = weekOf(start).flatMap((date) => toDayBlocks(data, date));
     const week = `# ${formatWeekTitle(start)}`;
 
     return [...days, ...titled(week, noteSections(data, start))];
   });
+
+  return [...dated, ...notificationSections(data)];
 };
 
 const toBlocks = (data: ExportData, range: ExportRange): string[] => {
@@ -333,18 +368,31 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     }
   };
 
-  const [pages, moods, tasks, bucket, habits, notes] = await Promise.all([
-    loadPages(isWanted),
-    loadPart("the moods", api.mood.list()),
-    loadPart("the todos", api.task.list()),
-    loadPart("the bucket list", api.bucketList.list()),
-    loadPart("the habits", api.habit.list()),
-    range.kind === "day"
-      ? []
-      : loadPart("the week's note", api.weekNote.list()),
-  ]);
+  const [pages, moods, tasks, bucket, habits, notes, notifications] =
+    await Promise.all([
+      loadPages(isWanted),
+      loadPart("the moods", api.mood.list()),
+      loadPart("the todos", api.task.list()),
+      loadPart("the bucket list", api.bucketList.list()),
+      loadPart("the habits", api.habit.list()),
+      range.kind === "day"
+        ? []
+        : loadPart("the week's note", api.weekNote.list()),
+      range.kind === "all"
+        ? loadPart("the notifications", api.notification.list())
+        : [],
+    ]);
 
-  return { pages, moods, tasks, bucket, habits, notes, today };
+  return {
+    pages,
+    moods,
+    tasks,
+    bucket,
+    habits,
+    notes,
+    notifications,
+    today,
+  };
 };
 
 const toFilename = (range: ExportRange, today: string): string => {

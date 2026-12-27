@@ -14,6 +14,7 @@ const data = (fields: Partial<ExportData>): ExportData => ({
   bucket: [],
   habits: [],
   notes: [],
+  notifications: [],
   today: "2027-01-10",
   ...fields,
 });
@@ -131,6 +132,28 @@ describe("buildExport", () => {
         "## Wednesday 23 December 2026",
         "2 photos, not in this file",
       ].join("\n\n") + "\n",
+    );
+  });
+
+  it("lists the notifications in the export of everything", () => {
+    const morning = {
+      id: "a",
+      number: 1,
+      time: "08:00",
+      days: [1, 2],
+      notifies: false,
+      name: "Morning",
+      minutes: 30,
+      todos: true,
+      habitIds: ["run", "gone"],
+    };
+    const markdown = buildExport(
+      data({ habits: [run], notifications: [morning] }),
+      { kind: "all" },
+    );
+
+    expect(markdown).toContain(
+      "# Notifications\n\n- Morning: 08:00, 30 min, Mon, Tue, Today's todos, Run, off\n",
     );
   });
 

@@ -26,6 +26,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
     - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it
     - A day's mood: PUT `/moods/:date`, DELETE clears it
     - A week's note: PUT `/weeks/:start_date/note`; no DELETE, an emptied note is an encrypted empty string
+  - Which notifications hold a habit: PUT `/habits/:id/notifications`, sets exactly those sent
 - A week keeps which habits it asked for and how often, so a later change to a habit leaves past weeks alone
   - PUT `/weeks/:start_date` opens the current week: it gets every active habit, and so does each week missed since the last one with habits
   - Adding a habit, or changing how often it's asked for or whether it's active, sends the current `week_start` and changes that week too
@@ -36,8 +37,8 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - Unticking deletes that one if it's still open
 - Safe to send twice, for a client whose first reply got lost
   - A tick of a repeating task makes one next task, however often it's sent
-  - A task, habit, lesson, bucket-list item, question group or prompt can be created with the client's own id: a repeat replaces the fields a create takes and returns that row
-    - A repeated prompt changes only its text
+  - A task, habit, notification, lesson, bucket-list item, question group or prompt can be created with the client's own id: a repeat replaces the fields a create takes and returns that row
+    - A repeated prompt changes only its text. A repeated notification keeps its `number`
   - An entry for a day that has one returns that entry
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day

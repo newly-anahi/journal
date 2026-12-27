@@ -7,7 +7,7 @@ import {
   FormDialog,
   TextInput,
 } from "@journal/ui-common";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type { Habit } from "../api";
 import { useAction } from "../composables/useAction";
@@ -43,19 +43,32 @@ const timesPerWeek = ref(props.habit?.times_per_week ?? 7);
 
 // ============= Notifications =============
 
-const { notifications, setHabitNotifications, removeHabitFromNotifications } =
-  useNotifications();
+const {
+  notifications,
+  loaded,
+  setHabitNotifications,
+  removeHabitFromNotifications,
+} = useNotifications();
 
 // A stopped habit never notifies.
 const canNotify = reminderAvailable && props.habit?.active !== false;
 const choices = computed(() => sortByTime(notifications.value));
-const chosen = ref(
-  notifications.value
-    .filter((n) => props.habit && n.habitIds.includes(props.habit.id))
-    .map((n) => n.id),
+const chosen = ref<string[]>([]);
+// Picked once the list is in: saved before that, it would empty the habit's.
+watch(
+  loaded,
+  (isLoaded) => {
+    const id = props.habit?.id;
+    if (!isLoaded || id === undefined) return;
+
+    chosen.value = notifications.value
+      .filter((n) => n.habitIds.includes(id))
+      .map((n) => n.id);
+  },
+  { immediate: true },
 );
 
-function toggle(id: number) {
+function toggle(id: string) {
   chosen.value = chosen.value.includes(id)
     ? chosen.value.filter((c) => c !== id)
     : [...chosen.value, id];
@@ -84,12 +97,16 @@ async function save(active?: boolean) {
     if (id === undefined)
       savedId = (await createHabit({ id: newId, ...body })).id;
     else await updateHabit(id, { ...body, active });
+
+    if (!canNotify || !loaded.value) return;
+
+    // One deleted since it was picked would refuse the whole save.
+    const listed = new Set(notifications.value.map((n) => n.id));
+    const picked = chosen.value.filter((c) => listed.has(c));
+    await setHabitNotifications(savedId!, picked);
   });
   saving.value = false;
-  if (!saved) return;
-
-  if (canNotify) setHabitNotifications(savedId!, chosen.value);
-  emit("close");
+  if (saved) emit("close");
 }
 
 const deleting = ref(false);
@@ -138,7 +155,7 @@ async function remove(id: string) {
         label="Days a week"
       />
     </Field>
-    <Field v-if="canNotify" label="Notifications" group>
+    <Field v-if="canNotify && loaded" label="Notifications" group>
       <p v-if="choices.length === 0" class="none">Make one in Settings first</p>
       <div v-else class="pills">
         <Chip
@@ -149,7 +166,7 @@ async function remove(id: string) {
           @click="toggle(notification.id)"
         >
           {{ notification.name }} {{ notification.time
-          }}{{ notification.on ? "" : ", off" }}
+          }}{{ notification.notifies ? "" : ", off" }}
         </Chip>
       </div>
     </Field>

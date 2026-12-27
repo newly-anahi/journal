@@ -96,6 +96,19 @@ describe("scheduled notifications", () => {
     expect([...phone.scheduled]).toEqual([112, 113]);
   });
 
+  it("cancels nothing when the new ones can't be scheduled", async () => {
+    phone.scheduled = new Set([112]);
+    vi.mocked(LocalNotifications.schedule).mockRejectedValueOnce(
+      new Error("no room"),
+    );
+
+    await expect(scheduleListed([planned(212)])).rejects.toThrow("no room");
+    expect([...phone.scheduled]).toEqual([112]);
+
+    await scheduleListed([]);
+    expect([...phone.scheduled]).toEqual([]);
+  });
+
   it("clears one notification's listed ones only", async () => {
     phone.scheduled = new Set([101, 112, 212]);
 

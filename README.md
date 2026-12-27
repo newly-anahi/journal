@@ -345,6 +345,7 @@ gcloud auth revoke
 Good to know:
 
 - Google can read dates, ids, counts and lengths, like how much you wrote on a day, how long each voice note is, how many photos a day has, when you picked each and how big it is, or how many days a week a habit is for
+  - Also the times, days and lengths of notifications, and which habits go together
   - Never what was written, said or photographed
 - Whoever holds a copy can try passphrases against it, so it has to be a strong one
 - Lose the passphrase, and nobody can read what you wrote, you included
@@ -558,6 +559,8 @@ JOURNAL_URL=https://<new-host>.<tailnet>.ts.net/journal yarn workspace @journal/
 - The first time you record, Android asks for microphone access
 - Notifications: under Settings, in the header. Each has a name, a time, days, an optional length, and can list today's todos
   - Habits are added to one in the habit's dialog
+  - They are part of the journal: a new phone gets them back on login
+    - Android hasn't allowed them there yet: allow them in its settings, or turn one off and on
   - Its name and the todo and habit names show on the lock screen
   - One that lists todos or habits is planned 14 days ahead. It stops while the journal is locked
   - "Allow exact time" shows when Android would let them arrive late: it opens "Alarms & reminders"

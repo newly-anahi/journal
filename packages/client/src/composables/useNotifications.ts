@@ -1,19 +1,19 @@
-import { usePersistedRef } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import { computed, ref, watch } from "vue";
 
+import { api } from "../api";
 import { messageOf } from "../errors";
+import { createKeyedQueue } from "../keyedQueue";
+import { movePhoneList } from "../notificationMove";
 import { planListed, planNameAlone } from "../notificationPlan";
 import {
-  fromOldKeys,
-  isStoredNotifications,
   type JournalNotification,
-  type NotificationDraft,
-  readNotifications,
+  type NotificationFields,
   withHabit,
   withoutHabit,
   withSaved,
 } from "../notifications";
+import { createReload } from "../reload";
 import {
   clearListed,
   exactAlarmsAllowed,
@@ -30,27 +30,11 @@ import { onAppReturn } from "./useAppReturn";
 import { useHabits } from "./useHabits";
 import { useTasks } from "./useTasks";
 
-const readStored = () => {
-  const converted = fromOldKeys(
-    localStorage.getItem("reminders"),
-    localStorage.getItem("morning-todos"),
-  );
-  const value = usePersistedRef(
-    "notifications",
-    JSON.stringify(converted),
-    isStoredNotifications,
-  );
-  // Only once the new key is written, so a dying app converts again.
-  localStorage.removeItem("reminders");
-  localStorage.removeItem("morning-todos");
-
-  return value;
-};
-
-// Module-level singleton, kept on this device only. A browser stores nothing.
-const stored = reminderAvailable ? readStored() : ref("[]");
-const notifications = computed(() => readNotifications(stored.value));
-const anyOn = computed(() => notifications.value.some((n) => n.on));
+// Module-level singleton: every screen shares one list.
+const notifications = ref<JournalNotification[]>([]);
+// Until then nothing on the phone is scheduled or cancelled.
+const loaded = ref(false);
+const anyOn = computed(() => notifications.value.some((n) => n.notifies));
 
 // Android doesn't allow notifications.
 const blocked = ref(false);
@@ -101,14 +85,16 @@ const oneAtATime = (write: () => Promise<void>) => {
 const nameAlone = oneAtATime(async () => {
   const allowed = await checkPermission(false);
   inexact.value = !(await exactAlarmsAllowed());
+  // Before the list loads, what's scheduled stays.
+  if (!loaded.value) return;
 
   const planned = allowed ? planNameAlone(notifications.value) : [];
   await scheduleNameAlone(planned);
 });
 
 const listed = oneAtATime(async () => {
-  // Before both load, what's scheduled stays.
-  if (!tasksLoaded.value || !habitsLoaded.value) return;
+  // Before all three load, what's scheduled stays.
+  if (!loaded.value || !tasksLoaded.value || !habitsLoaded.value) return;
 
   const allowed = await notificationsAllowed();
   const now = DateTime.now();
@@ -132,16 +118,57 @@ const rewrite = () => {
   listed.run();
 };
 
-// Rejects when the todos or habits don't load.
-const refresh = async () => {
-  await Promise.all([
-    tasksLoaded.value ? undefined : loadTasks(),
-    habitsLoaded.value ? undefined : loadHabits(),
-  ]);
-  await listed.run();
+// ============= Loading =============
+
+const habitIds = async (): Promise<Set<string>> => {
+  if (!habitsLoaded.value) await loadHabits();
+
+  return new Set(habits.value.map((habit) => habit.id));
 };
 
-/** Keeps the todo and habit notifications in step, until the calling scope ends. */
+const fetchNotifications = async () => {
+  // A browser stored none.
+  if (reminderAvailable) await movePhoneList(habitIds);
+  notifications.value = await api.notification.list();
+  loaded.value = true;
+  rewrite();
+};
+
+// One load at a time: a second would move the phone's list alongside.
+let loading: Promise<void> | undefined;
+
+const loadNotifications = (): Promise<void> => {
+  loading ??= fetchNotifications().finally(() => (loading = undefined));
+
+  return loading;
+};
+
+const refreshNotifications = createReload(notifications, () =>
+  api.notification.list(),
+);
+
+const reloadNotifications = async () => {
+  if (!loaded.value) return loadNotifications();
+
+  await refreshNotifications();
+  rewrite();
+};
+
+// Rejects when a list doesn't load.
+const refresh = async () => {
+  try {
+    await Promise.all([
+      reloadNotifications(),
+      tasksLoaded.value ? undefined : loadTasks(),
+      habitsLoaded.value ? undefined : loadHabits(),
+    ]);
+  } finally {
+    // From the lists in memory: a server that's down still gets a plan.
+    await listed.run();
+  }
+};
+
+/** Keeps the phone's notifications in step, until the calling scope ends. */
 export function trackNotifications() {
   if (!reminderAvailable) return;
 
@@ -152,22 +179,24 @@ export function trackNotifications() {
   refresh().catch(() => {});
 }
 
-// Every edit goes through here.
-const change = async (next: JournalNotification[]) => {
-  if (JSON.stringify(next) === stored.value) return;
+// ============= Editing =============
 
+// Brings the phone in step with a list the server already has.
+const apply = async (next: JournalNotification[]) => {
   const before = notifications.value;
+  if (JSON.stringify(next) === JSON.stringify(before)) return;
+
   const kept = new Set(next.map((n) => JSON.stringify(n)));
   const changed = before.filter((n) => !kept.has(JSON.stringify(n)));
   const turnsOn = next.some(
-    (n) => n.on && !before.some((old) => old.id === n.id && old.on),
+    (n) => n.notifies && !before.some((old) => old.id === n.id && old.notifies),
   );
 
-  stored.value = JSON.stringify(next);
+  notifications.value = next;
   actionError.value = null;
   // At once: the next write may have to wait for the lists to load.
-  for (const { id } of changed) {
-    clearListed(id).catch((e) => (actionError.value = messageOf(e)));
+  for (const { number } of changed) {
+    clearListed(number).catch((e) => (actionError.value = messageOf(e)));
   }
 
   // Once refused, only turning one on asks Android again.
@@ -181,20 +210,42 @@ const change = async (next: JournalNotification[]) => {
   rewrite();
 };
 
-function saveNotification(draft: NotificationDraft) {
-  return change(withSaved(notifications.value, draft));
+// Writes to one notification, or one habit's, go in order.
+const writes = createKeyedQueue();
+
+// Each rejects when the server doesn't take it, and then nothing changes.
+// None waits for Android: its prompt would hold the dialog open.
+function createNotification(id: string, fields: NotificationFields) {
+  return writes(id, async () => {
+    const saved = await api.notification.create(id, fields);
+    void apply(withSaved(notifications.value, saved));
+  });
 }
 
-function removeNotification(id: number) {
-  return change(notifications.value.filter((n) => n.id !== id));
+function updateNotification(id: string, changes: Partial<NotificationFields>) {
+  return writes(id, async () => {
+    const saved = await api.notification.update(id, changes);
+    void apply(withSaved(notifications.value, saved));
+  });
 }
 
-function setHabitNotifications(habitId: string, chosen: number[]) {
-  return change(withHabit(notifications.value, habitId, chosen));
+function removeNotification(id: string) {
+  return writes(id, async () => {
+    await api.notification.remove(id);
+    void apply(notifications.value.filter((n) => n.id !== id));
+  });
 }
 
+function setHabitNotifications(habitId: string, chosen: string[]) {
+  return writes(`habit/${habitId}`, async () => {
+    await api.notification.setForHabit(habitId, chosen);
+    void apply(withHabit(notifications.value, habitId, chosen));
+  });
+}
+
+/** After a habit is deleted: the server has dropped it already. */
 function removeHabitFromNotifications(habitId: string) {
-  return change(withoutHabit(notifications.value, habitId));
+  return apply(withoutHabit(notifications.value, habitId));
 }
 
 async function allowExactAlarms() {
@@ -217,10 +268,13 @@ async function openSettings() {
 export function useNotifications() {
   return {
     notifications,
+    loaded,
+    loadNotifications,
+    createNotification,
+    updateNotification,
     blocked,
     inexact,
     error,
-    saveNotification,
     removeNotification,
     setHabitNotifications,
     removeHabitFromNotifications,

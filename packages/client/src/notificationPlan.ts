@@ -27,7 +27,7 @@ export const isListedId = (id: number): boolean => {
   return id % IDS_PER_NOTIFICATION >= FIRST_LISTED_ID;
 };
 
-/** Which notification a phone id belongs to. */
+/** Which notification's `number` a phone id belongs to. */
 export const notificationIdOf = (id: number): number => {
   return Math.floor(id / IDS_PER_NOTIFICATION);
 };
@@ -43,14 +43,14 @@ const toWeekly = (
   notification: JournalNotification,
   isoDay: number,
 ): LocalNotificationSchema => {
-  const { id, time, name } = notification;
+  const { number, time, name } = notification;
   const [hour, minute] = time.split(":").map(Number);
   const weekday = toPluginWeekday(isoDay);
   // The title is cut at one line; the large body shows when expanded.
   const isLong = name.length > TITLE_LINE_LENGTH;
 
   return {
-    id: id * IDS_PER_NOTIFICATION + isoDay,
+    id: number * IDS_PER_NOTIFICATION + isoDay,
     title: name,
     body: "",
     ...(isLong && { largeBody: name }),
@@ -68,7 +68,7 @@ const toWeekly = (
 export const planNameAlone = (
   list: JournalNotification[],
 ): LocalNotificationSchema[] => {
-  const alone = list.filter((n) => n.on && !listsThings(n));
+  const alone = list.filter((n) => n.notifies && !listsThings(n));
 
   return alone.flatMap((n) => n.days.map((day) => toWeekly(n, day)));
 };
@@ -84,10 +84,10 @@ const isStillAsking = (habit: Habit, date: string): boolean => {
 };
 
 // Counted on the calendar date in UTC, so a clock change doesn't shift it.
-const toDayId = (notificationId: number, date: string): number => {
+const toDayId = (number: number, date: string): number => {
   const day = DateTime.fromISO(date, { zone: "utc" });
   const dayNumber = Math.floor(day.toMillis() / 86_400_000);
-  const first = notificationId * IDS_PER_NOTIFICATION + FIRST_LISTED_ID;
+  const first = number * IDS_PER_NOTIFICATION + FIRST_LISTED_ID;
 
   return first + (dayNumber % DAY_IDS);
 };
@@ -98,7 +98,7 @@ const toDated = (
   habits: Habit[],
   at: DateTime,
 ): LocalNotificationSchema => {
-  const { id, name, todos } = notification;
+  const { number, name, todos } = notification;
   const date = at.toISODate()!;
 
   const dayTasks = todos ? tasksForDay(tasks, date) : [];
@@ -115,7 +115,7 @@ const toDated = (
   const expanded = shown.length > 0 ? shown : whole;
 
   return {
-    id: toDayId(id, date),
+    id: toDayId(number, date),
     title: name,
     body: shown.join(", "),
     ...(expanded.length > 0 && { largeBody: expanded.join("\n") }),
@@ -133,7 +133,7 @@ export const planListed = (
   habits: Habit[],
   now: DateTime,
 ): LocalNotificationSchema[] => {
-  const listed = list.filter((n) => n.on && listsThings(n));
+  const listed = list.filter((n) => n.notifies && listsThings(n));
 
   return listed.flatMap((notification) => {
     // Today and the next fourteen, for the first fourteen still ahead.

@@ -436,3 +436,59 @@ export namespace Photo {
     };
 }
 
+export namespace Notification {
+    export const name = "notification";
+    
+    export type t = {
+        /** Made by the phone, so one sent twice is one row. */
+        "id": string;
+        /** Android names an alarm by a number, made from this one. */
+        "number": number;
+        /** Client-side ciphertext, never readable by the server. */
+        "name": string;
+        /** The phone's local time. */
+        "time": DateTime;
+        /** ISO weekdays, 1 Monday to 7 Sunday. */
+        "days": number[];
+        /** How long it blocks, NULL = no time. */
+        "minutes": number | null;
+        /** Whether it lists the day's todos. */
+        "todos": boolean;
+        /** Whether the phone rings. */
+        "notifies": boolean;
+        "created_at": DateTime;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["id", String],
+            ["number", Number],
+            ["name", String],
+            ["time", Date],
+            ["days", { "kind": "array", "spec": Number }],
+            ["minutes", Number],
+            ["todos", Boolean],
+            ["notifies", Boolean],
+            ["created_at", Date],
+        ] as const,
+    };
+}
+
+export namespace NotificationHabit {
+    export const name = "notification_habit";
+    
+    export type t = {
+        "notification_id": string;
+        "habit_id": string;
+    };
+    
+    export const spec = {
+        kind: "composite" as const,
+        fields: () => [
+            ["notification_id", String],
+            ["habit_id", String],
+        ] as const,
+    };
+}
+

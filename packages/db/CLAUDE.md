@@ -19,14 +19,15 @@
   - The first CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: every row is still checked on write
   - A column created with its CHECK has a valid one from the start
   - So the server can't sort or search these columns
-- Every `date`, `timestamp` and `timestamptz` column is a luxon `DateTime` in zone `utc`, on read and write
+- Every `date`, `time`, `timestamp` and `timestamptz` column is a luxon `DateTime` in zone `utc`, on read and, except `time`, on write
   - A `date` is a civil day: UTC midnight, `.toISODate()` gives the day back. The process timezone never matters
-  - Columns: pg type parsers in `client.ts` (OIDs 1082, 1114, 1184)
+  - Columns: pg type parsers in `client.ts` (OIDs 1082, 1083, 1114, 1184)
   - Dates inside a composite value: piqued's own `parse()`, which `.yarn/patches` changes to return a `DateTime` for its `Date` spec tag
   - A column that is an array of dates: no table has one, and pg would return plain `Date`s. The first one needs its own parser in `client.ts`
   - A `DateTime` parameter: the same patch sends it as `toISO()`, which Postgres reads as a date, timestamp or timestamptz by the column it meets
+    - Not as a `time`, which takes no ISO timestamp: write an `HH:MM` string with `cast(value, "time")`
   - `client.ts` sets luxon's `throwOnInvalid` and its type flag, so every `DateTime` is typed valid
-  - Callers never use `Date`. Convert to the API's strings at the edge: `.toISODate()` for a day, `.toISO()` for an instant
+  - Callers never use `Date`. Convert to the API's strings at the edge: `.toISODate()` for a day, `.toISO()` for an instant, `.toFormat("HH:mm")` for a `time`
 - piqued's patch is in `.yarn/patches` (`@piqued/client`): re-apply with `yarn patch -u @piqued/client` when upgrading it
 - `mood` is keyed by its day (`mood_date`), not by a row id, and hangs off no entry
 - `week` is one week, unique by its Sunday (`start_date`): a CHECK refuses any other day
@@ -39,7 +40,8 @@
 - `habit.minimum` is the smallest version that still counts, NULL = none. A completion doesn't record which version was done
 - `task.repeat_on` NULL on a repeating task = the next one is counted from the day it's done
 - `prompt_response.prompt_group_id` is the question group the row came from, NULL = typed onto the entry, older than the column, or its group was deleted
-- Deleting a parent row cascades to its children (prompts, a week's habits, bucket list and habit completions, recordings, photos, prompt responses): callers don't delete children first
+- Deleting a parent row cascades to its children (prompts, a week's or notification's habit rows, bucket list and habit completions, recordings, photos, prompt responses): callers don't delete children first
+  - A deleted habit takes its rows in weeks and notifications, never the notifications
   - Except recordings and photos: a cascade leaves their files on disk, so the server deletes these rows first to get the file names
   - Except a deleted question group: its prompts go, the answers stay with a NULL group
   - Except a deleted task: the one made from it by a tick stays, with a NULL `repeated_from`

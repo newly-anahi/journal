@@ -14,10 +14,11 @@ const late = DateTime.fromISO("2026-12-24T09:00", { zone: "utc" });
 const notification = (
   fields: Partial<JournalNotification>,
 ): JournalNotification => ({
-  id: 1,
+  id: "a",
+  number: 1,
   time: "08:00",
   days: ALL_DAYS,
-  on: true,
+  notifies: true,
   name: "Morning",
   minutes: null,
   todos: false,
@@ -76,7 +77,7 @@ describe("planNameAlone", () => {
 
   it("leaves out one that is off or lists things", () => {
     const list = [
-      notification({ on: false }),
+      notification({ notifies: false }),
       notification({ todos: true }),
       notification({ habitIds: ["Floss"] }),
     ];

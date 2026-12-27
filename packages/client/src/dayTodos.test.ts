@@ -59,10 +59,11 @@ describe("dayTodos", () => {
     const morning = DateTime.fromISO(`${TODAY}T07:00`, { zone: "utc" });
     const list = [
       {
-        id: 1,
+        id: "a",
+        number: 1,
         time: "08:00",
         days: [1, 2, 3, 4, 5, 6, 7],
-        on: true,
+        notifies: true,
         name: "Morning",
         minutes: null,
         todos: true,

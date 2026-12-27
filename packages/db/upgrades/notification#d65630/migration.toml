@@ -1,0 +1,3 @@
+version = "notification#d65630"
+isolatedTx = false
+parents = [ "photo#407678" ]

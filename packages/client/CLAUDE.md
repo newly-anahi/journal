@@ -16,7 +16,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `src/router.ts` -- every route, and the guard (setup, login, status-load failure)
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
-  - Entries, tasks, habits, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
+  - Entries, tasks, habits, notifications, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
   - An entry's answers, voice notes and photos load with that entry
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
@@ -51,7 +51,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A long press on a day in the grid marks it a favorite, or unmarks it
 - Settings: notifications, theme, export, Lock
 - Exports are markdown files, made on the device: a day or a week from the bottom of its screen, every day from Settings
-  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted
+  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also lists the notifications
     - A saved mood shows only here: no screen sets or shows one
   - What's typed, recorded and picked is saved first. Something that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
@@ -119,9 +119,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Notifications
 
-- Only inside the Android app: a browser shows nothing of them
+- Only inside the Android app: in a browser, no screen shows them
 - The phone schedules them itself, so they fire with the server unreachable
-- The list of them is per phone, in `localStorage`: the server never knows
+- The list of them is in the journal, their names encrypted
+  - One an earlier version kept in `localStorage` is moved there once. The phone's copy goes only when the journal has every one
 - One kind: a name, a time, weekdays, on/off, and optionally minutes, the day's todos and habits
   - Made in Settings. Which habits it holds is picked only in each habit's own dialog
   - One with minutes can be added to the phone's calendar, as a weekly event of that length. Nothing there comes back
@@ -134,7 +135,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
 - Android refuses notifications: the list is kept, nothing is scheduled, and Settings says so
 - A tap on one opens today, unless a dialog is open
-- Every page load schedules them again: a force stop drops alarms
+- Every page load schedules them again once the list has loaded: a force stop drops alarms. A locked or offline start leaves what is set
 - An installed app too old for a plugin hides what needs it
 
 ## Tasks

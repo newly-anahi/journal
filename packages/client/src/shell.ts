@@ -208,13 +208,9 @@ const withoutUnchangedShowing = async (
   });
 };
 
-// Makes the scheduled ones of a kind, the ids `isOwn` picks, the planned ones.
-const replaceScheduled = async (
+const schedulePlanned = async (
   planned: LocalNotificationSchema[],
-  isOwn: (id: number) => boolean,
 ): Promise<void> => {
-  const plannedIds = new Set(planned.map((n) => n.id));
-  await cancelWhere((id) => isOwn(id) && !plannedIds.has(id));
   if (planned.length === 0) return;
 
   const channelId = await createReminderChannel();
@@ -230,6 +226,18 @@ const replaceScheduled = async (
   if (notifications.length === 0) return;
 
   await LocalNotifications.schedule({ notifications });
+};
+
+// Makes the scheduled ones of a kind, the ids `isOwn` picks, the planned ones.
+const replaceScheduled = async (
+  planned: LocalNotificationSchema[],
+  isOwn: (id: number) => boolean,
+): Promise<void> => {
+  await schedulePlanned(planned);
+
+  // Last: a cut leaves one ringing twice, never one missing.
+  const plannedIds = new Set(planned.map((n) => n.id));
+  await cancelWhere((id) => isOwn(id) && !plannedIds.has(id));
 };
 
 // One write at a time, so one still going can't land after a clear.

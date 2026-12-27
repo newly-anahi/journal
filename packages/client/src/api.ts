@@ -25,6 +25,7 @@ import { formatDisplayDate } from "./dates";
 import { weekOf } from "./habitWeek";
 import { getDek } from "./keyStore";
 import { parseMood, type MoodLevel } from "./mood";
+import type { JournalNotification, NotificationFields } from "./notifications";
 import { sortByName } from "./sort";
 
 const HEALTH_TIMEOUT_MS = 5000;
@@ -393,6 +394,17 @@ const decryptHabit = async (habit: Habit): Promise<Habit> => {
     text: await decrypt(habit.text),
     minimum: await decryptNullable(habit.minimum),
   };
+};
+
+const notificationById = client.notifications[":id"];
+type NotificationRow = InferResponseType<typeof notificationById.$patch, 200>;
+
+const decryptNotification = async (
+  row: NotificationRow,
+): Promise<JournalNotification> => {
+  const { habit_ids: habitIds, name, ...rest } = row;
+
+  return { ...rest, name: await decrypt(name), habitIds };
 };
 
 const decryptMood = async (row: MoodRow): Promise<Mood> => {
@@ -798,6 +810,63 @@ export const api = {
 
     remove: async (id: string): Promise<void> => {
       await ok(photoById.$delete({ param: { id } }));
+    },
+  },
+
+  notification: {
+    list: async (): Promise<JournalNotification[]> => {
+      const res = await ok(client.notifications.$get());
+      const rows = await res.json();
+      return decryptAll(rows, decryptNotification);
+    },
+
+    // Safe to send again: the server keeps one per id, its number unchanged.
+    create: async (
+      id: string,
+      fields: NotificationFields,
+    ): Promise<JournalNotification> => {
+      const { habitIds, name, ...rest } = fields;
+      const json = {
+        ...rest,
+        id,
+        name: await encrypt(name),
+        habit_ids: habitIds,
+      };
+
+      const res = await ok(
+        client.notifications.$post({ json }, giveUpAfter(REPLY_TIMEOUT_MS)),
+      );
+      const row = await res.json();
+      return decryptNotification(row);
+    },
+
+    update: async (
+      id: string,
+      changes: Partial<NotificationFields>,
+    ): Promise<JournalNotification> => {
+      const { habitIds, name, ...rest } = changes;
+      const json = {
+        ...rest,
+        name: name === undefined ? undefined : await encrypt(name),
+        habit_ids: habitIds,
+      };
+
+      const res = await ok(notificationById.$patch({ param: { id }, json }));
+      const row = await res.json();
+      return decryptNotification(row);
+    },
+
+    remove: async (id: string): Promise<void> => {
+      await ok(notificationById.$delete({ param: { id } }));
+    },
+
+    setForHabit: async (habitId: string, ids: string[]): Promise<void> => {
+      await ok(
+        habitById.notifications.$put({
+          param: { id: habitId },
+          json: { notification_ids: ids },
+        }),
+      );
     },
   },
 

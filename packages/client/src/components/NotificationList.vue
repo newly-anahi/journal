@@ -9,16 +9,17 @@ import {
 } from "@journal/ui-common";
 import { computed, onMounted, ref } from "vue";
 
+import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
 import {
   rewriteNameAlone,
   useNotifications,
 } from "../composables/useNotifications";
-import { formatWeekdays } from "../dates";
 import {
   type JournalNotification,
   notifiedHabits,
+  scheduleOf,
   sortByTime,
 } from "../notifications";
 import { notificationSettingsAvailable } from "../shell";
@@ -27,37 +28,34 @@ import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
 const {
   notifications,
+  loaded,
+  loadNotifications,
+  updateNotification,
   blocked,
   inexact,
   error,
-  saveNotification,
   allowExactAlarms,
   openSettings,
 } = useNotifications();
 
-const { habits, loaded, loadHabits } = useHabits();
 const { error: loadError, load } = useLoad();
-if (!loaded.value) load(loadHabits);
+if (!loaded.value) load(loadNotifications);
+
+const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
+const { error: habitsError, load: loadHabitList } = useLoad();
+if (!habitsLoaded.value) loadHabitList(loadHabits);
 
 onMounted(rewriteNameAlone);
 
 const sorted = computed(() => sortByTime(notifications.value));
-
-// "08:00, 30 min, every day".
-function scheduleOf(notification: JournalNotification): string {
-  const { time, minutes, days } = notification;
-  const length = minutes === null ? [] : [`${minutes} min`];
-  const on = days.length === 7 ? "every day" : formatWeekdays(days);
-
-  return [time, ...length, on].join(", ");
-}
 
 // What it holds, "" when nothing.
 function contentsOf(notification: JournalNotification): string {
   const { todos, habitIds } = notification;
   const names = notifiedHabits(notification, habits.value).map((h) => h.text);
   // Their names aren't here yet.
-  const unnamed = !loaded.value && habitIds.length > 0 ? ["Habits"] : [];
+  const isUnnamed = !habitsLoaded.value && habitIds.length > 0;
+  const unnamed = isUnnamed ? ["Habits"] : [];
   const parts = [...(todos ? ["Today's todos"] : []), ...names, ...unnamed];
 
   return parts.join(", ");
@@ -66,8 +64,11 @@ function contentsOf(notification: JournalNotification): string {
 // The open dialog: without a notification it adds one.
 const dialog = ref<{ notification?: JournalNotification } | null>(null);
 
-function setOn(notification: JournalNotification, on: boolean) {
-  saveNotification({ ...notification, on });
+// A save that fails leaves the list, and so the switch, as it was.
+const { error: saveError, attempt } = useAction();
+
+function setOn(notification: JournalNotification, notifies: boolean) {
+  attempt(() => updateNotification(notification.id, { notifies }));
 }
 </script>
 
@@ -101,19 +102,25 @@ function setOn(notification: JournalNotification, on: boolean) {
         </template>
         <template #end>
           <Switch
-            :checked="notification.on"
+            :checked="notification.notifies"
             :label="`On: ${notification.name} ${notification.time}`"
             @change="setOn(notification, $event)"
           />
         </template>
       </ListRow>
+      <Alert v-if="saveError !== null">{{ saveError }}</Alert>
       <Alert v-if="error !== null">{{ error }}</Alert>
       <PhoneLoadFailure
         v-if="!loaded && loadError !== null"
-        :message="`Habits didn't load: ${loadError}`"
-        :retry="() => load(loadHabits)"
+        :message="`Notifications didn't load: ${loadError}`"
+        :retry="() => load(loadNotifications)"
       />
-      <AddRow label="Add a notification" @add="dialog = {}" />
+      <PhoneLoadFailure
+        v-if="!habitsLoaded && habitsError !== null"
+        :message="`Habits didn't load: ${habitsError}`"
+        :retry="() => loadHabitList(loadHabits)"
+      />
+      <AddRow v-if="loaded" label="Add a notification" @add="dialog = {}" />
     </Section>
     <NotificationDialog
       v-if="dialog"

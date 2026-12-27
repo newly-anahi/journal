@@ -1,37 +1,44 @@
 import type { Habit } from "./api";
+import { formatWeekdays } from "./dates";
 import { sortHabits } from "./sort";
 
 export const MAX_NAME_LENGTH = 100;
 export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-// Android ids are a Java int, built as notification id * 100 and more.
+// The most the phone's list allowed an id.
 const MAX_ID = 20_000_000;
-// The old morning list's time, until changed.
-const MORNING_DEFAULT_TIME = "08:00";
 
 export type JournalNotification = {
-  id: number;
+  id: string;
+  /** What Android's ids are made from: a Java int, as number * 100 and more. */
+  number: number;
   time: string;
   /** ISO weekdays, Monday 1 to Sunday 7. */
   days: number[];
-  on: boolean;
+  /** Whether the phone rings. */
+  notifies: boolean;
   /** Never blank. */
   name: string;
   /** How long its calendar event runs, null for unset. */
   minutes: number | null;
   todos: boolean;
-  /** Never the habits' names: those aren't kept on the phone. */
   habitIds: string[];
 };
 
-/** One as edited: a new one has no id yet. */
-export type NotificationDraft = Omit<JournalNotification, "id"> & {
-  id?: number;
+/** What one is saved with: the server makes `number`. */
+export type NotificationFields = Omit<JournalNotification, "id" | "number">;
+
+/** One of the list the phone kept before the journal held it. */
+export type PhoneNotification = Omit<NotificationFields, "notifies"> & {
+  id: number;
+  on: boolean;
+  /** Its id in the journal, given when the move starts. */
+  uuid?: string;
 };
 
 // One saved earlier has `words`, possibly blank, and neither new field.
-type StoredNotification = Omit<JournalNotification, "name" | "minutes"> & {
+type StoredNotification = Omit<PhoneNotification, "name" | "minutes"> & {
   name?: string;
   words?: string;
   minutes?: number | null;
@@ -49,7 +56,7 @@ const parseJson = (value: string): unknown => {
   }
 };
 
-// The fields an old reminder and a notification share.
+// The fields that say when it fires.
 const hasSlot = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== "object" || value === null) return false;
   const { id, time, days, on } = value as Record<string, unknown>;
@@ -107,17 +114,17 @@ export const nameForTime = (time: string): string => {
   return time < "17:00" ? "Afternoon" : "Evening";
 };
 
-const toNotification = (stored: StoredNotification): JournalNotification => {
-  const { id, time, days, on, todos, habitIds } = stored;
+const toNotification = (stored: StoredNotification): PhoneNotification => {
+  const { id, uuid, time, days, on, todos, habitIds } = stored;
   const text = stored.name ?? stored.words ?? "";
   const name = text.trim() === "" ? nameForTime(time) : text;
   const minutes = stored.minutes ?? null;
 
-  return { id, time, days, on, name, minutes, todos, habitIds };
+  return { id, uuid, time, days, on, name, minutes, todos, habitIds };
 };
 
 /** The list in a string `isStoredNotifications` accepts, in today's shape. */
-export const readNotifications = (value: string): JournalNotification[] => {
+export const readNotifications = (value: string): PhoneNotification[] => {
   return (JSON.parse(value) as StoredNotification[]).map(toNotification);
 };
 
@@ -131,7 +138,18 @@ export const listsThings = (notification: JournalNotification): boolean => {
 export const sortByTime = (
   list: JournalNotification[],
 ): JournalNotification[] => {
-  return [...list].sort((a, b) => a.time.localeCompare(b.time) || a.id - b.id);
+  return [...list].sort(
+    (a, b) => a.time.localeCompare(b.time) || a.number - b.number,
+  );
+};
+
+/** "08:00, 30 min, every day". */
+export const scheduleOf = (notification: JournalNotification): string => {
+  const { time, minutes, days } = notification;
+  const length = minutes === null ? [] : [`${minutes} min`];
+  const on = days.length === 7 ? "every day" : formatWeekdays(days);
+
+  return [time, ...length, on].join(", ");
 };
 
 /** The habits it reminds of, as Lists orders them: no stopped or deleted one. */
@@ -146,12 +164,14 @@ export const notifiedHabits = (
   return sortHabits(held);
 };
 
-/** The notifications that are on and hold the habit. */
+/** The notifications that ring and hold the habit. */
 export const habitNotifications = (
   list: JournalNotification[],
   habitId: string,
 ): JournalNotification[] => {
-  return sortByTime(list.filter((n) => n.on && n.habitIds.includes(habitId)));
+  return sortByTime(
+    list.filter((n) => n.notifies && n.habitIds.includes(habitId)),
+  );
 };
 
 // ============= Editing =============
@@ -167,16 +187,15 @@ const withoutFrom = (
   return { ...notification, habitIds };
 };
 
+/** The list with `saved` in place of the one with its id, or added. */
 export const withSaved = (
   list: JournalNotification[],
-  draft: NotificationDraft,
+  saved: JournalNotification,
 ): JournalNotification[] => {
-  const highest = Math.max(0, ...list.map((n) => n.id));
-  const id = draft.id ?? highest + 1;
-  const saved = { ...draft, id };
+  const isListed = list.some((n) => n.id === saved.id);
 
-  if (draft.id === undefined) return [...list, saved];
-  return list.map((n) => (n.id === id ? saved : n));
+  if (!isListed) return [...list, saved];
+  return list.map((n) => (n.id === saved.id ? saved : n));
 };
 
 export const withoutHabit = (
@@ -190,7 +209,7 @@ export const withoutHabit = (
 export const withHabit = (
   list: JournalNotification[],
   habitId: string,
-  chosen: number[],
+  chosen: string[],
 ): JournalNotification[] => {
   return list.map((n) => {
     if (!chosen.includes(n.id)) return withoutFrom(n, habitId);
@@ -198,89 +217,4 @@ export const withHabit = (
 
     return { ...n, habitIds: [...n.habitIds, habitId] };
   });
-};
-
-// ============= The two old keys =============
-
-type OldReminder = {
-  id: number;
-  time: string;
-  text: string;
-  days: number[];
-  on: boolean;
-};
-type OldMorning = { time: string; on: boolean };
-
-const isOldReminder = (value: unknown): value is OldReminder => {
-  if (!hasSlot(value)) return false;
-  const { text } = value;
-
-  return (
-    typeof text === "string" &&
-    text.trim() !== "" &&
-    text.length <= MAX_NAME_LENGTH
-  );
-};
-
-// The app's own example, never touched.
-const isExample = (reminder: OldReminder): boolean => {
-  return (
-    reminder.id === 1 &&
-    reminder.time === "23:00" &&
-    reminder.text === "Time to journal" &&
-    reminder.days.length === ALL_DAYS.length &&
-    !reminder.on
-  );
-};
-
-const readReminders = (stored: string | null): OldReminder[] => {
-  const list = stored === null ? undefined : parseJson(stored);
-  if (!Array.isArray(list) || !list.every(isOldReminder)) return [];
-
-  return hasOwnIds(list) ? list : [];
-};
-
-const readMorning = (stored: string | null): OldMorning | null => {
-  const setting = stored === null ? undefined : parseJson(stored);
-  if (typeof setting !== "object" || setting === null) return null;
-
-  const { time, on } = setting as Record<string, unknown>;
-  if (typeof time !== "string" || !isTime(time)) return null;
-
-  return typeof on === "boolean" ? { time, on } : null;
-};
-
-/** The list made from the stored reminders and morning list, null for no key. */
-export const fromOldKeys = (
-  reminders: string | null,
-  morning: string | null,
-): JournalNotification[] => {
-  const kept = readReminders(reminders).filter((r) => !isExample(r));
-  const list: StoredNotification[] = kept.map((reminder) => ({
-    id: reminder.id,
-    time: reminder.time,
-    days: reminder.days,
-    on: reminder.on,
-    words: reminder.text,
-    todos: false,
-    habitIds: [],
-  }));
-
-  const setting = readMorning(morning);
-  // The app wrote its default on its own, so the key alone says nothing.
-  const isUntouched =
-    setting?.on === false && setting.time === MORNING_DEFAULT_TIME;
-  if (setting !== null && !isUntouched) {
-    list.push({
-      id: Math.max(0, ...list.map((n) => n.id)) + 1,
-      time: setting.time,
-      days: ALL_DAYS,
-      on: setting.on,
-      words: "",
-      todos: true,
-      habitIds: [],
-    });
-  }
-
-  return list.map(toNotification);
 };

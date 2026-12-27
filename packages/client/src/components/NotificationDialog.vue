@@ -36,9 +36,13 @@ const props = defineProps<{ notification?: JournalNotification }>();
 
 const emit = defineEmits<{ close: [] }>();
 
-const { saveNotification, removeNotification } = useNotifications();
+// Made once, so a create sent again is the same notification.
+const newId = crypto.randomUUID();
+
+const { createNotification, updateNotification, removeNotification } =
+  useNotifications();
 const { habits } = useHabits();
-const { error, attempt } = useAction();
+const { error, attempt, attemptOnce } = useAction();
 
 const name = ref(props.notification?.name ?? "");
 const time = ref(props.notification?.time ?? "");
@@ -80,30 +84,46 @@ async function addToCalendar() {
 
 // ============= Saving =============
 
-function save() {
-  saveNotification({
-    id: props.notification?.id,
+const saving = ref(false);
+
+async function save() {
+  const fields = {
     time: time.value,
     days: days.value,
-    on: props.notification?.on ?? true,
     name: trimmed.value,
     minutes: minutes.value ?? null,
     todos: todos.value,
-    habitIds: props.notification?.habitIds ?? [],
-  });
-  emit("close");
+  };
+  const id = props.notification?.id;
+
+  saving.value = true;
+  const saved = await attemptOnce("save", () =>
+    id === undefined
+      ? createNotification(newId, {
+          ...fields,
+          notifies: true,
+          habitIds: [],
+        })
+      : updateNotification(id, fields),
+  );
+  saving.value = false;
+  if (saved) emit("close");
 }
 
-function remove(id: number) {
-  removeNotification(id);
-  emit("close");
+const deleting = ref(false);
+
+async function remove(id: string) {
+  deleting.value = true;
+  const removed = await attemptOnce("delete", () => removeNotification(id));
+  deleting.value = false;
+  if (removed) emit("close");
 }
 </script>
 
 <template>
   <FormDialog
     :title="notification ? 'Edit notification' : 'New notification'"
-    :saving="false"
+    :saving="saving"
     :can-save="canSave"
     :error="error"
     :focus-first="!notification"
@@ -116,6 +136,7 @@ function remove(id: number) {
             : '',
       }
     "
+    :deleting="deleting"
     @delete="notification && remove(notification.id)"
     @save="save"
     @close="emit('close')"

@@ -42,6 +42,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Which days have a mood, never which mood: every mood ciphertext has the same length, so length says nothing
   - Which weeks have a note and about how long it is, never its text
   - Which voice notes have a transcript and about how long it is, never its text
+  - Each notification's time, days, length, whether it rings or lists todos, and which habits it holds, never its name
 - Transcribing sends nothing out: the device runs the model, and the journal's own server serves the model and the engine
 - Single user per instance
   - Friends run their own instance
@@ -57,7 +58,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A malicious server that serves altered client code (the client JS comes from the same host)
   - No login rate limit: Tailscale is the outer wall
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
-    - They are never sent to the server
+    - The server gets a notification's name encrypted, and has the todo and habit names encrypted already
   - The export file, a downloaded voice note and a downloaded photo are plaintext wherever they are saved
   - "Save and add to calendar" on a phone notification hands its name, time and days to the phone's calendar app
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
@@ -206,6 +207,8 @@ habit                  id, text, minimum (null = none), times_per_week (1 to 7),
 habit_completion       habit_id (ON DELETE CASCADE), done_date (composite PK)
 habit_week             week_id, habit_id (composite PK, both FKs ON DELETE CASCADE), times_per_week (1 to 7)
 lesson                 id, text, created_at
+notification           id (made by the phone), number (identity, UNIQUE), name, time, days (ISO weekdays, never empty), minutes (1 to 1439, null = blocks no time), todos, notifies, created_at
+notification_habit     notification_id, habit_id (composite PK, both FKs ON DELETE CASCADE)
 
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_hash_salt, wrapped_dek, created_at
 ```
@@ -214,7 +217,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
   - `habit_text_ciphertext` is valid from the start: the table never held plaintext
 - Every referencing column is indexed
-- Deleting a parent cascades to its children: a prompt group takes its prompts, a bucket list item takes its completions, a habit takes its completions and week rows, a week takes its habit rows
+- Deleting a parent cascades to its children: a prompt group takes its prompts, a bucket list item takes its completions, a habit takes its completions, week rows and place in notifications, a notification takes its habit rows, a week takes its habit rows
 
 - One entry per day
   - `entry_date` is UNIQUE
@@ -268,6 +271,10 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Weeks
   - Sunday to Saturday, a row each, keyed by its Sunday
   - `note` is what to change after it: an emptied box saves an encrypted empty string
+- Notifications
+  - The phone schedules every one itself: the server never rings
+  - `time` is the phone's local time, with no date or zone
+  - Android names an alarm by a number, made from `number`
 - Single user, so nothing is owner-scoped
 
 Date/time typing
@@ -319,6 +326,11 @@ Exists today
   - POST (`text`, `times_per_week`, `week_start`, optional `minimum`), DELETE (also removes its completions)
   - PATCH `/:id` (`text`, `minimum`, `times_per_week`, `active`; a null `minimum` clears it, the last two need `week_start`)
   - PUT and DELETE `/habits/:id/completions/:date`: both 204 and idempotent; PUT on a missing habit is a 404
+- `notifications`
+  - GET: every one by `number`, each with its `habit_ids`
+  - POST (every field, the client's `id`): a repeat replaces the fields, `number` unchanged
+  - PATCH `/:id` (any field; `habit_ids` replaces the whole set), 404 when gone, DELETE
+  - PUT `/habits/:id/notifications` (`notification_ids`): the habit in exactly these, 204; a missing habit or notification is a 404
 - `moods`
   - GET: every row, `{ mood_date, value }`
   - PUT `/moods/:date` (`value`): creates or replaces, returns the row
@@ -349,6 +361,7 @@ Exists today
   - Middleware guards every `/api/*` route except `/api/auth/*` and `/api/health`
 - Markdown export (a day, a week or all days) is built in the client from decrypted data
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
+  - The one of all days also lists the notifications
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
