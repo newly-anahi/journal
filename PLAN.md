@@ -60,7 +60,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - The server gets a notification's name encrypted, and has the todo and habit names encrypted already
   - The export file, a downloaded voice note and a downloaded photo are plaintext wherever they are saved
-  - "Save and add to calendar" on a phone notification hands its name, time and days to the phone's calendar app
+  - "Add to calendar" on a phone notification hands its name, time, length and days to the phone's calendar app
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -378,7 +378,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
-  - Four tabs: Today, Week, Lists, Past. Settings, a question set and a question open over them
+  - Four tabs: Today, Week, Lists, Past. Settings, a question set, a question and a notification open over them
   - They live under `/journal`, and every other address but login and setup leads to today
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
@@ -389,7 +389,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A todo's dialog picks its day: today, tomorrow, no day, or a date
 - Habits are on Today, in Week and under Lists
   - A habit's minimum, when set, shows under its name
-  - A notification's "Save and add to calendar" blocks time in the phone's calendar
+  - Notifications are under the habits in Lists. One with an end time has "Add to calendar", which blocks that time in the phone's calendar
 - Week: a tab with the week's days, habits, todos done, last week's note and a box for what to change next week
 - On this day: a line at the bottom of a day linking to a month ago and to the same day in earlier years
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`

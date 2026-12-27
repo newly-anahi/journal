@@ -69,6 +69,7 @@ const overTitle = computed(() => {
   if (route.name === "phone-question") {
     return formatHeaderDay(date.value, today.value);
   }
+  if (route.name === "phone-notification") return "Notification";
   return route.name === "phone-set" ? "Question set" : undefined;
 });
 const title = computed(

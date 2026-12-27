@@ -164,14 +164,12 @@ export const notifiedHabits = (
   return sortHabits(held);
 };
 
-/** The notifications that ring and hold the habit. */
+/** The notifications that hold the habit, silent ones too. */
 export const habitNotifications = (
   list: JournalNotification[],
   habitId: string,
 ): JournalNotification[] => {
-  return sortByTime(
-    list.filter((n) => n.notifies && n.habitIds.includes(habitId)),
-  );
+  return sortByTime(list.filter((n) => n.habitIds.includes(habitId)));
 };
 
 // ============= Editing =============
@@ -203,6 +201,17 @@ export const withoutHabit = (
   habitId: string,
 ): JournalNotification[] => {
   return list.map((n) => withoutFrom(n, habitId));
+};
+
+/** The habits to save: those picked, and the stopped ones already held. */
+export const chosenHabitIds = (
+  held: string[],
+  habits: Habit[],
+  picked: string[],
+): string[] => {
+  const stopped = habits.filter((h) => !h.active && held.includes(h.id));
+
+  return [...picked, ...stopped.map((h) => h.id)];
 };
 
 /** The habit in exactly the notifications in `chosen`. */

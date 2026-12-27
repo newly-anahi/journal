@@ -156,7 +156,9 @@ async function remove(id: string) {
       />
     </Field>
     <Field v-if="canNotify && loaded" label="Notifications" group>
-      <p v-if="choices.length === 0" class="none">Make one in Settings first</p>
+      <p v-if="choices.length === 0" class="none">
+        Add one in Lists, under Habits, first
+      </p>
       <div v-else class="pills">
         <Chip
           v-for="notification in choices"
@@ -165,8 +167,7 @@ async function remove(id: string) {
           :aria-pressed="chosen.includes(notification.id)"
           @click="toggle(notification.id)"
         >
-          {{ notification.name }} {{ notification.time
-          }}{{ notification.notifies ? "" : ", off" }}
+          {{ notification.name }} {{ notification.time }}
         </Chip>
       </div>
     </Field>
@@ -186,15 +187,7 @@ async function remove(id: string) {
 @use "../styles/phone" as p;
 
 .pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-// A long name wraps inside its pill.
-.pills .chip {
-  flex-shrink: 1;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  @include p.pills;
 }
 .none {
   @include p.note;

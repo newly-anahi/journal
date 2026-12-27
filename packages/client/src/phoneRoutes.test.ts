@@ -24,6 +24,11 @@ describe("backStep", () => {
     expect(step({ name: "phone-set" }, false)).toBe("questions");
   });
 
+  it("returns from a notification, to the habits with nothing before", () => {
+    expect(step({ name: "phone-notification" })).toBe("previous");
+    expect(step({ name: "phone-notification" }, false)).toBe("habits");
+  });
+
   it("returns from a question, Settings, and a day opened from a tab", () => {
     const question = { name: "phone-question", date: "2026-12-01" };
     const opened = { name: "phone-day", date: TODAY, from: "week" };
@@ -87,8 +92,9 @@ describe("litTab", () => {
     );
   });
 
-  it("lights Lists on a set's page", () => {
+  it("lights Lists on a set's page and a notification's", () => {
     expect(litTab({ name: "phone-set" }, TODAY)).toBe("phone-lists");
+    expect(litTab({ name: "phone-notification" }, TODAY)).toBe("phone-lists");
   });
 
   it("lights none on a past day reached with the arrows from today", () => {

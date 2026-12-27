@@ -1,54 +1,53 @@
 <script setup lang="ts">
 import {
-  Choice,
+  Alert,
   Field,
   FormDialog,
-  Icon,
-  ListRow,
-  Switch,
   TextInput,
   WeekdayPicker,
 } from "@journal/ui-common";
-import { Calendar } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
-import { blockTime } from "../blockTime";
 import { useAction } from "../composables/useAction";
-import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
+import { endAfter, lengthBetween, movedEnd } from "../notificationEnd";
 import {
   ALL_DAYS,
   isTime,
   type JournalNotification,
   MAX_NAME_LENGTH,
   nameForTime,
-  notifiedHabits,
 } from "../notifications";
-
-const MINUTE_CHOICES = [
-  { value: undefined, label: "None" },
-  ...[15, 30, 45, 60, 90].map((value) => ({ value, label: String(value) })),
-];
 
 // Mounted only while open, so the drafts start from the notification each time.
 // Without a notification it adds one.
 const props = defineProps<{ notification?: JournalNotification }>();
 
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; added: [id: string] }>();
 
 // Made once, so a create sent again is the same notification.
 const newId = crypto.randomUUID();
 
-const { createNotification, updateNotification, removeNotification } =
-  useNotifications();
-const { habits } = useHabits();
-const { error, attempt, attemptOnce } = useAction();
+const { createNotification, updateNotification } = useNotifications();
+const { error, attemptOnce } = useAction();
 
 const name = ref(props.notification?.name ?? "");
 const time = ref(props.notification?.time ?? "");
-const minutes = ref(props.notification?.minutes ?? undefined);
+const end = ref(
+  props.notification
+    ? endAfter(props.notification.time, props.notification.minutes)
+    : "",
+);
 const days = ref(props.notification?.days ?? ALL_DAYS);
-const todos = ref(props.notification?.todos ?? false);
+
+// The last whole start, as a box being retyped reads "".
+let start = time.value;
+watch(time, (next) => {
+  if (!isTime(next)) return;
+
+  if (start !== "") end.value = movedEnd(end.value, start, next);
+  start = next;
+});
 
 // What a name left blank is saved as, shown grey in its box.
 const timeName = computed(() => nameForTime(time.value));
@@ -56,43 +55,22 @@ const trimmed = computed(() => {
   const typed = name.value.trim().slice(0, MAX_NAME_LENGTH).trim();
   return typed === "" ? timeName.value : typed;
 });
-const habitNames = computed(() => {
-  if (props.notification === undefined) return [];
-
-  const held = notifiedHabits(props.notification, habits.value);
-  return held.map((habit) => habit.text);
-});
-const canSave = computed(() => isTime(time.value) && days.value.length > 0);
-
-// ============= Calendar =============
-
-const eventTimes = computed(() => {
-  const length = minutes.value;
-  if (length === undefined || !canSave.value) return null;
-
-  return { time: time.value, minutes: length, days: days.value };
-});
-
-// Saved too, so the event matches what's kept. Not opened: the dialog stays.
-async function addToCalendar() {
-  const times = eventTimes.value;
-  if (times === null) return;
-
-  const opened = await attempt(() => blockTime(trimmed.value, times));
-  if (opened) save();
-}
-
-// ============= Saving =============
+const isEndAtStart = computed(
+  () => isTime(time.value) && end.value === time.value,
+);
+const canSave = computed(
+  () => isTime(time.value) && !isEndAtStart.value && days.value.length > 0,
+);
 
 const saving = ref(false);
 
+// A dialog closed meanwhile emits nothing, so nobody is moved.
 async function save() {
   const fields = {
     time: time.value,
     days: days.value,
     name: trimmed.value,
-    minutes: minutes.value ?? null,
-    todos: todos.value,
+    minutes: lengthBetween(time.value, end.value),
   };
   const id = props.notification?.id;
 
@@ -101,22 +79,17 @@ async function save() {
     id === undefined
       ? createNotification(newId, {
           ...fields,
+          todos: false,
           notifies: true,
           habitIds: [],
         })
       : updateNotification(id, fields),
   );
   saving.value = false;
-  if (saved) emit("close");
-}
+  if (!saved) return;
 
-const deleting = ref(false);
-
-async function remove(id: string) {
-  deleting.value = true;
-  const removed = await attemptOnce("delete", () => removeNotification(id));
-  deleting.value = false;
-  if (removed) emit("close");
+  if (id === undefined) emit("added", newId);
+  else emit("close");
 }
 </script>
 
@@ -127,17 +100,6 @@ async function remove(id: string) {
     :can-save="canSave"
     :error="error"
     :focus-first="!notification"
-    :deletes="
-      notification && {
-        title: 'Delete this notification?',
-        message:
-          habitNames.length > 0
-            ? `No longer reminds you of: ${habitNames.join(', ')}`
-            : '',
-      }
-    "
-    :deleting="deleting"
-    @delete="notification && remove(notification.id)"
     @save="save"
     @close="emit('close')"
   >
@@ -148,51 +110,15 @@ async function remove(id: string) {
         :placeholder="timeName"
       />
     </Field>
-    <Field label="Time">
+    <Field label="Start">
       <TextInput v-model="time" type="time" />
     </Field>
-    <Field label="Time to block, in minutes" group>
-      <Choice v-model="minutes" :options="MINUTE_CHOICES" label="Minutes" />
-      <button
-        v-if="eventTimes !== null"
-        type="button"
-        class="calendar"
-        @click="addToCalendar"
-      >
-        <Icon :icon="Calendar" :size="18" />
-        Save and add to calendar
-      </button>
+    <Field label="End, to block time">
+      <TextInput v-model="end" type="time" />
+      <Alert v-if="isEndAtStart">The end can't be the same as the start</Alert>
     </Field>
     <Field label="Days" group>
       <WeekdayPicker v-model="days" aria-label="Days" />
     </Field>
-    <ListRow>
-      Today's todos
-      <template #end>
-        <Switch
-          :checked="todos"
-          label="Today's todos"
-          @change="todos = $event"
-        />
-      </template>
-    </ListRow>
-    <p v-if="habitNames.length > 0" class="habits">
-      Habits: {{ habitNames.join(", ") }}
-    </p>
   </FormDialog>
 </template>
-
-<style scoped lang="scss">
-@use "../styles/phone" as p;
-
-.calendar {
-  @include p.link;
-  align-self: flex-start;
-  gap: 0.25rem;
-}
-.habits {
-  @include p.note;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-</style>

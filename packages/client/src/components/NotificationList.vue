@@ -1,51 +1,31 @@
 <script setup lang="ts">
-import {
-  AddRow,
-  Alert,
-  Button,
-  ListRow,
-  Section,
-  Switch,
-} from "@journal/ui-common";
-import { computed, onMounted, ref } from "vue";
+import { AddRow, Alert, ListRow, Section, Switch } from "@journal/ui-common";
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
-import {
-  rewriteNameAlone,
-  useNotifications,
-} from "../composables/useNotifications";
+import { useNotifications } from "../composables/useNotifications";
+import { formatLength, formatWeekdays } from "../dates";
 import {
   type JournalNotification,
   notifiedHabits,
-  scheduleOf,
   sortByTime,
 } from "../notifications";
-import { notificationSettingsAvailable } from "../shell";
 import NotificationDialog from "./NotificationDialog.vue";
+import NotificationProblems from "./NotificationProblems.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
-const {
-  notifications,
-  loaded,
-  loadNotifications,
-  updateNotification,
-  blocked,
-  inexact,
-  error,
-  allowExactAlarms,
-  openSettings,
-} = useNotifications();
+const router = useRouter();
+const { notifications, loaded, loadNotifications, updateNotification } =
+  useNotifications();
 
 const { error: loadError, load } = useLoad();
 if (!loaded.value) load(loadNotifications);
 
-const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
-const { error: habitsError, load: loadHabitList } = useLoad();
-if (!habitsLoaded.value) loadHabitList(loadHabits);
-
-onMounted(rewriteNameAlone);
+// The habit list beside this one loads them, and says when it can't.
+const { habits, loaded: habitsLoaded } = useHabits();
 
 const sorted = computed(() => sortByTime(notifications.value));
 
@@ -56,18 +36,27 @@ function contentsOf(notification: JournalNotification): string {
   // Their names aren't here yet.
   const isUnnamed = !habitsLoaded.value && habitIds.length > 0;
   const unnamed = isUnnamed ? ["Habits"] : [];
-  const parts = [...(todos ? ["Today's todos"] : []), ...names, ...unnamed];
+  const parts = [...names, ...unnamed, ...(todos ? ["Today's todos"] : [])];
 
   return parts.join(", ");
 }
 
-// The open dialog: without a notification it adds one.
-const dialog = ref<{ notification?: JournalNotification } | null>(null);
+function open(id: string) {
+  return router.push({ name: "phone-notification", params: { id } });
+}
+
+// Whether the dialog for a new one is open.
+const adding = ref(false);
+
+function onAdded(id: string) {
+  adding.value = false;
+  open(id);
+}
 
 // A save that fails leaves the list, and so the switch, as it was.
 const { error: saveError, attempt } = useAction();
 
-function setOn(notification: JournalNotification, notifies: boolean) {
+function setNotifies(notification: JournalNotification, notifies: boolean) {
   attempt(() => updateNotification(notification.id, { notifies }));
 }
 </script>
@@ -75,67 +64,77 @@ function setOn(notification: JournalNotification, notifies: boolean) {
 <template>
   <div class="notification-list">
     <Section title="Notifications">
-      <div v-if="blocked" class="blocked">
-        <Alert>Android doesn't allow Journal's notifications</Alert>
-        <Button v-if="notificationSettingsAvailable" @click="openSettings">
-          Open Android's settings
-        </Button>
-      </div>
-      <ListRow v-if="inexact">
-        Notifications can arrive late
-        <template #end>
-          <Button @click="allowExactAlarms">Allow exact time</Button>
-        </template>
-      </ListRow>
-      <ListRow
-        v-for="notification in sorted"
-        :key="notification.id"
-        opens
-        @open="dialog = { notification }"
-      >
-        {{ notification.name }}
-        <template #below>
-          <span>{{ scheduleOf(notification) }}</span>
-          <span v-if="contentsOf(notification) !== ''">
-            {{ contentsOf(notification) }}
+      <NotificationProblems>
+        <ListRow
+          v-for="notification in sorted"
+          :key="notification.id"
+          opens
+          @open="open(notification.id)"
+        >
+          <span class="line">
+            <span class="when">
+              <span>{{ notification.time }}</span>
+              <span v-if="notification.minutes !== null" class="more">
+                {{ formatLength(notification.minutes) }}
+              </span>
+            </span>
+            <span class="what">
+              <span>{{ notification.name }}</span>
+              <span v-if="notification.days.length < 7" class="more">
+                {{ formatWeekdays(notification.days) }}
+              </span>
+              <span v-if="contentsOf(notification) !== ''" class="more">
+                {{ contentsOf(notification) }}
+              </span>
+            </span>
           </span>
-        </template>
-        <template #end>
-          <Switch
-            :checked="notification.notifies"
-            :label="`On: ${notification.name} ${notification.time}`"
-            @change="setOn(notification, $event)"
-          />
-        </template>
-      </ListRow>
-      <Alert v-if="saveError !== null">{{ saveError }}</Alert>
-      <Alert v-if="error !== null">{{ error }}</Alert>
+          <template #end>
+            <Switch
+              :checked="notification.notifies"
+              :label="`Notify: ${notification.name} ${notification.time}`"
+              @change="setNotifies(notification, $event)"
+            />
+          </template>
+        </ListRow>
+        <Alert v-if="saveError !== null">{{ saveError }}</Alert>
+      </NotificationProblems>
       <PhoneLoadFailure
         v-if="!loaded && loadError !== null"
         :message="`Notifications didn't load: ${loadError}`"
         :retry="() => load(loadNotifications)"
       />
-      <PhoneLoadFailure
-        v-if="!habitsLoaded && habitsError !== null"
-        :message="`Habits didn't load: ${habitsError}`"
-        :retry="() => loadHabitList(loadHabits)"
-      />
-      <AddRow v-if="loaded" label="Add a notification" @add="dialog = {}" />
+      <AddRow v-if="loaded" label="Add a notification" @add="adding = true" />
     </Section>
     <NotificationDialog
-      v-if="dialog"
-      :notification="dialog.notification"
-      @close="dialog = null"
+      v-if="adding"
+      @added="onAdded"
+      @close="adding = false"
     />
   </div>
 </template>
 
 <style scoped lang="scss">
-.blocked {
+@use "../styles/phone" as p;
+
+.line {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
-  padding-block: 0.75rem;
+}
+.when,
+.what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+// Fits "23 h 59 min", so the names line up.
+.when {
+  flex: 0 0 5rem;
+}
+.what {
+  flex: 1;
+}
+.more {
+  @include p.note;
 }
 </style>

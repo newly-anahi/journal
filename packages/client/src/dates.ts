@@ -10,6 +10,10 @@ const HEADER_DAY_FORMAT = "ccc d LLL";
 const DAY_OF_MONTH_FORMAT = "ccc d";
 const RECORDING_TIME_FORMAT = "d LLL, HH:mm";
 const VOICE_NOTE_NAME_FORMAT = "yyyy-MM-dd-'voice-note'-HHmm";
+// –
+const RANGE_DASH = "\u2013";
+// Fewer days in a row are named one by one.
+const MIN_RANGE_DAYS = 3;
 
 /** "July 19, 2026" from a `YYYY-MM-DD` date: an entry's default name and the export. */
 export const formatDisplayDate = (isoDate: string): string => {
@@ -25,14 +29,54 @@ export const formatShortWeekday = (isoDate: string): string => {
   );
 };
 
-/** "Every day" or "Sun, Wed" from ISO weekdays, Monday 1. */
+const dayAfter = (day: number): number => {
+  return (day % 7) + 1;
+};
+
+// The picked days in a row from `start`. Never ends when all seven are.
+const runFrom = (start: number, picked: Set<number>): number[] => {
+  const run: number[] = [];
+  for (let day = start; picked.has(day); day = dayAfter(day)) {
+    run.push(day);
+  }
+
+  return run;
+};
+
+const formatRun = (run: number[]): string => {
+  const names = run.map((day) => formatIsoWeekday(day));
+  if (run.length < MIN_RANGE_DAYS) return names.join(", ");
+
+  return `${names.at(0)}${RANGE_DASH}${names.at(-1)}`;
+};
+
+/** "Every day", "Mon–Fri" or "Mon–Wed, Fri" from ISO weekdays, Monday 1. */
 export const formatWeekdays = (days: number[]): string => {
   if (days.length === 7) return "Every day";
 
-  const sorted = WEEKDAYS_SHOWN.filter((day) => days.includes(day));
-  const names = sorted.map((day) => formatIsoWeekday(day));
+  const picked = new Set(days);
+  // A run starts on a day whose day before isn't picked.
+  const starts = WEEKDAYS_SHOWN.filter((day) => {
+    const before = days.find((other) => dayAfter(other) === day);
+    return picked.has(day) && before === undefined;
+  });
+  const runs = starts.map((start) => runFrom(start, picked));
 
-  return names.join(", ");
+  return runs.map(formatRun).join(", ");
+};
+
+/** "08:00", or "08:00–08:30" with an end. */
+export const formatTimeRange = (time: string, end: string): string => {
+  return end === "" ? time : `${time}${RANGE_DASH}${end}`;
+};
+
+/** "30 min", "2 h" or "2 h 30 min" from a length in minutes. */
+export const formatLength = (minutes: number): string => {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 };
 
 /** "Mon" from an ISO weekday. */

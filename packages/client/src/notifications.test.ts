@@ -2,11 +2,26 @@
 // no error, and an unreadable list is replaced by an empty one.
 import { describe, expect, it } from "vitest";
 
+import type { Habit } from "./api";
 import {
   ALL_DAYS,
+  chosenHabitIds,
   isStoredNotifications,
   readNotifications,
 } from "./notifications";
+
+describe("chosenHabitIds", () => {
+  const habit = (id: string, active: boolean) => ({ id, active }) as Habit;
+
+  it("keeps a held habit that's stopped, and drops a deleted one", () => {
+    const habits = [habit("run", true), habit("read", false)];
+
+    expect(chosenHabitIds(["read", "gone"], habits, ["run"])).toEqual([
+      "run",
+      "read",
+    ]);
+  });
+});
 
 describe("readNotifications", () => {
   // As the phone stored them before a name and minutes.

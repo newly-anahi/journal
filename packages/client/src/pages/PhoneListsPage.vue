@@ -10,12 +10,14 @@ import {
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import NotificationList from "../components/NotificationList.vue";
 import PhoneBucketList from "../components/PhoneBucketList.vue";
 import PhoneHabitList from "../components/PhoneHabitList.vue";
 import PhoneLessonList from "../components/PhoneLessonList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
+import { reminderAvailable } from "../shell";
 
 // The list shown lives in the URL (`?list=bucket`), none for todos.
 const LISTS = [
@@ -52,7 +54,10 @@ function show(list: string | undefined) {
       class="tabs"
       @update:model-value="show"
     />
-    <PhoneHabitList v-if="shown === 'habits'" @ready="ready = true" />
+    <template v-if="shown === 'habits'">
+      <PhoneHabitList @ready="ready = true" />
+      <NotificationList v-if="reminderAvailable" />
+    </template>
     <PhoneSetList v-else-if="shown === 'questions'" @ready="ready = true" />
     <PhoneBucketList v-else-if="shown === 'bucket'" @ready="ready = true" />
     <PhoneLessonList v-else-if="shown === 'lessons'" @ready="ready = true" />

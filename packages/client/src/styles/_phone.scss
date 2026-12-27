@@ -10,6 +10,19 @@
   padding: 0.75rem 0.25rem 0;
 }
 
+// Chips to pick from. A long name wraps inside its pill.
+@mixin pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .chip {
+    flex-shrink: 1;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
 // Text that can be tapped.
 @mixin link {
   @include m.bare;

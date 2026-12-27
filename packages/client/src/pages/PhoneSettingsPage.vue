@@ -10,13 +10,11 @@ import {
 import { computed, ref, watch } from "vue";
 
 import ExportButton from "../components/ExportButton.vue";
-import NotificationList from "../components/NotificationList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
 import { sendUnsentOf, useUnsent } from "../composables/useUploads";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
 import { saveAll } from "../pageSave";
-import { reminderAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
 const SAVE_WAIT_MS = 5000;
@@ -88,7 +86,6 @@ watch(isAllSaved, (isSaved) => {
 
 <template>
   <PhoneScreen class="phone-settings">
-    <NotificationList v-if="reminderAvailable" />
     <Section title="Journal">
       <ListRow>
         Look

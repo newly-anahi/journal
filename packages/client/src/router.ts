@@ -7,6 +7,7 @@ import { dayFromParam } from "./phoneRoutes";
 import LoginPage from "./pages/LoginPage.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
 import PhoneListsPage from "./pages/PhoneListsPage.vue";
+import PhoneNotificationPage from "./pages/PhoneNotificationPage.vue";
 import PhonePastPage from "./pages/PhonePastPage.vue";
 import PhoneSetPage from "./pages/PhoneSetPage.vue";
 import PhoneSettingsPage from "./pages/PhoneSettingsPage.vue";
@@ -50,6 +51,11 @@ export const router = createRouter({
       component: PhoneSettingsPage,
     },
     { path: "/journal/sets/:id", name: "phone-set", component: PhoneSetPage },
+    {
+      path: "/journal/notifications/:id",
+      name: "phone-notification",
+      component: PhoneNotificationPage,
+    },
     { path: "/journal/:date", name: "phone-day", component: PhoneDayPage },
     {
       path: "/journal/:date/questions/:set/:index?",

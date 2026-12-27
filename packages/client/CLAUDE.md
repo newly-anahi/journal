@@ -32,7 +32,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 ## Screens
 
 - Four tabs: Today, Week, Lists, Past
-  - Settings, a question set and a question open over them, with a Back of their own
+  - Settings, a question set, a notification and a question open over them, with a Back of their own
 - A day is one screen: its name, to do, habits, bucket list, questions, a lesson, diary, photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do, habits or bucket list when it has none
   - Its first line, name, answer, voice note, photo or favorite mark creates the entry, so looking at a day stores nothing
@@ -46,10 +46,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Nothing moves or deletes a day
 - Week: last week's note, the habits day by day, the todos done each day, a note for next week, and this week the seven days ahead
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
-- Lists: todos, habits, question sets, the bucket list and lessons, each added and edited here. A tick counts for today
+- Lists: todos, habits with the notifications under them, question sets, the bucket list and lessons, each added and edited here. A tick counts for today
 - Past: a month grid, then every favorite, and a search over names, diary, answers and voice texts
   - A long press on a day in the grid marks it a favorite, or unmarks it
-- Settings: notifications, theme, export, Lock
+- Settings: theme, export, Lock
 - Exports are markdown files, made on the device: a day or a week from the bottom of its screen, every day from Settings
   - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also lists the notifications
     - A saved mood shows only here: no screen sets or shows one
@@ -67,7 +67,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
   - A form: `FormDialog`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
   - A pick from a longer list: `PickDialog`. A yes or no: `Confirm` around a button, else `AskDialog`
-- `PhoneList` frames each list in Lists, `PhoneDaySection` a day's part: both say what didn't load
+- `PhoneList` frames each list in Lists but the notifications, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
 - Rose means it can be tapped. A picture that only says something is lavender (`--color-flower`)
   - Deep violet (`--color-special`): a favorite, or a habit's whole week once its goal is met
@@ -119,13 +119,16 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Notifications
 
-- Only inside the Android app: in a browser, no screen shows them
+- Only inside the Android app: in a browser, no screen lists them or leads to one
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is in the journal, their names encrypted
   - One an earlier version kept in `localStorage` is moved there once. The phone's copy goes only when the journal has every one
-- One kind: a name, a time, weekdays, on/off, and optionally minutes, the day's todos and habits
-  - Made in Settings. Which habits it holds is picked only in each habit's own dialog
-  - One with minutes can be added to the phone's calendar, as a weekly event of that length. Nothing there comes back
+- One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits
+  - The end is stored as a length. One before the start is the next day's
+  - Off only stops it ringing: its calendar event stays, and its habits still name it in Lists
+  - Made in Lists. Each has a screen of its own, where its switches save at once. Its dialog holds only name, start, end and days
+  - Which habits it holds is picked on its screen or in a habit's dialog
+  - One with an end can be added to the phone's calendar from its screen, as a weekly event of that length. Nothing there comes back
 - One with no todos or habits repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes
@@ -133,7 +136,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - As this phone last knew them: a todo added elsewhere shows after the app is next opened
   - Lock and a lost session take these off the phone: the names are for whoever is unlocked
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
-- Android refuses notifications: the list is kept, nothing is scheduled, and Settings says so
+- Android refuses notifications: the list is kept, nothing is scheduled, and Lists and each one's screen say so
 - A tap on one opens today, unless a dialog is open
 - Every page load schedules them again once the list has loaded: a force stop drops alarms. A locked or offline start leaves what is set
 - An installed app too old for a plugin hides what needs it
