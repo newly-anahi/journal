@@ -79,8 +79,7 @@ function openDay(date: string) {
 }
 
 function openNote(id: string) {
-  const query = { from: "past" };
-  return router.push({ name: "phone-note", params: { id }, query });
+  return router.push({ name: "phone-note", params: { id } });
 }
 </script>
 

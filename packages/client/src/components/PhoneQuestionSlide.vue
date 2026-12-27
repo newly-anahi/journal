@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { GrowingText, Section } from "@journal/ui-common";
-import { computed, useTemplateRef, watch } from "vue";
+import { useTemplateRef, watch } from "vue";
 
-import { useDraft } from "../composables/useDraft";
+import { useTextBox } from "../composables/useTextBox";
 import {
   questionDrafts,
   questionStrip,
@@ -19,7 +19,12 @@ const props = defineProps<{
   shown: boolean;
 }>();
 
-const { error, flush } = useDraft(questionDrafts, props.question.key);
+const { text, pending, error, flush } = useTextBox(
+  questionDrafts,
+  props.question.key,
+  () => props.question.response?.response,
+  typeAnswer,
+);
 const strip = questionStrip(props.question.key);
 
 const box = useTemplateRef("box");
@@ -30,17 +35,6 @@ watch(
     if (!shown) box.value?.blur();
   },
 );
-
-const text = computed(
-  () =>
-    questionDrafts.get(props.question.key) ??
-    props.question.response?.response ??
-    "",
-);
-
-function onInput(typed: string) {
-  typeAnswer(props.question.key, typed, props.question.response?.response);
-}
 </script>
 
 <template>
@@ -51,18 +45,17 @@ function onInput(typed: string) {
       <div>
         <GrowingText
           ref="box"
+          v-model="text"
           plain
           serif
           class="page"
-          :model-value="text"
           :aria-label="question.text"
           placeholder="Type or record"
-          @update:model-value="onInput"
           @blur="flush"
         />
         <PhoneSaveStatus
           class="status"
-          :pending="questionDrafts.get(question.key) !== undefined"
+          :pending="pending"
           :failed="error !== null"
           :stored="question.response !== undefined"
           @retry="flush"

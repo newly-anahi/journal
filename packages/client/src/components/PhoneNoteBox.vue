@@ -7,8 +7,8 @@ import { useNoteBox } from "../composables/useNotes";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import PhoneSaveStatus from "./PhoneSaveStatus.vue";
 
-// One note's box and its bin. Mounted once the notes loaded: typing over a note
-// that hasn't loaded would replace it. The id is read once.
+// One note's box and its bin. Mounted once the notes loaded: text typed before
+// would go under the stored text. The id is read once.
 const props = defineProps<{ noteId: string }>();
 
 const back = usePhoneBack();

@@ -2,8 +2,8 @@
 import { AddRow, GrowingText } from "@journal/ui-common";
 import { computed, useTemplateRef } from "vue";
 
-import { useDraft } from "../composables/useDraft";
 import { useEntries } from "../composables/useEntries";
+import { useTextBox } from "../composables/useTextBox";
 import { dayDrafts, diaryStrip, typeDayText } from "../dayText";
 import PhoneDayPhotos from "./PhoneDayPhotos.vue";
 import PhoneSaveStatus from "./PhoneSaveStatus.vue";
@@ -14,17 +14,14 @@ import PhoneVoiceNotes from "./PhoneVoiceNotes.vue";
 const props = defineProps<{ date: string; shown: boolean }>();
 
 const { findEntry } = useEntries();
-const { error, flush } = useDraft(dayDrafts, props.date);
-const strip = diaryStrip(props.date);
-
 const entry = computed(() => findEntry(props.date));
-const text = computed(
-  () => dayDrafts.get(props.date) ?? entry.value?.body ?? "",
+const { text, pending, error, flush } = useTextBox(
+  dayDrafts,
+  props.date,
+  () => entry.value?.body,
+  typeDayText,
 );
-
-function onInput(typed: string) {
-  typeDayText(props.date, typed, entry.value?.body);
-}
+const strip = diaryStrip(props.date);
 
 const photos = useTemplateRef("photos");
 </script>
@@ -32,18 +29,17 @@ const photos = useTemplateRef("photos");
 <template>
   <div class="phone-day-diary">
     <GrowingText
+      v-model="text"
       plain
       serif
       class="page"
-      :model-value="text"
       aria-label="Diary"
       placeholder="Tell me about your day..."
-      @update:model-value="onInput"
       @blur="flush"
     />
     <PhoneSaveStatus
       class="status"
-      :pending="dayDrafts.get(date) !== undefined"
+      :pending="pending"
       :failed="error !== null"
       :stored="entry !== undefined"
       @retry="flush"

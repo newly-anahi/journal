@@ -5,7 +5,7 @@ import { useWeekNoteBox, useWeekNotes } from "../composables/useWeekNotes";
 import PhoneSaveStatus from "./PhoneSaveStatus.vue";
 
 // The part with one week's note, autosaved. Disabled until the week's notes have
-// loaded: typing over one that hasn't loaded would replace it.
+// loaded: text typed before would go under the stored one.
 // Keyed by week by the parent: the week is read once.
 // The slot goes above the box.
 const props = defineProps<{ weekStart: string; ready: boolean }>();

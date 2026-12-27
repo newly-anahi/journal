@@ -74,13 +74,6 @@ export const litTab = (place: PhonePlace, today: string): string | null => {
     return from === "week" ? "phone-week" : null;
   }
 
-  if (name === "phone-set" || name === "phone-notification") {
-    return "phone-lists";
-  }
-  if (name === "phone-note") {
-    return from === "past" ? "phone-past" : "phone-lists";
-  }
-
   const isTab =
     name === "phone-week" || name === "phone-lists" || name === "phone-past";
   return isTab ? name : null;

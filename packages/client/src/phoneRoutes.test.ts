@@ -31,15 +31,7 @@ describe("backStep", () => {
 
   it("returns from a note, to the notes with nothing before", () => {
     expect(step({ name: "phone-note" })).toBe("previous");
-    expect(step({ name: "phone-note", from: "past" })).toBe("previous");
     expect(step({ name: "phone-note" }, false)).toBe("notes");
-  });
-
-  it("lights Lists on a note, and Past on one opened from there", () => {
-    expect(litTab({ name: "phone-note" }, TODAY)).toBe("phone-lists");
-    expect(litTab({ name: "phone-note", from: "past" }, TODAY)).toBe(
-      "phone-past",
-    );
   });
 
   it("returns from a question, Settings, and a day opened from a tab", () => {
@@ -103,11 +95,6 @@ describe("litTab", () => {
     expect(litTab({ name: "phone-lists", from: "day" }, TODAY)).toBe(
       "phone-lists",
     );
-  });
-
-  it("lights Lists on a set's page and a notification's", () => {
-    expect(litTab({ name: "phone-set" }, TODAY)).toBe("phone-lists");
-    expect(litTab({ name: "phone-notification" }, TODAY)).toBe("phone-lists");
   });
 
   it("lights none on a past day reached with the arrows from today", () => {

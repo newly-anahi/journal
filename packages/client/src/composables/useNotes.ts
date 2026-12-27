@@ -4,7 +4,7 @@ import { api, type Note } from "../api";
 import { listedNotes } from "../notes";
 import { createReload } from "../reload";
 import { createTextDrafts } from "../textDrafts";
-import { useDraft } from "./useDraft";
+import { useTextBox } from "./useTextBox";
 
 // Module-level singleton: the notes as the server has them.
 const saved = ref<Note[]>([]);
@@ -76,22 +76,14 @@ export function useNotes() {
 
 /** The box of one note: its text, autosaved. Don't type into it before `loaded`. */
 export function useNoteBox(id: string) {
-  const { error, flush } = useDraft(noteDrafts, id);
-
-  const text = computed({
-    get: () => noteDrafts.get(id) ?? storedOf(id)?.text ?? "",
-    set: (typed: string) => {
-      noteDrafts.type(id, typed, storedOf(id)?.text ?? "");
-    },
-  });
-  const pending = computed(() => noteDrafts.get(id) !== undefined);
+  const box = useTextBox(noteDrafts, id, () => storedOf(id)?.text);
   const stored = computed(() => storedOf(id) !== undefined);
 
   // Deleting is saving it blank: kept until it works, after earlier saves.
   const remove = () => {
-    text.value = "";
-    flush();
+    box.text.value = "";
+    box.flush();
   };
 
-  return { text, pending, stored, error, flush, remove };
+  return { ...box, stored, remove };
 }

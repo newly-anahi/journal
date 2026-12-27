@@ -36,16 +36,19 @@ const {
 } = answers;
 const { rows: voiceRows, loaded: voiceLoaded, error: voiceError } = voiceTexts;
 
-const { listed: notes, loaded: notesLoaded, reloadNotes } = useNotes();
+const { listed: notes, loaded: notesLoaded, loadNotes } = useNotes();
 const { error: notesError, load } = useLoad();
-const loadNotes = () => load(reloadNotes);
+// Loaded elsewhere meanwhile: the failure is old.
+const notesFailure = computed(() =>
+  notesLoaded.value ? null : notesError.value,
+);
 
 function loadTexts() {
   loadSearchTexts();
-  loadNotes();
+  if (!notesLoaded.value) load(loadNotes);
 }
 
-// Loads at first use, then again each time the search is reopened.
+// Loads at first use; a reopened search loads all but loaded notes again.
 onMounted(() => {
   if (wasUsed() || searching.value) loadTexts();
 });
@@ -72,7 +75,7 @@ const voicePending = computed(
   () => !voiceLoaded.value && voiceError.value === null,
 );
 const notesPending = computed(
-  () => !notesLoaded.value && notesError.value === null,
+  () => !notesLoaded.value && notesFailure.value === null,
 );
 // "Nothing matches" only when nothing was left out, or left old.
 const searchedAll = computed(
@@ -82,7 +85,7 @@ const searchedAll = computed(
     !notesPending.value &&
     answersError.value === null &&
     voiceError.value === null &&
-    notesError.value === null,
+    notesFailure.value === null,
 );
 </script>
 
@@ -120,9 +123,9 @@ const searchedAll = computed(
       />
 
       <PhoneLoadFailure
-        v-if="notesError !== null"
-        :message="`Notes didn't load: ${notesError}`"
-        :retry="loadNotes"
+        v-if="notesFailure !== null"
+        :message="`Notes didn't load: ${notesFailure}`"
+        :retry="() => load(loadNotes)"
       />
 
       <Section v-if="!found && searchedAll" class="results">
