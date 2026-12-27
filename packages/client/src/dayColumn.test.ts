@@ -1,0 +1,250 @@
+// Guards the calendar's columns: a thing left out, or on the wrong day or
+// hour, makes a time look free when it isn't.
+import { DateTime } from "luxon";
+import { describe, expect, it } from "vitest";
+
+import {
+  calendarDates,
+  dayFromQuery,
+  dayItems,
+  eventColor,
+  type TimedItem,
+} from "./dayColumn";
+import type { JournalNotification } from "./notifications";
+import type { CalendarEvent } from "./shell";
+
+const ZONE = "America/New_York";
+// A Thursday.
+const TODAY = "2026-12-24";
+
+const timed = (
+  title: string,
+  start: string,
+  end: string,
+  zone = ZONE,
+): CalendarEvent => ({
+  id: 1,
+  title,
+  place: null,
+  description: null,
+  calendar: "me",
+  color: null,
+  declined: false,
+  allDay: false,
+  start: DateTime.fromISO(start, { zone }).toMillis(),
+  end: DateTime.fromISO(end, { zone }).toMillis(),
+});
+
+const today = (title: string, start: string, end: string) =>
+  timed(title, `${TODAY}T${start}`, `${TODAY}T${end}`);
+
+const block = (
+  time: string,
+  minutes: number | null,
+  days = [4],
+): JournalNotification => ({
+  id: "n",
+  number: 1,
+  name: "block",
+  time,
+  days,
+  minutes,
+  notifies: false,
+  todos: false,
+  habitIds: [],
+});
+
+const nameOf = (item: TimedItem): string | null =>
+  item.kind === "event" ? item.event.title : item.notification.name;
+
+const widths = (events: CalendarEvent[]) =>
+  dayItems(TODAY, events, [], TODAY, ZONE).timed.map((item) => [
+    nameOf(item),
+    item.lane,
+    item.lanes,
+  ]);
+
+const hours = (
+  date: string,
+  events: CalendarEvent[],
+  blocks: JournalNotification[] = [],
+) =>
+  dayItems(date, events, blocks, TODAY, ZONE).timed.map((item) => [
+    item.start / 60,
+    item.end / 60,
+  ]);
+
+describe("sharing the width", () => {
+  it("splits it between two at the same time", () => {
+    const events = [today("a", "09:00", "11:00"), today("b", "10:00", "11:00")];
+
+    expect(widths(events)).toEqual([
+      ["a", 0, 2],
+      ["b", 1, 2],
+    ]);
+  });
+
+  it("splits it among three", () => {
+    const events = [
+      today("a", "09:00", "11:00"),
+      today("b", "09:00", "11:00"),
+      today("c", "09:00", "11:00"),
+    ];
+
+    expect(widths(events).map(([, lane, lanes]) => [lane, lanes])).toEqual([
+      [0, 3],
+      [1, 3],
+      [2, 3],
+    ]);
+  });
+
+  it("shares along a chain, the ends in one lane", () => {
+    const events = [
+      today("a", "09:00", "11:00"),
+      today("b", "10:00", "12:00"),
+      today("c", "11:00", "13:00"),
+      today("d", "13:00", "14:00"),
+    ];
+
+    expect(widths(events)).toEqual([
+      ["a", 0, 2],
+      ["b", 1, 2],
+      ["c", 0, 2],
+      ["d", 0, 1],
+    ]);
+  });
+
+  it("draws a short one longer, sharing with what that covers", () => {
+    const events = [
+      today("short", "09:00", "09:10"),
+      today("next", "09:30", "10:30"),
+    ];
+
+    const [short] = dayItems(TODAY, events, [], TODAY, ZONE).timed;
+
+    expect([short!.end, short!.bottom]).toEqual([550, 585]);
+    expect(widths(events)).toEqual([
+      ["short", 0, 2],
+      ["next", 1, 2],
+    ]);
+  });
+
+  it("keeps a short one at the day's end inside it", () => {
+    const events = [timed("late", `${TODAY}T23:50`, "2026-12-25T00:00")];
+
+    const [late] = dayItems(TODAY, events, [], TODAY, ZONE).timed;
+
+    expect([late!.top, late!.bottom]).toEqual([1395, 1440]);
+  });
+});
+
+describe("across midnight", () => {
+  const over = timed("over", `${TODAY}T23:00`, "2026-12-25T01:00");
+
+  it("is on both days, cut at midnight", () => {
+    expect(hours(TODAY, [over])).toEqual([[23, 24]]);
+    expect(hours("2026-12-25", [over])).toEqual([[0, 1]]);
+  });
+
+  it("isn't on the next day when it ends at midnight", () => {
+    const event = timed("e", `${TODAY}T23:00`, "2026-12-25T00:00");
+
+    expect(hours("2026-12-25", [event])).toEqual([]);
+  });
+
+  it("puts one of 24 hours or more with the all-day ones", () => {
+    const event = timed("long", `${TODAY}T12:00`, "2026-12-25T12:00");
+
+    const days = [TODAY, "2026-12-25"].map((date) =>
+      dayItems(date, [event], [], TODAY, ZONE),
+    );
+
+    expect(days.map((d) => [d.allDay.length, d.timed.length])).toEqual([
+      [1, 0],
+      [1, 0],
+    ]);
+  });
+});
+
+describe("blocked time", () => {
+  it("is on its weekdays, not on a day gone", () => {
+    const blocks = [block("09:00", 60)];
+
+    expect(hours(TODAY, [], blocks)).toEqual([[9, 10]]);
+    expect(hours("2026-12-31", [], blocks)).toEqual([[9, 10]]);
+    expect(hours("2026-12-25", [], blocks)).toEqual([]);
+    expect(hours("2026-12-17", [], blocks)).toEqual([]);
+  });
+
+  it("runs into the next day, from a day gone too", () => {
+    expect(hours("2026-12-25", [], [block("23:00", 120)])).toEqual([[0, 1]]);
+    // Wednesday's, into today.
+    expect(hours(TODAY, [], [block("23:00", 120, [3])])).toEqual([[0, 1]]);
+  });
+
+  it("leaves out a notification with no length", () => {
+    expect(hours(TODAY, [], [block("09:00", null)])).toEqual([]);
+  });
+});
+
+describe("the days the clock changes", () => {
+  // New York's days of 2027-03-14 and 2026-11-01 are 23 and 25 hours long.
+  it.each(["2027-03-14", "2026-11-01"])("places by the clock on %s", (date) => {
+    const event = timed("e", `${date}T09:00`, `${date}T10:00`);
+    const late = timed("late", `${date}T23:00`, `${date}T23:59`);
+
+    expect(hours(date, [event, late])).toEqual([
+      [9, 10],
+      [23, 23 + 59 / 60],
+    ]);
+  });
+
+  it("keeps the length of one the clock went back under", () => {
+    // 01:30 before the change to 01:10 after it, 40 minutes.
+    const event = {
+      ...timed("e", "2026-11-01T01:30-04:00", "2026-11-01T01:10-05:00"),
+    };
+
+    expect(hours("2026-11-01", [event])).toEqual([[1.5, 1.5 + 40 / 60]]);
+  });
+});
+
+describe("the calendar's days", () => {
+  it("reaches a year each way", () => {
+    const dates = calendarDates(TODAY);
+
+    expect([dates.length, dates.at(0), dates[365], dates.at(-1)]).toEqual([
+      731,
+      "2025-12-24",
+      TODAY,
+      "2027-12-24",
+    ]);
+  });
+
+  it("opens the day in the address, else today", () => {
+    const opened = [
+      "2027-12-24",
+      "2027-12-25",
+      "2025-12-23",
+      "2026-02-30",
+      "soon",
+      undefined,
+    ].map((param) => dayFromQuery(param, TODAY));
+
+    expect(opened).toEqual(["2027-12-24", TODAY, TODAY, TODAY, TODAY, TODAY]);
+  });
+});
+
+describe("eventColor", () => {
+  it("takes #RRGGBB and nothing else", () => {
+    const colors = ["#A1b2C3", "red", "#fff", "url(x)", null].map(eventColor);
+
+    expect(colors).toEqual([
+      "#A1b2C3",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});

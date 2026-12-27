@@ -1,5 +1,5 @@
 import type { PermissionState } from "@capacitor/core";
-import { ref } from "vue";
+import { ref, shallowRef } from "vue";
 
 import { type DayRange, toPaddedMillis } from "../calendarEvents";
 import { messageOf } from "../errors";
@@ -20,8 +20,9 @@ import { onAppReturn } from "./useAppReturn";
 export function useCalendarEvents(range: () => DayRange) {
   // Null until Android has said.
   const permission = ref<PermissionState | null>(null);
-  const events = ref<CalendarEvent[]>([]);
-  const calendars = ref<DeviceCalendar[]>([]);
+  // Only ever replaced whole: years of events, none wrapped.
+  const events = shallowRef<CalendarEvent[]>([]);
+  const calendars = shallowRef<DeviceCalendar[]>([]);
   // True once both lists were read.
   const loaded = ref(false);
   // Why the last load failed, until one works.

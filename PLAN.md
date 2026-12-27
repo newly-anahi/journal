@@ -408,6 +408,10 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A habit's minimum, when set, shows under its name
   - Notifications are under the habits in Lists. One with an end time has "Add to calendar", which blocks that time in the phone's calendar
 - Week: a tab with the week's days, habits, todos done, last week's note and a box for what to change next week
+- Calendar (`/journal/calendar`, no tab leads there yet): 1 or 3 days as columns of hours, a year each way
+  - The phone's Google events, and blocked time: each notification with a length, on none of the days gone
+  - What didn't load, or can't be read, is said above the columns
+  - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links
 - On this day: a line at the bottom of a day linking to a month ago and to the same day in earlier years
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
 - Server conventions: `packages/server/CLAUDE.md`
@@ -583,6 +587,14 @@ Built, awaiting the owner's check on the phone
 
 - A sixth list, and a screen for each note that saves as it's typed
 - Search on Past finds them, and the export of everything holds them
+
+Then the calendar
+
+`client/calendar-days`
+
+Built, awaiting the owner's check on the phone
+
+- The day columns, in place of the list of events in Settings
 
 Later, separate item
 

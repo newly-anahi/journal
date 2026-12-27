@@ -2,12 +2,7 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import {
-  eventsOn,
-  eventsStarting,
-  startDay,
-  toPaddedMillis,
-} from "./calendarEvents";
+import { eventsOn, eventTitle, toPaddedMillis } from "./calendarEvents";
 import type { CalendarEvent } from "./shell";
 
 // West and east of UTC.
@@ -130,19 +125,13 @@ describe("eventsOn", () => {
   });
 });
 
-describe("eventsStarting", () => {
-  it("gives those starting in the range, earliest first", () => {
-    const events = [
-      allDay("late", "2026-12-26", "2026-12-27"),
-      timed("before", "2026-12-23T23:00", "2026-12-24T01:00"),
-      timed("early", "2026-12-24T09:00", "2026-12-24T10:00"),
-    ];
-    const range = { first: "2026-12-24", last: "2026-12-26" };
+describe("eventTitle", () => {
+  it("names one with no title, so it isn't an empty box", () => {
+    const titles = [null, " ", "Dentist"].map((title) =>
+      eventTitle({ ...allDay("", "2026-12-24", "2026-12-25"), title }),
+    );
 
-    const found = eventsStarting(events, range, WEST);
-
-    expect(found.map((e) => e.title)).toEqual(["early", "late"]);
-    expect(startDay(found[0]!, WEST)).toBe("2026-12-24");
+    expect(titles).toEqual(["(No title)", "(No title)", "Dentist"]);
   });
 });
 

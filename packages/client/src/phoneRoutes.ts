@@ -15,7 +15,7 @@ export type PhonePlace = {
   name: unknown;
   /** The route's day, on a day or a question. */
   date?: string;
-  /** The tab a day was opened from, or "day" on what a day opened. */
+  /** The screen a day was opened from, or "day" on what a day opened. */
   from?: unknown;
 };
 
@@ -46,14 +46,15 @@ export const backStep = (
   }
   if (place.name === "phone-note") return hasBefore ? "previous" : "notes";
 
-  const fromTab = place.from === "past" || place.from === "week";
+  const fromScreen =
+    place.from === "past" || place.from === "week" || place.from === "calendar";
   const fromDay =
     (place.name === "phone-lists" || place.name === "phone-day") &&
     place.from === "day";
   if (
     fromDay ||
     place.name === "phone-settings" ||
-    (place.name === "phone-day" && fromTab)
+    (place.name === "phone-day" && fromScreen)
   ) {
     return hasBefore ? "previous" : "today";
   }

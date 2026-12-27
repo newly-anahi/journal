@@ -73,9 +73,11 @@ const overTitle = computed(() => {
   if (route.name === "phone-note") return "Note";
   return route.name === "phone-set" ? "Question set" : undefined;
 });
-const title = computed(
-  () => tabs.find((tab) => tab.name === route.name)?.label,
-);
+const title = computed(() => {
+  // No tab leads to it.
+  if (route.name === "phone-calendar") return "Calendar";
+  return tabs.find((tab) => tab.name === route.name)?.label;
+});
 const showTabs = computed(
   () => overTitle.value === undefined && !keyboardOpen.value,
 );

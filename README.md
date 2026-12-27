@@ -566,7 +566,7 @@ JOURNAL_URL=https://<new-host>.<tailnet>.ts.net/journal yarn workspace @journal/
   - "Allow exact time" shows when Android would let them arrive late: it opens "Alarms & reminders"
   - Pop-up and sound are Android's "Reminders" notification category. Some phones' battery savers delay or block them
   - Needs a new APK on an app installed before notifications
-- Google Calendar: in Settings, "Allow" lets the app read the calendars on the phone
+- Google Calendar: on the Calendar tab, "Allow" lets the app read the calendars on the phone
   - It reads them from Android's calendar store, where Google's sync puts them. No Google sign-in, and nothing is written
   - Events stay on the screen: never sent to the journal's server, stored or exported
   - Refused for good? Allow it in the app's page in Android's settings, under Permissions

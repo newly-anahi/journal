@@ -21,13 +21,6 @@ export const toPaddedMillis = (
   return { from: from.toMillis(), to: to.toMillis() };
 };
 
-/** The day it starts on. */
-export const startDay = (event: CalendarEvent, zone = "system"): string => {
-  if (event.allDay) return event.start;
-
-  return DateTime.fromMillis(event.start, { zone }).toISODate()!;
-};
-
 const startMillis = (event: CalendarEvent): number => {
   if (!event.allDay) return event.start;
 
@@ -43,19 +36,19 @@ const compareInDay = (a: CalendarEvent, b: CalendarEvent): number => {
   );
 };
 
-const isOnDay = (event: CalendarEvent, date: string, zone: string): boolean => {
+// A day and its two midnights in epoch ms.
+type Day = { date: string; start: number; end: number };
+
+const isOnDay = (event: CalendarEvent, day: Day): boolean => {
   if (event.allDay) {
-    const isFirst = date === event.start;
-    return isFirst || (date > event.start && date < event.end);
+    const isFirst = day.date === event.start;
+    return isFirst || (day.date > event.start && day.date < event.end);
   }
 
-  const day = DateTime.fromISO(date, { zone }).startOf("day");
-  const dayStart = day.toMillis();
-  const dayEnd = day.plus({ days: 1 }).startOf("day").toMillis();
   // One ending at midnight isn't on the next day, unless it starts there.
-  const reachesIn = event.end > dayStart || event.start >= dayStart;
+  const reachesIn = event.end > day.start || event.start >= day.start;
 
-  return event.start < dayEnd && reachesIn;
+  return event.start < day.end && reachesIn;
 };
 
 /** The day's events in the order shown, declined ones left out. */
@@ -64,24 +57,22 @@ export const eventsOn = (
   date: string,
   zone = "system",
 ): CalendarEvent[] => {
-  const held = events.filter((e) => !e.declined && isOnDay(e, date, zone));
+  // Worked out once: there are years of events.
+  const midnight = DateTime.fromISO(date, { zone }).startOf("day");
+  const day = {
+    date,
+    start: midnight.toMillis(),
+    end: midnight.plus({ days: 1 }).startOf("day").toMillis(),
+  };
+
+  const held = events.filter((e) => !e.declined && isOnDay(e, day));
 
   return held.sort(compareInDay);
 };
 
-/** Those starting in the range, earliest first, declined ones left out. */
-export const eventsStarting = (
-  events: CalendarEvent[],
-  range: DayRange,
-  zone = "system",
-): CalendarEvent[] => {
-  const starting = events.filter((event) => {
-    const day = startDay(event, zone);
-    return !event.declined && day >= range.first && day <= range.last;
-  });
+/** What the event is called on screen. */
+export const eventTitle = (event: CalendarEvent): string => {
+  const title = event.title ?? "";
 
-  return starting.sort(
-    (a, b) =>
-      startDay(a, zone).localeCompare(startDay(b, zone)) || compareInDay(a, b),
-  );
+  return title.trim() === "" ? "(No title)" : title;
 };

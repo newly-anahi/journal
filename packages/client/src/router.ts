@@ -5,6 +5,7 @@ import { useAuth } from "./composables/useAuth";
 import { messageOf } from "./errors";
 import { dayFromParam } from "./phoneRoutes";
 import LoginPage from "./pages/LoginPage.vue";
+import PhoneCalendarPage from "./pages/PhoneCalendarPage.vue";
 import PhoneDayPage from "./pages/PhoneDayPage.vue";
 import PhoneListsPage from "./pages/PhoneListsPage.vue";
 import PhoneNotePage from "./pages/PhoneNotePage.vue";
@@ -68,8 +69,12 @@ export const router = createRouter({
       name: "phone-question",
       component: PhoneDayPage,
     },
+    {
+      path: "/journal/calendar",
+      name: "phone-calendar",
+      component: PhoneCalendarPage,
+    },
     // Addresses from before the day was one screen.
-    { path: "/journal/calendar", redirect: { name: "phone-past" } },
     ...["entry", "todos", "bucket", "questions"].map((tab) => ({
       path: `/journal/:date/${tab}`,
       redirect: (to: RouteLocation) => ({

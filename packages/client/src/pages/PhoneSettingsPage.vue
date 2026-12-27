@@ -11,7 +11,6 @@ import {
 import { DateTime } from "luxon";
 import { computed, ref, watch } from "vue";
 
-import CalendarCheck from "../components/CalendarCheck.vue";
 import ExportButton from "../components/ExportButton.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
@@ -20,7 +19,6 @@ import { formatWeekOf } from "../dates";
 import { hasUnsavedDrafts } from "../drafts";
 import { exportRangeOf, type ExportRange } from "../export";
 import { saveAll } from "../saveAll";
-import { calendarEventsAvailable } from "../shell";
 import { unsavedLockQuestion } from "../unsaved";
 
 const SAVE_WAIT_MS = 5000;
@@ -154,7 +152,6 @@ watch(isAllSaved, (isSaved) => {
         />
       </div>
     </Section>
-    <CalendarCheck v-if="calendarEventsAvailable" />
     <AskDialog
       v-model="asking"
       :title="question"

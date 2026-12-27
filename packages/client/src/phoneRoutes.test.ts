@@ -45,6 +45,13 @@ describe("backStep", () => {
     expect(step(opened, false)).toBe("today");
   });
 
+  it("returns from a day the calendar opened, today too", () => {
+    const opened = { name: "phone-day", date: TODAY, from: "calendar" };
+
+    expect(step(opened)).toBe("previous");
+    expect(step({ name: "phone-calendar" })).toBe("today");
+  });
+
   it("returns from a list a day opened, not from one a tab did", () => {
     const opened = { name: "phone-lists", from: "day" };
 
