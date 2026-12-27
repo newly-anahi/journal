@@ -5,21 +5,36 @@ import { describe, expect, it } from "vitest";
 import type { Habit } from "./api";
 import {
   ALL_DAYS,
-  chosenHabitIds,
+  flippedHabitIds,
   isStoredNotifications,
   readNotifications,
 } from "./notifications";
 
-describe("chosenHabitIds", () => {
-  const habit = (id: string, active: boolean) => ({ id, active }) as Habit;
+const habit = (id: string, active: boolean) => ({ id, active }) as Habit;
+
+describe("flippedHabitIds", () => {
+  const habits = [
+    habit("run", true),
+    habit("walk", true),
+    habit("read", false),
+  ];
+
+  it("adds one not held, and takes out one held", () => {
+    expect(flippedHabitIds(["run"], habits, "walk")).toEqual(["run", "walk"]);
+    expect(flippedHabitIds(["run", "walk"], habits, "run")).toEqual(["walk"]);
+  });
 
   it("keeps a held habit that's stopped, and drops a deleted one", () => {
-    const habits = [habit("run", true), habit("read", false)];
-
-    expect(chosenHabitIds(["read", "gone"], habits, ["run"])).toEqual([
-      "run",
+    expect(flippedHabitIds(["read", "gone"], habits, "run")).toEqual([
       "read",
+      "run",
     ]);
+  });
+
+  it("neither adds nor takes out one stopped or deleted", () => {
+    expect(flippedHabitIds(["read"], habits, "read")).toEqual(["read"]);
+    expect(flippedHabitIds(["run"], habits, "read")).toEqual(["run"]);
+    expect(flippedHabitIds(["run"], habits, "gone")).toEqual(["run"]);
   });
 });
 

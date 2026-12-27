@@ -199,15 +199,22 @@ export const withSaved = (
   return list.map((n) => (n.id === saved.id ? saved : n));
 };
 
-/** The habits to save: those picked, and the stopped ones already held. */
-export const chosenHabitIds = (
+/**
+ * `held` with `habitId` added or taken out, and deleted habits dropped.
+ * A `habitId` that isn't an active habit is neither added nor taken out.
+ */
+export const flippedHabitIds = (
   held: string[],
   habits: Habit[],
-  picked: string[],
+  habitId: string,
 ): string[] => {
-  const stopped = habits.filter((h) => !h.active && held.includes(h.id));
+  const kept = held.filter((id) => habits.some((h) => h.id === id));
+  const isActive = habits.some((h) => h.id === habitId && h.active);
+  if (!isActive) return kept;
 
-  return [...picked, ...stopped.map((h) => h.id)];
+  return kept.includes(habitId)
+    ? kept.filter((id) => id !== habitId)
+    : [...kept, habitId];
 };
 
 /** The habit in exactly the notifications in `chosen`. */

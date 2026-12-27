@@ -137,7 +137,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits
   - The end is stored as a length. One before the start is the next day's
   - Off only stops it ringing: its calendar event stays, and its habits still name it in Lists
-  - Made in Lists. Each has a screen of its own, where its switches save at once. Its dialog holds only name, start, end and days
+  - Made in Lists. Each has a screen of its own, where its switches and habits save as they're tapped. Its dialog holds only name, start, end and days
   - Which habits it holds is picked on its screen or in a habit's dialog
   - One with an end can be added to the phone's calendar from its screen, as a weekly event of that length. Nothing there comes back
 - One with no todos and no active habit repeats weekly, for good, and says its name alone

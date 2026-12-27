@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
-  AddRow,
   Alert,
+  Chip,
   Confirm,
   Icon,
   IconButton,
@@ -9,13 +9,12 @@ import {
   Section,
   Switch,
 } from "@journal/ui-common";
-import { Calendar, Trash2, X } from "lucide-vue-next";
+import { Calendar, Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
 import { blockTime } from "../blockTime";
 import NotificationDialog from "../components/NotificationDialog.vue";
-import NotificationHabitsDialog from "../components/NotificationHabitsDialog.vue";
 import NotificationProblems from "../components/NotificationProblems.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneNotSaved from "../components/PhoneNotSaved.vue";
@@ -28,10 +27,11 @@ import { usePhoneBack } from "../composables/usePhoneBack";
 import { formatTimeRange, formatWeekdays } from "../dates";
 import { endAfter } from "../notificationEnd";
 import {
-  chosenHabitIds,
+  flippedHabitIds,
   type NotificationFields,
   notifiedHabits,
 } from "../notifications";
+import { sortHabits } from "../sort";
 
 // One notification: when it is, whether it rings, and what it holds.
 const route = useRoute();
@@ -65,42 +65,30 @@ const when = computed(() => {
 const held = computed(() =>
   notification.value ? notifiedHabits(notification.value, habits.value) : [],
 );
-const hasHabits = computed(() => habits.value.some((h) => h.active));
-
-// ============= Dialogs =============
+const choices = computed(() =>
+  sortHabits(habits.value.filter((h) => h.active)),
+);
 
 // Whether the name's, time's and days' dialog is open.
 const editing = ref(false);
-// Whether "Choose habits" is open.
-const choosing = ref(false);
 
 // ============= Saving =============
 
 // A save that fails leaves the list, and so the screen, as it was.
 const { error: saveError, attempt } = useAction();
 
-// One removal at a time: each sends the habits left.
-const takingOut = ref(false);
-
 function change(changes: Partial<NotificationFields>) {
   return attempt(() => updateNotification(notificationId, changes));
 }
 
-async function takeOut(habitId: string) {
-  if (takingOut.value) return;
-
-  takingOut.value = true;
-  await attempt(() =>
+// Flips what's stored at its turn, so quick taps don't undo each other.
+function toggleHabit(habitId: string) {
+  return attempt(() =>
     updateNotification(notificationId, (current) => {
-      const active = notifiedHabits(current, habits.value).map((h) => h.id);
-      const left = active.filter((id) => id !== habitId);
-      // As the dialog saves: stopped ones stay, deleted ones go.
-      const habitIds = chosenHabitIds(current.habitIds, habits.value, left);
-
-      return { habitIds };
+      const { habitIds } = current;
+      return { habitIds: flippedHabitIds(habitIds, habits.value, habitId) };
     }),
   );
-  takingOut.value = false;
 }
 
 // ============= Calendar =============
@@ -196,27 +184,18 @@ async function remove() {
           :retry="() => loadHabitList(loadHabits)"
         />
         <p v-else-if="!habitsLoaded" class="line">Loading...</p>
-        <template v-else>
-          <ListRow v-for="habit in held" :key="habit.id">
+        <div v-else-if="choices.length > 0" class="pills">
+          <Chip
+            v-for="habit in choices"
+            :key="habit.id"
+            :active="notification.habitIds.includes(habit.id)"
+            :aria-pressed="notification.habitIds.includes(habit.id)"
+            @click="toggleHabit(habit.id)"
+          >
             {{ habit.text }}
-            <template #end>
-              <IconButton
-                :aria-label="`Take out ${habit.text}`"
-                :disabled="takingOut"
-                @click="takeOut(habit.id)"
-              >
-                <Icon :icon="X" :size="20" />
-              </IconButton>
-            </template>
-          </ListRow>
-          <AddRow
-            v-if="hasHabits"
-            label="Choose habits"
-            :disabled="takingOut"
-            @add="choosing = true"
-          />
-          <p v-else class="line">Add a habit first, in Lists</p>
-        </template>
+          </Chip>
+        </div>
+        <p v-else class="line">Add a habit first, in Lists</p>
       </Section>
       <Section title="Todos">
         <ListRow>
@@ -235,11 +214,6 @@ async function remove() {
         v-if="editing"
         :notification="notification"
         @close="editing = false"
-      />
-      <NotificationHabitsDialog
-        v-if="choosing"
-        :notification="notification"
-        @close="choosing = false"
       />
       <Teleport defer to="#phone-bar-slot">
         <Confirm
@@ -284,6 +258,10 @@ async function remove() {
   width: 100%;
   min-height: 48px;
   gap: 0.25rem;
+}
+.pills {
+  @include p.pills;
+  padding-block: 0.75rem;
 }
 .line {
   @include p.note;
