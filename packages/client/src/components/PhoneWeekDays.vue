@@ -9,7 +9,7 @@ import { formatDayOfMonth } from "../dates";
 import { weekDays } from "../weekReview";
 import RoseIcon from "./RoseIcon.vue";
 
-// The week's days so far, each opening: its done todos and whether it has a page.
+// The week's days, each opening: its todos and whether it has a page.
 // Todos or pages not loaded are left out.
 const props = defineProps<{ week: string; today: string }>();
 
@@ -35,9 +35,12 @@ function open(date: string) {
 <template>
   <ListRow v-for="day in days" :key="day.date" opens @open="open(day.date)">
     {{ day.date === today ? "Today" : formatDayOfMonth(day.date) }}
-    <template v-if="day.done.length > 0" #below>
-      <span v-for="task in day.done" :key="task.id" class="done">
-        <span aria-hidden="true">&#10003;</span>
+    <template v-if="day.todos.length > 0" #below>
+      <span v-for="task in day.todos" :key="task.id" class="todo">
+        <span v-if="task.done_date !== null" role="img" aria-label="done">
+          &#10003;
+        </span>
+        <span v-else role="img" aria-label="open">&#9675;</span>
         {{ task.text }}
       </span>
     </template>
@@ -60,7 +63,7 @@ function open(date: string) {
 </template>
 
 <style scoped lang="scss">
-.done {
+.todo {
   color: var(--color-text);
   font-size: 0.875rem;
 }

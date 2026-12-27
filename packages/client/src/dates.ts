@@ -85,6 +85,11 @@ export const formatIsoWeekday = (day: number): string => {
   return DateTime.utc(2026, 6, day).toFormat(SHORT_WEEKDAY_FORMAT);
 };
 
+/** "13:30" from the minutes gone of a day. */
+export const formatDayMinutes = (minutes: number): string => {
+  return DateTime.utc(2026, 6, 1).plus({ minutes }).toFormat("HH:mm");
+};
+
 /** "Thursday 24 December 2026" */
 export const formatFullDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(FULL_DAY_FORMAT);

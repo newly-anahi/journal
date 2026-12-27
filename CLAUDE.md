@@ -33,4 +33,5 @@ Journal -- a personal journaling app, single user per instance (friends can run 
   - The phone redesign and its second round: on the owner's phone and live journal since 2026-12-25
   - The phone's third round, every screen built from one shared kit of parts: on the owner's phone and live journal since 2026-12-26
   - Notes: a list of their own, with a screen for each
+  - The calendar: a tab with day columns, Google's events beside blocked time, and Past as its month view
 - Data model, resolved decisions, rationale: PLAN.md

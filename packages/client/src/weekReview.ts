@@ -1,9 +1,8 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
-import { doneOn, lastDayAhead } from "./dayTodos";
+import { doneOn, todosAhead } from "./dayTodos";
 import { weekAsked, weekOf } from "./habitWeek";
-import { todoGroups } from "./todoGroups";
 
 type QueryParam = string | null | Array<string | null> | undefined;
 
@@ -15,18 +14,15 @@ export const weekStartOf = (date: string): string => {
 };
 
 /**
- * The Sunday of the week to review: the `?week=` value when it is a Sunday not
- * after this week, otherwise this week.
+ * The Sunday of the week to show: the `?week=` value when it is a Sunday, one
+ * to come too, otherwise this week.
  */
 export const reviewedWeek = (param: QueryParam, today: string): string => {
-  const thisWeek = weekStartOf(today);
-
-  // `YYYY-MM-DD` strings sort like the days they name.
   const value = [param].flat().at(0) ?? "";
   const isSunday =
     DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).weekday === 7;
 
-  return isSunday && value <= thisWeek ? value : thisWeek;
+  return isSunday ? value : weekStartOf(today);
 };
 
 /** A week's Sunday moved by whole weeks. */
@@ -59,22 +55,20 @@ export const weekHabits = (
   });
 };
 
-/** The week's days up to `today`, each with the tasks done on it. */
-export const weekDays = (tasks: Task[], weekStart: string, today: string) => {
-  const passed = weekOf(weekStart).filter((date) => date <= today);
-
-  return passed.map((date) => {
-    return { date, done: doneOn(tasks, date, today) };
-  });
-};
-
 /**
- * The tasks planned on the seven days after `today`, soonest day first, those
- * done today too.
+ * The week's seven days, each with its todos: those done on a day gone, today's
+ * done then its open ones, and a day to come's as its own screen lists them.
  */
-export const comingUp = (tasks: Task[], today: string): Task[] => {
-  const last = lastDayAhead(today);
-  const ahead = todoGroups(tasks, today).comingUp;
+export const weekDays = (tasks: Task[], weekStart: string, today: string) => {
+  return weekOf(weekStart).map((date) => {
+    if (date > today) return { date, todos: todosAhead(tasks, date, today) };
 
-  return ahead.filter((task) => task.planned_date! <= last);
+    const done = doneOn(tasks, date, today);
+    if (date < today) return { date, todos: done };
+
+    const planned = todosAhead(tasks, date, today);
+    const open = planned.filter((task) => task.done_date === null);
+
+    return { date, todos: [...done, ...open] };
+  });
 };

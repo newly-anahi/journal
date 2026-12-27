@@ -3,13 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Habit, Task } from "./api";
 import { isWeekMet } from "./habitWeek";
-import {
-  comingUp,
-  reviewedWeek,
-  shiftWeek,
-  weekDays,
-  weekHabits,
-} from "./weekReview";
+import { reviewedWeek, shiftWeek, weekDays, weekHabits } from "./weekReview";
 
 // A Thursday, in the week of Sunday 2026-12-20.
 const TODAY = "2026-12-24";
@@ -41,7 +35,11 @@ describe("reviewedWeek", () => {
     expect(reviewedWeek("2026-12-06", TODAY)).toBe("2026-12-06");
   });
 
-  it.each([undefined, "junk", "2026-13-01", "2026-12-07", "2026-12-27"])(
+  it("takes a week to come", () => {
+    expect(reviewedWeek("2027-01-03", TODAY)).toBe("2027-01-03");
+  });
+
+  it.each([undefined, "junk", "2026-13-01", "2026-12-07", "2026-12-28"])(
     "falls back to this week for %s",
     (param) => {
       expect(reviewedWeek(param, TODAY)).toBe("2026-12-20");
@@ -122,44 +120,55 @@ describe("isWeekMet", () => {
 });
 
 describe("weekDays", () => {
-  it("gives each day up to today the tasks done on it", () => {
+  const planned = (id: string, date: string, done: string | null = null) => ({
+    ...task(id, done),
+    planned_date: date,
+  });
+  const listed = (tasks: ReturnType<typeof task>[], weekStart: string) => {
+    const days = weekDays(tasks, weekStart, TODAY);
+
+    return days.map((day) => day.todos.map((t) => t.id));
+  };
+
+  it("gives a day gone only what was done on it", () => {
     const tasks = [
       task("monday", "2026-12-21"),
-      task("open", null),
+      planned("left open", "2026-12-21"),
       task("before", "2026-12-19"),
       task("also monday", "2026-12-21"),
     ];
 
-    const days = weekDays(tasks, "2026-12-20", TODAY);
-
-    expect(days.map((day) => day.date).at(-1)).toBe(TODAY);
-    expect(days.map((day) => day.done.map((t) => t.id))).toEqual([
-      [],
-      ["also monday", "monday"],
-      [],
-      [],
-      [],
-    ]);
+    expect(listed(tasks, "2026-12-20")[1]).toEqual(["also monday", "monday"]);
   });
-});
 
-describe("comingUp", () => {
-  it("lists the seven days from tomorrow, soonest first, done today too", () => {
-    const planned = (id: string, date: string, done: string | null = null) => ({
-      ...task(id, done),
-      planned_date: date,
-    });
+  it("gives today those done, then the open ones planned for it", () => {
     const tasks = [
-      planned("today", TODAY),
-      planned("seventh", "2026-12-31"),
-      planned("tomorrow", "2026-12-25"),
-      planned("ticked", "2026-12-26", TODAY),
-      planned("done", "2026-12-25", "2026-12-23"),
-      planned("eighth", "2027-01-01"),
+      planned("open", TODAY),
+      task("no day", null),
+      planned("left over", "2026-12-23"),
+      task("done", TODAY),
     ];
 
-    const listed = comingUp(tasks, TODAY).map((t) => t.id);
+    expect(listed(tasks, "2026-12-20")[4]).toEqual(["done", "open"]);
+  });
 
-    expect(listed).toEqual(["tomorrow", "ticked", "seventh"]);
+  it("gives a day to come its planned ones, those done today too", () => {
+    const tasks = [
+      planned("open", "2026-12-26"),
+      planned("ticked", "2026-12-26", TODAY),
+      planned("done before", "2026-12-26", "2026-12-23"),
+    ];
+
+    const days = listed(tasks, "2026-12-20");
+
+    expect(days).toHaveLength(7);
+    expect(days[6]).toEqual(["open", "ticked"]);
+    expect(days[4]).toEqual(["ticked"]);
+  });
+
+  it("lists the planned ones of a week to come", () => {
+    const tasks = [planned("monday", "2026-12-28")];
+
+    expect(listed(tasks, "2026-12-27")[1]).toEqual(["monday"]);
   });
 });

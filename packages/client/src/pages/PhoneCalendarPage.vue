@@ -7,14 +7,7 @@ import {
   Section,
 } from "@journal/ui-common";
 import { DateTime } from "luxon";
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useTemplateRef,
-  watch,
-} from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { eventTitle } from "../calendarEvents";
@@ -28,6 +21,7 @@ import { useCalendarEvents } from "../composables/useCalendarEvents";
 import { useCalendarView } from "../composables/useCalendarView";
 import { useLoad } from "../composables/useLoad";
 import { useNotifications } from "../composables/useNotifications";
+import { useNow } from "../composables/useNow";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay } from "../dates";
 import {
@@ -50,7 +44,6 @@ const GOOGLE_ACCOUNT_TYPE = "com.google";
 const BUFFER_DAYS = 7;
 const OTHER_DAY_MINUTES = 7 * 60;
 const BEFORE_NOW_MINUTES = 60;
-const CLOCK_MS = 60_000;
 const HOURS = Array.from(
   { length: 24 },
   (_, hour) => `${String(hour).padStart(2, "0")}:00`,
@@ -179,20 +172,8 @@ const scrollToMinutes = (minutes: number) => {
 
 // ============= Now =============
 
-const readMinutes = () => {
-  const { hour, minute } = DateTime.now();
-  return hour * 60 + minute;
-};
-const nowMinutes = ref(readMinutes());
-const tick = () => {
-  nowMinutes.value = readMinutes();
-};
-const clock = setInterval(tick, CLOCK_MS);
-document.addEventListener("visibilitychange", tick);
-onBeforeUnmount(() => {
-  clearInterval(clock);
-  document.removeEventListener("visibilitychange", tick);
-});
+const now = useNow();
+const nowMinutes = computed(() => now.value.minutes);
 
 const goToToday = () => {
   scrollToColumn(DAYS_EACH_WAY);

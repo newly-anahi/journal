@@ -21,14 +21,10 @@ declare global {
 
 type SaveFileOptions = { filename: string; mimeType: string; base64: string };
 
-/** An event's first start in epoch ms, its minutes and ISO weekdays. */
-export type EventSlot = { start: number; minutes: number; days: number[] };
-
 type JournalShellPlugin = {
   connectTailscale(): Promise<void>;
   openTailscale(): Promise<void>;
   saveFile(options: SaveFileOptions): Promise<void>;
-  blockTime(options: { title: string } & EventSlot): Promise<void>;
   keepScreenOn(options: { on: boolean }): Promise<void>;
   matchSystemBars(options: { dark: boolean }): Promise<void>;
 };
@@ -125,15 +121,6 @@ export const saveFile = async (filename: string, blob: Blob): Promise<void> => {
   const base64 = await toBase64(blob);
 
   await journalShell.saveFile({ filename, mimeType: blob.type, base64 });
-};
-
-/** The calendar app's new weekly event. Rejects when the phone has no calendar app. */
-export const insertWeeklyEvent = (
-  title: string,
-  slot: EventSlot,
-): Promise<void> => {
-  // An app installed earlier takes the title alone.
-  return journalShell.blockTime({ title, ...slot });
 };
 
 /** Android's notification settings for this app. Rejects when the phone has no such screen. */

@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 
-import { eventsOn } from "./calendarEvents";
+import { eventsOn, eventTitle } from "./calendarEvents";
 import type { JournalNotification } from "./notifications";
 import type { CalendarEvent } from "./shell";
 
@@ -179,6 +179,32 @@ export const dayItems = (
   }
 
   return { allDay, timed: layOut(spans) };
+};
+
+/**
+ * The first thing of `today` that starts after `nowMinutes`, an event or blocked
+ * time, `start` in minutes on the clock. All-day events have no time.
+ */
+export const nextTimed = (
+  today: string,
+  nowMinutes: number,
+  events: CalendarEvent[],
+  notifications: JournalNotification[],
+  zone = "system",
+): { start: number; title: string } | undefined => {
+  const { allDay, timed } = dayItems(today, events, notifications, today, zone);
+  // A timed event of a day or more sits with the all-day ones.
+  const long = allDay.flatMap((event) =>
+    event.allDay ? [] : [eventSpan(event, today, zone)],
+  );
+  const ahead = [...long, ...timed].filter((span) => span.start > nowMinutes);
+  const next = ahead.sort((a, b) => a.start - b.start).at(0);
+  if (next === undefined) return undefined;
+
+  const title =
+    next.kind === "event" ? eventTitle(next.event) : next.notification.name;
+
+  return { start: next.start, title };
 };
 
 /** An event's color as a style may take it, undefined for any other text. */

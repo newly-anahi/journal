@@ -29,7 +29,7 @@ export const noteFor = (task: Task, date: string): string | undefined => {
 };
 
 /** The last of the seven days after `today`. */
-export const lastDayAhead = (today: string): string => {
+const lastDayAhead = (today: string): string => {
   const day = DateTime.fromISO(today, { zone: "utc" });
 
   return day.plus({ days: DAYS_AHEAD }).toISODate()!;

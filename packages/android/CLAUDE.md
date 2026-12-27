@@ -59,7 +59,7 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 
 ## Block time
 
-- `blockTime` opens the calendar app's editor on a new weekly event with the given title
+- `blockTime` opens the calendar app's editor on a new weekly event with the given title. The client doesn't call it
   - Also given a start, a length and weekdays, it fills those in. Without them the user picks the time there
 - Needs no calendar permission: the user saves the event there
 - No calendar app: the call rejects with a message

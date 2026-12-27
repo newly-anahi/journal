@@ -5,7 +5,6 @@ import { useRoute } from "vue-router";
 
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
-import PhoneWeekAhead from "../components/PhoneWeekAhead.vue";
 import PhoneWeekDays from "../components/PhoneWeekDays.vue";
 import PhoneWeekHabits from "../components/PhoneWeekHabits.vue";
 import PhoneWeekNote from "../components/PhoneWeekNote.vue";
@@ -17,16 +16,16 @@ import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
-// One week to look back on, then the next one to plan.
+// A week: what to change after the one before, its habits, days and note.
+// One to come has no habits and no note.
 const route = useRoute();
 const today = useToday();
 
 // The week lives in the URL, so back and reload keep it.
 const week = computed(() => reviewedWeek(route.query.week, today.value));
-const isThisWeek = computed(() => week.value === weekStartOf(today.value));
-// Read as the week is shown: at midnight an open todo dialog stays.
-const plansAhead = ref(isThisWeek.value);
-watch(week, () => (plansAhead.value = isThisWeek.value));
+const thisWeek = computed(() => weekStartOf(today.value));
+const isThisWeek = computed(() => week.value === thisWeek.value);
+const isToCome = computed(() => week.value > thisWeek.value);
 
 // ============= Loading =============
 
@@ -111,7 +110,7 @@ watch(week, () => {
       </template>
     </Section>
 
-    <Section title="Habits">
+    <Section v-if="!isToCome" title="Habits">
       <template v-if="ready">
         <PhoneLoadFailure
           v-if="habitsFailure !== null"
@@ -143,24 +142,18 @@ watch(week, () => {
       </template>
     </Section>
 
-    <PhoneWeekNote :key="week" :week-start="week" :ready="ready">
+    <PhoneWeekNote
+      v-if="!isToCome"
+      :key="week"
+      :week-start="week"
+      :ready="ready"
+    >
       <PhoneLoadFailure
         v-if="weekNotesFailure !== null"
         :message="`The week's note didn't load: ${weekNotesFailure}`"
         :retry="weekNotes.loadWeekNotes"
       />
     </PhoneWeekNote>
-
-    <Section v-if="plansAhead" title="Next 7 days">
-      <template v-if="ready">
-        <PhoneLoadFailure
-          v-if="tasksFailure !== null"
-          :message="`Todos didn't load: ${tasksFailure}`"
-          :retry="() => tasksLoad.load(loadTasks)"
-        />
-        <PhoneWeekAhead v-else-if="tasksLoaded" :today="today" />
-      </template>
-    </Section>
   </PhoneScreen>
 </template>
 

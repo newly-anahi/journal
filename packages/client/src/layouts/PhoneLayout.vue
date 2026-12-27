@@ -170,12 +170,7 @@ function goToDay(days: number) {
             <Icon :icon="ChevronLeft" :size="20" />
           </IconButton>
           <h1 class="title">{{ weekTitle }}</h1>
-          <IconButton
-            aria-label="Next week"
-            class="next"
-            :disabled="week >= thisWeek"
-            @click="goToWeek(1)"
-          >
+          <IconButton aria-label="Next week" @click="goToWeek(1)">
             <Icon :icon="ChevronRight" :size="20" />
           </IconButton>
         </template>
@@ -255,10 +250,6 @@ function goToDay(days: number) {
   .bar-slot {
     flex: 1;
   }
-}
-.next:disabled {
-  opacity: 0.35;
-  cursor: default;
 }
 .settings-link {
   @include p.link;

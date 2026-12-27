@@ -17,6 +17,7 @@ import PhoneDayBucket from "../components/PhoneDayBucket.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayHabits from "../components/PhoneDayHabits.vue";
 import PhoneDayName from "../components/PhoneDayName.vue";
+import PhoneDayNext from "../components/PhoneDayNext.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
 import PhoneDaySection from "../components/PhoneDaySection.vue";
 import PhoneDayTodos from "../components/PhoneDayTodos.vue";
@@ -63,6 +64,8 @@ const entryId = computed(() => entry.value?.id);
 // ============= Sections =============
 
 // Each section loads on its own, and says once it's in or failed.
+// Only today has a next thing.
+const nextSettled = ref(!isToday);
 const todosSettled = ref(false);
 const habitsSettled = ref(false);
 const bucketSettled = ref(false);
@@ -208,6 +211,7 @@ const settled = computed(() => {
     lessonsLoaded.value || lessonsLoad.error.value !== null;
 
   return (
+    nextSettled.value &&
     todosSettled.value &&
     habitsSettled.value &&
     bucketSettled.value &&
@@ -311,6 +315,12 @@ watch(isQuestion, async (question) => {
         <!-- Over the name's row, so nothing moves when it goes. -->
         <p v-if="!ready && isSlow" class="loading" role="status">Loading...</p>
       </div>
+      <PhoneDayNext
+        v-if="isToday"
+        :date="date"
+        :ready="ready"
+        @settled="nextSettled = true"
+      />
       <PhoneDayTodos
         :date="date"
         :today="today"

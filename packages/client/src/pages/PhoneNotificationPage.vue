@@ -9,11 +9,10 @@ import {
   Section,
   Switch,
 } from "@journal/ui-common";
-import { Calendar, Trash2 } from "lucide-vue-next";
+import { Trash2 } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
-import { blockTime } from "../blockTime";
 import NotificationDialog from "../components/NotificationDialog.vue";
 import NotificationProblems from "../components/NotificationProblems.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
@@ -90,17 +89,6 @@ function setHabit(habitId: string, isOn: boolean) {
   );
 }
 
-// ============= Calendar =============
-
-function addToCalendar() {
-  if (notification.value === undefined) return;
-
-  const { name, time, minutes, days } = notification.value;
-  if (minutes === null) return;
-
-  attempt(() => blockTime(name, { time, minutes, days }));
-}
-
 // ============= Delete =============
 
 const { error: removeError, attemptOnce } = useAction();
@@ -166,15 +154,6 @@ async function remove() {
             />
           </template>
         </ListRow>
-        <button
-          v-if="notification.minutes !== null"
-          type="button"
-          class="calendar"
-          @click="addToCalendar"
-        >
-          <Icon :icon="Calendar" :size="18" />
-          Add to calendar
-        </button>
       </Section>
       <Section title="Habits">
         <PhoneLoadFailure
@@ -252,13 +231,6 @@ async function remove() {
 }
 .note {
   @include p.screen-note;
-}
-.calendar {
-  @include p.link;
-  display: flex;
-  width: 100%;
-  min-height: 48px;
-  gap: 0.25rem;
 }
 .pills {
   @include p.pills;

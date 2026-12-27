@@ -8,6 +8,7 @@ import {
   dayFromQuery,
   dayItems,
   eventColor,
+  nextTimed,
   type TimedItem,
 } from "./dayColumn";
 import type { JournalNotification } from "./notifications";
@@ -232,6 +233,71 @@ describe("the calendar's days", () => {
     ].map((param) => dayFromQuery(param, TODAY));
 
     expect(opened).toEqual(["2027-12-24", TODAY, TODAY, TODAY, TODAY, TODAY]);
+  });
+});
+
+describe("nextTimed", () => {
+  // 12:00
+  const NOON = 12 * 60;
+  const at = (title: string, start: string, end: string) => {
+    return timed(title, `${TODAY}T${start}`, `${TODAY}T${end}`);
+  };
+  const block = (name: string, time: string): JournalNotification => ({
+    id: name,
+    number: 1,
+    name,
+    time,
+    minutes: 30,
+    days: [4, 5],
+    notifies: false,
+    todos: false,
+    habitIds: [],
+  });
+  const next = (
+    events: CalendarEvent[],
+    blocks: JournalNotification[] = [],
+    now = NOON,
+  ) => nextTimed(TODAY, now, events, blocks, ZONE);
+
+  it("takes the soonest of events and blocks", () => {
+    const events = [at("dentist", "13:30", "14:00")];
+
+    expect(next(events, [block("gym", "15:00")])).toEqual({
+      start: 13 * 60 + 30,
+      title: "dentist",
+    });
+    expect(next(events, [block("lunch", "12:30")])?.title).toBe("lunch");
+  });
+
+  it("skips one going on, and one at this very minute", () => {
+    const events = [
+      at("going on", "11:00", "13:00"),
+      at("now", "12:00", "13:00"),
+      at("later", "12:01", "13:00"),
+    ];
+
+    expect(next(events)?.title).toBe("later");
+  });
+
+  it("gives nothing when only tomorrow's and all-day ones are left", () => {
+    const after = timed("after", "2026-12-25T00:30", "2026-12-25T01:00");
+    const allDay: CalendarEvent = {
+      ...after,
+      allDay: true,
+      start: TODAY,
+      end: "2026-12-25",
+    };
+    const events = [at("gone", "09:00", "10:00"), after, allDay];
+
+    expect(next(events, [block("early", "08:00")])).toBeUndefined();
+  });
+
+  it("takes a late one, and one a day or longer", () => {
+    const late = [block("late", "23:30"), block("later", "23:50")];
+    const trip = timed("trip", `${TODAY}T18:00`, "2026-12-26T09:00");
+
+    expect(next([], late)?.title).toBe("late");
+    expect(next([trip], late)?.start).toBe(18 * 60);
   });
 });
 

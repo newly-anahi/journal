@@ -53,10 +53,14 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An open photo swipes to the day's others
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
+  - On today, one line under the name for the next event or blocked time that starts before midnight. It opens the calendar
+    - Events or blocked time that failed to load: the line says so. Events Android doesn't allow are left out without a word
 - A day to come is a screen of its own: its todos alone, and a button to that day in the calendar
   - A tick there is dated today
   - It turns into the day's screen when the day arrives
-- Week: last week's note, the habits day by day, the todos done each day, the week's own note for the next one, and this week the seven days ahead
+- Week: last week's note, the habits day by day, the seven days with their todos, and the week's own note for the next one
+  - A day gone has its done todos, today those and its open planned ones, a day to come its planned ones
+  - A week to come has only last week's note and its days
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
 - Lists: todos, habits with the notifications under them, question sets, the bucket list, notes and lessons, each added and edited here. A tick counts for today
   - A note is one page of text, its first line its name. Its box saves as it's typed
@@ -65,7 +69,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
 - Calendar: 1 day, 3 days or Month. The view used last is kept on the device
   - 1 and 3 days are columns of hours, a year each way: the events of the phone's calendars, Google's among them, and blocked time
-    - Blocked time is each notification with an end, off ones too, from today on
+    - Blocked time is each notification with an end, from today on
     - What didn't load, or isn't allowed, is said above the columns: a day is never empty without a word
     - Events stay in memory: never sent to the server, exported or stored on the device
     - An event's text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
@@ -142,15 +146,14 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Notifications
 
-- Only inside the Android app: a browser shows them only as blocked time in the calendar, which opens their screens
+- Only inside the Android app: a browser shows them only as blocked time, in today's next line and in the calendar, which opens their screens
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is in the journal, their names encrypted
 - One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits
   - The end is stored as a length. One before the start is the next day's
-  - Off only stops it ringing: its calendar event stays, and its habits still name it in Lists
+  - Off only stops it ringing: its blocked time stays in the calendar, and its habits still name it in Lists
   - Made in Lists. Each has a screen of its own, where its switches and habits save as they're tapped. Its dialog holds only name, start, end and days
   - Which habits it holds is picked on its screen or in a habit's dialog
-  - One with an end can be added to the phone's calendar from its screen, as a weekly event of that length. Nothing there comes back
 - One with no todos and no active habit repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes

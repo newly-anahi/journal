@@ -63,7 +63,6 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - The server gets a notification's name encrypted, and has the todo and habit names encrypted already
   - The export file, a downloaded voice note and a downloaded photo are plaintext wherever they are saved
-  - "Add to calendar" on a phone notification hands its name, time, length and days to the phone's calendar app
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 
 ## Key design
@@ -402,12 +401,13 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
   - `PhoneDayPage` loads the day's recordings once and provides them, each strip filters its own
 - Todos: a day lists a few, Lists has all by day: Earlier, Today, Coming up, No date
-  - Week lists the seven days after today under Next 7 days
+  - Week lists them under its seven days: a day gone its done ones, today those and its open planned ones, a day to come its planned ones
   - A todo's dialog picks its day: today, tomorrow, no day, or a date
 - Habits are on Today, in Week and under Lists
   - A habit's minimum, when set, shows under its name
-  - Notifications are under the habits in Lists. One with an end time has "Add to calendar", which blocks that time in the phone's calendar
-- Week: a tab with the week's days, habits, todos done, last week's note and a box for what to change next week
+  - Notifications are under the habits in Lists
+- Week: a tab with the week's seven days and their todos, habits, last week's note and a box for what to change next week
+  - A week to come has only last week's note and its days
 - Calendar: a tab with three views, 1 day, 3 days and Month. It opens on the one used last
   - 1 or 3 days are columns of hours, a year each way. Month is the search, a month grid and the favorites
   - A day to come holds only the todos planned for it, and a button to see it in the columns
@@ -415,6 +415,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - The phone's Google events, and blocked time: each notification with a length, on none of the days gone
   - What didn't load, or can't be read, is said above the columns
   - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links
+- Today has a line under the day's name: the next event or blocked time that starts before midnight. It opens the calendar
 - On this day: a line at the bottom of a day linking to a month ago and to the same day in earlier years
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
 - Server conventions: `packages/server/CLAUDE.md`
@@ -593,13 +594,14 @@ Built, awaiting the owner's check on the phone
 
 Then the calendar
 
-`client/calendar-days` > `client/calendar-tab`
+`client/calendar-days` > `client/calendar-tab` > `client/next-event`
 
 Built, awaiting the owner's check on the phone
 
 - The day columns, in place of the list of events in Settings
 - The Calendar tab, in place of Past, which is its Month view
 - Days to come open, with their todos
+- Today's line for the next thing, and Week as one list of its days
 
 Later, separate item
 
