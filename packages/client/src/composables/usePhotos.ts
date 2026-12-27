@@ -119,10 +119,17 @@ export function usePhotos(
     }
   }
 
-  const reload = createReload(photos, () => list(entryId.value));
+  const reloadList = createReload(photos, () => list(entryId.value));
 
-  /** The first load again, after it failed. */
+  /** The list again, and the images that didn't load. */
+  async function reload() {
+    retryImages();
+    await reloadList();
+  }
+
+  /** The first load again, after it failed, and the images that didn't load. */
   async function retryLoad() {
+    retryImages();
     if (entryId.value !== undefined) await loadPhotos(entryId.value);
   }
 
@@ -182,6 +189,12 @@ export function usePhotos(
     } finally {
       fetching.delete(id);
     }
+  }
+
+  // Another day's stay in `unloaded`: only this day's are tried.
+  function retryImages() {
+    const failed = items.value.filter((item) => unloaded.has(item.id));
+    failed.forEach((item) => loadImage(item.id));
   }
 
   function revoke(id: string) {

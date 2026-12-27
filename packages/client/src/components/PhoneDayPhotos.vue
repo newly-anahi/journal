@@ -148,6 +148,7 @@ function removeOpened() {
       @download="downloadOpened"
       @remove="removeOpened"
       @retry="sendUpload(opened.unsent!)"
+      @reload="loadImage"
     />
   </div>
 </template>

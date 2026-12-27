@@ -1,7 +1,7 @@
 // Guards voice notes and photos kept on the device: the only copy until the
 // server has them.
 import { encryptBytes, generateDek } from "@journal/common";
-import { effectScope, ref } from "vue";
+import { effectScope, nextTick, ref } from "vue";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { api, type Photo, type Recording } from "./api";
@@ -233,6 +233,34 @@ it("sends a voice note before the photos that failed first", async () => {
 
   await vi.waitFor(() => expect(stored.size).toBe(0));
   expect(sent).toEqual(["voice note", "a", "b"]);
+});
+
+it("counts a round's waiting files as on their way, not failed", async () => {
+  vi.mocked(api.photo.upload).mockRejectedValue(new Error("offline"));
+  const { uploads, connection } = await load();
+  await Promise.all(["a", "b", "c"].map((id) => pick(uploads, id)));
+  const { failed, resending, discardUnsent } = uploads.useUnsent();
+  const ids = (items: typeof failed.value) => items.map((item) => item.id);
+
+  const first = Promise.withResolvers<Photo>();
+  vi.mocked(api.photo.upload)
+    .mockClear()
+    .mockReturnValueOnce(first.promise)
+    .mockRejectedValue(new Error("offline"));
+  connection.markUnreachable();
+  await nextTick();
+  connection.markReachable();
+  await vi.waitFor(() => expect(api.photo.upload).toHaveBeenCalled());
+
+  expect(ids(failed.value)).toEqual([]);
+  expect(ids(resending.value)).toEqual(["a", "b", "c"]);
+
+  discardUnsent("b");
+  first.resolve(savedPhoto);
+  await vi.waitFor(() => expect(ids(failed.value)).toEqual(["c"]));
+
+  expect(ids(resending.value)).toEqual([]);
+  expect(api.photo.upload).toHaveBeenCalledTimes(2);
 });
 
 it("tries one photo with the server unreachable, and all once back", async () => {

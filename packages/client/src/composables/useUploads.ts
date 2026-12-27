@@ -96,7 +96,8 @@ const attempt = async (item: Unsent): Promise<void> => {
   unsent.set(item.id, {
     ...item,
     error: null,
-    resending: item.error !== null,
+    // One marked by a round has no error left.
+    resending: item.resending || item.error !== null,
   });
 
   try {
@@ -191,6 +192,11 @@ const resendFailed = async (): Promise<void> => {
     (a, b) =>
       b.kind.localeCompare(a.kind) || madeAt(a).localeCompare(madeAt(b)),
   );
+
+  // Those waiting their turn are on their way too.
+  inOrder.forEach((item) => {
+    unsent.set(item.id, { ...item, error: null, resending: true });
+  });
 
   for (const { id } of inOrder) {
     // Deleted while an earlier one was going out: not in the map.

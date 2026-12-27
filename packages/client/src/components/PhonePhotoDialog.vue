@@ -29,6 +29,8 @@ const emit = defineEmits<{
   download: [];
   remove: [];
   retry: [];
+  /** Load a photo's image again. */
+  reload: [id: string];
 }>();
 
 const index = computed(() =>
@@ -77,9 +79,11 @@ watch(
             :alt="titleOf(i + 1)"
             class="image"
           />
-          <p v-else class="status" role="status">
-            {{ unloaded.has(item.id) ? "Didn't load" : "Loading..." }}
-          </p>
+          <template v-else-if="unloaded.has(item.id)">
+            <p class="status" role="status">Didn't load</p>
+            <RetryButton @click="emit('reload', item.id)" />
+          </template>
+          <p v-else class="status" role="status">Loading...</p>
         </div>
       </div>
       <Alert v-if="error !== null">{{ error }}</Alert>
@@ -132,6 +136,8 @@ watch(
 .slides {
   display: flex;
   flex-shrink: 0;
+  // Out to the dialog's edges, past its padding.
+  margin-inline: -1.5rem;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
@@ -146,6 +152,7 @@ watch(
   display: flex;
   flex: 0 0 100%;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   min-width: 0;
   scroll-snap-align: start;
