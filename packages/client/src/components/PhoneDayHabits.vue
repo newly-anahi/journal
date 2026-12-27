@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 
 import type { Habit } from "../api";
 import { useHabits } from "../composables/useHabits";
+import { useHeld } from "../composables/useHeld";
 import { useSectionLoad } from "../composables/useSectionLoad";
 import { dayHabits } from "../dayHabits";
 import { sortHabits } from "../sort";
@@ -25,6 +26,16 @@ const rows = computed(() =>
   dayHabits(sortHabits(habits.value), props.date, props.today),
 );
 const hasActiveHabit = computed(() => habits.value.some((h) => h.active));
+
+const { today: now, ids: held, isAnyShown, show, toggle } = useHeld();
+// Past midnight this screen is no longer today's.
+const onToday = computed(() => props.date === now.value);
+show(() => {
+  if (!onToday.value) return [];
+
+  const open = rows.value.filter((row) => !row.done && row.habit.active);
+  return open.map((row) => row.habit.id);
+});
 
 const adding = ref(false);
 // The habit as opened: one deleted meanwhile keeps its dialog.
@@ -57,7 +68,11 @@ const opened = ref<Habit | null>(null);
           :date="date"
           :done="row.done"
           week
+          :holdable="onToday"
+          :held="onToday && held.has(row.habit.id)"
+          :quiet="onToday && isAnyShown"
           @open="opened = row.habit"
+          @hold="toggle(row.habit.id)"
         />
       </template>
     </PhoneDaySection>

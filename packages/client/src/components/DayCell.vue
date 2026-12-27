@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useLongPress } from "@journal/ui-common";
 import { computed } from "vue";
 
-import { useLongPress } from "../composables/useLongPress";
 import { formatDisplayDate } from "../dates";
 import RoseIcon from "./RoseIcon.vue";
 

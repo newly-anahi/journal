@@ -1,7 +1,10 @@
-// A wrong rule marks a day nobody held, or opens one that was.
+// A wrong rule marks a day or row nobody held, or opens one that was.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LONG_PRESS_MS, useLongPress } from "./useLongPress";
+import {
+  LONG_PRESS_MS,
+  useLongPress,
+} from "../../ui-common/src/composables/useLongPress";
 
 const at = (clientX: number) => ({ clientX, clientY: 0, button: 0 });
 

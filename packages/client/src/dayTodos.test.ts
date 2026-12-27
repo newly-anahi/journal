@@ -94,6 +94,60 @@ describe("dayTodos", () => {
     expect(ids(tasks)).toEqual(["a", "b", "c", "d", "ticked", "ticked later"]);
   });
 
+  const newer = ["02", "03", "04", "05"].map((day) =>
+    task(day, null, null, day),
+  );
+  const shownKeeping = (tasks: Task[], places: string[]) =>
+    dayTodos(tasks, TODAY, TODAY, new Set(), new Set(places)).map(
+      (row) => row.task.id,
+    );
+
+  it("keeps a kept place as newer ones fill the room, in its order", () => {
+    const tasks = [
+      task("own", TODAY),
+      task("kept", null, null, "01"),
+      ...newer,
+    ];
+    const shown = (places: string[]) => shownKeeping(tasks, places);
+
+    expect(shown([])).toEqual(["own", "05", "04", "03", "02"]);
+    expect(shown(["kept"])).toEqual(["own", "05", "04", "03", "kept"]);
+    expect(shown(["04"])).toEqual(["own", "05", "04", "03", "02"]);
+  });
+
+  it("holds a kept one ticked today in its place, not last", () => {
+    const tasks = [
+      task("own", TODAY),
+      task("kept", null, TODAY, "01"),
+      ...newer,
+      task("06", null, null, "06"),
+    ];
+
+    expect(shownKeeping(tasks, [])).toEqual([
+      "own",
+      "06",
+      "05",
+      "04",
+      "03",
+      "kept",
+    ]);
+    expect(shownKeeping(tasks, ["kept"])).toEqual([
+      "own",
+      "06",
+      "05",
+      "04",
+      "kept",
+    ]);
+  });
+
+  it("goes past five only for more kept or planned than that", () => {
+    const names = ["a", "b", "c", "d", "e", "f"];
+    const tasks = [task("own", TODAY), ...names.map((id) => task(id, null))];
+    const shown = dayTodos(tasks, TODAY, TODAY, new Set(), new Set(names));
+
+    expect(shown).toHaveLength(7);
+  });
+
   it("fills with a repeating one only from its day", () => {
     const daily = { every: 1, unit: "day" as const, on: null };
     const tasks = [

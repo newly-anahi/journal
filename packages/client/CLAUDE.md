@@ -38,6 +38,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Its first line, name, answer, voice note, photo or favorite mark creates the entry, so looking at a day stores nothing
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
     - A repeating todo planned for a later day isn't one of them until that day
+    - Held ones take their room first, and keep it until the screen is left, even once let go
+  - On today, a long press on an open todo or habit holds it: it stands out in its place, and those not held go quiet. Several can be held
+    - Ends on a tick, a second long press, or midnight
+    - Kept on the device as the day and ids, never sent or exported
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
       - Except a question added to the set: today gets it too

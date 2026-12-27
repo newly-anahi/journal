@@ -673,6 +673,9 @@ Later, separate item
   - One folder of files kept for good lost: deleted files would then stay in Google for good
 - 2026-12-27: photos are encrypted files beside the database
   - In the database, every nightly dump would hold each of them again
+- 2026-12-27: a long press on today's screen holds a todo or habit, which stands out where it is
+  - Not a list of its own: Today had enough to read through already
+  - Kept on the phone for that day only, as ids, and never sent to the server
 
 ## Noted, not built
 

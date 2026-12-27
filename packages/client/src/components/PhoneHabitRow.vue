@@ -4,6 +4,7 @@ import { computed } from "vue";
 
 import type { Habit } from "../api";
 import { habitTicks } from "../composables/useHabits";
+import { endHold } from "../composables/useHeld";
 import { shownTick } from "../drafts";
 import HabitWeek from "./HabitWeek.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
@@ -21,9 +22,13 @@ const props = defineProps<{
   week?: boolean;
   /** A stopped habit has no tick. */
   stopped?: boolean;
+  /** A long press can hold it, unless done. */
+  holdable?: boolean;
+  held?: boolean;
+  quiet?: boolean;
 }>();
 
-defineEmits<{ open: [] }>();
+defineEmits<{ open: []; hold: [] }>();
 
 const key = computed(() => `${props.habit.id}/${props.date}`);
 // A tick that failed shows as not made, until a retry works.
@@ -35,6 +40,7 @@ const saving = computed(
 const checked = computed(() => shownTick(habitTicks, key.value, props.done));
 
 function tick(next: boolean) {
+  if (next) endHold(props.habit.id);
   habitTicks.schedule(key.value, next);
   return habitTicks.flush(key.value);
 }
@@ -42,7 +48,15 @@ function tick(next: boolean) {
 
 <template>
   <div class="phone-habit-row">
-    <ListRow opens :done="checked && !stopped" @open="$emit('open')">
+    <ListRow
+      opens
+      :done="checked && !stopped"
+      :holdable="holdable && !checked && !stopped"
+      :held="held && !checked"
+      :quiet="quiet && !held"
+      @open="$emit('open')"
+      @hold="$emit('hold')"
+    >
       <template v-if="!stopped" #start>
         <PhoneTick
           :checked="checked"

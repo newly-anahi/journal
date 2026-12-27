@@ -2,15 +2,24 @@
 import { computed } from "vue";
 
 import type { Task } from "../api";
+import { endHold } from "../composables/useHeld";
 import { taskChanges, useTasks } from "../composables/useTasks";
 import PhoneDetailsRow from "./PhoneDetailsRow.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
 import PhoneTick from "./PhoneTick.vue";
 
 // One todo. A tick dates it `date`, and shows before the server answers.
-const props = defineProps<{ task: Task; date: string; note?: string }>();
+const props = defineProps<{
+  task: Task;
+  date: string;
+  note?: string;
+  /** A long press can hold it, unless done. */
+  holdable?: boolean;
+  held?: boolean;
+  quiet?: boolean;
+}>();
 
-defineEmits<{ open: [] }>();
+defineEmits<{ open: []; hold: [] }>();
 
 const { changeTask, latestTask } = useTasks();
 
@@ -27,6 +36,7 @@ const done = computed(() => {
 });
 
 function tick(next: boolean) {
+  if (next) endHold(props.task.id);
   return changeTask(props.task.id, { done_date: next ? props.date : null });
 }
 
@@ -40,7 +50,11 @@ const checklist = computed(() => latestTask(props.task).checklist);
       :description="task.description"
       :location="task.location"
       :done="done"
+      :holdable="holdable && !done"
+      :held="held && !done"
+      :quiet="quiet && !held"
       @open="$emit('open')"
+      @hold="$emit('hold')"
     >
       <template #start>
         <PhoneTick

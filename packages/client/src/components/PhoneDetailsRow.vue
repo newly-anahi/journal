@@ -10,9 +10,12 @@ const props = defineProps<{
   description: string | null;
   location: string | null;
   done?: boolean;
+  holdable?: boolean;
+  held?: boolean;
+  quiet?: boolean;
 }>();
 
-defineEmits<{ open: [] }>();
+defineEmits<{ open: []; hold: [] }>();
 
 const firstLines = computed(() => props.description?.trim() ?? "");
 const place = computed(() => props.location?.trim() ?? "");
@@ -20,7 +23,15 @@ const place = computed(() => props.location?.trim() ?? "");
 
 <template>
   <div class="phone-details-row">
-    <ListRow opens :done="done" @open="$emit('open')">
+    <ListRow
+      opens
+      :done="done"
+      :holdable="holdable"
+      :held="held"
+      :quiet="quiet"
+      @open="$emit('open')"
+      @hold="$emit('hold')"
+    >
       <template #start>
         <slot name="start" />
       </template>
