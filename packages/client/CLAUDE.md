@@ -42,6 +42,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
       - Except a question added to the set: today gets it too
   - Its lesson is worked out from the date, not stored: the one shown longest ago, so all of them come before any repeats
+  - An open photo swipes to the day's others
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
 - Week: last week's note, the habits day by day, the todos done each day, a note for next week, and this week the seven days ahead
@@ -129,7 +130,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Made in Lists. Each has a screen of its own, where its switches save at once. Its dialog holds only name, start, end and days
   - Which habits it holds is picked on its screen or in a habit's dialog
   - One with an end can be added to the phone's calendar from its screen, as a weekly event of that length. Nothing there comes back
-- One with no todos or habits repeats weekly, for good, and says its name alone
+- One with no todos and no active habit repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes
   - With nothing left to list it still fires, its name alone
@@ -138,7 +139,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
 - Android refuses notifications: the list is kept, nothing is scheduled, and Lists and each one's screen say so
 - A tap on one opens today, unless a dialog is open
-- Every page load schedules them again once the list has loaded: a force stop drops alarms. A locked or offline start leaves what is set
+- Every page load, return to the app, and change to the notifications, todos or habits schedules them again: a force stop drops alarms
+  - Only once the notifications and habits have loaded, and the todos when one that rings lists them. A locked or offline start leaves what is set
 - An installed app too old for a plugin hides what needs it
 
 ## Tasks

@@ -5,7 +5,7 @@ import {
 } from "@capacitor/local-notifications";
 
 import { createKeyedQueue } from "./keyedQueue";
-import { isListedId, notificationIdOf } from "./notificationPlan";
+import { isListedId } from "./notificationPlan";
 
 // The only file that talks to the Android shell and its plugins.
 declare global {
@@ -228,16 +228,14 @@ const schedulePlanned = async (
   await LocalNotifications.schedule({ notifications });
 };
 
-// Makes the scheduled ones of a kind, the ids `isOwn` picks, the planned ones.
 const replaceScheduled = async (
   planned: LocalNotificationSchema[],
-  isOwn: (id: number) => boolean,
 ): Promise<void> => {
   await schedulePlanned(planned);
 
   // Last: a cut leaves one ringing twice, never one missing.
   const plannedIds = new Set(planned.map((n) => n.id));
-  await cancelWhere((id) => isOwn(id) && !plannedIds.has(id));
+  await cancelWhere((id) => !plannedIds.has(id));
 };
 
 // One write at a time, so one still going can't land after a clear.
@@ -246,40 +244,21 @@ const queued = (write: () => Promise<void>): Promise<void> => {
   return inOrder("notifications", write);
 };
 
-// A page load allows what lists todos or habits again.
-let listedClosed = false;
+// A page load allows writing again.
+let closed = false;
 
 /**
- * Makes the phone's scheduled name-alone notifications exactly these.
+ * Makes the phone's scheduled notifications exactly these, until `hideListed`.
  * They fire with the server unreachable and after a reboot.
  */
-export const scheduleNameAlone = (
-  planned: LocalNotificationSchema[],
-): Promise<void> => {
-  const isNameAloneId = (id: number) => !isListedId(id);
-
-  return queued(() => replaceScheduled(planned, isNameAloneId));
-};
-
-/** Makes the phone's scheduled todo and habit notifications exactly these. */
-export const scheduleListed = (
+export const scheduleNotifications = (
   planned: LocalNotificationSchema[],
 ): Promise<void> => {
   return queued(async () => {
-    if (listedClosed) return;
+    if (closed) return;
 
-    await replaceScheduled(planned, isListedId);
+    await replaceScheduled(planned);
   });
-};
-
-/** Takes off what one notification has scheduled of todos and habits. */
-export const clearListed = async (notificationId: number): Promise<void> => {
-  if (!reminderAvailable) return;
-
-  const isItsOwn = (id: number) =>
-    isListedId(id) && notificationIdOf(id) === notificationId;
-
-  await queued(() => cancelWhere(isItsOwn));
 };
 
 const holdsNames = (id: number): boolean => {
@@ -300,12 +279,12 @@ const removeListed = async (): Promise<void> => {
 
 /**
  * Takes what lists todos or habits off the phone, showing ones too, and writes
- * none again until the page loads. Never rejects: it mustn't stop a lock.
+ * nothing again until the page loads. Never rejects: it mustn't stop a lock.
  */
 export const hideListed = async (): Promise<void> => {
   if (!reminderAvailable) return;
 
-  listedClosed = true;
+  closed = true;
   await queued(removeListed).catch(() => {});
 };
 

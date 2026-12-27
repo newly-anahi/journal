@@ -10,12 +10,10 @@ import {
   type JournalNotification,
   type NotificationFields,
   withHabit,
-  withoutHabit,
   withSaved,
 } from "../notifications";
 import { createReload } from "../reload";
 import {
-  clearListed,
   exactAlarmsAllowed,
   notificationsAllowed,
   notificationsRefused,
@@ -23,12 +21,15 @@ import {
   openNotificationSettings,
   reminderAvailable,
   requestNotifications,
-  scheduleListed,
-  scheduleNameAlone,
+  scheduleNotifications,
 } from "../shell";
 import { onAppReturn } from "./useAppReturn";
 import { useHabits } from "./useHabits";
 import { useTasks } from "./useTasks";
+
+type Change =
+  | Partial<NotificationFields>
+  | ((current: JournalNotification) => Partial<NotificationFields>);
 
 // Module-level singleton: every screen shares one list.
 const notifications = ref<JournalNotification[]>([]);
@@ -82,41 +83,30 @@ const oneAtATime = (write: () => Promise<void>) => {
   return { run, error };
 };
 
-const nameAlone = oneAtATime(async () => {
+const planAll = () => {
+  const list = notifications.value;
+  const now = DateTime.now();
+
+  return [
+    ...planNameAlone(list, habits.value),
+    ...planListed(list, tasks.value, habits.value, now),
+  ];
+};
+
+// Makes the phone's alarms match the lists.
+const writer = oneAtATime(async () => {
   const allowed = await checkPermission(false);
   inexact.value = !(await exactAlarmsAllowed());
-  // Before the list loads, what's scheduled stays.
-  if (!loaded.value) return;
 
-  const planned = allowed ? planNameAlone(notifications.value) : [];
-  await scheduleNameAlone(planned);
+  // Before what it plans from loads, what's scheduled stays.
+  if (!loaded.value || !habitsLoaded.value) return;
+  const needsTodos = notifications.value.some((n) => n.notifies && n.todos);
+  if (needsTodos && !tasksLoaded.value) return;
+
+  await scheduleNotifications(allowed ? planAll() : []);
 });
 
-const listed = oneAtATime(async () => {
-  // Before all three load, what's scheduled stays.
-  if (!loaded.value || !tasksLoaded.value || !habitsLoaded.value) return;
-
-  const allowed = await notificationsAllowed();
-  const now = DateTime.now();
-  const planned = allowed
-    ? planListed(notifications.value, tasks.value, habits.value, now)
-    : [];
-  await scheduleListed(planned);
-});
-
-const error = computed(
-  () => actionError.value ?? nameAlone.error.value ?? listed.error.value,
-);
-
-/** Schedules the name-alone ones again, as the list and Android have them now. */
-export const rewriteNameAlone = () => {
-  return nameAlone.run();
-};
-
-const rewrite = () => {
-  nameAlone.run();
-  listed.run();
-};
+const error = computed(() => actionError.value ?? writer.error.value);
 
 // ============= Loading =============
 
@@ -131,7 +121,6 @@ const fetchNotifications = async () => {
   if (reminderAvailable) await movePhoneList(habitIds);
   notifications.value = await api.notification.list();
   loaded.value = true;
-  rewrite();
 };
 
 // One load at a time: a second would move the phone's list alongside.
@@ -151,29 +140,32 @@ const reloadNotifications = async () => {
   if (!loaded.value) return loadNotifications();
 
   await refreshNotifications();
-  rewrite();
 };
 
 // Rejects when a list doesn't load.
 const refresh = async () => {
-  try {
-    await Promise.all([
-      reloadNotifications(),
-      tasksLoaded.value ? undefined : loadTasks(),
-      habitsLoaded.value ? undefined : loadHabits(),
-    ]);
-  } finally {
-    // From the lists in memory: a server that's down still gets a plan.
-    await listed.run();
-  }
+  // From memory first: Android's settings and the date may have changed.
+  writer.run();
+  await Promise.all([
+    reloadNotifications(),
+    tasksLoaded.value ? undefined : loadTasks(),
+    habitsLoaded.value ? undefined : loadHabits(),
+  ]);
 };
 
 /** Keeps the phone's notifications in step, until the calling scope ends. */
 export function trackNotifications() {
   if (!reminderAvailable) return;
 
-  const sources = [tasks, tasksLoaded, habits, habitsLoaded];
-  watch(sources, () => listed.run(), { deep: true });
+  const sources = [
+    notifications,
+    loaded,
+    tasks,
+    tasksLoaded,
+    habits,
+    habitsLoaded,
+  ];
+  watch(sources, () => writer.run(), { deep: true });
   onAppReturn(refresh);
   // What's scheduled stays when they don't load.
   refresh().catch(() => {});
@@ -181,23 +173,15 @@ export function trackNotifications() {
 
 // ============= Editing =============
 
-// Brings the phone in step with a list the server already has.
+// Takes a list the server already has. The watcher brings the phone in step.
 const apply = async (next: JournalNotification[]) => {
   const before = notifications.value;
-  if (JSON.stringify(next) === JSON.stringify(before)) return;
-
-  const kept = new Set(next.map((n) => JSON.stringify(n)));
-  const changed = before.filter((n) => !kept.has(JSON.stringify(n)));
   const turnsOn = next.some(
     (n) => n.notifies && !before.some((old) => old.id === n.id && old.notifies),
   );
 
   notifications.value = next;
   actionError.value = null;
-  // At once: the next write may have to wait for the lists to load.
-  for (const { number } of changed) {
-    clearListed(number).catch((e) => (actionError.value = messageOf(e)));
-  }
 
   // Once refused, only turning one on asks Android again.
   if (anyOn.value && (turnsOn || !blocked.value)) {
@@ -207,7 +191,8 @@ const apply = async (next: JournalNotification[]) => {
       actionError.value = messageOf(e);
     }
   }
-  rewrite();
+  // Android may have just answered.
+  writer.run();
 };
 
 // Writes to one notification, or one habit's, go in order.
@@ -222,8 +207,18 @@ function createNotification(id: string, fields: NotificationFields) {
   });
 }
 
-function updateNotification(id: string, changes: Partial<NotificationFields>) {
+/** A function gets the notification as it is when the write's turn comes. */
+function updateNotification(id: string, change: Change) {
   return writes(id, async () => {
+    let changes = change;
+    if (typeof changes === "function") {
+      const current = notifications.value.find((n) => n.id === id);
+      // Deleted meanwhile: its screen says so.
+      if (current === undefined) return;
+
+      changes = changes(current);
+    }
+
     const saved = await api.notification.update(id, changes);
     void apply(withSaved(notifications.value, saved));
   });
@@ -243,15 +238,10 @@ function setHabitNotifications(habitId: string, chosen: string[]) {
   });
 }
 
-/** After a habit is deleted: the server has dropped it already. */
-function removeHabitFromNotifications(habitId: string) {
-  return apply(withoutHabit(notifications.value, habitId));
-}
-
 async function allowExactAlarms() {
   try {
     await openExactAlarmSetting();
-    rewrite();
+    writer.run();
   } catch (e) {
     actionError.value = messageOf(e);
   }
@@ -277,7 +267,6 @@ export function useNotifications() {
     error,
     removeNotification,
     setHabitNotifications,
-    removeHabitFromNotifications,
     allowExactAlarms,
     openSettings,
   };

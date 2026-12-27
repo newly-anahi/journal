@@ -5,7 +5,6 @@ import { createApp } from "vue";
 
 import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
-import { rewriteNameAlone } from "./composables/useNotifications";
 import { flushDrafts } from "./drafts";
 import { router } from "./router";
 import { hideListed, onReminderTap, reminderAvailable } from "./shell";
@@ -29,11 +28,5 @@ if (reminderAvailable) {
   // Something open keeps its screen.
   onReminderTap(() => {
     if (!hasOverlay()) router.push({ name: "phone-home" });
-  });
-  // A force stop drops alarms without a word.
-  rewriteNameAlone();
-  // Android's settings may have changed while the app was away.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") rewriteNameAlone();
   });
 }

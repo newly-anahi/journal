@@ -6,11 +6,9 @@ import { effectScope, ref, type Ref } from "vue";
 
 import type { JournalNotification, NotificationFields } from "../notifications";
 import {
-  clearListed,
   notificationsAllowed,
   requestNotifications,
-  scheduleListed,
-  scheduleNameAlone,
+  scheduleNotifications,
 } from "../shell";
 
 const app = vi.hoisted(() => ({
@@ -30,15 +28,13 @@ vi.mock("../api", () => ({
 }));
 vi.mock("../shell", () => ({
   reminderAvailable: true,
-  clearListed: vi.fn(),
   exactAlarmsAllowed: vi.fn(),
   notificationsAllowed: vi.fn(),
   notificationsRefused: vi.fn(),
   openExactAlarmSetting: vi.fn(),
   openNotificationSettings: vi.fn(),
   requestNotifications: vi.fn(),
-  scheduleListed: vi.fn(),
-  scheduleNameAlone: vi.fn(),
+  scheduleNotifications: vi.fn(),
 }));
 vi.mock("./useAppReturn", () => ({
   onAppReturn: (refresh: () => Promise<void>) => (app.comeBack = refresh),
@@ -53,14 +49,20 @@ vi.mock("./useTasks", () => ({
 }));
 vi.mock("./useHabits", () => ({
   useHabits: () => ({
-    habits: ref([{ id: "run", active: true, done_dates: [], weeks: [] }]),
+    habits: ref(
+      ["run", "read"].map((id) => ({
+        id,
+        active: true,
+        done_dates: [],
+        weeks: [],
+      })),
+    ),
     loaded: app.habitsLoaded,
     loadHabits: app.loadHabits,
   }),
 }));
 
-const nameAlone = vi.mocked(scheduleNameAlone);
-const listed = vi.mocked(scheduleListed);
+const written = vi.mocked(scheduleNotifications);
 const request = vi.mocked(requestNotifications);
 
 const water: NotificationFields = {
@@ -100,7 +102,6 @@ const openPage = async () => {
 const load = async () => {
   const module = await openPage();
   effectScope().run(module.trackNotifications);
-  await module.rewriteNameAlone();
   await settle();
 
   return module.useNotifications();
@@ -112,11 +113,7 @@ const haveLoaded = async () => {
   await settle();
 };
 
-const expectNothingTouched = () => {
-  expect(nameAlone).not.toHaveBeenCalled();
-  expect(listed).not.toHaveBeenCalled();
-  expect(clearListed).not.toHaveBeenCalled();
-};
+const writtenNames = () => written.mock.lastCall?.[0].map((n) => n.title);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -136,7 +133,6 @@ beforeEach(() => {
   app.update.mockImplementation(async (id: string, changes: object) =>
     store(id, { ...rows.get(id)!, ...changes }),
   );
-  vi.mocked(clearListed).mockResolvedValue();
   vi.mocked(notificationsAllowed).mockResolvedValue(true);
   request.mockResolvedValue(true);
 });
@@ -144,15 +140,16 @@ beforeEach(() => {
 describe("useNotifications", () => {
   it("schedules a change, and the last of two quick ones stays", async () => {
     const { createNotification, updateNotification } = await load();
+    await haveLoaded();
     // The first of the two is still in the shell when the second is made.
     let finish = () => {};
-    nameAlone.mockImplementationOnce(
+    written.mockImplementationOnce(
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
 
     createNotification("water", water);
     await settle();
-    expect(nameAlone.mock.lastCall?.[0]).toMatchObject([
+    expect(written.mock.lastCall?.[0]).toMatchObject([
       { schedule: { on: { hour: 7, minute: 30 } } },
     ]);
 
@@ -161,7 +158,7 @@ describe("useNotifications", () => {
     finish();
     await settle();
 
-    expect(nameAlone.mock.lastCall?.[0]).toMatchObject([
+    expect(written.mock.lastCall?.[0]).toMatchObject([
       { schedule: { on: { hour: 8, minute: 15 } } },
     ]);
   });
@@ -178,37 +175,45 @@ describe("useNotifications", () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
-  it("writes todos and habits only once both have loaded", async () => {
-    const { createNotification } = await load();
-    await createNotification("todos", todos);
-
-    app.tasksLoaded.value = true;
-    await settle();
-    expect(listed).not.toHaveBeenCalled();
-    // What's scheduled stays meanwhile.
-    expect(clearListed).not.toHaveBeenCalled();
-
-    await haveLoaded();
-    expect(listed).toHaveBeenCalled();
-  });
-
-  it("takes a changed one off at once, before the lists load", async () => {
+  it("waits for the todos only when one that rings lists them", async () => {
     const { createNotification, updateNotification } = await load();
+    app.habitsLoaded.value = true;
+    await createNotification("water", water);
+    await settle();
+    expect(writtenNames()).toEqual(["Water"]);
+
+    written.mockClear();
     await createNotification("todos", todos);
+    await settle();
+    expect(written).not.toHaveBeenCalled();
 
     await updateNotification("todos", { notifies: false });
+    await settle();
+    expect(writtenNames()).toEqual(["Water"]);
+  });
 
-    expect(clearListed).toHaveBeenCalledWith(1);
-    expect(listed).not.toHaveBeenCalled();
+  it("works a change out from the list as it is at its turn", async () => {
+    const { createNotification, updateNotification } = await load();
+    await createNotification("both", { ...water, habitIds: ["run", "read"] });
+    // Each takes out one from what's there when it runs.
+    const takeOut = (habitId: string) =>
+      updateNotification("both", (current) => ({
+        habitIds: current.habitIds.filter((id) => id !== habitId),
+      }));
+
+    await Promise.all([takeOut("run"), takeOut("read")]);
+
+    expect(rows.get("both")!.habitIds).toEqual([]);
   });
 
   it("changes neither the list nor the alarms when a save fails", async () => {
     const { notifications, createNotification, updateNotification } =
       await load();
+    await haveLoaded();
     await createNotification("water", water);
     await settle();
     const before = notifications.value;
-    nameAlone.mockClear();
+    written.mockClear();
     app.create.mockRejectedValue(new Error("offline"));
     app.update.mockRejectedValue(new Error("offline"));
 
@@ -219,27 +224,18 @@ describe("useNotifications", () => {
     await settle();
 
     expect(notifications.value).toEqual(before);
-    expect(nameAlone).not.toHaveBeenCalled();
-    expect(clearListed).not.toHaveBeenCalled();
+    expect(written).not.toHaveBeenCalled();
   });
 
   it("still plans from memory on a return with the server down", async () => {
     await load();
     await haveLoaded();
-    listed.mockClear();
+    written.mockClear();
     app.list.mockRejectedValue(new Error("offline"));
 
     await expect(app.comeBack()).rejects.toThrow("offline");
 
-    expect(listed).toHaveBeenCalled();
-  });
-
-  it("touches nothing on a page loaded while locked", async () => {
-    const { rewriteNameAlone } = await openPage();
-
-    await rewriteNameAlone();
-
-    expectNothingTouched();
+    expect(written).toHaveBeenCalled();
   });
 
   it("touches nothing when the list doesn't load", async () => {
@@ -249,7 +245,7 @@ describe("useNotifications", () => {
 
     await load();
 
-    expectNothingTouched();
+    expect(written).not.toHaveBeenCalled();
   });
 });
 
@@ -286,12 +282,14 @@ describe("moving the phone's list", () => {
       { number: 41, name: "Plants", habitIds: [] },
     ]);
     expect(storage.has("notifications")).toBe(false);
-    const alone = nameAlone.mock.lastCall![0].map((n) => n.id);
-    expect(alone).toContain(4101);
-    expect(alone.every((id) => Math.floor(id / 100) === 41)).toBe(true);
-    const dated = listed.mock.lastCall![0];
+    const ids = written.mock.lastCall![0].map((n) => n.id);
+    // Weekdays are the ids ending below 10.
+    const weekly = ids.filter((id) => id % 100 < 10);
+    const dated = ids.filter((id) => id % 100 >= 10);
+    expect(weekly).toContain(4101);
+    expect(weekly.every((id) => Math.floor(id / 100) === 41)).toBe(true);
     expect(dated.length).toBeGreaterThan(0);
-    expect(dated.every((n) => Math.floor(n.id / 100) === 40)).toBe(true);
+    expect(dated.every((id) => Math.floor(id / 100) === 40)).toBe(true);
   };
 
   it("sends each with a uuid, then plans under the new numbers", async () => {
@@ -322,7 +320,7 @@ describe("moving the phone's list", () => {
 
     await load();
 
-    expectNothingTouched();
+    expect(written).not.toHaveBeenCalled();
     await load();
     expectMoved();
   });
@@ -335,7 +333,7 @@ describe("moving the phone's list", () => {
 
     await load();
 
-    expectNothingTouched();
+    expect(written).not.toHaveBeenCalled();
     expect(storage.has("notifications")).toBe(true);
     await load();
     expectMoved();

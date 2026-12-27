@@ -1,5 +1,5 @@
 import type { Habit } from "./api";
-import { formatWeekdays } from "./dates";
+import { formatLength, formatWeekdays } from "./dates";
 import { sortHabits } from "./sort";
 
 export const MAX_NAME_LENGTH = 100;
@@ -128,11 +128,6 @@ export const readNotifications = (value: string): PhoneNotification[] => {
   return (JSON.parse(value) as StoredNotification[]).map(toNotification);
 };
 
-/** Whether it lists todos or habits, so what it says changes by the day. */
-export const listsThings = (notification: JournalNotification): boolean => {
-  return notification.todos || notification.habitIds.length > 0;
-};
-
 // ============= Reading =============
 
 export const sortByTime = (
@@ -146,7 +141,7 @@ export const sortByTime = (
 /** "08:00, 30 min, every day". */
 export const scheduleOf = (notification: JournalNotification): string => {
   const { time, minutes, days } = notification;
-  const length = minutes === null ? [] : [`${minutes} min`];
+  const length = minutes === null ? [] : [formatLength(minutes)];
   const on = days.length === 7 ? "every day" : formatWeekdays(days);
 
   return [time, ...length, on].join(", ");
@@ -162,6 +157,14 @@ export const notifiedHabits = (
   );
 
   return sortHabits(held);
+};
+
+/** Whether it lists todos or habits, so what it says changes by the day. */
+export const listsThings = (
+  notification: JournalNotification,
+  habits: Habit[],
+): boolean => {
+  return notification.todos || notifiedHabits(notification, habits).length > 0;
 };
 
 /** The notifications that hold the habit, silent ones too. */
@@ -194,13 +197,6 @@ export const withSaved = (
 
   if (!isListed) return [...list, saved];
   return list.map((n) => (n.id === saved.id ? saved : n));
-};
-
-export const withoutHabit = (
-  list: JournalNotification[],
-  habitId: string,
-): JournalNotification[] => {
-  return list.map((n) => withoutFrom(n, habitId));
 };
 
 /** The habits to save: those picked, and the stopped ones already held. */

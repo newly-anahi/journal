@@ -64,9 +64,8 @@ const listingDates = (planned: ReturnType<typeof planListed>) =>
 
 describe("planNameAlone", () => {
   it("repeats weekly on each day, counted from Sunday", () => {
-    const planned = planNameAlone([
-      notification({ name: "Water", days: [1, 7] }),
-    ]);
+    const list = [notification({ name: "Water", days: [1, 7] })];
+    const planned = planNameAlone(list, []);
 
     expect(planned.map((n) => [n.id, n.schedule?.on?.weekday])).toEqual([
       [101, 2],
@@ -82,7 +81,15 @@ describe("planNameAlone", () => {
       notification({ habitIds: ["Floss"] }),
     ];
 
-    expect(planNameAlone(list)).toEqual([]);
+    expect(planNameAlone(list, [habit("Floss")])).toEqual([]);
+  });
+
+  it("takes one whose habits are all stopped or deleted", () => {
+    const list = [notification({ habitIds: ["Run", "gone"] })];
+    const habits = [habit("Run", { active: false })];
+
+    expect(planNameAlone(list, habits)).toHaveLength(7);
+    expect(planListed(list, [], habits, early)).toEqual([]);
   });
 });
 
@@ -93,18 +100,17 @@ describe("planListed", () => {
   const pay = task("pay", "2027-01-05");
 
   it("gives each day an id of its own, apart from today's", () => {
-    const list = [notification({ habitIds: ["gone"] })];
     const ids = (now: DateTime) =>
-      planListed(list, [], [], now).map((n) => n.id);
+      planListed(todos, [], [], now).map((n) => n.id);
 
     expect(new Set(ids(early)).size).toBe(14);
     expect(ids(late)).not.toContain(ids(early)[0]);
     expect(ids(early).every(isListedId)).toBe(true);
-    expect(dates(planListed(list, [], [], late))[0]).toBe("2026-12-25");
+    expect(dates(planListed(todos, [], [], late))[0]).toBe("2026-12-25");
   });
 
   it("fires only on its days", () => {
-    const list = [notification({ habitIds: ["gone"], days: [4] })];
+    const list = [notification({ todos: true, days: [4] })];
 
     expect(dates(planListed(list, [], [], early))).toEqual([
       "2026-12-24",
@@ -169,14 +175,5 @@ describe("planListed", () => {
 
     expect(days).not.toContain("2026-12-29");
     expect(days).toContain("2027-01-03");
-  });
-
-  it("fires with its name alone when no habit of it counts", () => {
-    const list = [notification({ habitIds: ["Run", "gone"] })];
-    const run = habit("Run", { active: false });
-
-    const [first] = planListed(list, [], [run], early);
-
-    expect(first).toMatchObject({ title: "Morning", body: "" });
   });
 });

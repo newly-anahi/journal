@@ -12,10 +12,12 @@ import { computed, ref, watch } from "vue";
 import type { Habit } from "../api";
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
+import { useLoad } from "../composables/useLoad";
 import { useNotifications } from "../composables/useNotifications";
 import { sortByTime } from "../notifications";
 import { reminderAvailable } from "../shell";
 import PhoneHabitWeeks from "./PhoneHabitWeeks.vue";
+import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
 const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7].map((days) => ({
   value: days,
@@ -43,17 +45,19 @@ const timesPerWeek = ref(props.habit?.times_per_week ?? 7);
 
 // ============= Notifications =============
 
-const {
-  notifications,
-  loaded,
-  setHabitNotifications,
-  removeHabitFromNotifications,
-} = useNotifications();
+const { notifications, loaded, loadNotifications, setHabitNotifications } =
+  useNotifications();
 
 // A stopped habit never notifies.
 const canNotify = reminderAvailable && props.habit?.active !== false;
+
+const { error: loadError, load } = useLoad();
+if (canNotify && !loaded.value) load(loadNotifications);
+
 const choices = computed(() => sortByTime(notifications.value));
 const chosen = ref<string[]>([]);
+// The pills as they started.
+let initial: string[] = [];
 // Picked once the list is in: saved before that, it would empty the habit's.
 watch(
   loaded,
@@ -61,9 +65,10 @@ watch(
     const id = props.habit?.id;
     if (!isLoaded || id === undefined) return;
 
-    chosen.value = notifications.value
+    initial = notifications.value
       .filter((n) => n.habitIds.includes(id))
       .map((n) => n.id);
+    chosen.value = initial;
   },
   { immediate: true },
 );
@@ -100,6 +105,12 @@ async function save(active?: boolean) {
 
     if (!canNotify || !loaded.value) return;
 
+    // Untouched pills may be behind what the server has.
+    const isUnchanged =
+      chosen.value.length === initial.length &&
+      chosen.value.every((c) => initial.includes(c));
+    if (isUnchanged) return;
+
     // One deleted since it was picked would refuse the whole save.
     const listed = new Set(notifications.value.map((n) => n.id));
     const picked = chosen.value.filter((c) => listed.has(c));
@@ -115,10 +126,7 @@ async function remove(id: string) {
   deleting.value = true;
   const removed = await attemptOnce(id, () => removeHabit(id));
   deleting.value = false;
-  if (!removed) return;
-
-  removeHabitFromNotifications(id);
-  emit("close");
+  if (removed) emit("close");
 }
 </script>
 
@@ -155,7 +163,14 @@ async function remove(id: string) {
         label="Days a week"
       />
     </Field>
-    <Field v-if="canNotify && loaded" label="Notifications" group>
+    <!-- Stopped: a retry isn't an edit to discard. -->
+    <PhoneLoadFailure
+      v-if="canNotify && !loaded && loadError !== null"
+      :message="`Notifications didn't load: ${loadError}`"
+      :retry="() => load(loadNotifications)"
+      @click.stop
+    />
+    <Field v-else-if="canNotify && loaded" label="Notifications" group>
       <p v-if="choices.length === 0" class="none">
         Add one in Lists, under Habits, first
       </p>

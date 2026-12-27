@@ -27,11 +27,6 @@ export const isListedId = (id: number): boolean => {
   return id % IDS_PER_NOTIFICATION >= FIRST_LISTED_ID;
 };
 
-/** Which notification's `number` a phone id belongs to. */
-export const notificationIdOf = (id: number): number => {
-  return Math.floor(id / IDS_PER_NOTIFICATION);
-};
-
 // ============= Name alone =============
 
 // The plugin counts from Sunday as 1.
@@ -67,8 +62,9 @@ const toWeekly = (
  */
 export const planNameAlone = (
   list: JournalNotification[],
+  habits: Habit[],
 ): LocalNotificationSchema[] => {
-  const alone = list.filter((n) => n.notifies && !listsThings(n));
+  const alone = list.filter((n) => n.notifies && !listsThings(n, habits));
 
   return alone.flatMap((n) => n.days.map((day) => toWeekly(n, day)));
 };
@@ -133,7 +129,7 @@ export const planListed = (
   habits: Habit[],
   now: DateTime,
 ): LocalNotificationSchema[] => {
-  const listed = list.filter((n) => n.notifies && listsThings(n));
+  const listed = list.filter((n) => n.notifies && listsThings(n, habits));
 
   return listed.flatMap((notification) => {
     // Today and the next fourteen, for the first fourteen still ahead.

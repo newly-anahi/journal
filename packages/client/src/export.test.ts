@@ -143,7 +143,7 @@ describe("buildExport", () => {
       days: [1, 2],
       notifies: false,
       name: "Morning",
-      minutes: 30,
+      minutes: 150,
       todos: true,
       habitIds: ["run", "gone"],
     };
@@ -153,7 +153,7 @@ describe("buildExport", () => {
     );
 
     expect(markdown).toContain(
-      "# Notifications\n\n- Morning: 08:00, 30 min, Mon, Tue, Today's todos, Run, off\n",
+      "# Notifications\n\n- Morning: 08:00, 2 h 30 min, Mon, Tue, Today's todos, Run, off\n",
     );
   });
 

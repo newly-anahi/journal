@@ -87,17 +87,19 @@ function change(changes: Partial<NotificationFields>) {
 }
 
 async function takeOut(habitId: string) {
-  if (notification.value === undefined || takingOut.value) return;
+  if (takingOut.value) return;
 
-  const left = held.value.map((h) => h.id).filter((id) => id !== habitId);
-  // As the dialog saves: stopped ones stay, deleted ones go.
-  const habitIds = chosenHabitIds(
-    notification.value.habitIds,
-    habits.value,
-    left,
-  );
   takingOut.value = true;
-  await change({ habitIds });
+  await attempt(() =>
+    updateNotification(notificationId, (current) => {
+      const active = notifiedHabits(current, habits.value).map((h) => h.id);
+      const left = active.filter((id) => id !== habitId);
+      // As the dialog saves: stopped ones stay, deleted ones go.
+      const habitIds = chosenHabitIds(current.habitIds, habits.value, left);
+
+      return { habitIds };
+    }),
+  );
   takingOut.value = false;
 }
 
@@ -210,6 +212,7 @@ async function remove() {
           <AddRow
             v-if="hasHabits"
             label="Choose habits"
+            :disabled="takingOut"
             @add="choosing = true"
           />
           <p v-else class="line">Add a habit first, in Lists</p>

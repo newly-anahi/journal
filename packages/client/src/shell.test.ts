@@ -3,12 +3,7 @@
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  clearListed,
-  hideListed,
-  scheduleListed,
-  scheduleNameAlone,
-} from "./shell";
+import { hideListed, scheduleNotifications } from "./shell";
 
 const phone = vi.hoisted(() => ({
   scheduled: new Set<number>(),
@@ -68,30 +63,18 @@ beforeEach(() => {
 
 // Lock closes for good, so its test comes last.
 describe("scheduled notifications", () => {
-  it("takes every old schedule off with the first write of each kind", async () => {
+  it("takes every old schedule off with the first write", async () => {
     phone.scheduled = new Set(oldIds);
 
-    await scheduleNameAlone([]);
-    await scheduleListed([]);
+    await scheduleNotifications([]);
 
     expect([...phone.scheduled]).toEqual([]);
-  });
-
-  it("leaves the other kind's alone", async () => {
-    phone.scheduled = new Set([101, 112]);
-
-    await scheduleNameAlone([]);
-    expect([...phone.scheduled]).toEqual([112]);
-
-    phone.scheduled = new Set([101, 112]);
-    await scheduleListed([]);
-    expect([...phone.scheduled]).toEqual([101]);
   });
 
   it("schedules a moved listed one over the one showing", async () => {
     phone.showing = new Set([112]);
 
-    await scheduleListed([planned(112), planned(113)]);
+    await scheduleNotifications([planned(112), planned(113)]);
 
     expect([...phone.scheduled]).toEqual([112, 113]);
   });
@@ -102,29 +85,22 @@ describe("scheduled notifications", () => {
       new Error("no room"),
     );
 
-    await expect(scheduleListed([planned(212)])).rejects.toThrow("no room");
+    const writing = scheduleNotifications([planned(212)]);
+    await expect(writing).rejects.toThrow("no room");
     expect([...phone.scheduled]).toEqual([112]);
 
-    await scheduleListed([]);
+    await scheduleNotifications([]);
     expect([...phone.scheduled]).toEqual([]);
   });
 
-  it("clears one notification's listed ones only", async () => {
-    phone.scheduled = new Set([101, 112, 212]);
-
-    await clearListed(1);
-
-    expect([...phone.scheduled]).toEqual([101, 212]);
-  });
-
-  it("takes names off on Lock, and writes none after", async () => {
+  it("takes names off on Lock, and writes nothing after", async () => {
     phone.scheduled = new Set([3, 101, 112]);
     phone.showing = new Set([4, 102, 113]);
 
-    const writing = scheduleListed([planned(114)]);
+    const writing = scheduleNotifications([planned(101), planned(114)]);
     await hideListed();
     await writing;
-    await scheduleListed([planned(115)]);
+    await scheduleNotifications([planned(115)]);
 
     expect([...phone.scheduled]).toEqual([101]);
     expect([...phone.showing]).toEqual([102]);

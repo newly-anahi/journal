@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { Alert, Button, ListRow } from "@journal/ui-common";
-import { onMounted } from "vue";
 
-import {
-  rewriteNameAlone,
-  useNotifications,
-} from "../composables/useNotifications";
+import { useNotifications } from "../composables/useNotifications";
 import { notificationSettingsAvailable } from "../shell";
 
 // What keeps notifications from ringing, nothing when nothing does. No element
 // of its own: the slot sits above the scheduling error.
 const { blocked, inexact, error, allowExactAlarms, openSettings } =
   useNotifications();
-
-// Android's permissions may have changed.
-onMounted(rewriteNameAlone);
 </script>
 
 <template>
