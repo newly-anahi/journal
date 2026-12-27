@@ -241,9 +241,12 @@ sed "s|__REPO__|$PWD|g" scripts/com.journal.backup.plist > ~/Library/LaunchAgent
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.journal.backup.plist
 launchctl kickstart gui/$(id -u)/com.journal.backup    # run once now
 tail backups/backup.log                                 # last run
-ls backups                                              # one dir per backup
+ls backups/*/                                           # a month's voice notes in files/, a dir per backup
 ```
 
+- A backup is `backups/<month>/<timestamp>/`, the database alone
+  - Its voice notes are in `backups/<month>/files/`, each copied once a month
+  - Ones made before this are `backups/<timestamp>/`, voice notes included
 - To restore one, see "Restore a backup"
 
 _Aside: launchd runs a 03:00 job missed while the Mac slept right after it wakes, which cron does not. Remove it with `launchctl bootout gui/$(id -u)/com.journal.backup`._
@@ -321,7 +324,7 @@ rclone config create journal-offsite alias remote="journal-gcs:$PROJECT-backups"
 
 ```sh
 bash scripts/backup.sh             # ends with "Offsite copies up to date"
-rclone lsf journal-offsite:        # lists every backup in backups/
+rclone lsf journal-offsite:        # lists the months, and backups from before month folders
 ```
 
 Then test the alarm:
@@ -347,6 +350,8 @@ Good to know:
 - Lose the passphrase, and nobody can read what you wrote, you included
 - The bucket deletes copies older than 180 days, not the script
   - If backups stop, the last copies run out too
+  - A month's voice notes are uploaded once, and expire 180 days after that
+  - So a backup more than about 150 days old may come back with some voice notes missing
 - A failed nightly run shows a Mac notification
   - "Journal backup failed": no backup that night
   - "Journal copy to Google failed": the backup is on this Mac only
@@ -355,17 +360,23 @@ Good to know:
 
 ### Restore a backup
 
-- Restoring one from `backups/`? Copy it out first: `mkdir -p ~/journal-restore && cp -R backups/<timestamp> ~/journal-restore/`
+- Restoring one from `backups/`? Copy it out first, with its month's voice notes: `mkdir -p ~/journal-restore/<month> && cp -R backups/<month>/files backups/<month>/<timestamp> ~/journal-restore/<month>/`
   - A new backup can delete the oldest
+  - One from before month folders is a single folder: `cp -R backups/<timestamp> ~/journal-restore/`
   - Then run the `restore.sh` line below, with no `rclone` lines
 - Restoring replaces the journal with the backup's
   - If the current data matters, run `bash scripts/backup.sh` first
 
 ```sh
-rclone lsf journal-offsite:                 # pick a timestamp
-rclone copy journal-offsite:<timestamp> ~/journal-restore/<timestamp>
-bash scripts/restore.sh ~/journal-restore/<timestamp>
+rclone lsf journal-offsite:                 # pick a month
+rclone lsf journal-offsite:<month>          # pick a timestamp
+rclone copy journal-offsite:<month>/files ~/journal-restore/<month>/files
+rclone copy journal-offsite:<month>/<timestamp> ~/journal-restore/<month>/<timestamp>
+bash scripts/restore.sh ~/journal-restore/<month>/<timestamp>
 ```
+
+- It ends by saying how many voice note files it put in
+- A backup from before month folders is one folder: `rclone copy journal-offsite:<timestamp> ~/journal-restore/<timestamp>`, then restore that
 
 On a new machine:
 
@@ -435,10 +446,11 @@ Restoring a backup on the VPS (moving an existing instance):
 ```sh
 # old host
 bash scripts/backup.sh
-scp -r backups/<dir> <vps>:journal/backups/
+ssh <vps> mkdir -p journal/backups/<month>
+scp -r backups/<month>/files backups/<month>/<timestamp> <vps>:journal/backups/<month>/
 
 # VPS, from the repo dir
-bash scripts/restore.sh backups/<dir>
+bash scripts/restore.sh backups/<month>/<timestamp>
 
 # then, before anyone else can reach the host: open the https URL and LOG IN with your passphrase
 ```
@@ -463,7 +475,7 @@ bash scripts/backup.sh
 # edit the `image: postgres:17` tag in docker-compose.prod.yml
 docker compose -f docker-compose.prod.yml --env-file .env.prod down -v   # -v deletes db-data AND audio: restore refills both
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
-bash scripts/restore.sh backups/<timestamp from step 1>
+bash scripts/restore.sh backups/<month>/<timestamp from step 1>
 ```
 
 Backups (nightly, keeps the last 14):

@@ -119,8 +119,10 @@ Plaintext columns
   - A missing file under `/models/` or `/assets/` is a 404, never `index.html`
 - The image build downloads the speech model (needs internet), in a layer of its own
 - Deploy: `ssh`, `git pull`, `docker compose -f docker-compose.prod.yml up -d --build`
-- Backups: nightly `pg_dump` + audio tarball to `backups/` on the VPS
-  - `scripts/backup.sh` then uploads every finished backup the bucket lacks to the `journal-offsite` rclone remote (README)
+- Backups: nightly `pg_dump` to `backups/<month>/<timestamp>/` on the VPS
+  - The stored files the dump names go to `backups/<month>/files/`, each copied once a month
+  - The newest 14 backups are kept, and a month goes whole with its last one
+  - `scripts/backup.sh` then uploads what the bucket lacks to the `journal-offsite` rclone remote (README), a month's files before its dumps
     - Without the remote the run fails, with the local backup kept
   - Safe to store offsite: what was written or said is ciphertext
 - First deploy restores a dump of the migrated local DB
@@ -635,6 +637,9 @@ Later, separate item
   - The repeat rule and its dates are plaintext: the server works out the next date
 - 2026-12-26: only the phone's screens are kept, since the owner uses nothing else
   - Moods can no longer be set, those saved stay in the exports
+- 2026-12-27: a backup copies each stored file once a month, not every night
+  - Photos are coming, and a nightly archive would copy every one again
+  - One folder of files kept for good lost: deleted files would then stay in Google for good
 
 ## Noted, not built
 
