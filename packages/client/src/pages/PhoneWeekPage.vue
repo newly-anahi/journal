@@ -14,7 +14,7 @@ import { useLoad } from "../composables/useLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
-import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
+import { weekFromQuery, shiftWeek, weekStartOf } from "../weekReview";
 
 // A week: what to change after the one before, its habits, days and note.
 // One to come has no habits and no note.
@@ -22,7 +22,7 @@ const route = useRoute();
 const today = useToday();
 
 // The week lives in the URL, so back and reload keep it.
-const week = computed(() => reviewedWeek(route.query.week, today.value));
+const week = computed(() => weekFromQuery(route.query.week, today.value));
 const thisWeek = computed(() => weekStartOf(today.value));
 const isThisWeek = computed(() => week.value === thisWeek.value);
 const isToCome = computed(() => week.value > thisWeek.value);

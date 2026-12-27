@@ -672,6 +672,7 @@ Later, separate item
   - Search is client-side over entry names and bodies
 - 2026-12-24: time blocks live in Google Calendar, the journal only links out (a "Block time" button on a habit)
   - No calendar of its own
+    - Replaced from 2026-12-27: the journal has its own, and time blocked in the journal stays there
   - Replaced from 2026-12-27: the journal reads events from the phone's own calendar store, where Google's sync puts them
     - Never from Google's servers, with a Google sign-in or through the journal's server
 - 2026-12-24: habits are one kind, N days a week (daily = 7)

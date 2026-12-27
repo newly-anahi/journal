@@ -2,8 +2,13 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import { eventsOn, eventTitle, toPaddedMillis } from "./calendarEvents";
-import type { CalendarEvent } from "./shell";
+import {
+  eventsOn,
+  eventTitle,
+  missingCalendars,
+  toPaddedMillis,
+} from "./calendarEvents";
+import type { CalendarEvent, DeviceCalendar } from "./shell";
 
 // West and east of UTC.
 const WEST = "America/New_York";
@@ -145,5 +150,58 @@ describe("toPaddedMillis", () => {
       DateTime.fromMillis(millis, { zone }).toISO({ includeOffset: false });
     expect(at(from)).toBe("2026-12-23T00:00:00.000");
     expect(at(to)).toBe("2026-12-27T00:00:00.000");
+  });
+});
+
+describe("missingCalendars", () => {
+  const google = (
+    name: string | null,
+    synced = true,
+    visible = true,
+  ): DeviceCalendar => ({
+    name,
+    accountType: "com.google",
+    synced,
+    visible,
+  });
+  const local: DeviceCalendar = {
+    name: "Phone",
+    accountType: "LOCAL",
+    synced: false,
+    visible: true,
+  };
+
+  it("says there's no Google calendar", () => {
+    const none = ["No Google calendar on this phone"];
+
+    expect(missingCalendars([])).toEqual(none);
+    expect(missingCalendars([local])).toEqual(none);
+  });
+
+  it("says when every one is hidden", () => {
+    const hidden = [google("Work", true, false), google("Home", false, false)];
+
+    expect(missingCalendars(hidden)).toEqual([
+      "Every Google calendar is hidden on this phone",
+    ]);
+  });
+
+  it("names each shown one that isn't synced, and no hidden one", () => {
+    const calendars = [
+      google("Main"),
+      google("Work", false),
+      google("Old", false, false),
+      google(null, false),
+      local,
+    ];
+
+    expect(missingCalendars(calendars)).toEqual([
+      "Work isn't synced to this phone",
+      "A Google calendar isn't synced to this phone",
+    ]);
+  });
+
+  it("says nothing with every shown one synced", () => {
+    expect(missingCalendars([google("Main"), local])).toEqual([]);
   });
 });

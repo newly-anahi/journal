@@ -50,16 +50,20 @@ describe("descriptionText", () => {
     expect(shown).toBe("Agenda\none\ntwo\nbye");
   });
 
-  it("shows an https address its words hide, and no other", () => {
+  it("shows a web address its words hide, and no other", () => {
     const parse = parsed(
       node("A", [text("Join")], "https://meet.example/a"),
+      text(" "),
+      node("A", [text("Tickets")], "http://shop.example/t"),
       text(" "),
       node("A", [text("Run")], "javascript:alert(1)"),
     );
 
     const shown = descriptionText("<a href=x>", parse);
 
-    expect(shown).toBe("Join (https://meet.example/a) Run");
+    expect(shown).toBe(
+      "Join (https://meet.example/a) Tickets (http://shop.example/t) Run",
+    );
   });
 });
 
@@ -81,7 +85,24 @@ describe("linkParts", () => {
       { text: "See " },
       { text: "https://a.example/x", href: "https://a.example/x" },
       { text: "." },
-      { text: " Not http://b.example or javascript:x" },
+      { text: " Not " },
+      { text: "http://b.example" },
+      { text: " or javascript:x" },
     ]);
+  });
+
+  it("keeps a closing bracket the address opened", () => {
+    const wiki = "https://en.wikipedia.org/wiki/Rose_(plant)";
+    const hrefs = [wiki, `(see ${wiki}).`, "[https://a.example/x]"].map(
+      (written) => linkParts(written).flatMap((part) => part.href ?? []),
+    );
+
+    expect(hrefs).toEqual([[wiki], [wiki], ["https://a.example/x"]]);
+  });
+
+  it("links nothing inside an http address", () => {
+    const parts = linkParts("http://t.example/?to=https://a.example");
+
+    expect(parts.filter((part) => part.href !== undefined)).toEqual([]);
   });
 });

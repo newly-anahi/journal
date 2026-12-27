@@ -10,9 +10,9 @@ import { locationLabel, mapsUrl } from "../mapsUrl";
 const props = defineProps<{ location: string }>();
 
 const label = computed(() => locationLabel(props.location));
-// Not "Open Open map in maps" for a location that is only a link.
+// Not "Open Open link in maps" for a location that is only a link.
 const name = computed(() =>
-  label.value === "Open map" ? label.value : `Open ${label.value} in maps`,
+  label.value === "Open link" ? label.value : `Open ${label.value} in maps`,
 );
 </script>
 

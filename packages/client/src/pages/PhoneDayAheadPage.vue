@@ -14,7 +14,7 @@ import { useSectionLoad } from "../composables/useSectionLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { calendarRange } from "../dayColumn";
-import { todosAhead } from "../dayTodos";
+import { dayTodos } from "../dayTodos";
 
 // A day to come: what's planned for it, and nothing else. A tick is today's.
 const props = defineProps<{ date: string }>();
@@ -31,7 +31,10 @@ const { failure, retry } = useSectionLoad(
   () => (ready.value = true),
 );
 
-const todos = computed(() => todosAhead(tasks.value, props.date, today.value));
+const todos = computed(() => {
+  const rows = dayTodos(tasks.value, props.date, today.value);
+  return rows.map((row) => row.task);
+});
 const isListed = (id: string) => todos.value.some((task) => task.id === id);
 
 // The calendar has no column past its year.

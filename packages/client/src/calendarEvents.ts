@@ -1,9 +1,11 @@
 import { DateTime } from "luxon";
 
-import type { CalendarEvent } from "./shell";
+import type { CalendarEvent, DeviceCalendar } from "./shell";
 
 // Which of the phone's events a day holds. Dates are `YYYY-MM-DD`, and a `zone`
 // is the phone's unless named.
+
+const GOOGLE_ACCOUNT_TYPE = "com.google";
 
 /** Both days included. */
 export type DayRange = { first: string; last: string };
@@ -75,4 +77,19 @@ export const eventTitle = (event: CalendarEvent): string => {
   const title = event.title ?? "";
 
   return title.trim() === "" ? "(No title)" : title;
+};
+
+/** What keeps Google's events off the screen, a line each. */
+export const missingCalendars = (calendars: DeviceCalendar[]): string[] => {
+  const google = calendars.filter((c) => c.accountType === GOOGLE_ACCOUNT_TYPE);
+  if (google.length === 0) return ["No Google calendar on this phone"];
+
+  const shown = google.filter((c) => c.visible);
+  if (shown.length === 0) {
+    return ["Every Google calendar is hidden on this phone"];
+  }
+
+  return shown
+    .filter((c) => !c.synced)
+    .map((c) => `${c.name ?? "A Google calendar"} isn't synced to this phone`);
 };

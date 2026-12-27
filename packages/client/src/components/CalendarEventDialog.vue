@@ -53,12 +53,6 @@ const parts = computed(() => {
 
   return linkParts(descriptionText(description, parseHtml));
 });
-
-// A video call's place is a link: a map search wouldn't open it.
-const placeParts = computed(() => linkParts(props.event.place ?? ""));
-const isPlaceLinked = computed(() =>
-  placeParts.value.some((part) => part.href !== undefined),
-);
 </script>
 
 <template>
@@ -69,10 +63,7 @@ const isPlaceLinked = computed(() =>
   >
     <div class="calendar-event-dialog">
       <p>{{ when }}</p>
-      <p v-if="isPlaceLinked" class="written">
-        <LinkedText :parts="placeParts" />
-      </p>
-      <MapLink v-else-if="event.place" :location="event.place" />
+      <MapLink v-if="event.place" :location="event.place" />
       <p v-if="parts.length > 0" class="written">
         <LinkedText :parts="parts" />
       </p>

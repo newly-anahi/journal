@@ -37,11 +37,11 @@ const day = computed(() =>
   dayItems(props.date, props.events, props.notifications, props.today),
 );
 // Three or more: one, and how many more.
-const stripped = computed(() => {
+const inStrip = computed(() => {
   const { allDay } = day.value;
   return allDay.length > 2 ? allDay.slice(0, 1) : allDay;
 });
-const more = computed(() => day.value.allDay.length - stripped.value.length);
+const more = computed(() => day.value.allDay.length - inStrip.value.length);
 
 // The month is in the header: the full date is for a screen reader.
 const name = computed(() => formatDayOfMonth(props.date));
@@ -110,7 +110,7 @@ const keyOf = (item: TimedItem): string => {
       </RouterLink>
       <div class="all-day">
         <button
-          v-for="event in stripped"
+          v-for="event in inStrip"
           :key="`${event.id}-${event.start}`"
           type="button"
           class="item event"
@@ -142,7 +142,8 @@ const keyOf = (item: TimedItem): string => {
           :style="placeOf(item)"
           :aria-label="`${timesOf(item)} ${titleOf(item)}, blocked`"
         >
-          {{ titleOf(item) }}
+          <span>{{ titleOf(item) }}</span>
+          <span>{{ timesOf(item) }}</span>
         </RouterLink>
         <button
           v-else
@@ -152,7 +153,8 @@ const keyOf = (item: TimedItem): string => {
           :aria-label="`${timesOf(item)} ${titleOf(item)}`"
           @click="emit('event', item.event)"
         >
-          {{ titleOf(item) }}
+          <span>{{ titleOf(item) }}</span>
+          <span>{{ timesOf(item) }}</span>
         </button>
       </template>
       <div

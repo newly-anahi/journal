@@ -26,6 +26,12 @@ describe("mapsUrl", () => {
     );
   });
 
+  it("leaves the brackets around a link out of it", () => {
+    const location = "Zoom (https://zoom.example/j/1)";
+
+    expect(mapsUrl(location)).toBe("https://zoom.example/j/1");
+  });
+
   it.each(["javascript:alert(1)", "intent://x", "http://x.com"])(
     "searches for %s instead of linking it",
     (location) => {
@@ -42,7 +48,7 @@ describe("locationLabel", () => {
   });
 
   it("names a link with nothing around it", () => {
-    expect(locationLabel("https://maps.app.goo.gl/abc")).toBe("Open map");
+    expect(locationLabel("https://maps.app.goo.gl/abc")).toBe("Open link");
   });
 
   it("is the text when there is no link", () => {

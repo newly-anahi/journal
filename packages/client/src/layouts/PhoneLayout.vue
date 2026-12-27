@@ -27,7 +27,7 @@ import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekOf } from "../dates";
 import { dayFromQuery } from "../dayColumn";
 import { litTab } from "../phoneRoutes";
-import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
+import { weekFromQuery, shiftWeek, weekStartOf } from "../weekReview";
 
 // The phone app's frame: a header, the routed screen, the tabs.
 const route = useRoute();
@@ -102,7 +102,7 @@ const dayTitle = computed(() => {
   return day;
 });
 
-const week = computed(() => reviewedWeek(route.query.week, today.value));
+const week = computed(() => weekFromQuery(route.query.week, today.value));
 const thisWeek = computed(() => weekStartOf(today.value));
 const weekTitle = computed(() => formatWeekOf(week.value, today.value));
 

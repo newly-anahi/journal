@@ -95,6 +95,32 @@ const todayTodos = (
   return [...shown, ...rest];
 };
 
+// Planned for a day to come, and open or done today.
+const aheadTodos = (tasks: Task[], date: string, today: string): Task[] => {
+  const planned = tasks.filter(
+    (t) =>
+      t.planned_date === date &&
+      (t.done_date === null || t.done_date === today),
+  );
+
+  return planned.sort(oldestFirst);
+};
+
+// Done on a day gone, or still open: planned for it, or kept.
+const pastTodos = (
+  tasks: Task[],
+  date: string,
+  kept: ReadonlySet<string>,
+): Task[] => {
+  const listed = tasks.filter(
+    (t) =>
+      t.done_date === date ||
+      (t.done_date === null && (t.planned_date === date || kept.has(t.id))),
+  );
+
+  return listed.sort(oldestFirst);
+};
+
 /**
  * The todos the screen of `date` shows, in order. Those of `kept` stay listed:
  * on a past day its open ones, on today each has a place.
@@ -105,37 +131,15 @@ export const dayTodos = (
   today: string,
   kept: ReadonlySet<string> = new Set(),
 ) => {
-  const shown =
-    date === today
-      ? todayTodos(tasks, today, kept)
-      : tasks
-          .filter(
-            (t) =>
-              t.done_date === date ||
-              (t.done_date === null &&
-                (t.planned_date === date || kept.has(t.id))),
-          )
-          .sort(oldestFirst);
+  let shown: Task[];
+  if (date === today) shown = todayTodos(tasks, today, kept);
+  else if (date > today) shown = aheadTodos(tasks, date, today);
+  else shown = pastTodos(tasks, date, kept);
 
   // "Tomorrow" is only true seen from today.
   const note = date === today ? listNote : noteFor;
 
   return shown.map((task) => ({ task, note: note(task, date) }));
-};
-
-/** A day to come's todos: planned for it, and open or done today. */
-export const todosAhead = (
-  tasks: Task[],
-  date: string,
-  today: string,
-): Task[] => {
-  const planned = tasks.filter(
-    (t) =>
-      t.planned_date === date &&
-      (t.done_date === null || t.done_date === today),
-  );
-
-  return planned.sort(oldestFirst);
 };
 
 /** The todos done on `date`, as the screen of `date` orders them. */

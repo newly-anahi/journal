@@ -10,7 +10,7 @@ import { DateTime } from "luxon";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { eventTitle } from "../calendarEvents";
+import { eventTitle, missingCalendars } from "../calendarEvents";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
 import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
@@ -39,7 +39,6 @@ import {
 
 // The phone's events and the journal's blocked time, a column a day.
 
-const GOOGLE_ACCOUNT_TYPE = "com.google";
 // Columns with content on each side of those shown.
 const BUFFER_DAYS = 7;
 const OTHER_DAY_MINUTES = 7 * 60;
@@ -71,18 +70,10 @@ const isUnasked = computed(
     permission.value === "prompt-with-rationale",
 );
 
-const missingGoogle = computed(() => {
-  if (!calendar?.loaded.value) return null;
+const missing = computed(() => {
+  if (!calendar?.loaded.value) return [];
 
-  const google = calendar.calendars.value.filter(
-    (c) => c.accountType === GOOGLE_ACCOUNT_TYPE,
-  );
-  if (google.length === 0) return "No Google calendar on this phone";
-  if (!google.some((c) => c.synced)) {
-    return "No Google calendar is synced to this phone";
-  }
-
-  return null;
+  return missingCalendars(calendar.calendars.value);
 });
 
 const eventsPending = computed(() => {
@@ -117,11 +108,10 @@ const hasProblems = computed(
     calendar === null ||
     permission.value === "denied" ||
     isUnasked.value ||
-    missingGoogle.value !== null ||
+    missing.value.length > 0 ||
     eventsError.value !== null ||
     notificationsError.value !== null ||
-    actionError.value !== null ||
-    isPending.value,
+    actionError.value !== null,
 );
 
 // ============= The columns =============
@@ -277,7 +267,9 @@ function pickAllDay(id: string) {
           <Button @click="attempt(calendar.allow)">Allow</Button>
         </template>
       </ListRow>
-      <ListRow v-if="missingGoogle !== null">{{ missingGoogle }}</ListRow>
+      <ListRow v-for="(line, index) in missing" :key="index">
+        {{ line }}
+      </ListRow>
       <PhoneLoadFailure
         v-if="calendar !== null && eventsError !== null"
         :message="`Calendar didn't load: ${eventsError}`"
@@ -288,42 +280,45 @@ function pickAllDay(id: string) {
         :message="`Notifications didn't load: ${notificationsError}`"
         :retry="() => load(loadNotifications)"
       />
-      <ListRow v-if="isPending">Loading...</ListRow>
       <Alert v-if="actionError !== null">{{ actionError }}</Alert>
     </Section>
 
-    <PhoneScreen
-      ref="screen"
-      class="grid"
-      :style="{ '--days': shown }"
-      :ready="ready"
-      @scroll="onScroll"
-      @scrollend="onScrollEnd"
-    >
-      <div class="track">
-        <div class="gutter" aria-hidden="true">
-          <div class="corner" />
-          <div class="hours">
-            <span v-for="hour in HOURS" :key="hour" class="hour">
-              {{ hour }}
-            </span>
+    <div class="grid-area">
+      <PhoneScreen
+        ref="screen"
+        class="grid"
+        :style="{ '--days': shown }"
+        :ready="ready"
+        @scroll="onScroll"
+        @scrollend="onScrollEnd"
+      >
+        <div class="track">
+          <div class="gutter" aria-hidden="true">
+            <div class="corner">all day</div>
+            <div class="hours">
+              <span v-for="hour in HOURS" :key="hour" class="hour">
+                {{ hour }}
+              </span>
+            </div>
           </div>
+          <template v-for="(date, index) in dates" :key="date">
+            <CalendarColumn
+              v-if="isNear(index)"
+              :date="date"
+              :today="today"
+              :events="events"
+              :notifications="notifications"
+              :now-minutes="nowMinutes"
+              @event="openEvent = $event"
+              @all-day="openAllDay"
+            />
+            <div v-else class="calendar-column" />
+          </template>
         </div>
-        <template v-for="(date, index) in dates" :key="date">
-          <CalendarColumn
-            v-if="isNear(index)"
-            :date="date"
-            :today="today"
-            :events="events"
-            :notifications="notifications"
-            :now-minutes="nowMinutes"
-            @event="openEvent = $event"
-            @all-day="openAllDay"
-          />
-          <div v-else class="calendar-column" />
-        </template>
-      </div>
-    </PhoneScreen>
+      </PhoneScreen>
+      <!-- Over the grid, so nothing moves when it goes. -->
+      <p v-if="isPending" class="loading" role="status">Loading...</p>
+    </div>
 
     <PickDialog
       v-if="allDayList !== null"
@@ -342,6 +337,8 @@ function pickAllDay(id: string) {
 </template>
 
 <style scoped lang="scss">
+@use "../styles/phone" as p;
+
 .phone-calendar {
   flex: 1;
   min-height: 0;
@@ -362,6 +359,26 @@ function pickAllDay(id: string) {
 .problems {
   flex-shrink: 0;
   padding-inline: 0.75rem;
+}
+.grid-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.loading {
+  @include p.note;
+  position: absolute;
+  bottom: 0.5rem;
+  left: 50%;
+  z-index: 4;
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 // Twice the class, to win over the screen's own padding.
 .phone-calendar .grid {
@@ -396,6 +413,11 @@ function pickAllDay(id: string) {
   z-index: 1;
   height: var(--head);
   box-sizing: border-box;
+  // Beside the all-day lines, under the names' row.
+  padding: var(--name) 0.25rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-align: right;
   background: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
 }
@@ -413,6 +435,5 @@ function pickAllDay(id: string) {
   width: calc((100cqw - var(--gutter)) / var(--days));
   min-width: 0;
   scroll-snap-align: none start;
-  scroll-snap-stop: always;
 }
 </style>

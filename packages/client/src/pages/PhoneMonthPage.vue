@@ -121,8 +121,7 @@ function openNote(id: string) {
           </Section>
           <Section title="Favorites">
             <PhoneEmptyNote v-if="favorites.length === 0">
-              Hold a day in the calendar, or tap the rose by its date, to keep
-              it here
+              Hold a day above, or tap the rose by its date, to keep it here
             </PhoneEmptyNote>
             <PhoneEntryRow
               v-for="{ entry, line } in favorites"

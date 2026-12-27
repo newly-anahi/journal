@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 
 import type { Habit, Task } from "./api";
-import { doneOn, todosAhead } from "./dayTodos";
+import { dayTodos } from "./dayTodos";
 import { weekAsked, weekOf } from "./habitWeek";
 
 type QueryParam = string | null | Array<string | null> | undefined;
@@ -17,7 +17,7 @@ export const weekStartOf = (date: string): string => {
  * The Sunday of the week to show: the `?week=` value when it is a Sunday, one
  * to come too, otherwise this week.
  */
-export const reviewedWeek = (param: QueryParam, today: string): string => {
+export const weekFromQuery = (param: QueryParam, today: string): string => {
   const value = [param].flat().at(0) ?? "";
   const isSunday =
     DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).weekday === 7;
@@ -56,19 +56,18 @@ export const weekHabits = (
 };
 
 /**
- * The week's seven days, each with its todos: those done on a day gone, today's
- * done then its open ones, and a day to come's as its own screen lists them.
+ * The week's seven days, each with those of its screen's todos that are done on
+ * it, or from today on planned for it.
  */
 export const weekDays = (tasks: Task[], weekStart: string, today: string) => {
   return weekOf(weekStart).map((date) => {
-    if (date > today) return { date, todos: todosAhead(tasks, date, today) };
+    const shown = dayTodos(tasks, date, today).map((row) => row.task);
+    const todos = shown.filter(
+      (task) =>
+        task.done_date === date ||
+        (date >= today && task.planned_date === date),
+    );
 
-    const done = doneOn(tasks, date, today);
-    if (date < today) return { date, todos: done };
-
-    const planned = todosAhead(tasks, date, today);
-    const open = planned.filter((task) => task.done_date === null);
-
-    return { date, todos: [...done, ...open] };
+    return { date, todos };
   });
 };
