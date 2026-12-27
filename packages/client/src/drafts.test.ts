@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDraft } from "./composables/useDraft";
 import { markReachable, markUnreachable } from "./connection";
 import { createDrafts, flushDrafts } from "./drafts";
+import { createTextDrafts } from "./textDrafts";
 
 const DELAY_MS = 800;
 
@@ -87,6 +88,38 @@ describe("saving", () => {
     await vi.advanceTimersByTimeAsync(DELAY_MS);
 
     expect(calls.map((call) => call.key)).toEqual(["a", "b"]);
+  });
+});
+
+describe("a change undone during its own save", () => {
+  it("is still sent, on a text draft that reads before it sends", async () => {
+    const sent: string[] = [];
+    let finishRead = () => {};
+    let finishWrite = () => {};
+    const drafts = createTextDrafts(
+      () => new Promise((resolve) => (finishRead = () => resolve(""))),
+      (_, text) => {
+        sent.push(text);
+        return new Promise<void>((resolve) => (finishWrite = resolve));
+      },
+    );
+
+    drafts.type("a", "Films", "");
+    await vi.advanceTimersByTimeAsync(DELAY_MS);
+    drafts.type("a", "Filmss", "");
+    finishRead();
+    await settle();
+    drafts.type("a", "Films", "");
+    finishWrite();
+    await settle();
+    expect(drafts.get("a")).toBe("Films");
+
+    await vi.advanceTimersByTimeAsync(DELAY_MS);
+    finishWrite();
+    await settle();
+
+    expect(sent).toEqual(["Filmss", "Films"]);
+    expect(drafts.get("a")).toBeUndefined();
   });
 });
 

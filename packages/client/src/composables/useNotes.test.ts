@@ -104,6 +104,40 @@ describe("useNotes", () => {
     box.leave();
   });
 
+  it("deletes a note emptied, typed in, then binned during the send", async () => {
+    await serverHolds(note("a", "Films"));
+    let finishList = () => {};
+    vi.mocked(api.notes.list).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishList = () => resolve([note("a", "Films")]);
+        }),
+    );
+    let finishSave = () => {};
+    vi.mocked(api.notes.save).mockImplementation(
+      (id, text) =>
+        new Promise((resolve) => {
+          finishSave = () => resolve(note(id, text));
+        }),
+    );
+    const box = openBox("a");
+    await settle();
+
+    box.text.value = "";
+    await vi.advanceTimersByTimeAsync(800);
+    box.text.value = "Rent";
+    finishList();
+    await settle();
+    box.remove();
+    finishSave();
+    await settle();
+
+    expect(api.notes.save).toHaveBeenCalledExactlyOnceWith("a", "Rent");
+    expect(api.notes.remove).toHaveBeenCalledExactlyOnceWith("a");
+    expect(listed.value).toEqual([]);
+    box.leave();
+  });
+
   it("lists what's typed and unsaved first, and no emptied note", async () => {
     await serverHolds(note("a", "Films"), note("b", "Rent"));
     vi.mocked(api.notes.save).mockRejectedValue(new Error("offline"));

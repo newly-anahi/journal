@@ -40,7 +40,8 @@ export const createDrafts = <T>(
   save: (key: string, value: T) => Promise<unknown>,
   kind: UnsavedKind = "text",
 ) => {
-  const values = shallowReactive(new Map<string, T>());
+  // Each value in a box of its own: the same box is the same change.
+  const values = shallowReactive(new Map<string, { value: T }>());
   const errors = shallowReactive(new Map<string, string>());
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const inOrder = createKeyedQueue();
@@ -51,13 +52,14 @@ export const createDrafts = <T>(
 
     return inOrder(key, async () => {
       // Read when the write runs, so one queued late never sends old text.
-      const value = values.get(key);
-      if (value === undefined) return;
+      const change = values.get(key);
+      if (change === undefined) return;
 
       errors.delete(key);
       try {
-        await save(key, value);
-        if (values.get(key) === value) values.delete(key);
+        await save(key, change.value);
+        // A change undone meanwhile still goes: `save` may have sent it.
+        if (values.get(key) === change) values.delete(key);
       } catch (e) {
         // Discarded meanwhile: nothing left to save.
         if (values.has(key)) errors.set(key, messageOf(e));
@@ -66,7 +68,7 @@ export const createDrafts = <T>(
   };
 
   const schedule = (key: string, value: T): void => {
-    values.set(key, value);
+    values.set(key, { value });
 
     clearTimeout(timers.get(key));
     timers.set(
@@ -95,7 +97,7 @@ export const createDrafts = <T>(
 
   return {
     /** The unsaved value, `undefined` once the server has it. */
-    get: (key: string): T | undefined => values.get(key),
+    get: (key: string): T | undefined => values.get(key)?.value,
     /** The keys with an unsaved value. */
     keys: (): string[] => [...values.keys()],
     /** Why the last save failed, `null` when it didn't. */
