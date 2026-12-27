@@ -12,7 +12,6 @@ const props = defineProps<{
   done?: boolean;
   holdable?: boolean;
   held?: boolean;
-  quiet?: boolean;
 }>();
 
 defineEmits<{ open: []; hold: [] }>();
@@ -28,7 +27,6 @@ const place = computed(() => props.location?.trim() ?? "");
       :done="done"
       :holdable="holdable"
       :held="held"
-      :quiet="quiet"
       @open="$emit('open')"
       @hold="$emit('hold')"
     >

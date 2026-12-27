@@ -98,9 +98,7 @@ describe("dayTodos", () => {
     task(day, null, null, day),
   );
   const shownKeeping = (tasks: Task[], places: string[]) =>
-    dayTodos(tasks, TODAY, TODAY, new Set(), new Set(places)).map(
-      (row) => row.task.id,
-    );
+    dayTodos(tasks, TODAY, TODAY, new Set(places)).map((row) => row.task.id);
 
   it("keeps a kept place as newer ones fill the room, in its order", () => {
     const tasks = [
@@ -143,7 +141,7 @@ describe("dayTodos", () => {
   it("goes past five only for more kept or planned than that", () => {
     const names = ["a", "b", "c", "d", "e", "f"];
     const tasks = [task("own", TODAY), ...names.map((id) => task(id, null))];
-    const shown = dayTodos(tasks, TODAY, TODAY, new Set(), new Set(names));
+    const shown = dayTodos(tasks, TODAY, TODAY, new Set(names));
 
     expect(shown).toHaveLength(7);
   });

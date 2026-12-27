@@ -55,7 +55,7 @@ export const listNote = (task: Task, today: string): string | undefined => {
 const todayTodos = (
   tasks: Task[],
   today: string,
-  keptPlaces: ReadonlySet<string>,
+  kept: ReadonlySet<string>,
 ): Task[] => {
   const listed = tasks.filter(
     (t) => t.done_date === null || t.done_date === today,
@@ -80,7 +80,7 @@ const todayTodos = (
 
   // One with a kept place takes its room first, and stays in the order.
   const candidates = [...leftOver, ...comingUp, ...noDate, ...older];
-  const isKept = (t: Task) => keptPlaces.has(t.id);
+  const isKept = (t: Task) => kept.has(t.id);
   const keptCount = candidates.filter(isKept).length;
   const room = Math.max(0, ROOM - own.length - keptCount);
   const fill = new Set(candidates.filter((t) => !isKept(t)).slice(0, room));
@@ -96,19 +96,18 @@ const todayTodos = (
 };
 
 /**
- * The todos the screen of `date` shows, in order. A past day also shows the
- * open ones of `kept`. Today always has a place for one of `keptPlaces`.
+ * The todos the screen of `date` shows, in order. Those of `kept` stay listed:
+ * on a past day its open ones, on today each has a place.
  */
 export const dayTodos = (
   tasks: Task[],
   date: string,
   today: string,
   kept: ReadonlySet<string> = new Set(),
-  keptPlaces: ReadonlySet<string> = new Set(),
 ) => {
   const shown =
     date === today
-      ? todayTodos(tasks, today, keptPlaces)
+      ? todayTodos(tasks, today, kept)
       : tasks
           .filter(
             (t) =>

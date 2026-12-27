@@ -43,8 +43,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Today's habits come in two groups, a gap between them and no headings: first those that can't be skipped today without missing the week's number, then the rest
     - One whose number is already out of reach stays in the first
     - Today's own tick isn't counted, so ticking never moves a row
-  - On today, a long press on an open todo or habit holds it: it stands out in its place, and those not held go quiet. Several can be held
-    - Ends on a tick, a second long press, or midnight
+  - On today, a long press on an open todo or habit holds it: its row is highlighted in its place. Several can be held
+    - Ends on a tick for today, from Lists or Week too, a second long press, or midnight. A tick on another day's screen leaves it
     - Kept on the device as the day and ids, never sent or exported
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it

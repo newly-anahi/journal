@@ -11,10 +11,8 @@ const props = defineProps<{
   done?: boolean;
   /** A long press on the text emits `hold`, and doesn't open. With `opens`. */
   holdable?: boolean;
-  /** Stands out: filled, bold, and read as held. */
+  /** Stands out: filled, and read as held. */
   held?: boolean;
-  /** The title stands back, for another row to stand out. */
-  quiet?: boolean;
 }>();
 
 const emit = defineEmits<{ open: []; hold: [] }>();
@@ -41,7 +39,7 @@ const mainEvents = computed(() => {
 </script>
 
 <template>
-  <div class="list-row" :class="{ held, quiet }">
+  <div class="list-row" :class="{ held }">
     <slot name="start" />
     <component
       :is="opens ? 'button' : 'div'"
@@ -110,14 +108,6 @@ button.main {
     border-radius: var(--radius-sm);
     background: var(--color-border-soft);
   }
-
-  // Bold by stroke: a heavier font is wider, and could wrap the title.
-  .title {
-    -webkit-text-stroke: 0.03em currentColor;
-  }
-}
-.list-row.quiet .title {
-  color: var(--color-text-muted);
 }
 // Off screen, for a screen reader.
 .held-label {

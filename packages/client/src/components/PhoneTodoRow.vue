@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 import type { Task } from "../api";
-import { endHold } from "../composables/useHeld";
+import { endHold, heldOn, toggleHold } from "../composables/useHeld";
 import { taskChanges, useTasks } from "../composables/useTasks";
 import PhoneDetailsRow from "./PhoneDetailsRow.vue";
 import PhoneNotSaved from "./PhoneNotSaved.vue";
@@ -15,11 +15,9 @@ const props = defineProps<{
   note?: string;
   /** A long press can hold it, unless done. */
   holdable?: boolean;
-  held?: boolean;
-  quiet?: boolean;
 }>();
 
-defineEmits<{ open: []; hold: [] }>();
+defineEmits<{ open: [] }>();
 
 const { changeTask, latestTask } = useTasks();
 
@@ -35,8 +33,13 @@ const done = computed(() => {
   return doneDate !== null;
 });
 
+const canHold = computed(() => props.holdable && !done.value);
+const held = computed(
+  () => canHold.value && heldOn(props.date).includes(props.task.id),
+);
+
 function tick(next: boolean) {
-  if (next) endHold(props.task.id);
+  if (next) endHold(props.task.id, props.date);
   return changeTask(props.task.id, { done_date: next ? props.date : null });
 }
 
@@ -50,11 +53,10 @@ const checklist = computed(() => latestTask(props.task).checklist);
       :description="task.description"
       :location="task.location"
       :done="done"
-      :holdable="holdable && !done"
-      :held="held && !done"
-      :quiet="quiet && !held"
+      :holdable="canHold"
+      :held="held"
       @open="$emit('open')"
-      @hold="$emit('hold')"
+      @hold="toggleHold(task.id, date)"
     >
       <template #start>
         <PhoneTick
