@@ -105,6 +105,13 @@ export const formatRecordingLabel = (
   return `${when} · ${formatClipLength(durationMs)}`;
 };
 
+/** "Photo · 19 Jul, 15:05" in the viewer's zone: when a photo was picked. */
+export const formatPhotoLabel = (isoTimestamp: string): string => {
+  const when = DateTime.fromISO(isoTimestamp).toFormat(RECORDING_TIME_FORMAT);
+
+  return `Photo · ${when}`;
+};
+
 /** "2026-07-19-voice-note-1505" in the viewer's zone: a downloaded recording's name. */
 export const formatVoiceNoteName = (isoTimestamp: string): string => {
   return DateTime.fromISO(isoTimestamp).toFormat(VOICE_NOTE_NAME_FORMAT);

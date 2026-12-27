@@ -9,7 +9,7 @@ import { useAuth } from "./composables/useAuth";
 import { useConnection } from "./composables/useConnection";
 import { useEntries } from "./composables/useEntries";
 import PhoneLayout from "./layouts/PhoneLayout.vue";
-import { restoreClips } from "./restoreClips";
+import { restoreUploads } from "./restoreUploads";
 import { matchSystemBars } from "./shell";
 
 const { unlocked, statusError } = useAuth();
@@ -44,7 +44,7 @@ watch(unreachable, (isUnreachable) => {
   if (!isUnreachable && statusError.value !== null) retryStatus();
 });
 
-// Entries, and the voice notes kept here, load once the journal is unlocked, not at mount: before that every
+// Entries, and what this device kept unsent, load once the journal is unlocked, not at mount: before that every
 // API call would 401.
 watch(
   unlocked,
@@ -52,7 +52,7 @@ watch(
     if (!isUnlocked) return;
 
     loadEntries();
-    restoreClips();
+    restoreUploads();
   },
   { immediate: true },
 );

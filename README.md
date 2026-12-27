@@ -241,12 +241,12 @@ sed "s|__REPO__|$PWD|g" scripts/com.journal.backup.plist > ~/Library/LaunchAgent
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.journal.backup.plist
 launchctl kickstart gui/$(id -u)/com.journal.backup    # run once now
 tail backups/backup.log                                 # last run
-ls backups/*/                                           # a month's voice notes in files/, a dir per backup
+ls backups/*/                                           # a month's voice notes and photos in files/, a dir per backup
 ```
 
-- A backup is `backups/<month>/<timestamp>/`: the database, and `files.txt` listing its voice notes
-  - Its voice notes are in `backups/<month>/files/`, each copied once a month
-  - Ones from before month folders are `backups/<timestamp>/`, voice notes included
+- A backup is `backups/<month>/<timestamp>/`: the database, and `files.txt` listing its voice notes and photos
+  - Its voice notes and photos are in `backups/<month>/files/`, each copied once a month
+  - Ones from before month folders are `backups/<timestamp>/`, voice notes and photos included
 - To restore one, see "Restore a backup"
 
 _Aside: launchd runs a 03:00 job missed while the Mac slept right after it wakes, which cron does not. Remove it with `launchctl bootout gui/$(id -u)/com.journal.backup`._
@@ -345,13 +345,13 @@ gcloud auth revoke
 Good to know:
 
 - Google can read dates, ids, counts and lengths, like how much you wrote on a day, how long each voice note is, how many photos a day has, when you picked each and how big it is, or how many days a week a habit is for
-  - Never what was written or said
+  - Never what was written, said or photographed
 - Whoever holds a copy can try passphrases against it, so it has to be a strong one
 - Lose the passphrase, and nobody can read what you wrote, you included
 - The bucket deletes copies older than 180 days, not the script
   - If backups stop, the last copies run out too
-  - A month's voice notes are uploaded once, and expire 180 days after that
-  - So a backup more than about 150 days old may come back with some voice notes missing
+  - A month's voice notes and photos are uploaded once, and expire 180 days after that
+  - So a backup more than about 150 days old may come back with some voice notes and photos missing
 - A failed nightly run shows a Mac notification
   - "Journal backup failed": no backup that night
   - "Journal copy to Google failed": the backup is on this Mac only
@@ -360,7 +360,7 @@ Good to know:
 
 ### Restore a backup
 
-- Restoring one from `backups/`? Copy it out first, with its month's voice notes: `mkdir -p ~/journal-restore/<month> && cp -R backups/<month>/files backups/<month>/<timestamp> ~/journal-restore/<month>/`
+- Restoring one from `backups/`? Copy it out first, with its month's voice notes and photos: `mkdir -p ~/journal-restore/<month> && cp -R backups/<month>/files backups/<month>/<timestamp> ~/journal-restore/<month>/`
   - A new backup can delete the oldest
   - One from before month folders is a single folder: `cp -R backups/<timestamp> ~/journal-restore/`
   - Then run the `restore.sh` line below, with no `rclone` lines
@@ -375,7 +375,7 @@ rclone copy journal-offsite:<month>/files ~/journal-restore/<month>/files &&
   bash scripts/restore.sh ~/journal-restore/<month>/<timestamp>
 ```
 
-- It ends by saying how many voice note files it put in, and whether any are missing
+- It ends by saying how many voice note and photo files it put in, and whether any are missing
   - Missing: the backup lists them, and its month's `files/` doesn't hold them
   - Copy again and rerun `restore.sh`
   - For a backup over about 150 days old, Google may have deleted them: accept it

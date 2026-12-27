@@ -17,7 +17,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
   - Entries, tasks, habits, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
-  - An entry's answers and voice notes load with that entry
+  - An entry's answers, voice notes and photos load with that entry
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
 - `icons/` -- the journal's own drawings, like the rose, shown by `RoseIcon`. Copies: the originals are in `packages/design/icons/`
@@ -25,7 +25,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 ## Flow
 
 1. The router guard loads auth status; a failed load shows a retry screen
-2. An unlocked app loads the entries list, and sends the voice notes this device still holds
+2. An unlocked app loads the entries list, and sends the voice notes and photos this device still holds
 3. `/`, `/journal` and any unknown address open today
 4. A text box types into a local draft that autosaves; the shared list updates only after a save succeeds
 
@@ -33,9 +33,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - Four tabs: Today, Week, Lists, Past
   - Settings, a question set and a question open over them, with a Back of their own
-- A day is one screen: its name, to do, habits, bucket list, questions, a lesson, diary, then links to the same day a month and years ago, where something was written
+- A day is one screen: its name, to do, habits, bucket list, questions, a lesson, diary, photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do, habits or bucket list when it has none
-  - Its first line, name, answer, voice note or favorite mark creates the entry, so looking at a day stores nothing
+  - Its first line, name, answer, voice note, photo or favorite mark creates the entry, so looking at a day stores nothing
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
     - A repeating todo planned for a later day isn't one of them until that day
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
@@ -51,9 +51,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A long press on a day in the grid marks it a favorite, or unmarks it
 - Settings: notifications, theme, export, Lock
 - Exports are markdown files, made on the device: a day or a week from the bottom of its screen, every day from Settings
-  - All each day holds, like its todos, habits, mood and voice texts
+  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted
     - A saved mood shows only here: no screen sets or shows one
-  - What's typed and recorded is saved first. Something that won't save: no file
+  - What's typed, recorded and picked is saved first. Something that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
   - A list or a day opened from a day, Week or Past goes back there, scrolled as it was left
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
@@ -85,11 +85,14 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Writes to one entry, task or draft run one at a time, so a late response can't put old text back
 - An entry's save holds only the fields that changed
 - The diary, answers and week notes keep what another device added since the box showed them
-- A voice note is kept on the device, encrypted, until the server has it
+- A voice note or photo is kept on the device, encrypted, until the server has it
   - Sent again by itself, a page reload included. It carries its own id, so a repeat stores nothing twice
+  - Both wait in one list of unsent files. Photos upload one at a time
   - Leaving the screen or hiding the app stops a recording and saves it
+- A picked photo is first redrawn as a JPEG, its long side at most 2048 pixels, which drops its place and camera data
+  - One still being redrawn isn't kept yet: an export misses it, and Lock or closing the app drops it
 - A strip above the screen says what failed to save, with "Try again"
-- Lock saves first, and asks before losing anything. It then drops every draft and voice note not sent yet
+- Lock saves first, and asks before losing anything but a photo still being redrawn. It then drops every draft, voice note and photo not sent yet
 
 ## Losing the server
 

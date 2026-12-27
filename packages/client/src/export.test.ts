@@ -27,6 +27,7 @@ const page = (
   body: null,
   responses: [],
   recordings: [],
+  photos: 0,
   ...fields,
 });
 
@@ -112,6 +113,23 @@ describe("buildExport", () => {
         "## Questions",
         "**Good?**",
         "Voice note, 2 min, not written out",
+      ].join("\n\n") + "\n",
+    );
+  });
+
+  it("says how many photos a day has that the file lacks", () => {
+    const pages = [
+      page("2026-12-22", { name: "December 22, 2026", photos: 1 }),
+      page("2026-12-23", { name: "December 23, 2026", photos: 2 }),
+    ];
+
+    expect(buildExport(data({ pages }), week)).toBe(
+      [
+        "# Week of 20 to 26 December 2026",
+        "## Tuesday 22 December 2026",
+        "1 photo, not in this file",
+        "## Wednesday 23 December 2026",
+        "2 photos, not in this file",
       ].join("\n\n") + "\n",
     );
   });

@@ -14,7 +14,7 @@ import { computed, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import ConnectionHelp from "../components/ConnectionHelp.vue";
-import UnsentRecordings from "../components/UnsentRecordings.vue";
+import UnsentFiles from "../components/UnsentFiles.vue";
 import { trackReturns } from "../composables/useAppReturn";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
@@ -126,7 +126,7 @@ function goToDay(days: number) {
   <div class="phone-layout">
     <!-- A banner only: a reload or a navigation would lose unsaved text. -->
     <ConnectionHelp v-if="unreachable" class="connection-banner" />
-    <UnsentRecordings />
+    <UnsentFiles />
     <!-- A screen teleports its own buttons into `#phone-bar-slot`. -->
     <header class="top-bar" :class="{ dated: isDay }">
       <template v-if="overTitle !== undefined">

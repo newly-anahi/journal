@@ -47,6 +47,8 @@ type Page = Pick<Entry, "entry_date" | "name" | "body"> & {
       "prompt_response_id" | "duration_ms" | "transcript" | "created_at"
     >
   >;
+  /** How many photos the day has. */
+  photos: number;
 };
 
 export type ExportData = {
@@ -161,6 +163,13 @@ const nameSections = (page: Page): string[] => {
   return isNamed ? [`Page name: ${oneLine(page.name)}`] : [];
 };
 
+// Photos aren't in the file, only how many.
+const photoSections = (page: Page): string[] => {
+  const noun = page.photos === 1 ? "photo" : "photos";
+
+  return page.photos === 0 ? [] : [`${page.photos} ${noun}, not in this file`];
+};
+
 // Everything of one day but its habits, empty when the day holds nothing.
 const daySections = (
   data: ExportData,
@@ -181,6 +190,7 @@ const daySections = (
   return [
     ...(page === undefined ? [] : nameSections(page)),
     ...(label === undefined ? [] : [`Mood: ${label}`]),
+    ...(page === undefined ? [] : photoSections(page)),
     ...(page === undefined ? [] : pageSections(page, level)),
     ...titled(`${"#".repeat(level)} Todos done`, todos === "" ? [] : [todos]),
     ...titled(`${"#".repeat(level)} Bucket list`, items === "" ? [] : [items]),
@@ -292,12 +302,13 @@ const loadPart = async <T>(part: string, loading: Promise<T>): Promise<T> => {
 };
 
 const loadPage = async (entry: Entry): Promise<Page> => {
-  const [responses, recordings] = await Promise.all([
+  const [responses, recordings, photos] = await Promise.all([
     loadPart("the answers", api.promptResponse.listForEntry(entry.id)),
     loadPart("the voice notes", api.recording.list(entry.id)),
+    loadPart("the photos", api.photo.list(entry.id)),
   ]);
 
-  return { ...entry, responses, recordings };
+  return { ...entry, responses, recordings, photos: photos.length };
 };
 
 const loadPages = async (

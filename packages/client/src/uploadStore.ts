@@ -1,18 +1,34 @@
-// Unsent voice notes in IndexedDB, in a database of their own: the key's is
-// never opened at another version.
+// Unsent voice notes and photos in IndexedDB, in a database of their own: the
+// key's is never opened at another version. The names inside predate photos.
 
-/** A clip as stored. Its audio and a question's wording are encrypted. */
-export type StoredClip = {
+/** Where one belongs. A question's wording is encrypted. */
+type StoredPlace =
+  | { kind: "day"; date: string }
+  | { kind: "question"; key: string }
+  | { kind: "rows"; entryId: string; answerId: string | undefined };
+
+/** A voice note as stored, its audio encrypted. */
+export type StoredVoiceNote = {
+  /** Absent on one stored before photos. */
+  kind?: "voice";
   id: string;
   mimeType: string;
   durationMs: number;
   recordedAt: string;
-  place:
-    | { kind: "day"; date: string }
-    | { kind: "question"; key: string }
-    | { kind: "rows"; entryId: string; answerId: string | undefined };
+  place: StoredPlace;
   audio: Uint8Array<ArrayBuffer>;
 };
+
+/** A photo as stored, its JPEG encrypted. */
+export type StoredPhoto = {
+  kind: "photo";
+  id: string;
+  pickedAt: string;
+  place: StoredPlace;
+  image: Uint8Array<ArrayBuffer>;
+};
+
+export type StoredUpload = StoredVoiceNote | StoredPhoto;
 
 const DB_NAME = "journal-clips";
 const STORE_NAME = "clips";
@@ -48,19 +64,19 @@ const inTransaction = async <T>(
   }
 };
 
-export const putClip = async (clip: StoredClip): Promise<void> => {
-  await inTransaction("readwrite", (store) => store.put(clip));
+export const putUpload = async (upload: StoredUpload): Promise<void> => {
+  await inTransaction("readwrite", (store) => store.put(upload));
 };
 
-export const deleteClip = async (id: string): Promise<void> => {
+export const deleteUpload = async (id: string): Promise<void> => {
   await inTransaction("readwrite", (store) => store.delete(id));
 };
 
-// Only `putClip` writes here.
-export const listClips = async (): Promise<StoredClip[]> => {
+// Only `putUpload` writes here.
+export const listUploads = async (): Promise<StoredUpload[]> => {
   return inTransaction("readonly", (store) => store.getAll());
 };
 
-export const clearClips = async (): Promise<void> => {
+export const clearUploads = async (): Promise<void> => {
   await inTransaction("readwrite", (store) => store.clear());
 };

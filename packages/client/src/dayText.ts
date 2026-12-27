@@ -1,5 +1,5 @@
 import { useEntries } from "./composables/useEntries";
-import type { RecordingStrip } from "./composables/useRecordings";
+import type { Destination } from "./composables/useUploads";
 import { createTextDrafts, type TextDrafts } from "./textDrafts";
 
 const { findEntry, ensureEntry, patchEntry, reloadEntries } = useEntries();
@@ -37,8 +37,8 @@ export const typeDayText = (
   dayDrafts.type(date, text, shown ?? "");
 };
 
-/** The strip of a day's diary, entry or not. */
-export const diaryStrip = (date: string): RecordingStrip => {
+/** Where a day's diary clips and photos go, entry or not. */
+export const diaryStrip = (date: string): Destination => {
   return {
     target: `${date}/diary`,
     place: { kind: "day", date },

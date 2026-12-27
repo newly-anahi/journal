@@ -58,7 +58,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - No login rate limit: Tailscale is the outer wall
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - They are never sent to the server
-  - The export file and a downloaded voice note are plaintext wherever they are saved
+  - The export file, a downloaded voice note and a downloaded photo are plaintext wherever they are saved
   - "Save and add to calendar" on a phone notification hands its name, time and days to the phone's calendar app
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 

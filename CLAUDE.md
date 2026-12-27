@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Journal -- a personal journaling app, single user per instance (friends can run their own). Each day holds a diary page, voice recordings and answers to question prompts, next to todos, habits, a bucket list and lessons learned. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
+Journal -- a personal journaling app, single user per instance (friends can run their own). Each day holds a diary page, photos, voice recordings and answers to question prompts, next to todos, habits, a bucket list and lessons learned. Architecture, data model, roadmap: [PLAN.md](./PLAN.md).
 
 ## Stack
 

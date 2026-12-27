@@ -18,6 +18,7 @@ import PhoneDayBucket from "../components/PhoneDayBucket.vue";
 import PhoneDayDiary from "../components/PhoneDayDiary.vue";
 import PhoneDayHabits from "../components/PhoneDayHabits.vue";
 import PhoneDayName from "../components/PhoneDayName.vue";
+import PhoneDayPhotos from "../components/PhoneDayPhotos.vue";
 import PhoneDayQuestions from "../components/PhoneDayQuestions.vue";
 import PhoneDaySection from "../components/PhoneDaySection.vue";
 import PhoneDayTodos from "../components/PhoneDayTodos.vue";
@@ -35,10 +36,12 @@ import {
 } from "../composables/useEntries";
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
+import { providePhotos } from "../composables/usePhotos";
 import { usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
 import { provideRecordings } from "../composables/useRecordings";
 import { dayQuestions } from "../dayQuestions";
+import { diaryStrip } from "../dayText";
 import { lessonOf } from "../lessons";
 import { onThisDay } from "../onThisDay";
 import { savePage } from "../pageSave";
@@ -67,9 +70,10 @@ const todosSettled = ref(false);
 const habitsSettled = ref(false);
 const bucketSettled = ref(false);
 
-// ============= Questions and diary =============
+// ============= Questions, diary and photos =============
 
 const recordings = provideRecordings(entryId);
+const photos = providePhotos(entryId, diaryStrip(date));
 const responses = usePromptResponses(entryId);
 const bank = usePromptBank();
 const bankSettled = ref(false);
@@ -86,6 +90,10 @@ onAppReturn(async () => {
 onAppReturn(async () => {
   if (recordings.loaded.value) await recordings.reload();
   else await recordings.retryLoad();
+});
+onAppReturn(async () => {
+  if (photos.loaded.value) await photos.reload();
+  else await photos.retryLoad();
 });
 
 // Without the answers a box would look empty over a stored one.
@@ -201,6 +209,14 @@ const settled = computed(() => {
   const diarySettled =
     diaryFailure.value !== null || (loaded.value && hasClips);
 
+  // The list alone: each square holds its place while its image loads.
+  const hasPhotos =
+    entryId.value === undefined ||
+    photos.loaded.value ||
+    photos.loadError.value !== null;
+  const photosSettled =
+    diaryFailure.value !== null || (loaded.value && hasPhotos);
+
   const lessonsSettled =
     lessonsLoaded.value || lessonsLoad.error.value !== null;
 
@@ -210,6 +226,7 @@ const settled = computed(() => {
     bucketSettled.value &&
     questionsSettled &&
     diarySettled &&
+    photosSettled &&
     lessonsSettled
   );
 });
@@ -370,6 +387,17 @@ watch(isQuestion, async (question) => {
             :retry="loadEntries"
           />
           <PhoneDayDiary v-else ref="diary" :date="date" :shown="!isQuestion" />
+        </template>
+      </Section>
+
+      <Section title="Photos">
+        <template v-if="ready">
+          <PhoneLoadFailure
+            v-if="diaryFailure !== null"
+            :message="`Photos didn't load: ${diaryFailure}`"
+            :retry="loadEntries"
+          />
+          <PhoneDayPhotos v-else :date="date" />
         </template>
       </Section>
 

@@ -9,7 +9,7 @@ import {
 import { computed, ref } from "vue";
 
 import { api, type AuthStatus } from "../api";
-import { emptyKeptClips } from "../keptClips";
+import { emptyKeptUploads } from "../keptUploads";
 import { clearDek, getDek, setDek } from "../keyStore";
 import { hideListed } from "../shell";
 
@@ -60,7 +60,7 @@ async function setup(passphrase: string) {
 // held in memory, so a failed logout must not skip it.
 async function lock() {
   // Before the page load, which would cut it short.
-  await emptyKeptClips();
+  await emptyKeptUploads();
   await clearDek();
   // Todo and habit names are for whoever is unlocked.
   await hideListed();

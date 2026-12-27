@@ -13,7 +13,7 @@ import ExportButton from "../components/ExportButton.vue";
 import NotificationList from "../components/NotificationList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
-import { sendClipsOf, useUnsentRecordings } from "../composables/useRecordings";
+import { sendUnsentOf, useUnsent } from "../composables/useUploads";
 import { flushDrafts, hasUnsavedDrafts } from "../drafts";
 import { saveAll } from "../pageSave";
 import { reminderAvailable } from "../shell";
@@ -31,15 +31,18 @@ const THEMES = [
 // ============= Lock =============
 
 const { lock } = useAuth();
-const { unsentCount } = useUnsentRecordings();
+const { unsentCounts } = useUnsent();
 const saving = ref(false);
 const locking = ref(false);
 const asking = ref(false);
 
 const hasText = computed(() => hasUnsavedDrafts("text"));
 const hasChanges = computed(() => hasUnsavedDrafts("changes"));
+const hasFiles = computed(
+  () => unsentCounts.value.notes + unsentCounts.value.photos > 0,
+);
 const isAllSaved = computed(
-  () => !hasText.value && !hasChanges.value && unsentCount.value === 0,
+  () => !hasText.value && !hasChanges.value && !hasFiles.value,
 );
 // Follows what lands while it's up.
 const question = computed(() => {
@@ -48,7 +51,7 @@ const question = computed(() => {
   return unsavedLockQuestion(
     hasText.value,
     hasChanges.value,
-    unsentCount.value,
+    unsentCounts.value,
   );
 });
 
@@ -65,7 +68,7 @@ async function saveThenLock() {
 
   saving.value = true;
   const waited = new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS));
-  const sent = Promise.all([flushDrafts(), sendClipsOf("")]);
+  const sent = Promise.all([flushDrafts(), sendUnsentOf("")]);
   await Promise.race([sent, waited]);
   saving.value = false;
 

@@ -10,11 +10,8 @@ import {
 import { Trash2 } from "lucide-vue-next";
 import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
 
-import {
-  injectRecordings,
-  targetKey,
-  type RecordingStrip,
-} from "../composables/useRecordings";
+import { injectRecordings, targetKey } from "../composables/useRecordings";
+import type { Destination } from "../composables/useUploads";
 import { formatClipLength } from "../dates";
 import { inShell, keepScreenOn } from "../shell";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
@@ -24,7 +21,7 @@ import RetryButton from "./RetryButton.vue";
 // One strip's clips as rows, then Record. `responseId` picks the saved clips:
 // null the diary's, undefined none yet. `shown` turning false stops recording.
 const props = defineProps<{
-  strip: RecordingStrip;
+  strip: Destination;
   responseId: string | null | undefined;
   shown: boolean;
 }>();

@@ -5,7 +5,7 @@ import { api, type Prompt, type PromptGroup, type PromptResponse } from "./api";
 import { markHasContent, useEntries } from "./composables/useEntries";
 import { goneSets, shownSetDays } from "./composables/usePromptBank";
 import { lastLoaded, shareRows } from "./composables/usePromptResponses";
-import type { RecordingStrip } from "./composables/useRecordings";
+import type { Destination } from "./composables/useUploads";
 import { createTextDrafts, type TextDrafts } from "./textDrafts";
 
 // The set id of a question that has no set.
@@ -330,7 +330,7 @@ export const typeAnswer = (
 };
 
 /** The strip of a question's clips, stored or not. */
-export const questionStrip = (key: string): RecordingStrip => {
+export const questionStrip = (key: string): Destination => {
   return {
     target: key,
     place: { kind: "question", key },

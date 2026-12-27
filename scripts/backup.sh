@@ -65,7 +65,7 @@ ls "$month_dir/files" | comm -13 - "$partial/named" | "${compose[@]}" run --rm -
   } | tar -cf - --no-recursion -T -
 ' > "$partial/new.tar"
 
-tar -tf "$partial/new.tar" | tail -n 1 | grep -x './' > /dev/null || { echo "Voice note archive is empty or cut off" >&2; exit 1; }
+tar -tf "$partial/new.tar" | tail -n 1 | grep -x './' > /dev/null || { echo "Voice note and photo archive is empty or cut off" >&2; exit 1; }
 
 mkdir "$partial/new"
 tar -C "$partial/new" -xf "$partial/new.tar"

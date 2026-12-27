@@ -16,7 +16,11 @@ import {
   parseChecklist,
   serializeChecklist,
 } from "./checklist";
-import { markReachable, markUnreachable } from "./connection";
+import {
+  markReachable,
+  markUnreachable,
+  UNREACHABLE_MESSAGE,
+} from "./connection";
 import { formatDisplayDate } from "./dates";
 import { weekOf } from "./habitWeek";
 import { getDek } from "./keyStore";
@@ -74,7 +78,7 @@ const fetchOrMarkUnreachable: typeof fetch = async (input, init) => {
     return res;
   } catch (e) {
     markUnreachable();
-    throw new Error("Can't reach your journal", { cause: e });
+    throw new Error(UNREACHABLE_MESSAGE, { cause: e });
   }
 };
 
@@ -180,6 +184,11 @@ export type Recording = InferResponseType<
   200
 >[number];
 const recordingById = client.recordings[":id"];
+const entryPhotos = entryById.photos;
+export type Photo = InferResponseType<typeof entryPhotos.$get, 200>[number];
+const photoById = client.photos[":id"];
+/** A photo as shrunk on this device, before the server has it. */
+export type NewPhoto = { id: string; blob: Blob; pickedAt: string };
 /** A voice note as recorded on this device, before the server has it. */
 export type NewRecording = {
   id: string;
@@ -745,6 +754,50 @@ export const api = {
 
     remove: async (id: string): Promise<void> => {
       await ok(recordingById.$delete({ param: { id } }));
+    },
+  },
+
+  // Each photo is a JPEG the server holds only as ciphertext.
+  photo: {
+    list: async (entryId: string): Promise<Photo[]> => {
+      const res = await ok(entryPhotos.$get({ param: { id: entryId } }));
+      return res.json();
+    },
+
+    // Safe to send again: the server keeps one photo per id.
+    upload: async (entryId: string, photo: NewPhoto): Promise<Photo> => {
+      const { id, blob, pickedAt } = photo;
+      const dek = await requireDek();
+      const plaintext = new Uint8Array(await blob.arrayBuffer());
+      const encrypted = await encryptBytes(dek, plaintext);
+      const file = new File([encrypted], "photo", {
+        type: "application/octet-stream",
+      });
+
+      const sendingMs = (file.size / UPLOAD_BYTES_PER_SECOND) * 1000;
+      const res = await ok(
+        entryPhotos.$post(
+          {
+            param: { id: entryId },
+            form: { id, picked_at: pickedAt, photo: file },
+          },
+          giveUpAfter(UPLOAD_TIMEOUT_MS + sendingMs),
+        ),
+      );
+      return res.json();
+    },
+
+    image: async (id: string): Promise<Blob> => {
+      const res = await ok(photoById.image.$get({ param: { id } }));
+
+      const dek = await requireDek();
+      const encrypted = new Uint8Array(await res.arrayBuffer());
+      const decrypted = await decryptBytes(dek, encrypted);
+      return new Blob([decrypted], { type: "image/jpeg" });
+    },
+
+    remove: async (id: string): Promise<void> => {
+      await ok(photoById.$delete({ param: { id } }));
     },
   },
 

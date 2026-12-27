@@ -6,11 +6,8 @@ import { effectScope, ref } from "vue";
 
 import { api, type Recording } from "../api";
 import { transcribe } from "../transcriber";
-import {
-  type RecordingStrip,
-  useRecordings,
-  useUnsentRecordings,
-} from "./useRecordings";
+import { useRecordings } from "./useRecordings";
+import { type Destination, useUnsent } from "./useUploads";
 
 vi.mock("../api", () => ({
   api: {
@@ -39,7 +36,7 @@ const recording = (id: string): Recording => ({
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 // The entry's diary strip, or an answer's.
-const stripOf = (answerId?: string): RecordingStrip => {
+const stripOf = (answerId?: string): Destination => {
   const rows = { entryId: "entry", answerId };
 
   return {
@@ -133,7 +130,7 @@ describe("uploading", () => {
 
     vi.mocked(api.recording.upload).mockClear();
     vi.mocked(api.recording.upload).mockResolvedValue(recording("new"));
-    const { failed, retryFailed } = useUnsentRecordings();
+    const { failed, retryFailed } = useUnsent();
     await Promise.all([retryFailed(), retryFailed()]);
 
     const durations = vi

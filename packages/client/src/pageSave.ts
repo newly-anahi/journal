@@ -1,11 +1,12 @@
 import { entryDrafts, useEntries } from "./composables/useEntries";
-import { sendClipsOf } from "./composables/useRecordings";
+import { sendUnsentOf } from "./composables/useUploads";
 import { noteDrafts } from "./composables/useWeekNotes";
 import { newNameDrafts } from "./dayName";
 import { dayDrafts } from "./dayText";
 import { questionDrafts } from "./dayQuestions";
 import { flushDrafts, hasFailedDrafts, type Drafts } from "./drafts";
 import { weekOf } from "./habitWeek";
+import { namedFiles } from "./unsaved";
 
 // Whether the server has the draft of `key` after trying.
 const saveDraft = async <T>(drafts: Drafts<T>, key: string) => {
@@ -53,17 +54,16 @@ export const savePageText = async (
   return unsaved;
 };
 
-/** As `savePageText`, with the voice notes recorded for the page. */
+/** As `savePageText`, with the voice notes and photos of the page. */
 export const savePage = async (
   date: string,
   entryId: string,
 ): Promise<string[]> => {
-  const [clips, unsaved] = await Promise.all([
-    sendClipsOf(`${date}/`),
+  const [files, unsaved] = await Promise.all([
+    sendUnsentOf(`${date}/`),
     savePageText(date, entryId),
   ]);
-  if (clips > 0) unsaved.push(counted(clips, "voice note"));
-  return unsaved;
+  return [...unsaved, ...namedFiles(files)];
 };
 
 /** As `savePage` for each day of a week, with the week's note. */
@@ -81,16 +81,15 @@ export const saveWeek = async (weekStart: string): Promise<string[]> => {
   return [...unsaved];
 };
 
-/** Saves everything typed and recorded, as `savePage` does for one page. */
+/** Saves everything typed, recorded and picked, as `savePage` does a page. */
 export const saveAll = async (): Promise<string[]> => {
-  const [, clips] = await Promise.all([
+  const [, files] = await Promise.all([
     // Twice: a save that merged in stored text leaves the two still to send.
     flushDrafts().then(flushDrafts),
-    sendClipsOf(""),
+    sendUnsentOf(""),
   ]);
 
   const unsaved: string[] = [];
   if (hasFailedDrafts("text")) unsaved.push("some text");
-  if (clips > 0) unsaved.push(counted(clips, "voice note"));
-  return unsaved;
+  return [...unsaved, ...namedFiles(files)];
 };

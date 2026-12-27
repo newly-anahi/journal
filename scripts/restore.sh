@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Restores a backup dir made by backup.sh into the prod stack: replaces the current
-# database, and adds the backup's voice notes to the volume.
+# database, and adds the backup's voice notes and photos to the volume.
 # They are in the files/ folder beside the dir, listed in its files.txt, or in its own audio.tar.
 #   bash scripts/restore.sh ./backups/2026-12/20261227T080000Z
 set -euo pipefail
@@ -18,40 +18,40 @@ files="$(dirname "$src")/files"
 gunzip -c "$src/db.sql.gz" | tail -n 20 | grep 'PostgreSQL database dump complete' > /dev/null || { echo "Database dump is empty or cut off: $src/db.sql.gz" >&2; exit 1; }
 # Added to the last line.
 note=""
-# voice_notes is the command that streams them, as one tar.
+# file_stream is the command that streams them, as one tar.
 if [ -e "$src/audio.tar" ]; then
-  tar -tf "$src/audio.tar" | grep -x './' > /dev/null || { echo "Voice note archive is empty or cut off: $src/audio.tar" >&2; exit 1; }
-  voice_notes=(cat "$src/audio.tar")
+  tar -tf "$src/audio.tar" | grep -x './' > /dev/null || { echo "Voice note and photo archive is empty or cut off: $src/audio.tar" >&2; exit 1; }
+  file_stream=(cat "$src/audio.tar")
 elif [ -e "$src/files.txt" ]; then
   # A bucket keeps no empty folder, so no files/ means no files.
   if [ -d "$files" ]; then
     # No macOS extras: the container's tar would not know them.
-    voice_notes=(env COPYFILE_DISABLE=1 tar -C "$files" --no-xattrs -cf - .)
+    file_stream=(env COPYFILE_DISABLE=1 tar -C "$files" --no-xattrs -cf - .)
     held="$(ls "$files")"
   else
-    voice_notes=(tar -cf - -T /dev/null)
+    file_stream=(tar -cf - -T /dev/null)
     held=""
   fi
   # A listed file that's gone doesn't stop it: the rest is still worth having.
   total=$(($(wc -l < "$src/files.txt")))
   missing=$(($(echo "$held" | LC_ALL=C sort | LC_ALL=C comm -13 - "$src/files.txt" | wc -l)))
   if [ "$missing" -eq 0 ]; then
-    summary="All $total voice note files are in"
+    summary="All $total voice note and photo files are in"
   else
-    summary="$missing of $total voice note files are missing"
+    summary="$missing of $total voice note and photo files are missing"
   fi
   echo "$summary"
   note=". $summary"
 else
-  echo "No list of voice notes for this backup: neither $src/audio.tar nor $src/files.txt" >&2
+  echo "No list of voice notes and photos for this backup: neither $src/audio.tar nor $src/files.txt" >&2
   exit 1
 fi
 
 "${compose[@]}" up -d --wait db
 
-# Voice notes first, none deleted: if a later step fails, the old journal still has its files.
-# Unpacked aside, then renamed: a cut-off restore never leaves a note half-written.
-count="$("${voice_notes[@]}" | "${compose[@]}" run --rm --no-deps -T app sh -c '
+# Voice notes and photos first, none deleted: if a later step fails, the old journal still has its files.
+# Unpacked aside, then renamed: a cut-off restore never leaves a file half-written.
+count="$("${file_stream[@]}" | "${compose[@]}" run --rm --no-deps -T app sh -c '
   set -e
   new=/data/audio/.restore
   trap "rm -rf $new" EXIT
@@ -78,4 +78,4 @@ count="$("${voice_notes[@]}" | "${compose[@]}" run --rm --no-deps -T app sh -c '
 
 "${compose[@]}" up -d app
 
-echo "Restored $src. Voice note files put in: $((count))$note"
+echo "Restored $src. Voice note and photo files put in: $((count))$note"

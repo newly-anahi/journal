@@ -1,9 +1,9 @@
-import { restoreUnsent } from "./composables/useRecordings";
+import { restoreUnsent } from "./composables/useUploads";
 import { diaryStrip } from "./dayText";
 import { questionStrip } from "./dayQuestions";
-import { readKeptClips, type ClipPlace } from "./keptClips";
+import { readKeptUploads, type KeptPlace } from "./keptUploads";
 
-const stripOf = (place: ClipPlace) => {
+const stripOf = (place: KeptPlace) => {
   switch (place.kind) {
     case "day":
       return diaryStrip(place.date);
@@ -20,9 +20,11 @@ const stripOf = (place: ClipPlace) => {
   }
 };
 
-/** Puts the clips this device kept back as waiting, and sends them. */
-export const restoreClips = async (): Promise<void> => {
-  const kept = await readKeptClips();
+/** Puts what this device kept back as waiting, and sends it. */
+export const restoreUploads = async (): Promise<void> => {
+  const kept = await readKeptUploads();
 
-  restoreUnsent(kept.map((clip) => ({ ...clip, ...stripOf(clip.place) })));
+  restoreUnsent(
+    kept.map((upload) => ({ ...upload, ...stripOf(upload.place) })),
+  );
 };
