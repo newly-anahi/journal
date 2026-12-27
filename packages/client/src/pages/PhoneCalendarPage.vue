@@ -2,11 +2,9 @@
 import {
   Alert,
   Button,
-  Choice,
   ListRow,
   PickDialog,
   Section,
-  usePersistedRef,
 } from "@journal/ui-common";
 import { DateTime } from "luxon";
 import {
@@ -22,10 +20,12 @@ import { useRoute, useRouter } from "vue-router";
 import { eventTitle } from "../calendarEvents";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
+import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAction } from "../composables/useAction";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
+import { useCalendarView } from "../composables/useCalendarView";
 import { useLoad } from "../composables/useLoad";
 import { useNotifications } from "../composables/useNotifications";
 import { useToday } from "../composables/useToday";
@@ -133,14 +133,10 @@ const hasProblems = computed(
 
 // ============= The columns =============
 
-const DAY_CHOICES = [
-  { value: "1" as const, label: "1 day" },
-  { value: "3" as const, label: "3 days" },
-];
-const isChoice = (value: string): value is "1" | "3" => {
-  return value === "1" || value === "3";
-};
-const days = usePersistedRef<"1" | "3">("journal-calendar-days", "3", isChoice);
+const { view, retaps } = useCalendarView();
+// Opened while Month was the view used last: 3 days.
+if (view.value === "month") view.value = "3";
+const days = computed(() => (view.value === "1" ? "1" : "3"));
 const shown = computed(() => Number(days.value));
 
 const openedOn = dayFromQuery(route.query.day, today.value);
@@ -212,6 +208,9 @@ onMounted(() => {
   ready.value = true;
 });
 
+// The Calendar tab, tapped again.
+watch(retaps, goToToday);
+
 // Another width of column: the same day stays on the left.
 watch(shown, () => scrollToColumn(left.value), { flush: "post" });
 
@@ -243,7 +242,9 @@ function onScrollEnd() {
   if (route.name !== "phone-calendar") return;
   if (dayFromQuery(route.query.day, today.value) === day) return;
 
-  const query = day === today.value ? {} : { day };
+  // What opened the columns is kept: Back and the day it names need it.
+  const { from } = route.query;
+  const query = day === today.value ? { from } : { day, from };
   router.replace({ name: "phone-calendar", query });
 }
 
@@ -273,7 +274,7 @@ function pickAllDay(id: string) {
 <template>
   <div class="phone-calendar">
     <div class="controls">
-      <Choice v-model="days" :options="DAY_CHOICES" label="Days shown" />
+      <CalendarViewSwitch :shown="days" :month="dates.at(left)?.slice(0, 7)" />
       <Button v-if="!isTodayShown" @click="goToToday">Today</Button>
     </div>
 
@@ -374,7 +375,7 @@ function pickAllDay(id: string) {
   padding-inline: 0.75rem;
 
   .choice {
-    width: 10rem;
+    width: 15rem;
   }
 }
 .problems {

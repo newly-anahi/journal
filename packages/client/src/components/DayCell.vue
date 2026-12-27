@@ -65,24 +65,15 @@ const label = computed(() => {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--color-text);
+  // Every day opens: coloured as a link.
+  color: var(--color-accent-strong);
   font: inherit;
   font-family: var(--font-sans);
   font-size: 0.875rem;
   cursor: pointer;
 
-  // A day that opens is coloured as a link.
-  &:enabled {
-    color: var(--color-accent-strong);
-  }
-
   &.muted {
     color: var(--color-text-muted);
-  }
-
-  &:disabled {
-    opacity: 0.35;
-    cursor: default;
   }
 
   &.today {

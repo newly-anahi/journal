@@ -123,6 +123,21 @@ export const dayTodos = (
   return shown.map((task) => ({ task, note: note(task, date) }));
 };
 
+/** A day to come's todos: planned for it, and open or done today. */
+export const todosAhead = (
+  tasks: Task[],
+  date: string,
+  today: string,
+): Task[] => {
+  const planned = tasks.filter(
+    (t) =>
+      t.planned_date === date &&
+      (t.done_date === null || t.done_date === today),
+  );
+
+  return planned.sort(oldestFirst);
+};
+
 /** The todos done on `date`, as the screen of `date` orders them. */
 export const doneOn = (tasks: Task[], date: string, today: string): Task[] => {
   const shown = dayTodos(tasks, date, today).map((row) => row.task);

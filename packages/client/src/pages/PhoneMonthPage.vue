@@ -9,11 +9,13 @@ import {
   readMonthParam,
 } from "../calendarMonth";
 import CalendarMonth from "../components/CalendarMonth.vue";
+import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
 import EntrySearchList from "../components/EntrySearchList.vue";
 import PhoneEmptyNote from "../components/PhoneEmptyNote.vue";
 import PhoneEntryRow from "../components/PhoneEntryRow.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
+import { useCalendarView } from "../composables/useCalendarView";
 import {
   favoriteTicks,
   isFavorite,
@@ -26,10 +28,14 @@ const route = useRoute();
 const router = useRouter();
 const { entries, loaded, loadError, loadEntries } = useEntries();
 
+// The Calendar tab opens on the view used last.
+const { view } = useCalendarView();
+view.value = "month";
+
 // The query and month live in the URL (`?q=walk&month=2026-12`), so Back from a
 // day brings them back.
 function replaceQuery(next: { q?: string; month?: string }) {
-  router.replace({ name: "phone-past", query: { ...route.query, ...next } });
+  router.replace({ name: "phone-month", query: { ...route.query, ...next } });
 }
 
 const queryParam = () => [route.query.q].flat().at(0) ?? "";
@@ -43,11 +49,11 @@ const query = computed({
     replaceQuery({ q: next === "" ? undefined : next });
   },
 });
-// The Past tab, tapped again, clears it.
+// The Calendar tab, tapped again, clears it.
 watch(
   () => route.query.q,
   (q) => {
-    if (route.name === "phone-past" && q === undefined) typed.value = "";
+    if (route.name === "phone-month" && q === undefined) typed.value = "";
   },
 );
 
@@ -74,7 +80,7 @@ const favorites = computed(() =>
 );
 
 function openDay(date: string) {
-  const query = { from: "past" };
+  const query = { from: "calendar" };
   return router.push({ name: "phone-day", params: { date }, query });
 }
 
@@ -84,55 +90,71 @@ function openNote(id: string) {
 </script>
 
 <template>
-  <PhoneScreen class="phone-past" :ready="loaded && loadError === null">
-    <PhoneLoadFailure
-      v-if="loadError !== null"
-      :message="`The diary didn't load: ${loadError}`"
-      :retry="loadEntries"
-    />
-    <p v-else-if="!loaded" class="note">Loading...</p>
-    <template v-else>
-      <EntrySearchList
-        v-model:query="query"
-        :entries="entries"
-        @select="openDay"
-        @select-note="openNote"
+  <div class="phone-month">
+    <div class="controls">
+      <CalendarViewSwitch shown="month" />
+    </div>
+    <PhoneScreen :ready="loaded && loadError === null">
+      <PhoneLoadFailure
+        v-if="loadError !== null"
+        :message="`The diary didn't load: ${loadError}`"
+        :retry="loadEntries"
       />
-      <template v-if="query.trim() === ''">
-        <Section class="calendar">
-          <CalendarMonth
-            v-model:month="month"
-            class="month"
-            :entry-dates="entryDates"
-            :favorite-dates="favoriteDates"
-            @select="openDay"
-            @hold="toggleFavorite"
-          />
-        </Section>
-        <Section title="Favorites">
-          <PhoneEmptyNote v-if="favorites.length === 0">
-            Hold a day in the calendar, or tap the rose by its date, to keep it
-            here
-          </PhoneEmptyNote>
-          <PhoneEntryRow
-            v-for="{ entry, line } in favorites"
-            :key="entry.id"
-            :entry="entry"
-            :line="line"
-            @open="openDay(entry.entry_date)"
-          />
-        </Section>
+      <p v-else-if="!loaded" class="note">Loading...</p>
+      <template v-else>
+        <EntrySearchList
+          v-model:query="query"
+          :entries="entries"
+          @select="openDay"
+          @select-note="openNote"
+        />
+        <template v-if="query.trim() === ''">
+          <Section class="calendar">
+            <CalendarMonth
+              v-model:month="month"
+              class="month"
+              :entry-dates="entryDates"
+              :favorite-dates="favoriteDates"
+              @select="openDay"
+              @hold="toggleFavorite"
+            />
+          </Section>
+          <Section title="Favorites">
+            <PhoneEmptyNote v-if="favorites.length === 0">
+              Hold a day in the calendar, or tap the rose by its date, to keep
+              it here
+            </PhoneEmptyNote>
+            <PhoneEntryRow
+              v-for="{ entry, line } in favorites"
+              :key="entry.id"
+              :entry="entry"
+              :line="line"
+              @open="openDay(entry.entry_date)"
+            />
+          </Section>
+        </template>
       </template>
-    </template>
-  </PhoneScreen>
+    </PhoneScreen>
+  </div>
 </template>
 
 <style scoped lang="scss">
 @use "../styles/phone" as p;
 
-.phone-past {
+.phone-month {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  gap: 0.5rem;
+}
+.controls {
+  display: flex;
+  padding-inline: 0.75rem;
+
+  .choice {
+    width: 15rem;
+  }
 }
 .calendar {
   margin-top: 1rem;

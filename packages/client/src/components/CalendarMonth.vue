@@ -15,7 +15,7 @@ import DayCell from "./DayCell.vue";
 
 // A month grid, weeks starting Sunday. A rose marks a day in `favoriteDates`,
 // else a petal one in `entryDates`; an outline marks today. A day after today
-// can't be tapped, nor a later month opened. The parent owns the month.
+// can be tapped, not held. The parent owns the month.
 defineProps<{ entryDates: Set<string>; favoriteDates: Set<string> }>();
 
 const emit = defineEmits<{ select: [date: string]; hold: [date: string] }>();
@@ -39,11 +39,7 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
         <Icon :icon="ChevronLeft" :size="20" />
       </IconButton>
       <h2 class="month-title">{{ formatMonthTitle(month) }}</h2>
-      <IconButton
-        aria-label="Next month"
-        :disabled="month >= currentMonth()"
-        @click="month = shiftMonth(month, 1)"
-      >
+      <IconButton aria-label="Next month" @click="month = shiftMonth(month, 1)">
         <Icon :icon="ChevronRight" :size="20" />
       </IconButton>
       <Button v-if="!isCurrentMonth" @click="month = currentMonth()">
@@ -69,7 +65,6 @@ const isCurrentMonth = computed(() => month.value === currentMonth());
         :favorite="favoriteDates.has(day.date)"
         :today="day.date === today"
         :muted="!day.inMonth"
-        :disabled="day.date > today"
         @press="emit('select', day.date)"
         @hold="day.date <= today && emit('hold', day.date)"
       />

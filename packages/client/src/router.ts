@@ -6,11 +6,11 @@ import { messageOf } from "./errors";
 import { dayFromParam } from "./phoneRoutes";
 import LoginPage from "./pages/LoginPage.vue";
 import PhoneCalendarPage from "./pages/PhoneCalendarPage.vue";
-import PhoneDayPage from "./pages/PhoneDayPage.vue";
+import PhoneDatePage from "./pages/PhoneDatePage.vue";
 import PhoneListsPage from "./pages/PhoneListsPage.vue";
+import PhoneMonthPage from "./pages/PhoneMonthPage.vue";
 import PhoneNotePage from "./pages/PhoneNotePage.vue";
 import PhoneNotificationPage from "./pages/PhoneNotificationPage.vue";
-import PhonePastPage from "./pages/PhonePastPage.vue";
 import PhoneSetPage from "./pages/PhoneSetPage.vue";
 import PhoneSettingsPage from "./pages/PhoneSettingsPage.vue";
 import PhoneWeekPage from "./pages/PhoneWeekPage.vue";
@@ -46,7 +46,13 @@ export const router = createRouter({
     },
     { path: "/journal/week", name: "phone-week", component: PhoneWeekPage },
     { path: "/journal/lists", name: "phone-lists", component: PhoneListsPage },
-    { path: "/journal/past", name: "phone-past", component: PhonePastPage },
+    {
+      path: "/journal/calendar/month",
+      name: "phone-month",
+      component: PhoneMonthPage,
+    },
+    // For an app updated while on it.
+    { path: "/journal/past", redirect: { name: "phone-month" } },
     {
       path: "/journal/settings",
       name: "phone-settings",
@@ -63,11 +69,12 @@ export const router = createRouter({
       name: "phone-note",
       component: PhoneNotePage,
     },
-    { path: "/journal/:date", name: "phone-day", component: PhoneDayPage },
+    // One component for both, so a question leaves its day as it was.
+    { path: "/journal/:date", name: "phone-day", component: PhoneDatePage },
     {
       path: "/journal/:date/questions/:set/:index?",
       name: "phone-question",
-      component: PhoneDayPage,
+      component: PhoneDatePage,
     },
     {
       path: "/journal/calendar",
@@ -106,7 +113,7 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   if (to.name === "phone-day" || to.name === "phone-question") {
     const param = [to.params.date].flat().at(0) ?? "";
-    const date = dayFromParam(param, DateTime.now().toISODate());
+    const date = dayFromParam(param, DateTime.now().toISODate(), to.name);
     if (date !== param) return { name: "phone-day", params: { date } };
   }
 

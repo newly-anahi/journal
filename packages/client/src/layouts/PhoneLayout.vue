@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { closeTop, Icon, IconButton } from "@journal/ui-common";
 import {
+  Calendar,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
   Cog,
-  History,
   ListChecks,
   Sun,
 } from "lucide-vue-next";
@@ -13,9 +13,11 @@ import { DateTime } from "luxon";
 import { computed, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { formatMonthTitle } from "../calendarMonth";
 import ConnectionHelp from "../components/ConnectionHelp.vue";
 import UnsentFiles from "../components/UnsentFiles.vue";
 import { trackReturns } from "../composables/useAppReturn";
+import { useCalendarView } from "../composables/useCalendarView";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
 import { useKeyboardOpen } from "../composables/useKeyboardOpen";
@@ -23,6 +25,7 @@ import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekOf } from "../dates";
+import { dayFromQuery } from "../dayColumn";
 import { litTab } from "../phoneRoutes";
 import { reviewedWeek, shiftWeek, weekStartOf } from "../weekReview";
 
@@ -34,6 +37,7 @@ const today = useToday();
 const { unreachable } = useConnection();
 const keyboardOpen = useKeyboardOpen();
 const back = usePhoneBack();
+const { view, retap } = useCalendarView();
 
 trackReturns();
 trackNotifications();
@@ -48,7 +52,7 @@ const tabs = [
   { name: "phone-day", label: "Today", icon: Sun },
   { name: "phone-week", label: "Week", icon: CalendarRange },
   { name: "phone-lists", label: "Lists", icon: ListChecks },
-  { name: "phone-past", label: "Past", icon: History },
+  { name: "phone-calendar", label: "Calendar", icon: Calendar },
 ];
 const lit = computed(() => {
   const place = {
@@ -73,9 +77,13 @@ const overTitle = computed(() => {
   if (route.name === "phone-note") return "Note";
   return route.name === "phone-set" ? "Question set" : undefined;
 });
+// On the columns, the left one's month.
 const title = computed(() => {
-  // No tab leads to it.
-  if (route.name === "phone-calendar") return "Calendar";
+  if (route.name === "phone-calendar") {
+    const left = dayFromQuery(route.query.day, today.value);
+    return formatMonthTitle(left.slice(0, 7));
+  }
+  if (route.name === "phone-month") return "Calendar";
   return tabs.find((tab) => tab.name === route.name)?.label;
 });
 const showTabs = computed(
@@ -87,8 +95,10 @@ const dayTitle = computed(() => {
 
   const day = formatHeaderDay(date.value, today.value);
   const yesterday = DateTime.fromISO(today.value).minus({ days: 1 });
+  const tomorrow = DateTime.fromISO(today.value).plus({ days: 1 });
   if (date.value === today.value) return `Today, ${day}`;
   if (date.value === yesterday.toISODate()) return `Yesterday, ${day}`;
+  if (date.value === tomorrow.toISODate()) return `Tomorrow, ${day}`;
   return day;
 });
 
@@ -104,10 +114,19 @@ function goToWeek(weeks: number) {
 
 // Today opens today, whatever day was showing.
 // Week names its week, so midnight doesn't move it.
+// Calendar opens on the view used last.
 function tabLocation(name: string) {
+  if (name === "phone-calendar" && view.value === "month") {
+    return { name: "phone-month" };
+  }
   if (name === "phone-week") return { name, query: { week: thisWeek.value } };
   if (name !== "phone-day") return { name };
   return { name, params: { date: today.value } };
+}
+
+// The columns' address may not change: they're told of the tap.
+function onTab(name: string) {
+  if (name === "phone-calendar" && route.name === name) retap();
 }
 
 function goToDay(days: number) {
@@ -142,12 +161,7 @@ function goToDay(days: number) {
           </IconButton>
           <h1 class="title">{{ dayTitle }}</h1>
           <div id="phone-bar-slot" class="bar-slot" />
-          <IconButton
-            aria-label="Next day"
-            class="next"
-            :disabled="date >= today"
-            @click="goToDay(1)"
-          >
+          <IconButton aria-label="Next day" @click="goToDay(1)">
             <Icon :icon="ChevronRight" :size="20" />
           </IconButton>
         </template>
@@ -190,6 +204,7 @@ function goToDay(days: number) {
         class="tab"
         :class="{ active: lit === tab.name }"
         :aria-current="lit === tab.name ? 'page' : undefined"
+        @click="onTab(tab.name)"
       >
         <Icon :icon="tab.icon" :size="20" />
         {{ tab.label }}

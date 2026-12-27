@@ -6,12 +6,20 @@ import { backStep, dayFromParam, litTab, type PhonePlace } from "./phoneRoutes";
 const TODAY = "2026-12-24";
 
 describe("dayFromParam", () => {
-  it("opens today for a later day or no date", () => {
-    const opened = ["2026-12-01", "2026-12-25", "2026-02-30", "soon"].map(
-      (param) => dayFromParam(param, TODAY),
+  it("opens any real date, one to come too, and today for no date", () => {
+    const opened = ["2026-12-01", "2027-03-01", "2026-02-30", "soon"].map(
+      (param) => dayFromParam(param, TODAY, "phone-day"),
     );
 
-    expect(opened).toEqual(["2026-12-01", TODAY, TODAY, TODAY]);
+    expect(opened).toEqual(["2026-12-01", "2027-03-01", TODAY, TODAY]);
+  });
+
+  it("opens no question of a day to come", () => {
+    const opened = ["2026-12-01", "2026-12-25"].map((param) =>
+      dayFromParam(param, TODAY, "phone-question"),
+    );
+
+    expect(opened).toEqual(["2026-12-01", TODAY]);
   });
 });
 
@@ -49,8 +57,16 @@ describe("backStep", () => {
     const opened = { name: "phone-day", date: TODAY, from: "calendar" };
 
     expect(step(opened)).toBe("previous");
-    expect(step({ name: "phone-calendar" })).toBe("today");
   });
+
+  it.each(["phone-calendar", "phone-month"])(
+    "returns from %s opened by a day, not by its tab",
+    (name) => {
+      expect(step({ name, from: "day" })).toBe("previous");
+      expect(step({ name, from: "day" }, false)).toBe("today");
+      expect(step({ name })).toBe("today");
+    },
+  );
 
   it("returns from a list a day opened, not from one a tab did", () => {
     const opened = { name: "phone-lists", from: "day" };
@@ -69,8 +85,9 @@ describe("backStep", () => {
   });
 
   it("goes to today from a tab or another day, then leaves", () => {
-    expect(step({ name: "phone-past" })).toBe("today");
+    expect(step({ name: "phone-week" })).toBe("today");
     expect(step({ name: "phone-day", date: "2026-12-23" })).toBe("today");
+    expect(step({ name: "phone-day", date: "2026-12-25" })).toBe("today");
     expect(step({ name: "phone-day", date: TODAY })).toBe("background");
   });
 });
@@ -80,7 +97,7 @@ describe("litTab", () => {
     litTab({ name: "phone-day", date, from }, TODAY);
 
   it("lights Today on today, however it was reached", () => {
-    expect([lit(TODAY), lit(TODAY, "past")]).toEqual([
+    expect([lit(TODAY), lit(TODAY, "calendar")]).toEqual([
       "phone-day",
       "phone-day",
     ]);
@@ -88,14 +105,22 @@ describe("litTab", () => {
 
   it("keeps the tab a day was opened from, arrows included", () => {
     // The arrows keep `from`, so another date is the same case.
-    expect([lit("2026-12-03", "past"), lit("2026-12-04", "past")]).toEqual([
-      "phone-past",
-      "phone-past",
-    ]);
+    expect([
+      lit("2026-12-03", "calendar"),
+      lit("2027-01-04", "calendar"),
+    ]).toEqual(["phone-calendar", "phone-calendar"]);
     expect([lit("2026-12-21", "week"), lit("2026-12-22", "week")]).toEqual([
       "phone-week",
       "phone-week",
     ]);
+  });
+
+  it("lights Calendar on its columns and on Month", () => {
+    const names = ["phone-calendar", "phone-month"];
+
+    const tabs = names.map((name) => litTab({ name, from: "day" }, TODAY));
+
+    expect(tabs).toEqual(["phone-calendar", "phone-calendar"]);
   });
 
   it("lights Lists on a list a day opened", () => {

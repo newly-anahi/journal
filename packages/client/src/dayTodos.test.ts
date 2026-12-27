@@ -3,7 +3,7 @@ import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import type { Task } from "./api";
-import { dayTodos } from "./dayTodos";
+import { dayTodos, todosAhead } from "./dayTodos";
 import { planListed } from "./notificationPlan";
 
 const TODAY = "2026-12-24";
@@ -31,6 +31,25 @@ const task = (
 
 const ids = (tasks: Task[], date = TODAY) =>
   dayTodos(tasks, date, TODAY).map((row) => row.task.id);
+
+describe("todosAhead", () => {
+  it("lists what's planned there, open or ticked today, and no other", () => {
+    const day = "2026-12-28";
+    const tasks = [
+      task("ticked today", day, TODAY, "02"),
+      task("open", day, null, "01"),
+      task("done earlier", day, "2026-12-23"),
+      task("planned before", TODAY),
+      task("planned after", "2026-12-29"),
+      task("no date", null),
+    ];
+
+    expect(todosAhead(tasks, day, TODAY).map((t) => t.id)).toEqual([
+      "open",
+      "ticked today",
+    ]);
+  });
+});
 
 describe("dayTodos", () => {
   it("fills what today's own leave of five, in order", () => {

@@ -392,7 +392,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
-  - Four tabs: Today, Week, Lists, Past. Settings, a question set, a question, a notification and a note open over them
+  - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question, a notification and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
@@ -408,7 +408,10 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A habit's minimum, when set, shows under its name
   - Notifications are under the habits in Lists. One with an end time has "Add to calendar", which blocks that time in the phone's calendar
 - Week: a tab with the week's days, habits, todos done, last week's note and a box for what to change next week
-- Calendar (`/journal/calendar`, no tab leads there yet): 1 or 3 days as columns of hours, a year each way
+- Calendar: a tab with three views, 1 day, 3 days and Month. It opens on the one used last
+  - 1 or 3 days are columns of hours, a year each way. Month is the search, a month grid and the favorites
+  - A day to come holds only the todos planned for it, and a button to see it in the columns
+    - A tick there is dated today
   - The phone's Google events, and blocked time: each notification with a length, on none of the days gone
   - What didn't load, or can't be read, is said above the columns
   - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links
@@ -590,11 +593,13 @@ Built, awaiting the owner's check on the phone
 
 Then the calendar
 
-`client/calendar-days`
+`client/calendar-days` > `client/calendar-tab`
 
 Built, awaiting the owner's check on the phone
 
 - The day columns, in place of the list of events in Settings
+- The Calendar tab, in place of Past, which is its Month view
+- Days to come open, with their todos
 
 Later, separate item
 

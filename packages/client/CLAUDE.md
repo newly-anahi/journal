@@ -31,7 +31,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Screens
 
-- Four tabs: Today, Week, Lists, Past
+- Four tabs: Today, Week, Lists, Calendar
   - Settings, a question set, a notification, a note and a question open over them, with a Back of their own
 - A day is one screen: its name, to do, habits, bucket list, questions, a lesson, the diary with its voice notes and photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do or habits when it has none
@@ -44,7 +44,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - One whose number is already out of reach stays in the first
     - Today's own tick isn't counted, so ticking never moves a row
   - On today, a long press on an open todo or habit holds it: its row is highlighted in its place. Several can be held
-    - Ends on a tick for today, from Lists or Week too, a second long press, or midnight. A tick on another day's screen leaves it
+    - Ends on a tick for today, on any screen, a second long press, or midnight. A tick on a past day's screen leaves it
     - Kept on the device as the day and ids, never sent or exported
   - It shows the question sets picked for its weekday and those with an answer on it. "Another set" opens any other
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
@@ -53,6 +53,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An open photo swipes to the day's others
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
+- A day to come is a screen of its own: its todos alone, and a button to that day in the calendar
+  - A tick there is dated today
+  - It turns into the day's screen when the day arrives
 - Week: last week's note, the habits day by day, the todos done each day, the week's own note for the next one, and this week the seven days ahead
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
 - Lists: todos, habits with the notifications under them, question sets, the bucket list, notes and lessons, each added and edited here. A tick counts for today
@@ -60,18 +63,22 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - Saved blank, it's deleted, and its bin does just that: a delete is a draft too, kept until it works
       - What another device added to it since stays
     - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
-- Past: a month grid, then every favorite, and a search over names, diary, answers and voice texts
-  - It finds notes too, by name or line, in a part of their own under the days
-  - A long press on a day in the grid marks it a favorite, or unmarks it
-- Settings: theme, export, Lock, and in the Android app "Google Calendar", a list to check that the phone's events can be read
-  - Events stay in memory: never sent to the server, exported or stored on the device
-  - Their text is someone else's, so it's only ever shown as plain text
+- Calendar: 1 day, 3 days or Month. The view used last is kept on the device
+  - 1 and 3 days are columns of hours, a year each way: the events of the phone's calendars, Google's among them, and blocked time
+    - Blocked time is each notification with an end, off ones too, from today on
+    - What didn't load, or isn't allowed, is said above the columns: a day is never empty without a word
+    - Events stay in memory: never sent to the server, exported or stored on the device
+    - An event's text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
+  - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts
+    - The search finds notes too, by name or line, in a part of their own under the days
+    - A long press on a day up to today in the grid marks it a favorite, or unmarks it
+- Settings: theme, export, Lock
 - Exports are markdown files, made on the device from Settings: every day, or the day or week of a picked date
   - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications
     - A saved mood shows only here: no screen sets or shows one
   - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
-  - A list or a day opened from a day, Week or Past goes back there, scrolled as it was left
+  - A day opened from Week or Calendar goes back there, and so does a list, a day or the calendar opened from a day, scrolled as it was left
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
 - Each return to the app loads the lists again and renews the session. On a new date, after half an hour away, it opens today, once no dialog is open
 - A page opened while locked comes back after login. After Lock or a lost session, login opens today
@@ -135,7 +142,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Notifications
 
-- Only inside the Android app: in a browser, no screen lists them or leads to one
+- Only inside the Android app: a browser shows them only as blocked time in the calendar, which opens their screens
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is in the journal, their names encrypted
 - One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits
@@ -163,7 +170,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Today: those planned for it, then others while there are fewer than five
     - First those from the 6 days before ("from Mon"), then coming up, no date, and older
     - One done today stays listed
-  - Another day: those done on it, and open ones planned for it
+  - A past day: those done on it, and open ones planned for it
+  - A day to come: those planned for it, open or done today
   - Lists: every open one and those done today, under Earlier, Today, Coming up and No date
   - A notification: open ones planned for its day or in the 6 days before
 - Carrying over is display only: nothing rewrites `planned_date`
@@ -171,7 +179,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - A todo can repeat, set in its dialog. Ticking it has the server make the next one
   - The tick sends the next one's checklist, unticked: the server can't untick ciphertext
   - After that tick, or any untick, the list is loaded again: the next one appears or goes
-- A todo's or bucket list item's location opens the https link written in it, else a Google Maps search (`mapsUrl.ts`)
+- A todo's, bucket list item's or calendar event's location opens the https link written in it, else a Google Maps search (`mapsUrl.ts`)
 
 ## Habits
 

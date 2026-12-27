@@ -8,7 +8,12 @@ import {
   eventColor,
   type TimedItem,
 } from "../dayColumn";
-import { formatClockTime, formatHeaderDay, formatTimeRange } from "../dates";
+import {
+  formatClockTime,
+  formatDayOfMonth,
+  formatFullDay,
+  formatTimeRange,
+} from "../dates";
 import type { JournalNotification } from "../notifications";
 import { endAfter } from "../notificationEnd";
 import type { CalendarEvent } from "../shell";
@@ -38,10 +43,10 @@ const stripped = computed(() => {
 });
 const more = computed(() => day.value.allDay.length - stripped.value.length);
 
-const name = computed(() => formatHeaderDay(props.date, props.today));
+// The month is in the header: the full date is for a screen reader.
+const name = computed(() => formatDayOfMonth(props.date));
+const fullName = computed(() => formatFullDay(props.date));
 const isToday = computed(() => props.date === props.today);
-// A day to come has no page yet.
-const hasPage = computed(() => props.date <= props.today);
 
 const percent = (minutes: number): string => {
   return `${(minutes / DAY_MINUTES) * 100}%`;
@@ -91,7 +96,6 @@ const keyOf = (item: TimedItem): string => {
   <div class="calendar-column">
     <div class="head">
       <RouterLink
-        v-if="hasPage"
         :to="{
           name: 'phone-day',
           params: { date },
@@ -100,10 +104,10 @@ const keyOf = (item: TimedItem): string => {
         class="name"
         :class="{ today: isToday }"
         :aria-current="isToday ? 'date' : undefined"
+        :aria-label="fullName"
       >
         {{ name }}
       </RouterLink>
-      <span v-else class="name">{{ name }}</span>
       <div class="all-day">
         <button
           v-for="event in stripped"
@@ -119,7 +123,7 @@ const keyOf = (item: TimedItem): string => {
           v-if="more > 0"
           type="button"
           class="more"
-          :aria-label="`${more} more all day, ${name}`"
+          :aria-label="`${more} more all day, ${fullName}`"
           @click="emit('allDay', date, day.allDay)"
         >
           +{{ more }}
@@ -182,15 +186,10 @@ const keyOf = (item: TimedItem): string => {
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  color: var(--color-text);
+  color: var(--color-accent-strong);
   font-size: 0.875rem;
   text-align: center;
   text-decoration: none;
-
-  // A day that opens is coloured as a link.
-  &[href] {
-    color: var(--color-accent-strong);
-  }
 
   // Outlined, as the month grid marks it.
   &.today {
