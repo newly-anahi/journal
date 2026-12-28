@@ -38,6 +38,14 @@ const weekBeside = (week: string, weeks: number, today: string): Beside => {
   return { label: formatWeekOf(other, today), to };
 };
 
+// Lessons share the notes' place. An unknown list is the todos'.
+const listIndex = (list: Query[string]): number => {
+  const value = list === "lessons" ? "notes" : list;
+  const found = LIST_PLACES.findIndex((p) => p.value === value);
+
+  return Math.max(0, found);
+};
+
 // Null past the first and last: no wrap.
 const listBeside = (index: number, from: Query[string]): Beside | null => {
   const place = index < 0 ? undefined : LIST_PLACES[index];
@@ -68,10 +76,7 @@ export const sidesOf = (
   }
   if (name !== "phone-lists") return null;
 
-  // Lessons share the notes' place.
-  const list = query.list === "lessons" ? "notes" : query.list;
-  const found = LIST_PLACES.findIndex((p) => p.value === list);
-  const index = Math.max(0, found);
+  const index = listIndex(query.list);
 
   return {
     previous: listBeside(index - 1, query.from),
@@ -79,23 +84,57 @@ export const sidesOf = (
   };
 };
 
+/** A route's address, as far as its page goes. */
+type Address = {
+  name?: unknown;
+  params: { date?: string | string[] };
+  query: Query;
+};
+
+const placeAt = ({ name, params, query }: Address) => {
+  const date = [params.date].flat().at(0) ?? "";
+
+  return { name, date, query };
+};
+
+/** `sidesOf` for a route's address. */
+export const sidesAt = (address: Address, today: string): Sides | null => {
+  return sidesOf(placeAt(address), today);
+};
+
+/** Names the page an address shows: one day, week, list or other screen. */
+export const pageKeyOf = (address: Address, today: string): string => {
+  const { name, date, query } = placeAt(address);
+  // A day's questions open over it.
+  if (date !== "") return date;
+  if (name === "phone-week") return `week:${weekFromQuery(query.week, today)}`;
+  if (name === "phone-lists") {
+    return `list:${LIST_PLACES[listIndex(query.list)]!.value}`;
+  }
+
+  return String(name);
+};
+
 /**
  * Where a swipe let go `dx` px from where it began goes: 1 next, -1 previous,
  * 0 nowhere. Past half of `width` it goes on. A flick decides by its own way.
+ * `from` is how far the screen already showed moved as the finger took it.
  */
 export const swipeStep = (
   dx: number,
   speed: number,
   width: number,
+  from = 0,
 ): -1 | 0 | 1 => {
   if (dx === 0) return 0;
   const isFlick = Math.abs(speed) >= FLICK_SPEED;
   // Flicked back.
   if (isFlick && speed * dx < 0) return 0;
-  if (!isFlick && Math.abs(dx) <= width / 2) return 0;
+  const at = from + dx;
+  if (!isFlick && Math.abs(at) <= width / 2) return 0;
 
   // A finger going left brings the next.
-  return dx < 0 ? 1 : -1;
+  return (isFlick ? dx : at) < 0 ? 1 : -1;
 };
 
 /** How far the screen shows moved: all of `dx`, only a little with no side. */

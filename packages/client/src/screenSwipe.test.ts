@@ -1,7 +1,13 @@
 // Guards where a swipe lands: a wrong screen, or one gone to unasked.
 import { describe, expect, it } from "vitest";
 
-import { shownOffset, type Sides, sidesOf, swipeStep } from "./screenSwipe";
+import {
+  pageKeyOf,
+  shownOffset,
+  type Sides,
+  sidesOf,
+  swipeStep,
+} from "./screenSwipe";
 
 // A Thursday.
 const TODAY = "2026-12-24";
@@ -68,6 +74,21 @@ describe("sidesOf", () => {
       null,
       null,
     ]);
+  });
+});
+
+describe("pageKeyOf", () => {
+  it.each<[string, string, Record<string, string>, string]>([
+    ["phone-day", "2026-12-31", {}, "2026-12-31"],
+    ["phone-question", "2026-12-31", {}, "2026-12-31"],
+    ["phone-week", "", {}, "week:2026-12-20"],
+    ["phone-lists", "", { list: "lessons" }, "list:notes"],
+    ["phone-lists", "", {}, "list:todos"],
+    ["phone-calendar", "", {}, "phone-calendar"],
+  ])("names the page of %s %s %o", (name, date, query, key) => {
+    const params = date === "" ? {} : { date };
+
+    expect(pageKeyOf({ name, params, query }, TODAY)).toBe(key);
   });
 });
 

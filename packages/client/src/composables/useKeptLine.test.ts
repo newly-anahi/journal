@@ -1,9 +1,10 @@
 // Guards Today's line: one coming late pushes the day down under a finger.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { effectScope, nextTick, ref } from "vue";
+import { createApp, effectScope, nextTick, ref } from "vue";
 
 import { forgetMemory } from "../memory";
 import { type Said, startVisit, useKeptLine } from "./useKeptLine";
+import { pageKey } from "./usePage";
 
 const LUNCH = { text: "Lunch", at: " at 1 PM" };
 const NOTHING = { text: "Nothing more today" };
@@ -74,5 +75,15 @@ describe("useKeptLine", () => {
     await nextTick();
 
     expect(screen.line.value).toBeNull();
+  });
+
+  it("is settled by no page standing by", () => {
+    const app = createApp({});
+    app.provide(pageKey, { arrived: ref(false), name: null, setIn: () => {} });
+
+    const standing = app.runWithContext(() => open(LUNCH));
+    expect(standing.line.value).toEqual(LUNCH);
+    // Nothing was kept of it: another screen of the day has none.
+    expect(open(null).line.value).toBeNull();
   });
 });

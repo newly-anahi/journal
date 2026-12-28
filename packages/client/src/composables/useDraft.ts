@@ -1,10 +1,12 @@
-import { computed, onScopeDispose } from "vue";
+import { computed, onScopeDispose, watch } from "vue";
 
 import type { Drafts } from "../drafts";
+import { useArrived } from "./usePage";
 
 /**
  * One editor's hold on the draft of `key`. A draft an earlier editor left
- * unsaved goes out right away, and this one's goes out when its scope ends.
+ * unsaved goes out right away, and this one's goes out when its page is left or
+ * its scope ends.
  */
 export function useDraft<T>(drafts: Drafts<T>, key: string) {
   const error = computed(() => drafts.errorOf(key));
@@ -19,6 +21,9 @@ export function useDraft<T>(drafts: Drafts<T>, key: string) {
 
   flush();
   onScopeDispose(flush);
+  watch(useArrived(), (isHere) => {
+    if (!isHere) flush();
+  });
 
   return { error, schedule, flush };
 }

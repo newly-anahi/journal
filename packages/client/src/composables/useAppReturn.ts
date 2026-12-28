@@ -4,6 +4,7 @@ import { onScopeDispose, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { unreachable } from "../connection";
+import { useArrived } from "./usePage";
 import { useAuth } from "./useAuth";
 import { useEvents } from "./useEvents";
 import { useBucketList } from "./useBucketList";
@@ -22,10 +23,27 @@ const SHORT_ABSENCE_MS = 30 * 60_000;
 // What the screens now open load again on a return.
 const refreshes = new Set<() => Promise<unknown>>();
 
-/** Runs `refresh` with each of those loads, until the calling scope ends. */
+/**
+ * Runs `refresh` with each of those loads, until the calling scope ends. On a
+ * page standing by, once it arrives.
+ */
 export function onAppReturn(refresh: () => Promise<unknown>) {
-  refreshes.add(refresh);
-  onScopeDispose(() => refreshes.delete(refresh));
+  const arrived = useArrived();
+  let isOwed = false;
+  const run = async () => {
+    if (arrived.value) await refresh();
+    else isOwed = true;
+  };
+  watch(arrived, (isHere) => {
+    if (!isHere || !isOwed) return;
+
+    isOwed = false;
+    // As a return's: what shows stays.
+    refresh().catch(() => {});
+  });
+
+  refreshes.add(run);
+  onScopeDispose(() => refreshes.delete(run));
 }
 
 /** Loads again what the phone shows when the page turns visible or the server answers again, until the calling scope ends. */

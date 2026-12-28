@@ -36,7 +36,7 @@ import { formatHeaderDay, formatWeekOf } from "../dates";
 import { dayFromQuery } from "../dayColumn";
 import { litTab } from "../phoneRoutes";
 import { startOver } from "../places";
-import { type Beside, sidesOf } from "../screenSwipe";
+import { type Beside, sidesAt } from "../screenSwipe";
 import { weekFromQuery, weekStartOf } from "../weekReview";
 
 // The phone app's frame: a header, the routed screen, the tabs.
@@ -64,8 +64,8 @@ onBeforeUnmount(() => {
 const tabs = [
   { name: "phone-day", label: "Today", icon: Sun },
   { name: "phone-week", label: "Week", icon: CalendarRange },
-  { name: "phone-lists", label: "Lists", icon: ListChecks },
   { name: "phone-calendar", label: "Calendar", icon: Calendar },
+  { name: "phone-lists", label: "Lists", icon: ListChecks },
 ];
 const lit = computed(() => {
   const place = {
@@ -119,11 +119,8 @@ const week = computed(() => weekFromQuery(route.query.week, today.value));
 const thisWeek = computed(() => weekStartOf(today.value));
 const weekTitle = computed(() => formatWeekOf(week.value, today.value));
 
-// What the arrows and a swipe lead to.
-const sides = computed(() => {
-  const place = { name: route.name, date: date.value, query: route.query };
-  return sidesOf(place, today.value);
-});
+// What the arrows lead to.
+const sides = computed(() => sidesAt(route, today.value));
 
 function goTo(side: Beside | null | undefined) {
   if (side) return router.replace(side.to);
@@ -166,21 +163,37 @@ function onTab(name: string) {
       </template>
       <template v-else>
         <template v-if="isDay">
-          <IconButton aria-label="Previous day" @click="goTo(sides?.previous)">
+          <IconButton
+            class="arrow"
+            aria-label="Previous day"
+            @click="goTo(sides?.previous)"
+          >
             <Icon :icon="ChevronLeft" :size="20" />
           </IconButton>
           <h1 class="title">{{ dayTitle }}</h1>
           <div id="phone-bar-slot" class="bar-slot" />
-          <IconButton aria-label="Next day" @click="goTo(sides?.next)">
+          <IconButton
+            class="arrow"
+            aria-label="Next day"
+            @click="goTo(sides?.next)"
+          >
             <Icon :icon="ChevronRight" :size="20" />
           </IconButton>
         </template>
         <template v-else-if="isWeek">
-          <IconButton aria-label="Previous week" @click="goTo(sides?.previous)">
+          <IconButton
+            class="arrow"
+            aria-label="Previous week"
+            @click="goTo(sides?.previous)"
+          >
             <Icon :icon="ChevronLeft" :size="20" />
           </IconButton>
           <h1 class="title">{{ weekTitle }}</h1>
-          <IconButton aria-label="Next week" @click="goTo(sides?.next)">
+          <IconButton
+            class="arrow"
+            aria-label="Next week"
+            @click="goTo(sides?.next)"
+          >
             <Icon :icon="ChevronRight" :size="20" />
           </IconButton>
         </template>
@@ -196,14 +209,7 @@ function onTab(name: string) {
     </header>
     <!-- A screen teleports what stands still over the swipe into it. -->
     <div id="phone-switch-slot" />
-    <PhoneSwipe class="swipe" :class="{ lowest: !showTabs }" :sides="sides">
-      <main class="content">
-        <!-- A day and its questions share one page, so the key is the date. -->
-        <RouterView v-slot="{ Component }">
-          <component :is="Component" :key="date || String(route.name)" />
-        </RouterView>
-      </main>
-    </PhoneSwipe>
+    <PhoneSwipe class="swipe" :class="{ lowest: !showTabs }" />
     <div v-show="showTabs" class="tabs">
       <nav class="bottom-bar" :inert="box !== null">
         <RouterLink
@@ -269,6 +275,12 @@ function onTab(name: string) {
     flex: 1;
   }
 }
+// A finger swipes instead. A mouse can't.
+@media (pointer: coarse) {
+  .top-bar .arrow {
+    display: none;
+  }
+}
 .settings-link {
   @include p.link;
   justify-content: center;
@@ -277,13 +289,6 @@ function onTab(name: string) {
   flex-shrink: 0;
   padding: 0.5rem;
   border-bottom: 1px solid var(--color-border);
-}
-.content {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
 }
 // Without the tabs, which else clear the system's bar.
 .swipe.lowest {

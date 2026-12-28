@@ -429,12 +429,19 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
-  - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question and a note open over them
+  - Four tabs: Today, Week, Calendar, Lists. Settings, a question set, a question and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
-- A day, a week and the lists swipe sideways to the one beside, as their arrows would, and the lists in their row's order
-  - The screen follows the finger. It goes on past half the width or on a flick, else slides back
-  - Only its name shows before the finger lifts: nothing loads, and no draft is at risk
+- A day, a week and the lists swipe sideways to the one beside, and the lists in their row's order
+  - The one beside comes in with the finger, whole. It goes on past half the width or on a flick, else slides back
+    - The header and the address change as the finger lifts, then the page slides into place
+    - A finger put down during the slide takes hold of it, either way, so no swipe is lost
+  - Both neighbors are made once the page is in and left alone. One not made in time is made as the finger reaches it
+    - It shows its name while its content isn't in memory
+    - Until it's the page shown, it takes no tap and changes nothing outside itself
   - What moves sideways itself, a focused text box, an open dialog, a recording and a voice note being turned into text keep the finger
+    - So does a finger that rested on a row it can hold, or is selecting text
+  - A day and a week have arrows too where there's no touch screen
+  - With less motion asked for, the page still follows the finger, and lands without a slide
 - What may be opened next is kept in memory, so it opens at once
   - Once the first screen has asked for its own, every list the screens share is loaded
   - Once a day is in, so are the answers, voice notes and photos of the three days on each side
@@ -446,9 +453,9 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - A day, one to come and Week show nothing under the header until all of it is in, then the whole screen
   - "Loading..." after 0.4 seconds. No heading stands over an empty card
   - A part that failed says so in its place, with "Try again", and holds nothing else up
-- A day and a list open where they were left, by a swipe, an arrow, Back or a link
+- A day, a week and a list open where they were left, by a swipe, an arrow, Back or a link
   - A tab's tap starts at the top and forgets every place. So do a new date and Lock
-  - Week and Month start at the top. Back from what was opened over any screen finds it as it was
+  - Month starts at the top. Back from what was opened over any screen finds it as it was
   - Places are held in memory alone
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was

@@ -6,6 +6,7 @@ import type { Habit } from "../api";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
 import { useNotifications } from "../composables/useNotifications";
+import { useWhenArrived } from "../composables/usePage";
 import { useToday } from "../composables/useToday";
 import { habitNotifications } from "../notifications";
 import { sortHabits } from "../sort";
@@ -19,7 +20,9 @@ const emit = defineEmits<{ ready: [] }>();
 const today = useToday();
 const { habits, loaded, loadHabits } = useHabits();
 const { error, load } = useLoad();
-if (!loaded.value) load(loadHabits);
+// Loading habits opens the week: not for a page standing by.
+const whenArrived = useWhenArrived();
+if (!loaded.value) whenArrived(() => load(loadHabits));
 
 const sorted = computed(() => sortHabits(habits.value));
 const active = computed(() => sorted.value.filter((h) => h.active));

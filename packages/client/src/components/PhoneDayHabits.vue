@@ -7,6 +7,7 @@ import type { Habit } from "../api";
 import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
 import { useTappedPlace } from "../composables/useNotificationTap";
+import { useArrived } from "../composables/usePage";
 import { useSectionLoad } from "../composables/useSectionLoad";
 import { useToday } from "../composables/useToday";
 import { formatTime } from "../dates";
@@ -55,6 +56,7 @@ const takeLater = () => {
   later.value = isTaken ? laterTimes(notifications.value, now) : new Map();
 };
 
+const arrived = useArrived();
 // Only as the day shows, on a return and on a tap: never under a finger.
 watch(
   () => props.ready,
@@ -63,8 +65,13 @@ watch(
   },
   { immediate: true },
 );
+// Time passed while it stood by.
+watch(arrived, (isHere) => {
+  if (isHere && props.ready) takeLater();
+});
 const onVisibilityChange = () => {
-  if (document.visibilityState === "visible" && props.ready) takeLater();
+  const isVisible = document.visibilityState === "visible";
+  if (isVisible && props.ready && arrived.value) takeLater();
 };
 document.addEventListener("visibilitychange", onVisibilityChange);
 onBeforeUnmount(() => {
@@ -75,7 +82,7 @@ onBeforeUnmount(() => {
 const { todayRow } = useTappedPlace();
 watch(todayRow, (row) => {
   const isHabits = row && "section" in row && row.section === "habits";
-  if (isHabits && props.ready) takeLater();
+  if (isHabits && props.ready && arrived.value) takeLater();
 });
 
 const cards = computed(() => habitCards(rows.value, later.value));

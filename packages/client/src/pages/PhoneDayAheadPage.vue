@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Icon, IconButton, Section } from "@journal/ui-common";
 import { Calendar } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import type { Task } from "../api";
@@ -11,6 +11,7 @@ import PhoneNewTodoRow from "../components/PhoneNewTodoRow.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
 import PhoneTodoRow from "../components/PhoneTodoRow.vue";
+import { useArrived } from "../composables/usePage";
 import { useSectionLoad } from "../composables/useSectionLoad";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
@@ -29,9 +30,16 @@ const { tasks, loaded, loadTasks } = useTasks();
 const ready = ref(false);
 const { failure, retry } = useSectionLoad(loaded, loadTasks, () => {
   ready.value = true;
-  // The days before it may be a swipe away.
-  loadAhead({ date: props.date, today: today.value });
 });
+const arrived = useArrived();
+// The days before it may be a swipe away.
+watch(
+  () => ready.value && arrived.value,
+  (isShown) => {
+    if (isShown) loadAhead({ date: props.date, today: today.value });
+  },
+  { immediate: true },
+);
 
 const todos = computed(() => {
   const rows = dayTodos(tasks.value, props.date, today.value);
@@ -53,7 +61,7 @@ const opened = ref<Task | null>(null);
 
 <template>
   <div class="phone-day-ahead">
-    <Teleport v-if="hasColumn" defer to="#phone-bar-slot">
+    <Teleport v-if="hasColumn && arrived" defer to="#phone-bar-slot">
       <IconButton aria-label="Show in the calendar" @click="showInCalendar">
         <Icon :icon="Calendar" :size="22" />
       </IconButton>

@@ -45,6 +45,7 @@ const mainEvents = computed(() => {
       :is="opens ? 'button' : 'div'"
       class="main"
       :class="{ holdable }"
+      :data-holdable="holdable || undefined"
       :type="opens ? 'button' : undefined"
       v-on="mainEvents"
     >

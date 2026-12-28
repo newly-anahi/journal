@@ -8,6 +8,7 @@ import {
   type RouteLocationNormalized,
 } from "vue-router";
 
+import { usePage } from "../composables/usePage";
 import { keepPlace, placeOf, tabTaps, takePlace } from "../places";
 
 // A screen's scroller. With a `place` it opens where that was left, however it
@@ -25,6 +26,15 @@ const props = withDefaults(
 );
 
 const scroller = useTemplateRef("scroller");
+
+const page = usePage();
+watch(
+  () => props.ready,
+  (ready) => {
+    if (ready) page.setIn();
+  },
+  { immediate: true },
+);
 
 const route = useRoute();
 // The router's number for this screen's history entry.
@@ -60,6 +70,7 @@ watch([() => props.ready, () => props.place], restore, { flush: "post" });
 
 // Only once put back: what shows before would overwrite it.
 function onScroll() {
+  if (!page.arrived.value) return;
   if (!restored || props.place === undefined || !scroller.value) return;
 
   keepPlace(props.place, scroller.value.scrollTop);

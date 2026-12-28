@@ -19,6 +19,7 @@ import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
 import { useLastList } from "../composables/useLastList";
+import { useArrived } from "../composables/usePage";
 import { LIST_PLACES, type ListLabel } from "../listPlaces";
 import { reminderAvailable } from "../shell";
 
@@ -57,11 +58,11 @@ const place = computed(() =>
 
 // A tap, a swipe and a link all count as using it.
 const lastList = useLastList();
+const arrived = useArrived();
 watch(
-  shown,
-  (list) => {
-    // Leaving empties the address before the screen goes.
-    if (route.name === "phone-lists") lastList.value = list;
+  [shown, arrived],
+  ([list, isHere]) => {
+    if (isHere) lastList.value = list;
   },
   { immediate: true },
 );
@@ -83,7 +84,7 @@ function show(list: string) {
     :ready="readyList === shown"
   >
     <!-- Over what swipes and scrolls, so it stands still. -->
-    <Teleport defer to="#phone-switch-slot">
+    <Teleport v-if="arrived" defer to="#phone-switch-slot">
       <div class="list-switch">
         <Choice
           :model-value="place"

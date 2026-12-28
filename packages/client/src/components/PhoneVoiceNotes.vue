@@ -10,6 +10,7 @@ import {
 import { Trash2 } from "lucide-vue-next";
 import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
 
+import { useArrived } from "../composables/usePage";
 import { injectRecordings, targetKey } from "../composables/useRecordings";
 import type { Destination } from "../composables/useUploads";
 import { formatClipLength } from "../dates";
@@ -20,7 +21,7 @@ import RetryButton from "./RetryButton.vue";
 
 // One strip's clips as rows, the slot, then Record with `beside` next to it.
 // `responseId` picks the saved clips: null the diary's, undefined none yet.
-// `shown` turning false stops recording.
+// `shown` turning false stops recording, and so does leaving the page.
 const props = defineProps<{
   strip: Destination;
   responseId: string | null | undefined;
@@ -67,8 +68,9 @@ function onRecorded(blob: Blob, mimeType: string, durationMs: number) {
 
 const recorder = useTemplateRef("recorder");
 
+const arrived = useArrived();
 watch(
-  () => props.shown,
+  () => props.shown && arrived.value,
   (shown) => {
     if (!shown) recorder.value?.stop();
   },

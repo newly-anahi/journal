@@ -30,6 +30,7 @@ import {
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
 import { useTappedPlace } from "../composables/useNotificationTap";
+import { useArrived } from "../composables/usePage";
 import { providePhotos } from "../composables/usePhotos";
 import { usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
@@ -49,6 +50,7 @@ const date = useDateParam().value;
 const today = DateTime.now().toISODate();
 const isToday = date === today;
 const isQuestion = computed(() => route.name === "phone-question");
+const arrived = useArrived();
 
 const { entries, loaded, loadError, loadEntries, findEntry } = useEntries();
 const entry = computed(() => findEntry(date));
@@ -225,7 +227,13 @@ watch(
 
     showsLesson.value = lessonsLoaded.value;
     ready.value = true;
-    loadAhead({ date, today });
+  },
+  { immediate: true },
+);
+watch(
+  () => ready.value && arrived.value,
+  (isShown) => {
+    if (isShown) loadAhead({ date, today });
   },
   { immediate: true },
 );
@@ -273,10 +281,11 @@ const { todayRow } = useTappedPlace();
 
 // After the scroll above, so it stays where the tap put it.
 watch(
-  [todayRow, ready, isQuestion],
+  [todayRow, ready, isQuestion, arrived],
   async () => {
     const row = todayRow.value;
     if (row === null || !ready.value || isQuestion.value) return;
+    if (!arrived.value) return;
     // Another day's screen leaves it for today's.
     if (date !== DateTime.now().toISODate()) return;
 
@@ -296,7 +305,7 @@ watch(
 
 <template>
   <div class="phone-day">
-    <Teleport v-if="!isQuestion" defer to="#phone-bar-slot">
+    <Teleport v-if="!isQuestion && arrived" defer to="#phone-bar-slot">
       <IconButton
         aria-label="Favorite day"
         :aria-pressed="isFavorite(date)"

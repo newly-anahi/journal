@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Section } from "@journal/ui-common";
-import { computed, ref, useTemplateRef, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
@@ -12,6 +12,7 @@ import PhoneWeekNote from "../components/PhoneWeekNote.vue";
 import { useEntries } from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
+import { useWhenArrived } from "../composables/usePage";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
@@ -34,7 +35,9 @@ const { loaded: entriesLoaded, loadError, loadEntries } = useEntries();
 
 const { loaded: habitsLoaded, loadHabits } = useHabits();
 const habitsLoad = useLoad();
-if (!habitsLoaded.value) habitsLoad.load(loadHabits);
+// Loading habits opens the week: not for a page standing by.
+const whenArrived = useWhenArrived();
+if (!habitsLoaded.value) whenArrived(() => habitsLoad.load(loadHabits));
 
 const { loaded: tasksLoaded, loadTasks } = useTasks();
 const tasksLoad = useLoad();
@@ -84,19 +87,10 @@ const lastWeekNote = computed(() =>
 const showLastWeekNote = computed(
   () => weekNotesFailure.value !== null || lastWeekNote.value.trim() !== "",
 );
-
-// ============= Scroll =============
-
-const screen = useTemplateRef("screen");
-
-watch(week, () => {
-  const scroller = screen.value?.scroller;
-  if (scroller) scroller.scrollTop = 0;
-});
 </script>
 
 <template>
-  <PhoneScreen ref="screen" class="phone-week" :ready="ready">
+  <PhoneScreen class="phone-week" :place="`week:${week}`" :ready="ready">
     <PhoneLoading v-if="!ready" />
     <template v-else>
       <Section v-if="showLastWeekNote" title="You wanted to change">

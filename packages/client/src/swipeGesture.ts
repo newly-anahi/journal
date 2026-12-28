@@ -5,6 +5,8 @@
 
 /** How long what's swiped takes to slide into place once let go. */
 export const SLIDE_MS = 300;
+/** How long a screen is left alone before those beside it are made. */
+export const STILL_MS = 300;
 /** A finger at least this fast as it lifts has flicked, in px a ms. */
 export const FLICK_SPEED = 0.4;
 /** How far back a lifting finger's speed is taken over. */

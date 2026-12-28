@@ -1,34 +1,178 @@
 <script setup lang="ts">
 import { hasOverlay, LONG_PRESS_MS } from "@journal/ui-common";
-import { computed, nextTick, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { DateTime } from "luxon";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from "vue";
+import {
+  useRoute,
+  useRouter,
+  type RouteLocationNormalizedLoaded,
+} from "vue-router";
 
+import { useToday } from "../composables/useToday";
 import { isMotionReduced } from "../motion";
-import { shownOffset, type Sides, swipeStep } from "../screenSwipe";
-import { directionOf, type Sample, SLIDE_MS, speedAt } from "../swipeGesture";
+import {
+  pageKeyOf,
+  shownOffset,
+  sidesAt,
+  swipeStep,
+  type Beside as SideOf,
+} from "../screenSwipe";
+import {
+  directionOf,
+  type Sample,
+  SLIDE_MS,
+  speedAt,
+  STILL_MS,
+} from "../swipeGesture";
+import {
+  alone,
+  emptyStrip,
+  hasBeside,
+  settle,
+  shownPage,
+  standBy,
+  turnTo,
+  type Beside,
+  type Page,
+  type Side,
+  type Standing,
+  type Strip,
+} from "../swipePages";
+import PhonePage from "./PhonePage.vue";
 
-// The screen in its slot follows a finger sideways to the one beside it. Only
-// that one's name shows until the finger lets go.
-const props = defineProps<{ sides: Sides | null }>();
+// The app's screens. A day, a week or a list follows a finger sideways, the one
+// beside it coming in whole.
+
+type Address = RouteLocationNormalizedLoaded;
 
 // A focused one selects and scrolls under the finger.
 const TEXT_BOXES = "textarea, input:not([type=checkbox], [type=radio])";
+const SIDES: Side[] = ["previous", "next"];
 
 const route = useRoute();
 const router = useRouter();
+const today = useToday();
 
-// How far the screen shows moved, in px.
+const root = useTemplateRef("root");
+const moving = useTemplateRef("moving");
+
+const sides = computed(() => sidesAt(route, today.value));
+
+// ============= The pages =============
+
+// Read now: at midnight `today` may not have turned yet.
+const dateNow = () => DateTime.now().toISODate();
+
+const standingAt = (address: Address, name: string | null) => {
+  return { key: pageKeyOf(address, today.value), address, name };
+};
+
+const standingSide = (side: SideOf | null): Standing<Address> | null => {
+  if (side === null) return null;
+
+  const address = router.resolve(side.to) as Address;
+  return standingAt(address, side.label);
+};
+
+const besideNow = (): Beside<Address> => {
+  const found = sidesAt(router.currentRoute.value, today.value);
+
+  return {
+    previous: standingSide(found?.previous ?? null),
+    next: standingSide(found?.next ?? null),
+  };
+};
+
+const strip = shallowRef<Strip<Address>>(
+  turnTo(
+    emptyStrip(),
+    standingAt(router.currentRoute.value, null),
+    0,
+    dateNow(),
+  ),
+);
+
+const pageStyle = (page: Page<Address>) => {
+  const far = page.at - strip.value.at;
+
+  return far === 0 ? {} : { transform: `translateX(${far * 100}%)` };
+};
+
+// For one a finger reaches before it was made.
+const makeBeside = (side: Side) => {
+  if (hasBeside(strip.value, side)) return;
+
+  const standing = besideNow()[side];
+  if (standing === null) return;
+
+  strip.value = standBy(strip.value, side, standing, dateNow());
+};
+
+// ============= The slide =============
+
+// How far the pages show moved, in px.
 const offset = ref(0);
 const isSliding = ref(false);
+// Counts the slides stopped, so one not started yet never does.
+let slides = 0;
+let slideEnd: number | undefined;
 
-const coming = computed(() => {
-  if (offset.value === 0) return null;
+const movingStyle = computed(() => ({
+  ...(isSliding.value ? { transitionDuration: `${SLIDE_MS}ms` } : {}),
+  ...(offset.value === 0 ? {} : { transform: `translateX(${offset.value}px)` }),
+}));
 
-  return offset.value < 0 ? props.sides?.next : props.sides?.previous;
-});
-const slideStyle = computed(() =>
-  isSliding.value ? { transitionDuration: `${SLIDE_MS}ms` } : {},
-);
+const stopSlide = () => {
+  slides += 1;
+  clearTimeout(slideEnd);
+  isSliding.value = false;
+};
+
+/** From where the pages show, to the page shown. */
+async function slideHome() {
+  // Already on its way there, or there.
+  if (offset.value === 0) return planStandby();
+
+  stopSlide();
+  if (isMotionReduced()) {
+    offset.value = 0;
+    return planStandby();
+  }
+
+  const mine = slides;
+  // Drawn where it is first, or nothing is left to slide.
+  await nextTick();
+  if (mine !== slides) return;
+
+  void moving.value?.offsetWidth;
+  isSliding.value = true;
+  offset.value = 0;
+  slideEnd = window.setTimeout(() => {
+    isSliding.value = false;
+    planStandby();
+  }, SLIDE_MS);
+}
+
+/** Stops a slide where it is, and says where that is. */
+const catchSlide = (): number => {
+  const pages = moving.value;
+  const at =
+    isSliding.value && pages !== null
+      ? new DOMMatrixReadOnly(getComputedStyle(pages).transform).m41
+      : offset.value;
+
+  stopSlide();
+  offset.value = at;
+  return at;
+};
 
 // ============= The finger =============
 
@@ -36,13 +180,15 @@ type Touching = {
   finger: number;
   x: number;
   y: number;
+  /** Where the pages showed as it landed. */
+  from: number;
   way: "sideways" | "vertical" | null;
   samples: Sample[];
 };
 
 let touch: Touching | null = null;
-// Let go and on its way: one screen at a time.
-let isLeaving = false;
+// Any finger on the screens, swiping or not.
+let isDown = false;
 
 // What keeps its finger says so with `data-own-swipe`.
 const isTaken = (target: EventTarget | null): boolean => {
@@ -55,38 +201,50 @@ const isTaken = (target: EventTarget | null): boolean => {
 
 // Leaving would stop what says so with `data-busy`, like a recording.
 const isHeld = (): boolean => {
-  return hasOverlay() || document.querySelector("[data-busy]") !== null;
+  const busy = moving.value?.querySelector(
+    ".phone-page:not([inert]) [data-busy]",
+  );
+
+  return hasOverlay() || (busy !== null && busy !== undefined);
 };
 
-const slideTo = (px: number) => {
-  isSliding.value = !isMotionReduced();
-  offset.value = px;
+// A finger that rested holds a row, or drags a selection.
+const isHolding = (target: EventTarget | null, rested: number): boolean => {
+  if (rested < LONG_PRESS_MS || !(target instanceof Element)) return false;
+  if (target.closest("[data-holdable]") !== null) return true;
+
+  return window.getSelection()?.isCollapsed === false;
 };
 
 const drop = () => {
-  if (touch?.way === "sideways") slideTo(0);
   touch = null;
+  slideHome();
 };
 
 function onTouchStart(e: TouchEvent) {
-  if (isLeaving) return;
+  isDown = true;
+  stopStandby();
   // A second finger ends it.
-  if (e.touches.length > 1) return drop();
+  if (e.touches.length > 1) {
+    if (touch !== null) drop();
+    return;
+  }
 
-  isSliding.value = false;
-  offset.value = 0;
   touch = null;
   const [first] = e.touches;
-  if (first === undefined || props.sides === null) return;
+  if (first === undefined || sides.value === null) return;
   if (isHeld() || isTaken(e.target)) return;
 
   const { identifier: finger, clientX: x, clientY: y } = first;
   const samples = [{ x, time: e.timeStamp }];
-  touch = { finger, x, y, way: null, samples };
+  // A finger on a slide takes hold of it.
+  const from = catchSlide();
+  touch = { finger, x, y, from, way: null, samples };
 }
 
 function onTouchMove(e: TouchEvent) {
-  if (touch === null || props.sides === null) return;
+  const found = sides.value;
+  if (touch === null || found === null) return;
 
   const id = touch.finger;
   const finger = [...e.touches].find((t) => t.identifier === id);
@@ -96,152 +254,224 @@ function onTouchMove(e: TouchEvent) {
   const dx = x - touch.x;
   if (touch.way === null) {
     touch.way = directionOf(dx, y - touch.y);
-    // Scrolling already, or rested: it holds or selects.
-    const isTooLate =
-      !e.cancelable || e.timeStamp - touch.samples[0]!.time >= LONG_PRESS_MS;
-    const isRefused = isTooLate || isHeld() || isTaken(e.target);
+    const rested = e.timeStamp - touch.samples[0]!.time;
+    const isRefused =
+      isHeld() || isTaken(e.target) || isHolding(e.target, rested);
     if (touch.way === "sideways" && isRefused) touch.way = "vertical";
+    if (touch.way === "vertical") slideHome();
   }
   if (touch.way !== "sideways") return;
 
   // Keeps Android from scrolling under it.
   if (e.cancelable) e.preventDefault();
   touch.samples.push({ x, time: e.timeStamp });
-  offset.value = shownOffset(dx, props.sides);
+
+  const width = moving.value?.clientWidth ?? 0;
+  // Never past the pages beside, nor short of where it was caught.
+  const lowest = Math.min(-width, touch.from);
+  const highest = Math.max(width, touch.from);
+  const moved = Math.min(highest, Math.max(lowest, touch.from + dx));
+  offset.value = shownOffset(moved, found);
+  if (offset.value !== 0) makeBeside(offset.value < 0 ? "next" : "previous");
 }
 
-async function onTouchEnd(e: TouchEvent) {
+function onTouchEnd(e: TouchEvent) {
+  isDown = e.touches.length > 0;
   const ended = touch;
-  if (ended === null) return;
+  if (ended === null) return planStandby();
 
   const lifted = [...e.changedTouches].find(
     (t) => t.identifier === ended.finger,
   );
   if (lifted === undefined) return;
   touch = null;
-  if (ended.way !== "sideways") return;
+  if (ended.way !== "sideways") return slideHome();
 
-  const width = (e.currentTarget as HTMLElement).clientWidth;
+  const width = moving.value?.clientWidth ?? 0;
   const speed = speedAt(ended.samples, lifted.clientX, e.timeStamp);
-  const step = swipeStep(lifted.clientX - ended.x, speed, width);
-  const side = step === 1 ? props.sides?.next : props.sides?.previous;
-  if (step === 0 || !side) return slideTo(0);
+  const dx = lifted.clientX - ended.x;
+  const step = swipeStep(dx, speed, width, ended.from);
+  if (step === 0) return slideHome();
 
-  await leave(side.to, -step * width);
+  const side: Side = step === 1 ? "next" : "previous";
+  if (!sides.value?.[side] || hasOverlay()) return slideHome();
+
+  turnPage(side, step);
 }
 
-// ============= Leaving =============
+function onTouchCancel(e: TouchEvent) {
+  isDown = e.touches.length > 0;
+  drop();
+}
 
-async function leave(to: NonNullable<Sides["next"]>["to"], end: number) {
-  isLeaving = true;
-  // Saves what's typed and closes the keyboard, as an arrow's tap does.
-  if (document.activeElement instanceof HTMLElement) {
-    document.activeElement.blur();
+// ============= Turning =============
+
+// The swipe whose address is being set.
+let swiped: { key: string; step: -1 | 1 } | null = null;
+
+// Saves what's typed and closes the keyboard.
+const blurOwn = () => {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement)) return;
+
+  if (root.value?.contains(focused)) focused.blur();
+};
+
+// The address changes at once: the pages slide into place after it.
+async function turnPage(side: Side, step: -1 | 1) {
+  makeBeside(side);
+  const to = sides.value?.[side]?.to;
+  if (to === undefined) return;
+
+  const address = router.resolve(to) as Address;
+  swiped = { key: pageKeyOf(address, today.value), step };
+  blurOwn();
+  if (await router.replace(to)) slideHome();
+}
+
+watch(router.currentRoute, (address) => {
+  const to = standingAt(address, null);
+  const from = shownPage(strip.value);
+  const step = swiped?.key === to.key ? swiped.step : 0;
+  swiped = null;
+
+  const isSamePage = from?.key === to.key;
+  if (!isSamePage) blurOwn();
+  let next = turnTo(strip.value, to, step, dateNow());
+  if (isSamePage) {
+    strip.value = next;
+    return planStandby();
   }
 
-  const from = route.fullPath;
-  slideTo(end);
-  const wait = isMotionReduced() ? 0 : SLIDE_MS;
-  await new Promise((resolve) => setTimeout(resolve, wait));
+  if (step === 0) next = settle(next, besideNow(), dateNow());
+  // A dialog left open goes with its page.
+  strip.value = hasOverlay() ? alone(next) : next;
 
-  // Gone elsewhere meanwhile: that stands.
-  if (route.fullPath === from && !hasOverlay()) await router.replace(to);
-  await nextTick();
-  isSliding.value = false;
-  offset.value = 0;
-  isLeaving = false;
+  // The screen under the finger is another.
+  touch = null;
+  stopSlide();
+  if (step === 0) {
+    offset.value = 0;
+    return planStandby();
+  }
+  // The pages changed places: they show where they did.
+  offset.value += step * (moving.value?.clientWidth ?? 0);
+  slideHome();
+});
+
+// ============= Standing by =============
+
+// The pages whose content shows.
+const inPages = new Set<number>();
+let stillTimer: number | undefined;
+let idleTask: number | undefined;
+
+// iOS has no idle callback.
+const hasIdle = "requestIdleCallback" in globalThis;
+
+function stopStandby() {
+  clearTimeout(stillTimer);
+  if (idleTask !== undefined && hasIdle) cancelIdleCallback(idleTask);
+  idleTask = undefined;
 }
 
-// The screen touched may be gone, its touches with it.
-watch(
-  () => route.fullPath,
-  () => {
-    if (isLeaving) return;
+/** Makes the pages beside once nothing else has happened for a while. */
+function planStandby() {
+  stopStandby();
+  stillTimer = window.setTimeout(() => {
+    if (!hasIdle) return keepStandby();
 
-    touch = null;
-    isSliding.value = false;
-    offset.value = 0;
-  },
-);
+    idleTask = requestIdleCallback(keepStandby);
+  }, STILL_MS);
+}
+
+const isTyping = (): boolean => {
+  return document.activeElement?.matches(TEXT_BOXES) === true;
+};
+
+// One page a turn, so each is its own short task.
+function keepStandby() {
+  // Each of these plans again as it ends.
+  if (isDown || isSliding.value || offset.value !== 0) return;
+  const shown = shownPage(strip.value);
+  if (shown === undefined || !inPages.has(shown.id)) return;
+  if (hasOverlay() || isTyping()) return planStandby();
+
+  const beside = besideNow();
+  let next = settle(strip.value, beside, dateNow());
+  const missing = SIDES.find(
+    (side) => beside[side] !== null && !hasBeside(next, side),
+  );
+  if (missing !== undefined) {
+    next = standBy(next, missing, beside[missing]!, dateNow());
+    planStandby();
+  }
+  strip.value = next;
+}
+
+function onPageIn(id: number) {
+  inPages.add(id);
+  planStandby();
+}
+
+watch(today, planStandby);
+onBeforeUnmount(() => {
+  stopStandby();
+  stopSlide();
+});
 </script>
 
 <template>
   <div
+    ref="root"
     class="phone-swipe"
+    :class="{ swipes: sides !== null }"
     @touchstart.passive="onTouchStart"
     @touchmove="onTouchMove"
     @touchend="onTouchEnd"
-    @touchcancel="drop"
+    @touchcancel="onTouchCancel"
+    @scroll.capture.passive="planStandby"
   >
-    <div
+    <main
+      ref="moving"
       class="moving"
-      :class="{ sliding: isSliding, inert: isSliding && offset !== 0 }"
-      :style="[
-        slideStyle,
-        offset === 0 ? {} : { transform: `translateX(${offset}px)` },
-      ]"
+      :class="{ sliding: isSliding }"
+      :style="movingStyle"
     >
-      <slot />
-    </div>
-    <div
-      v-if="sides !== null"
-      class="coming"
-      :class="{ sliding: isSliding, right: offset < 0 }"
-      :style="[slideStyle, { width: `${Math.abs(offset)}px` }]"
-      aria-hidden="true"
-    >
-      <span v-if="coming" class="words">{{ coming.label }}</span>
-    </div>
+      <PhonePage
+        v-for="page in strip.pages"
+        :key="page.id"
+        :style="pageStyle(page)"
+        :address="page.address"
+        :arrived="page.at === strip.at"
+        :name="page.name"
+        @in="onPageIn(page.id)"
+      />
+    </main>
   </div>
 </template>
 
 <style scoped lang="scss">
-@use "../styles/phone" as p;
-
 .phone-swipe {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  // Not `hidden`: a `scrollIntoView` could move that sideways.
+  overflow: clip;
+}
+// A sideways finger is never the browser's, even while a screen glides.
+.swipes,
+.swipes :deep(.phone-screen) {
+  touch-action: pan-y pinch-zoom;
+}
+.moving {
   position: relative;
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.moving {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 .moving.sliding {
   transition-property: transform;
   transition-timing-function: ease-out;
-}
-// No tap lands on a screen on its way out.
-.inert {
-  pointer-events: none;
-}
-// The strip the screen has left.
-.coming {
-  @include p.note;
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  white-space: nowrap;
-  pointer-events: none;
-
-  &.right {
-    right: 0;
-    left: auto;
-  }
-
-  &.sliding {
-    transition-property: width;
-    transition-timing-function: ease-out;
-  }
 }
 </style>

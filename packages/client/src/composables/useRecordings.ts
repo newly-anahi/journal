@@ -16,6 +16,7 @@ import { messageOf } from "../errors";
 import { recordingFilename } from "../recordingFile";
 import { transcribe } from "../transcriber";
 import { useEntries } from "./useEntries";
+import { useArrived } from "./usePage";
 import {
   addUpload,
   discardUnsent,
@@ -269,6 +270,13 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     },
     { immediate: true },
   );
+
+  watch(useArrived(), (isHere) => {
+    if (isHere) return;
+
+    stopPlaying();
+    stopOwnTranscription();
+  });
 
   onScopeDispose(() => {
     stopPlaying();

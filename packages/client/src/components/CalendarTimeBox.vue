@@ -140,14 +140,14 @@ function letGo(e: PointerEvent) {
   cursor: ns-resize;
 
   &.start {
-    right: 0;
+    left: 0;
     top: max(
       calc(-1 * var(--from) * var(--hour)),
       calc(min(1.375rem, 25%) - 2.75rem)
     );
   }
   &.end {
-    left: 0;
+    right: 0;
     top: min(
       calc(100% - min(1.375rem, 25%)),
       calc((24 - var(--from)) * var(--hour) - 2.75rem)
@@ -163,14 +163,15 @@ function letGo(e: PointerEvent) {
   border-radius: 50%;
   background: var(--color-accent);
 
-  // Centred on the edge, in the middle of its handle.
+  // On the edge, in the middle of its handle.
   &.start {
-    top: -0.45rem;
-    right: 1rem;
+    // A little high, clear of the times under it.
+    top: -0.625rem;
+    left: 1rem;
   }
   &.end {
     bottom: -0.45rem;
-    left: 1rem;
+    right: 1rem;
   }
 }
 </style>
