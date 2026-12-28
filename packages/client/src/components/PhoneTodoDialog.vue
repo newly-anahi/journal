@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import {
+  Button,
   Choice,
   Field,
   FormDialog,
   Icon,
   IconButton,
+  ListRow,
+  Switch,
   TextInput,
 } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
@@ -14,10 +17,17 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { Task, UpdateTaskBody } from "../api";
 import { type ChecklistItem, serializeChecklist } from "../checklist";
 import { useAction } from "../composables/useAction";
+import { tickTodo } from "../composables/useCalendarItems";
+import { useNotifications } from "../composables/useNotifications";
 import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
+import { clockTimeAt } from "../dates";
 import { isGone } from "../errors";
+import { endAfter, lengthBetween } from "../notificationEnd";
+import { isTime } from "../notifications";
+import NotificationProblems from "./NotificationProblems.vue";
 import PhoneDetailsFields from "./PhoneDetailsFields.vue";
 import PhoneTick from "./PhoneTick.vue";
+import TimeSpanFields from "./TimeSpanFields.vue";
 
 type DayChoice = "today" | "tomorrow" | "other" | "none";
 
@@ -30,11 +40,17 @@ const DAY_CHOICES: { value: DayChoice; label: string }[] = [
 
 // A todo to edit, or none and the day a new one starts on.
 // Mounted only while open.
-const props = defineProps<{ task?: Task; day?: string }>();
+const props = defineProps<{
+  task?: Task;
+  day?: string;
+  /** Has a "Done" of its own, saved at once. */
+  tickable?: boolean;
+}>();
 
 const emit = defineEmits<{ close: []; added: [task: Task] }>();
 
-const { createTask, latestTask, saveTask, removeTask } = useTasks();
+const { tasks, createTask, latestTask, saveTask, removeTask } = useTasks();
+const { askToRing } = useNotifications();
 const { error, attemptOnce } = useAction();
 
 // Made once, so a create sent again is the same todo.
@@ -120,6 +136,55 @@ function pick(next: DayChoice) {
   else date.value = "";
 }
 
+// ============= Time =============
+
+// Where an added time starts on a day but today, for an hour.
+const NEW_TIME = "09:00";
+const NEW_MINUTES = 60;
+
+const startTiming = start?.timing ?? null;
+
+const hasTime = ref(startTiming !== null);
+const time = ref(startTiming?.time ?? NEW_TIME);
+const end = ref(endAfter(time.value, startTiming?.minutes ?? NEW_MINUTES));
+const notifies = ref(startTiming?.notifies ?? true);
+
+// A todo with no day has no time.
+const isTimed = computed(() => hasTime.value && choice.value !== "none");
+const isTimeValid = computed(
+  () =>
+    !isTimed.value ||
+    (isTime(time.value) && isTime(end.value) && end.value !== time.value),
+);
+
+function timingField() {
+  if (!isTimed.value) return null;
+
+  return {
+    time: time.value,
+    minutes: lengthBetween(time.value, end.value)!,
+    notifies: notifies.value,
+  };
+}
+
+// Today it starts at the next full hour, as a past one wouldn't ring.
+function addTime() {
+  const nextHour = Math.min(23, DateTime.now().hour + 1);
+  const isToday = date.value === dayFromNow(0);
+
+  time.value = isToday ? clockTimeAt(nextHour * 60) : NEW_TIME;
+  end.value = endAfter(time.value, NEW_MINUTES);
+  hasTime.value = true;
+}
+
+// ============= Done =============
+
+const isTicked = computed(() => {
+  const task = tasks.value.find((t) => t.id === id) ?? props.task;
+
+  return task !== undefined && latestTask(task).done_date !== null;
+});
+
 // ============= Repeat =============
 
 type Repeat = NonNullable<Task["repeat"]>;
@@ -190,7 +255,9 @@ const canSave = computed(() => {
   const hasDay = choice.value !== "other" || date.value !== "";
   const hasNumber = isDone || unit.value === "never" || isEveryValid.value;
 
-  return text.value.trim() !== "" && hasDay && hasNumber;
+  const hasText = text.value.trim() !== "";
+
+  return hasText && hasDay && hasNumber && isTimeValid.value;
 });
 
 // Deleting a done one doesn't stop the next.
@@ -205,6 +272,7 @@ function fields() {
     location: blankToNull(location.value),
     checklist: filledItems(),
     repeat: repeatField(),
+    timing: timingField(),
   };
 }
 
@@ -229,6 +297,9 @@ function changes(): UpdateTaskBody {
   }
   if (JSON.stringify(now.repeat) !== JSON.stringify(initial.repeat)) {
     changed.repeat = now.repeat;
+  }
+  if (JSON.stringify(now.timing) !== JSON.stringify(initial.timing)) {
+    changed.timing = now.timing;
   }
 
   return changed;
@@ -256,10 +327,16 @@ async function edit() {
 const saving = ref(false);
 
 async function save() {
+  const turnsOn = timingField()?.notifies && !initial.timing?.notifies;
+
   saving.value = true;
   const saved = await attemptOnce(id, props.task ? edit : create);
   saving.value = false;
-  if (saved) emit("close");
+  if (!saved) return;
+
+  // Not awaited: Android's prompt would hold the dialog open.
+  if (turnsOn) void askToRing();
+  emit("close");
 }
 
 const deleting = ref(false);
@@ -285,6 +362,20 @@ async function remove() {
     @save="save"
     @close="emit('close')"
   >
+    <!-- Stops here: a tick is saved at once, nothing to discard. -->
+    <div v-if="tickable" @click.stop @input.stop>
+      <ListRow>
+        <template #start>
+          <PhoneTick
+            :checked="isTicked"
+            label="Done"
+            @change="tickTodo(id, $event, dayFromNow(0))"
+          />
+        </template>
+        Done
+      </ListRow>
+    </div>
+
     <Field label="Todo">
       <TextInput v-model="text" />
     </Field>
@@ -303,6 +394,28 @@ async function remove() {
         aria-label="Pick a day"
       />
     </Field>
+
+    <template v-if="choice !== 'none'">
+      <Button v-if="!hasTime" @click="addTime">Add a time</Button>
+      <template v-else>
+        <TimeSpanFields v-model:time="time" v-model:end="end" end-label="End" />
+        <ListRow>
+          Notify
+          <template #end>
+            <Switch
+              :checked="notifies"
+              label="Notify"
+              @change="notifies = $event"
+            />
+          </template>
+        </ListRow>
+        <!-- A tap stops here: its buttons change nothing to discard. -->
+        <div v-if="notifies" class="problems" @click.stop>
+          <NotificationProblems />
+        </div>
+        <Button @click="hasTime = false">Remove the time</Button>
+      </template>
+    </template>
 
     <Field v-if="!isDone" label="Repeat" group>
       <Choice v-model="unit" :options="UNIT_CHOICES" label="Repeat" />
@@ -365,6 +478,10 @@ async function remove() {
 <style scoped lang="scss">
 @use "@journal/ui-common/responsive" as r;
 
+// No box of its own, so no gap while nothing is wrong.
+.problems {
+  display: contents;
+}
 .every {
   display: flex;
   align-items: center;

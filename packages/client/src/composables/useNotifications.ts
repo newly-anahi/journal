@@ -4,7 +4,12 @@ import { computed, ref, watch } from "vue";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
-import { planEvents, planListed, planNameAlone } from "../notificationPlan";
+import {
+  planEvents,
+  planListed,
+  planNameAlone,
+  planTasks,
+} from "../notificationPlan";
 import {
   type JournalNotification,
   type NotificationFields,
@@ -48,8 +53,13 @@ const { events, loaded: eventsLoaded, loadEvents } = useEvents();
 
 // Whether anything is set to ring.
 const anyOn = () => {
-  const weekly = notifications.value.some((n) => n.notifies);
-  return weekly || planEvents(events.value, DateTime.now()).length > 0;
+  const now = DateTime.now();
+  const own = [
+    ...planEvents(events.value, habits.value, now),
+    ...planTasks(tasks.value, now),
+  ];
+
+  return notifications.value.some((n) => n.notifies) || own.length > 0;
 };
 
 const checkPermission = async (ask: boolean): Promise<boolean> => {
@@ -96,7 +106,8 @@ const planAll = () => {
   return [
     ...planNameAlone(list, habits.value),
     ...planListed(list, tasks.value, habits.value, now),
-    ...planEvents(events.value, now),
+    ...planEvents(events.value, habits.value, now),
+    ...planTasks(tasks.value, now),
   ];
 };
 
@@ -106,9 +117,9 @@ const writer = oneAtATime(async () => {
   inexact.value = !(await exactAlarmsAllowed());
 
   // Before what it plans from loads, what's scheduled stays.
-  if (!loaded.value || !habitsLoaded.value || !eventsLoaded.value) return;
-  const needsTodos = notifications.value.some((n) => n.notifies && n.todos);
-  if (needsTodos && !tasksLoaded.value) return;
+  if (!loaded.value || !habitsLoaded.value) return;
+  // Only the todos say which have a time.
+  if (!eventsLoaded.value || !tasksLoaded.value) return;
 
   await scheduleNotifications(allowed ? planAll() : []);
 });
@@ -192,7 +203,7 @@ const writeAsking = async (ask: boolean) => {
   writer.run();
 };
 
-// For a ring just turned on outside this list, like a block's.
+// For a ring just turned on outside this list, like an event's.
 const askToRing = () => writeAsking(true);
 
 // Takes a list the server already has. The watcher brings the phone in step.

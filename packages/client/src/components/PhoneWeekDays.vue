@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 
 import { isFavorite, isWritten, useEntries } from "../composables/useEntries";
 import { useTasks } from "../composables/useTasks";
-import { formatDayOfMonth } from "../dates";
+import { formatDayOfMonth, formatTime } from "../dates";
 import { weekDays } from "../weekReview";
 import RoseIcon from "./RoseIcon.vue";
 
@@ -42,6 +42,9 @@ function open(date: string) {
         </span>
         <span v-else role="img" aria-label="open">&#9675;</span>
         {{ task.text }}
+        <template v-if="task.timing && task.planned_date === day.date">
+          {{ formatTime(task.timing.time) }}
+        </template>
       </span>
     </template>
     <template v-if="day.written || day.favorite" #note>

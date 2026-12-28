@@ -9,6 +9,7 @@ import {
   planEvents,
   planListed,
   planNameAlone,
+  planTasks,
 } from "./notificationPlan";
 import { ALL_DAYS, type JournalNotification } from "./notifications";
 
@@ -185,30 +186,42 @@ describe("planListed", () => {
   });
 });
 
-describe("planEvents", () => {
-  const block = (
-    number: number,
-    fields: Partial<JournalEvent> = {},
-  ): JournalEvent => ({
-    id: String(number),
-    number,
-    name: "Dentist",
-    start_date: "2026-12-24",
-    time: "08:00",
-    minutes: 60,
-    notifies: true,
-    habit_id: null,
-    end_date: null,
-    days: null,
-    until_date: null,
-    ...fields,
-  });
-  const ids = (blocks: JournalEvent[], now = early) =>
-    planEvents(blocks, now).map((n) => n.id);
+const ownEvent = (
+  number: number,
+  fields: Partial<JournalEvent> = {},
+): JournalEvent => ({
+  id: String(number),
+  number,
+  name: "Dentist",
+  start_date: "2026-12-24",
+  time: "08:00",
+  minutes: 60,
+  notifies: true,
+  habit_id: null,
+  end_date: null,
+  days: null,
+  until_date: null,
+  ...fields,
+});
+const habitEvent = (number: number, fields: Partial<JournalEvent> = {}) =>
+  ownEvent(number, { name: null, habit_id: "Run", ...fields });
+const timedTask = (number: number, fields: Partial<Task> = {}): Task => ({
+  ...task("Post", "2026-12-24"),
+  number,
+  timing: { time: "08:00", minutes: 30, notifies: true },
+  ...fields,
+});
+const days = (planned: ReturnType<typeof planTasks>) =>
+  planned.map((n) =>
+    DateTime.fromJSDate(n.schedule!.at!, { zone: "utc" }).toISODate(),
+  );
 
-  it("plans each one ahead, under an id no notification has", () => {
-    const planned = planEvents([block(3)], early);
-    const weekly = planNameAlone([notification({ number: 3 })], []);
+describe("planEvents", () => {
+  const ids = (events: JournalEvent[], now = early) =>
+    planEvents(events, [habit("Run")], now).map((n) => n.id);
+
+  it("plans each one ahead under its number", () => {
+    const planned = planEvents([ownEvent(3)], [], early);
 
     expect(planned).toEqual([
       {
@@ -221,31 +234,121 @@ describe("planEvents", () => {
         },
       },
     ]);
-    expect(isListedId(300)).toBe(false);
-    expect(weekly.map((n) => n.id)).not.toContain(300);
   });
 
-  it("plans none that's past, started or silent", () => {
-    const blocks = [
-      block(1, { start_date: "2026-12-23" }),
-      block(2, { time: "09:00" }),
-      block(3, { notifies: false }),
-      block(4, { start_date: "2027-03-01" }),
+  it("plans none that's past, started, silent or all day", () => {
+    const events = [
+      ownEvent(1, { start_date: "2026-12-23" }),
+      ownEvent(2, { time: "09:00" }),
+      ownEvent(3, { notifies: false }),
+      ownEvent(4, { start_date: "2027-03-01" }),
+      ownEvent(5, { time: null, minutes: null, notifies: false }),
     ];
 
-    expect(ids(blocks, late)).toEqual([400]);
+    expect(ids(events, late)).toEqual([400]);
   });
 
-  it("keeps the time on the clock the day that changes", () => {
-    const now = DateTime.fromISO("2027-03-13T12:00", {
-      zone: "America/New_York",
-    });
-    const [planned] = planEvents(
-      [block(1, { start_date: "2027-03-14", time: "09:00" })],
-      now,
-    );
+  it("plans a weekly one's days of the next fourteen", () => {
+    // Mondays and Thursdays, today's past, ending in the second week.
+    const weekly = ownEvent(1, { days: [1, 4], until_date: "2027-01-04" });
 
-    // 09:00 there is 13:00 UTC once the clock went forward.
-    expect(planned!.schedule!.at).toEqual(new Date("2027-03-14T13:00:00Z"));
+    expect(days(planEvents([weekly], [], late))).toEqual([
+      "2026-12-28",
+      "2026-12-31",
+      "2027-01-04",
+    ]);
+  });
+
+  it("starts a later weekly one on its first day", () => {
+    const weekly = ownEvent(1, { start_date: "2026-12-30", days: [1] });
+
+    expect(days(planEvents([weekly], [], early))).toEqual(["2027-01-04"]);
+  });
+
+  it("takes a habit's name, and skips its done days", () => {
+    const run = habit("Run", { done_dates: ["2026-12-24"] });
+    const weekly = habitEvent(1, { days: [4] });
+
+    const planned = planEvents([weekly], [run], early);
+
+    expect(planned.map((n) => n.title)).toEqual(["Run"]);
+    expect(days(planned)).toEqual(["2026-12-31"]);
+    expect(planEvents([habitEvent(2)], [run], early)).toEqual([]);
+  });
+
+  it("is silent for a habit that's stopped or gone", () => {
+    const stopped = habit("Run", { active: false });
+
+    expect(planEvents([habitEvent(1)], [stopped], early)).toEqual([]);
+    expect(planEvents([habitEvent(1)], [], early)).toEqual([]);
+  });
+
+  it.each([
+    // The clock goes forward, then back.
+    ["2027-03-13T12:00", ["2027-03-14T13:00:00Z", "2027-03-15T13:00:00Z"]],
+    ["2026-10-31T12:00", ["2026-11-01T14:00:00Z", "2026-11-02T14:00:00Z"]],
+  ])("keeps the time on the clock after %s", (from, expected) => {
+    const now = DateTime.fromISO(from, { zone: "America/New_York" });
+    const weekly = ownEvent(1, {
+      start_date: "2026-10-01",
+      time: "09:00",
+      days: ALL_DAYS,
+    });
+
+    const planned = planEvents([weekly], [], now);
+
+    expect(planned.slice(0, 2).map((n) => n.schedule!.at)).toEqual(
+      expected.map((at) => new Date(at)),
+    );
+    expect(new Set(planned.map((n) => n.id)).size).toBe(14);
+  });
+});
+
+describe("planTasks", () => {
+  it("plans an open one ahead, and no ticked, silent or undated one", () => {
+    const silent = { time: "08:00", minutes: 30, notifies: false };
+    const tasks = [
+      timedTask(1),
+      timedTask(2, { done_date: "2026-12-24" }),
+      timedTask(3, { timing: silent }),
+      timedTask(4, { timing: null }),
+      timedTask(5, { planned_date: "2026-12-23" }),
+    ];
+
+    const planned = planTasks(tasks, early);
+
+    expect(planned.map((n) => [n.id, n.title])).toEqual([[170, "Post"]]);
+  });
+});
+
+describe("the ids", () => {
+  const run = habit("Run");
+  // Every kind under one number.
+  const all = [
+    ...planNameAlone([notification({})], []),
+    ...planListed([notification({ habitIds: ["Run"] })], [], [run], early),
+    ...planEvents(
+      [
+        ownEvent(1),
+        ownEvent(1, { days: ALL_DAYS }),
+        habitEvent(1, { days: ALL_DAYS }),
+      ],
+      [run],
+      early,
+    ),
+    ...planTasks([timedTask(1)], early),
+  ];
+
+  it("are never shared", () => {
+    expect(all).toHaveLength(7 + 14 + 1 + 14 + 14 + 1);
+    expect(new Set(all.map((n) => n.id)).size).toBe(all.length);
+  });
+
+  it("tell Lock which name a todo or a habit", () => {
+    const places = [...Array(100).keys()].filter((id) => isListedId(100 + id));
+    const range = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+    expect(places).toEqual([...range(10, 37), ...range(40, 67), 70]);
   });
 });

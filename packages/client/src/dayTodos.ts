@@ -1,7 +1,12 @@
 import { DateTime } from "luxon";
 
 import type { Task } from "./api";
-import { formatDayOfMonth, formatHeaderDay, formatShortWeekday } from "./dates";
+import {
+  formatDayOfMonth,
+  formatHeaderDay,
+  formatShortWeekday,
+  formatTime,
+} from "./dates";
 import { CARRY_OVER_DAYS } from "./tasksForDay";
 import { latestDay, newestFirst, oldestFirst, soonestDay } from "./todoGroups";
 
@@ -16,8 +21,22 @@ const carriedFrom = (date: string): string => {
   return day.minus({ days: CARRY_OVER_DAYS }).toISODate()!;
 };
 
-/** What a row says about its planned day, seen from `date`. */
-export const noteFor = (task: Task, date: string): string | undefined => {
+// A note with the todo's time: none once carried over to `date`.
+const withTime = (
+  note: string | undefined,
+  task: Task,
+  date: string,
+): string | undefined => {
+  const { timing, planned_date } = task;
+  if (timing === null || planned_date === null || planned_date < date) {
+    return note;
+  }
+  const time = formatTime(timing.time);
+
+  return note === undefined ? time : `${note}, ${time}`;
+};
+
+const dayNote = (task: Task, date: string): string | undefined => {
   const planned = task.planned_date;
   if (planned === null || planned === date) return undefined;
   if (planned > date) return formatHeaderDay(planned, date);
@@ -26,6 +45,11 @@ export const noteFor = (task: Task, date: string): string | undefined => {
   return planned < carriedFrom(date)
     ? `from ${formatHeaderDay(planned, date)}`
     : `from ${formatShortWeekday(planned)}`;
+};
+
+/** What a row says about its planned day and time, seen from `date`. */
+export const noteFor = (task: Task, date: string): string | undefined => {
+  return withTime(dayNote(task, date), task, date);
 };
 
 /** The last of the seven days after `today`. */
@@ -48,7 +72,9 @@ export const listNote = (task: Task, today: string): string | undefined => {
   const day = DateTime.fromISO(today, { zone: "utc" });
   const tomorrow = day.plus({ days: 1 }).toISODate();
 
-  return planned === tomorrow ? "Tomorrow" : formatDayOfMonth(planned);
+  const note = planned === tomorrow ? "Tomorrow" : formatDayOfMonth(planned);
+
+  return withTime(note, task, today);
 };
 
 // Today's own, then others while there's room. A done one holds its place.

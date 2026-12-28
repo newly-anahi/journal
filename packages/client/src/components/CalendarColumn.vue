@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { JournalEvent } from "../api";
+import type { JournalEvent, Task } from "../api";
 import { eventTitle } from "../calendarEvents";
 import {
   DAY_MINUTES,
   dayItems,
   eventColor,
   hourAt,
-  type TimedEvent,
+  itemTitle,
+  type Journal,
+  type Source,
   type TimedItem,
-  timedTitle,
 } from "../dayColumn";
 import {
   clockTimeAt,
@@ -22,9 +23,12 @@ import {
 import type { JournalNotification } from "../notifications";
 import { endAfter } from "../notificationEnd";
 import type { CalendarEvent } from "../shell";
+import CalendarOwnItem from "./CalendarOwnItem.vue";
 
 // Where a screen reader's tap starts on a day to come.
 const UNPLACED_HOUR = 9;
+// A box this tall has room for a tick.
+const TICK_PX = 44;
 
 // One day of the calendar: its name and all-day strip, then its hours.
 const props = defineProps<{
@@ -32,7 +36,9 @@ const props = defineProps<{
   today: string;
   events: CalendarEvent[];
   notifications: JournalNotification[];
-  journalEvents: JournalEvent[];
+  journal: Journal;
+  /** The height of an hour, in pixels. */
+  hourHeight: number;
   /** The all-day strip is lines of titles, else a thin line. */
   allDayOpen: boolean;
   /** The fewest minutes a box is drawn over. */
@@ -45,9 +51,14 @@ const emit = defineEmits<{
   event: [event: CalendarEvent];
   /** The thin all-day line was tapped. */
   openAllDay: [];
-  journalEvent: [journalEvent: TimedEvent];
+  journalEvent: [journalEvent: JournalEvent, on: string];
+  todo: [task: Task];
+  /** A tick on a todo's or a habit's box. */
+  tick: [item: Source, done: boolean];
   /** An empty hour. */
   hour: [date: string, time: string];
+  /** The empty part of the opened all-day strip. */
+  allDayTap: [date: string];
 }>();
 
 const day = computed(() =>
@@ -55,14 +66,21 @@ const day = computed(() =>
     props.date,
     props.events,
     props.notifications,
-    props.journalEvents,
+    props.journal,
     props.today,
     "system",
     props.shortest,
   ),
 );
 // The thin line takes the first one's color.
-const stripe = computed(() => eventColor(day.value.allDay[0]?.color ?? null));
+const stripe = computed(() => {
+  const first = day.value.allDay.at(0);
+  if (first === undefined) return undefined;
+
+  return first.kind === "event"
+    ? eventColor(first.event.color)
+    : "var(--color-accent)";
+});
 
 // The month is in the header: the full date is for a screen reader.
 const name = computed(() => formatDayOfMonth(props.date));
@@ -86,28 +104,70 @@ const placeOf = (item: TimedItem) => {
   };
 };
 
-// The thing's own times, which may reach past this day.
-const timesOf = (item: TimedItem): string => {
-  if (item.kind !== "event") {
-    const blocked =
-      item.kind === "journal" ? item.journalEvent : item.notification;
-    const { time, minutes } = blocked;
-    return formatTimeRange(time, endAfter(time, minutes));
+// The thing's own start and length, null for all day.
+const spanOf = (item: Source) => {
+  switch (item.kind) {
+    case "notification":
+      return item.notification;
+    case "journal":
+      return item.journalEvent;
+    case "todo":
+      return item.task.timing;
+    case "event":
+      return null;
   }
-  if (item.event.allDay) return "";
-
-  const start = clockTimeOf(item.event.start);
-  return formatTimeRange(start, clockTimeOf(item.event.end));
 };
 
-const keyOf = (item: TimedItem): string => {
+// The thing's own times, which may reach past this day.
+const timesOf = (item: Source): string => {
+  if (item.kind === "event") {
+    if (item.event.allDay) return "";
+
+    const start = clockTimeOf(item.event.start);
+    return formatTimeRange(start, clockTimeOf(item.event.end));
+  }
+  const span = spanOf(item);
+  if (!span || span.time === null) return "";
+
+  return formatTimeRange(span.time, endAfter(span.time, span.minutes));
+};
+
+// Todos, and a running habit's on a day not to come.
+const canTick = (item: Source): boolean => {
+  if (item.kind === "todo") return true;
+
+  return (
+    item.kind === "journal" &&
+    item.habit !== null &&
+    item.habit.active &&
+    item.on <= props.today
+  );
+};
+
+const isTall = (item: TimedItem): boolean => {
+  const height = ((item.bottom - item.top) / 60) * props.hourHeight;
+
+  // Rounded, as the shortest box is worked out from the same height.
+  return Math.round(height) >= TICK_PX;
+};
+
+function open(item: Source) {
+  if (item.kind === "todo") emit("todo", item.task);
+  else if (item.kind === "journal") {
+    emit("journalEvent", item.journalEvent, item.on);
+  }
+}
+
+const keyOf = (item: Source): string => {
   switch (item.kind) {
     case "event":
       return `${item.kind}-${item.event.id}-${item.event.start}`;
     case "notification":
-      return `${item.kind}-${item.notification.id}-${item.start}`;
+      return `${item.kind}-${item.notification.id}`;
     case "journal":
-      return `${item.kind}-${item.journalEvent.id}-${item.start}`;
+      return `${item.kind}-${item.journalEvent.id}-${item.on}`;
+    case "todo":
+      return `${item.kind}-${item.task.id}`;
   }
 };
 
@@ -146,16 +206,32 @@ function tapHour(e: MouseEvent) {
         {{ name }}
       </RouterLink>
       <div v-if="allDayOpen" class="all-day">
+        <template v-for="item in day.allDay" :key="keyOf(item)">
+          <button
+            v-if="item.kind === 'event'"
+            type="button"
+            class="item event"
+            :style="{ '--stripe': eventColor(item.event.color) }"
+            @click="emit('event', item.event)"
+          >
+            {{ eventTitle(item.event) }}
+          </button>
+          <CalendarOwnItem
+            v-else
+            :item="item"
+            times=""
+            :tickable="canTick(item)"
+            @open="open(item)"
+            @tick="emit('tick', item, $event)"
+          />
+        </template>
         <button
-          v-for="event in day.allDay"
-          :key="`${event.id}-${event.start}`"
+          v-if="date >= today"
           type="button"
-          class="item event"
-          :style="{ '--stripe': eventColor(event.color) }"
-          @click="emit('event', event)"
-        >
-          {{ eventTitle(event) }}
-        </button>
+          class="empty-strip"
+          :aria-label="`New all-day event, ${fullName}`"
+          @click="emit('allDayTap', date)"
+        />
       </div>
       <button
         v-else-if="day.allDay.length > 0"
@@ -173,10 +249,10 @@ function tapHour(e: MouseEvent) {
         v-if="date >= today"
         type="button"
         class="empty"
-        :aria-label="`Block time, ${fullName}`"
+        :aria-label="`New event, ${fullName}`"
         @click="tapHour"
       />
-      <template v-for="item in day.timed" :key="keyOf(item)">
+      <template v-for="item in day.timed" :key="`${keyOf(item)}-${item.start}`">
         <RouterLink
           v-if="item.kind === 'notification'"
           :to="{
@@ -185,33 +261,32 @@ function tapHour(e: MouseEvent) {
           }"
           class="item timed notification"
           :style="placeOf(item)"
-          :aria-label="`${timesOf(item)} ${timedTitle(item)}, blocked`"
+          :aria-label="`${timesOf(item)} ${itemTitle(item)}, notification`"
         >
-          <span>{{ timedTitle(item) }}</span>
+          <span>{{ itemTitle(item) }}</span>
           <span>{{ timesOf(item) }}</span>
         </RouterLink>
         <button
-          v-else-if="item.kind === 'journal'"
-          type="button"
-          class="item timed block"
-          :style="placeOf(item)"
-          :aria-label="`${timesOf(item)} ${timedTitle(item)}, blocked`"
-          @click="emit('journalEvent', item.journalEvent)"
-        >
-          <span>{{ timedTitle(item) }}</span>
-          <span>{{ timesOf(item) }}</span>
-        </button>
-        <button
-          v-else
+          v-else-if="item.kind === 'event'"
           type="button"
           class="item timed event"
           :style="placeOf(item)"
-          :aria-label="`${timesOf(item)} ${timedTitle(item)}`"
+          :aria-label="`${timesOf(item)} ${itemTitle(item)}`"
           @click="emit('event', item.event)"
         >
-          <span>{{ timedTitle(item) }}</span>
+          <span>{{ itemTitle(item) }}</span>
           <span>{{ timesOf(item) }}</span>
         </button>
+        <CalendarOwnItem
+          v-else
+          class="placed"
+          :style="placeOf(item)"
+          :item="item"
+          :times="timesOf(item)"
+          :tickable="canTick(item) && isTall(item)"
+          @open="open(item)"
+          @tick="emit('tick', item, $event)"
+        />
       </template>
       <div
         v-if="isToday"
@@ -298,12 +373,7 @@ function tapHour(e: MouseEvent) {
   background: var(--color-surface-raised);
   color: var(--color-text);
 }
-// The journal's own: time blocked once, and a notification's every week.
-.block {
-  border: 1px dashed var(--color-accent-ink);
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
-}
+
 .notification {
   border: 1px dashed var(--color-flower);
   background: color-mix(
@@ -313,11 +383,18 @@ function tapHour(e: MouseEvent) {
   );
   color: var(--color-text);
 }
-.all-day .item {
+.all-day .item,
+.all-day .calendar-own-item {
   flex: none;
   height: var(--line);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+// Always a line's worth to tap, past what the strip holds.
+.empty-strip {
+  @include p.bare;
+  flex: 1 0 var(--line);
+  width: 100%;
 }
 .hours-of-day {
   position: relative;
@@ -334,6 +411,9 @@ function tapHour(e: MouseEvent) {
   position: absolute;
   inset: 0;
   width: 100%;
+}
+.placed {
+  position: absolute;
 }
 // A button else centres what it holds.
 .timed {

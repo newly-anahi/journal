@@ -3,11 +3,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, ref, type Ref } from "vue";
 
+import type { JournalEvent, Task } from "../api";
 import type { JournalNotification } from "../notifications";
 
 type Alarm = { id: number; schedule?: { at?: Date; on?: object } };
 
 const app = vi.hoisted(() => ({
+  tasks: undefined as unknown as Ref<Task[]>,
+  events: [] as JournalEvent[],
   tasksLoaded: undefined as unknown as Ref<boolean>,
   habits: undefined as unknown as Ref<Array<{ id: string; active: boolean }>>,
   rows: new Map<string, JournalNotification>(),
@@ -64,7 +67,7 @@ vi.mock("@capacitor/local-notifications", () => {
 });
 vi.mock("../api", () => ({
   api: {
-    events: { list: async () => [] },
+    events: { list: async () => app.events },
     notification: {
       list: async () => [...app.rows.values()],
       update: async (id: string, changes: object) => {
@@ -78,7 +81,7 @@ vi.mock("../api", () => ({
 vi.mock("./useAppReturn", () => ({ onAppReturn: () => {} }));
 vi.mock("./useTasks", () => ({
   useTasks: () => ({
-    tasks: ref([]),
+    tasks: app.tasks,
     loaded: app.tasksLoaded,
     loadTasks: async () => {},
   }),
@@ -132,6 +135,8 @@ const isWeekly = (alarm: Alarm) => alarm.schedule?.on !== undefined;
 
 beforeEach(() => {
   app.tasksLoaded = ref(true);
+  app.tasks = ref([]);
+  app.events = [];
   app.habits = ref([habit("read")]);
   app.rows = new Map([["n", windDown]]);
   app.alarms = new Map();
@@ -185,5 +190,98 @@ describe("a notification's alarms", () => {
     expect(alarms()).toHaveLength(7);
     expect(alarms().every(isWeekly)).toBe(true);
     expect(Math.min(...app.history)).toBeGreaterThan(0);
+  });
+});
+
+const post: Task = {
+  id: "t",
+  number: 1,
+  text: "Post",
+  done_date: null,
+  planned_date: "2999-01-01",
+  description: null,
+  location: null,
+  checklist: [],
+  repeat: null,
+  timing: { time: "09:00", minutes: 30, notifies: true },
+  created_at: "2026-12-24T10:00:00.000Z",
+};
+
+const dentist: JournalEvent = {
+  id: "e",
+  number: 1,
+  name: "Dentist",
+  habit_id: null,
+  start_date: "2999-01-01",
+  end_date: null,
+  time: "09:00",
+  minutes: 60,
+  notifies: true,
+  days: null,
+  until_date: null,
+};
+
+const alarmIds = () => [...app.alarms.keys()].sort((a, b) => a - b);
+
+describe("a todo's alarm", () => {
+  beforeEach(() => {
+    app.rows = new Map();
+    app.tasks.value = [post];
+  });
+
+  it.each([
+    ["ticked", [{ ...post, done_date: "2026-12-24" }]],
+    ["deleted", []],
+    ["timeless", [{ ...post, timing: null }]],
+  ])("is gone once it's %s", async (_, tasks) => {
+    await openPage();
+    expect(alarmIds()).toEqual([170]);
+
+    app.tasks.value = tasks;
+    await settle();
+
+    expect(alarmIds()).toEqual([]);
+  });
+
+  it("moves with the todo, leaving none on the old day", async () => {
+    await openPage();
+
+    app.tasks.value = [{ ...post, planned_date: "2999-01-02" }];
+    await settle();
+
+    expect(alarms().map((a) => [a.id, a.schedule?.at?.getDate()])).toEqual([
+      [170, 2],
+    ]);
+  });
+
+  it("is taken off by Lock, an own event's left", async () => {
+    app.events = [dentist];
+    const { hideListed } = await openPage();
+
+    await hideListed();
+
+    expect(alarmIds()).toEqual([100]);
+  });
+});
+
+describe("the alarms the last version set", () => {
+  it("end with each thing ringing once", async () => {
+    app.events = [dentist];
+    app.tasks.value = [post];
+    app.rows.set("w", { ...windDown, id: "w", number: 2, habitIds: [] });
+    // It set a once event's, a name's weekdays and a listed one's days.
+    const weekdays = [1, 2, 3, 4, 5, 6, 7].map((day) => 200 + day);
+    const old = [100, ...weekdays, 110, 137, 900];
+    old.forEach((id) => app.alarms.set(id, { id }));
+
+    await openPage();
+
+    const isListed = (id: number) => id >= 110 && id < 138;
+    expect(alarmIds().filter(isListed)).toHaveLength(14);
+    expect(alarmIds().filter((id) => !isListed(id))).toEqual([
+      100,
+      170,
+      ...weekdays,
+    ]);
   });
 });

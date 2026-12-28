@@ -43,6 +43,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
     - A repeated prompt changes only its text. A repeated notification keeps its `number`
   - A note or event saved again keeps one row. One deleted meanwhile is stored again, so what was typed isn't lost
     - An event keeps its `number`, but one stored again after a delete gets a new one
+    - Except an event whose habit was deleted: a 404
   - An entry for a day that has one returns that entry
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day

@@ -101,7 +101,7 @@ async function save() {
     <TimeSpanFields
       v-model:time="time"
       v-model:end="end"
-      end-label="End, to block time"
+      end-label="End, for the calendar"
     />
     <Field label="Days" group>
       <WeekdayPicker v-model="days" aria-label="Days" />

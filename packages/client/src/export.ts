@@ -17,8 +17,10 @@ import { isDoneOn } from "./bucketDay";
 import {
   formatDisplayDate,
   formatFullDay,
+  formatRange,
   formatShortWeekday,
   formatTimeRange,
+  formatWeekdays,
   formatWeekTitle,
 } from "./dates";
 import { doneOn } from "./dayTodos";
@@ -87,7 +89,7 @@ export type ExportData = {
   /** Only the export of everything lists them. */
   notifications: JournalNotification[];
   /** Only the export of everything lists them. */
-  oneOffEvents: JournalEvent[];
+  events: JournalEvent[];
   today: string;
 };
 
@@ -200,6 +202,18 @@ const photoSections = (page: Page): string[] => {
   return page.photos === 0 ? [] : [`${page.photos} ${noun}, not in this file`];
 };
 
+const toTimes = (time: string, minutes: number): string => {
+  return formatTimeRange(time, endAfter(time, minutes));
+};
+
+const toTodoLine = (task: Task): string => {
+  const { text, timing } = task;
+  const times =
+    timing === null ? "" : `, ${toTimes(timing.time, timing.minutes)}`;
+
+  return `- ${oneLine(text)}${times}`;
+};
+
 // Everything of one day but its habits, empty when the day holds nothing.
 const daySections = (
   data: ExportData,
@@ -211,7 +225,7 @@ const daySections = (
   const done = doneOn(data.tasks, date, data.today);
 
   const label = MOODS.find((option) => option.level === mood?.level)?.label;
-  const todos = done.map((task) => `- ${oneLine(task.text)}`).join("\n");
+  const todos = done.map(toTodoLine).join("\n");
   const ticked = data.bucket.filter((item) => isDoneOn(item, date));
   const items = sortBucketItems(ticked, date)
     .map((item) => `- ${oneLine(item.text)}`)
@@ -316,23 +330,38 @@ const notificationSections = (data: ExportData): string[] => {
   return titled("# Notifications", list);
 };
 
-const toOneOffLine = (event: JournalEvent): string => {
-  const { name, start_date, time, minutes, notifies } = event;
-  const times =
-    time === null || minutes === null
-      ? "all day"
-      : formatTimeRange(time, endAfter(time, minutes));
-  const off = notifies ? "" : ", doesn't notify";
+// The days an event falls on: once, several, or weekly.
+const eventDays = (event: JournalEvent): string => {
+  const { start_date, end_date, days, until_date } = event;
+  const start = formatFullDay(start_date);
+  if (days === null) {
+    return end_date === null
+      ? start
+      : formatRange(start, formatFullDay(end_date));
+  }
+  const until =
+    until_date === null ? "" : ` until ${formatFullDay(until_date)}`;
 
-  return `- ${oneLine(name ?? "")}: ${formatFullDay(start_date)}, ${times}${off}`;
+  return `${formatWeekdays(days)} from ${start}${until}`;
 };
 
-// In the server's order: by day and time.
-const blockedSections = (data: ExportData): string[] => {
-  const lines = data.oneOffEvents.map(toOneOffLine);
+const toEventLine = (event: JournalEvent, habits: Habit[]): string => {
+  const { habit_id, time, minutes, notifies } = event;
+  const habit = habits.find((h) => h.id === habit_id);
+  const name = habit?.text ?? event.name ?? "";
+  const isTimed = time !== null && minutes !== null;
+  const times = isTimed ? toTimes(time, minutes) : "all day";
+  const off = isTimed && !notifies ? ", doesn't notify" : "";
+
+  return `- ${oneLine(name)}: ${eventDays(event)}, ${times}${off}`;
+};
+
+// In the server's order: by first day and time.
+const eventSections = (data: ExportData): string[] => {
+  const lines = data.events.map((event) => toEventLine(event, data.habits));
   const list = lines.length === 0 ? [] : [lines.join("\n")];
 
-  return titled("# Blocked time", list);
+  return titled("# Events", list);
 };
 
 // Each note under its name, the last changed first.
@@ -361,7 +390,7 @@ const toAllBlocks = (data: ExportData): string[] => {
     ...dated,
     ...noteSections(data),
     ...notificationSections(data),
-    ...blockedSections(data),
+    ...eventSections(data),
   ];
 };
 
@@ -436,7 +465,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     weekNotes,
     notes,
     notifications,
-    oneOffEvents,
+    events,
   ] = await Promise.all([
     loadPages(isWanted),
     loadPart("the moods", api.mood.list()),
@@ -450,7 +479,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     range.kind === "all"
       ? loadPart("the notifications", api.notification.list())
       : [],
-    range.kind === "all" ? loadPart("the blocked time", api.events.list()) : [],
+    range.kind === "all" ? loadPart("the events", api.events.list()) : [],
   ]);
 
   return {
@@ -462,7 +491,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     weekNotes,
     notes,
     notifications,
-    oneOffEvents,
+    events,
     today,
   };
 };

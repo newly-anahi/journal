@@ -223,3 +223,15 @@ describe("dayTodos on a past day", () => {
     expect(shown(["post"])).toEqual(["post"]);
   });
 });
+
+describe("a todo's time on its row", () => {
+  const timing = { time: "15:00", minutes: 30, notifies: true };
+  const note = (plannedDate: string, date = TODAY) =>
+    dayTodos([{ ...task("t", plannedDate), timing }], date, TODAY)[0]?.note;
+
+  it("is said for its day and one ahead, not once carried over", () => {
+    expect(note(TODAY)).toBe("3:00 PM");
+    expect(note("2026-12-25")).toBe("Tomorrow, 3:00 PM");
+    expect(note("2026-12-22")).toBe("from Tue");
+  });
+});

@@ -3,9 +3,9 @@ import { ListRow, Section } from "@journal/ui-common";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 
-import { useBlockedTime } from "../composables/useBlockedTime";
 import { useBoundedWait } from "../composables/useBoundedWait";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
+import { useCalendarItems } from "../composables/useCalendarItems";
 import { useNow } from "../composables/useNow";
 import { clockTimeAt, formatTime } from "../dates";
 import { nextTimed } from "../dayColumn";
@@ -30,13 +30,13 @@ const calendar = calendarEventsAvailable
 
 const {
   notifications,
-  journalEvents,
-  settled: blockedSettled,
-  error: blockedError,
-} = useBlockedTime();
+  journal,
+  settled: journalSettled,
+  error: journalError,
+} = useCalendarItems();
 
 const isLoaded = computed(
-  () => (calendar === null || calendar.settled.value) && blockedSettled.value,
+  () => (calendar === null || calendar.settled.value) && journalSettled.value,
 );
 useBoundedWait(
   () => isLoaded.value,
@@ -44,11 +44,11 @@ useBoundedWait(
   () => emit("settled"),
 );
 
-// Events or blocked time unread: saying nothing would read as a free day.
+// Anything with a time unread: saying nothing would read as a free day.
 const hasFailed = computed(() => {
   const eventsFailed = calendar !== null && calendar.error.value !== null;
 
-  return eventsFailed || blockedError.value !== null;
+  return eventsFailed || journalError.value !== null;
 });
 
 const line = computed(() => {
@@ -62,7 +62,7 @@ const line = computed(() => {
     now.value.minutes,
     calendar?.events.value ?? [],
     notifications.value,
-    journalEvents.value,
+    journal.value,
   );
   if (next === undefined) return null;
 

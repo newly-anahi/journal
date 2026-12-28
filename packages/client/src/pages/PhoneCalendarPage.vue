@@ -19,22 +19,29 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import BlockDialog from "../components/BlockDialog.vue";
+import type { JournalEvent, Task } from "../api";
+
 import { missingCalendars } from "../calendarEvents";
 import { clampColumn, labelEvery, leastMinutes } from "../calendarGesture";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
 import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
+import EventDialog from "../components/EventDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
+import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
 import { useAction } from "../composables/useAction";
-import { useBlockedTime } from "../composables/useBlockedTime";
-import { useCalendarGesture } from "../composables/useCalendarGesture";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
+import { useCalendarGesture } from "../composables/useCalendarGesture";
+import {
+  tickHabit,
+  tickTodo,
+  useCalendarItems,
+} from "../composables/useCalendarItems";
 import { useCalendarView } from "../composables/useCalendarView";
 import { useNow } from "../composables/useNow";
 import { useToday } from "../composables/useToday";
-import { formatHourLabel } from "../dates";
+import { clockTimeAt, formatHourLabel } from "../dates";
 import {
   allDayOn,
   calendarDates,
@@ -42,7 +49,7 @@ import {
   DAY_MINUTES,
   DAYS_EACH_WAY,
   dayFromQuery,
-  type TimedEvent,
+  type Source,
 } from "../dayColumn";
 import {
   type CalendarEvent,
@@ -50,7 +57,7 @@ import {
   openAppSettings,
 } from "../shell";
 
-// The phone's events and the journal's blocked time, a column a day.
+// The phone's events and the journal's own, a column a day.
 
 // Columns with content on each side of those shown.
 const BUFFER_DAYS = 7;
@@ -58,6 +65,8 @@ const OTHER_DAY_MINUTES = 7 * 60;
 const BEFORE_NOW_MINUTES = 60;
 // All-day lines shown at once, open. More scroll.
 const MOST_ALL_DAY = 3;
+// Where a new event starts, switched from all day to timed.
+const ALL_DAY_START = 9 * 60;
 
 const route = useRoute();
 const router = useRouter();
@@ -87,18 +96,18 @@ const missing = computed(() => {
   return missingCalendars(calendar.calendars.value);
 });
 
-// ============= Blocked time =============
+// ============= The journal's =============
 
 const {
   notifications,
-  journalEvents,
-  settled: blockedSettled,
-  error: blockedError,
-  retry: retryBlocked,
-} = useBlockedTime();
+  journal,
+  settled: journalSettled,
+  error: journalError,
+  retry: retryJournal,
+} = useCalendarItems();
 
 const isPending = computed(
-  () => (calendar !== null && !calendar.settled.value) || !blockedSettled.value,
+  () => (calendar !== null && !calendar.settled.value) || !journalSettled.value,
 );
 const hasProblems = computed(
   () =>
@@ -107,7 +116,7 @@ const hasProblems = computed(
     isUnasked.value ||
     missing.value.length > 0 ||
     eventsError.value !== null ||
-    blockedError.value !== null ||
+    journalError.value !== null ||
     actionError.value !== null,
 );
 
@@ -216,7 +225,11 @@ const allDayOpen = ref(false);
 // The lines the fullest day shown needs.
 const allDayLines = computed(() => {
   const onScreen = dates.value.slice(left.value, left.value + shown.value);
-  const counts = onScreen.map((date) => allDayOn(date, events.value).length);
+  const counts = onScreen.map((date) => {
+    const held = allDayOn(date, events.value, journal.value, today.value);
+    // One more where a tap on the strip adds.
+    return held.length + (date >= today.value ? 1 : 0);
+  });
 
   return Math.min(MOST_ALL_DAY, Math.max(1, ...counts));
 });
@@ -266,16 +279,35 @@ watch(
 // ============= Dialogs =============
 
 const openEvent = ref<CalendarEvent | null>(null);
-// The form's block, or where a new one starts.
-type Form = { block?: TimedEvent; date: string; time: string };
+const openTask = ref<Task | null>(null);
+// The form's event, or where a new one starts.
+type Form = {
+  event?: JournalEvent;
+  on?: string;
+  day: string;
+  at: string;
+  startsAllDay?: boolean;
+};
 const form = ref<Form | null>(null);
 
-function openBlock(block: TimedEvent) {
-  form.value = { block, date: block.start_date, time: block.time };
+function openOwn(event: JournalEvent, on: string) {
+  const at = event.time ?? clockTimeAt(ALL_DAY_START);
+  form.value = { event, on, day: on, at };
 }
 
-function openHour(date: string, time: string) {
-  form.value = { date, time };
+function openHour(day: string, at: string) {
+  form.value = { day, at };
+}
+
+function openAllDay(day: string) {
+  form.value = { day, at: clockTimeAt(ALL_DAY_START), startsAllDay: true };
+}
+
+function tick(item: Source, done: boolean) {
+  if (item.kind === "todo") return tickTodo(item.task.id, done, today.value);
+  if (item.kind === "journal" && item.habit !== null) {
+    return tickHabit(item.habit.id, item.on, done);
+  }
 }
 </script>
 
@@ -313,9 +345,9 @@ function openHour(date: string, time: string) {
         :retry="calendar.load"
       />
       <PhoneLoadFailure
-        v-if="blockedError !== null"
-        :message="`Blocked time didn't load: ${blockedError}`"
-        :retry="retryBlocked"
+        v-if="journalError !== null"
+        :message="`The journal didn't load: ${journalError}`"
+        :retry="retryJournal"
       />
       <Alert v-if="actionError !== null">{{ actionError }}</Alert>
     </Section>
@@ -370,14 +402,18 @@ function openHour(date: string, time: string) {
               :today="today"
               :events="events"
               :notifications="notifications"
-              :journal-events="journalEvents"
+              :journal="journal"
+              :hour-height="hourHeight"
               :all-day-open="allDayOpen"
               :shortest="leastMinutes(hourHeight)"
               :now-minutes="nowMinutes"
               @event="openEvent = $event"
               @open-all-day="allDayOpen = true"
-              @journal-event="openBlock"
+              @journal-event="openOwn"
+              @todo="openTask = $event"
+              @tick="tick"
               @hour="openHour"
+              @all-day-tap="openAllDay"
             />
             <div v-else class="calendar-column" />
           </template>
@@ -387,12 +423,20 @@ function openHour(date: string, time: string) {
       <p v-if="isPending" class="loading" role="status">Loading...</p>
     </div>
 
-    <BlockDialog
+    <EventDialog
       v-if="form !== null"
-      :block="form.block"
-      :date="form.date"
-      :time="form.time"
+      :event="form.event"
+      :on="form.on"
+      :day="form.day"
+      :at="form.at"
+      :starts-all-day="form.startsAllDay"
       @close="form = null"
+    />
+    <PhoneTodoDialog
+      v-if="openTask !== null"
+      :task="openTask"
+      tickable
+      @close="openTask = null"
     />
     <CalendarEventDialog
       v-if="openEvent !== null"

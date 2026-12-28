@@ -21,7 +21,7 @@ const data = (fields: Partial<ExportData>): ExportData => ({
   weekNotes: [],
   notes: [],
   notifications: [],
-  oneOffEvents: [],
+  events: [],
   today: "2027-01-10",
   ...fields,
 });
@@ -166,23 +166,32 @@ describe("buildExport", () => {
     );
   });
 
-  it("lists blocked time after the notifications, by day", () => {
-    const block = (name: string, date: string, time: string) => ({
-      id: name,
+  it("lists the events after the notifications", () => {
+    const event = (fields: Partial<ExportData["events"][number]>) => ({
+      id: "e",
       number: 1,
-      name,
-      start_date: date,
-      time,
+      name: "Call",
+      start_date: "2026-12-24",
+      time: "09:00",
       minutes: 90,
-      notifies: name !== "Call",
+      notifies: true,
       habit_id: null,
       end_date: null,
       days: null,
       until_date: null,
+      ...fields,
     });
-    const oneOffEvents = [
-      block("Call", "2026-12-24", "09:00"),
-      block("Late", "2027-01-02", "23:00"),
+    const allDay = { time: null, minutes: null, notifies: false };
+    const events = [
+      event({ notifies: false }),
+      event({ ...allDay, name: "Trip", end_date: "2026-12-26" }),
+      event({
+        name: null,
+        habit_id: "Run",
+        days: [1, 4],
+        until_date: "2027-01-02",
+        time: "23:00",
+      }),
     ];
     const morning = {
       id: "n",
@@ -195,14 +204,40 @@ describe("buildExport", () => {
       todos: false,
       habitIds: [],
     };
-    const everything = data({ oneOffEvents, notifications: [morning] });
+    const habits = [
+      {
+        id: "Run",
+        text: "Run",
+        minimum: null,
+        times_per_week: 3,
+        active: true,
+        done_dates: [],
+        weeks: [],
+      },
+    ];
+    const everything = data({ events, habits, notifications: [morning] });
+    const lines = [
+      "- Call: Thursday 24 December 2026, 9:00 \u2013 10:30 AM, doesn't notify",
+      "- Trip: Thursday 24 December 2026 \u2013 Saturday 26 December 2026, all day",
+      "- Run: Mon, Thu from Thursday 24 December 2026 until Saturday 2 January 2027, 11:00 PM \u2013 12:30 AM",
+    ];
 
     expect(buildExport(everything, { kind: "all" })).toContain(
-      "- Morning: 8:00 AM, Mon\n\n# Blocked time\n\n" +
-        "- Call: Thursday 24 December 2026, 9:00 \u2013 10:30 AM, doesn't notify\n" +
-        "- Late: Saturday 2 January 2027, 11:00 PM \u2013 12:30 AM\n",
+      `- Morning: 8:00 AM, Mon\n\n# Events\n\n${lines.join("\n")}\n`,
     );
     expect(buildExport(everything, week)).toBeNull();
+  });
+
+  it("puts a todo's time beside it", () => {
+    const timing = { time: "15:00", minutes: 30, notifies: true };
+    const tasks = [{ ...task("Dentist", "2026-12-24"), timing }];
+
+    const file = buildExport(data({ tasks }), {
+      kind: "day",
+      date: "2026-12-24",
+    });
+
+    expect(file).toContain("- Dentist, 3:00 \u2013 3:30 PM\n");
   });
 
   it("holds the notes in the export of everything only", () => {

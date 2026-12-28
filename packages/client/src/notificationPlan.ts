@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 
 import type { Habit, JournalEvent, Task } from "./api";
 import { countDoneInWeek, isWeekMet, weekAsked } from "./habitWeek";
+import { eventStartsOn } from "./journalEvents";
 import {
   type JournalNotification,
   listsThings,
@@ -15,16 +16,64 @@ const DAYS_AHEAD = 14;
 // Twice the days ahead, so one still showing shares no id with those planned.
 const DAY_IDS = 28;
 const IDS_PER_NOTIFICATION = 100;
-// Above the weekdays, which a name alone uses.
+// A thing's ids are its `number * 100` plus a place.
+// A notification's name alone takes its weekdays, 1 to 7.
 const FIRST_LISTED_ID = 10;
+// An event of its own that's once.
+const ONCE_EVENT_PLACE = 0;
+const HABIT_EVENT_PLACE = 40;
+const TODO_PLACE = 70;
+const WEEKLY_EVENT_PLACE = 72;
 // Roughly what fits on a notification's one title line.
 const TITLE_LINE_LENGTH = 40;
 
 // ============= Ids =============
 
-/** Whether a phone id is of the kind that lists todos or habits. */
+/** Whether a phone id is of a kind that names a todo or a habit. */
 export const isListedId = (id: number): boolean => {
-  return id % IDS_PER_NOTIFICATION >= FIRST_LISTED_ID;
+  const place = id % IDS_PER_NOTIFICATION;
+  const isListed =
+    place >= FIRST_LISTED_ID && place < FIRST_LISTED_ID + DAY_IDS;
+  const isHabitEvent =
+    place >= HABIT_EVENT_PLACE && place < HABIT_EVENT_PLACE + DAY_IDS;
+
+  return isListed || isHabitEvent || place === TODO_PLACE;
+};
+
+// Counted on the calendar date in UTC, so a clock change doesn't shift it.
+const toDayPlace = (date: string): number => {
+  const day = DateTime.fromISO(date, { zone: "utc" });
+  const dayNumber = Math.floor(day.toMillis() / 86_400_000);
+
+  return dayNumber % DAY_IDS;
+};
+
+// Today's and the next fourteen, for the first fourteen still ahead.
+const timesAhead = (time: string, now: DateTime): DateTime[] => {
+  const times = Array.from({ length: DAYS_AHEAD + 1 }, (_, days) => {
+    const date = now.plus({ days }).toISODate()!;
+    return DateTime.fromISO(`${date}T${time}`, { zone: now.zone });
+  });
+
+  return times.filter((at) => at > now).slice(0, DAYS_AHEAD);
+};
+
+// A notification of a name alone, once.
+const toNameAt = (
+  id: number,
+  name: string,
+  at: DateTime,
+): LocalNotificationSchema => {
+  // The title is cut at one line; the large body shows when expanded.
+  const isLong = name.length > TITLE_LINE_LENGTH;
+
+  return {
+    id,
+    title: name,
+    body: "",
+    ...(isLong && { largeBody: name }),
+    schedule: { at: at.toJSDate(), allowWhileIdle: true },
+  };
 };
 
 // ============= Name alone =============
@@ -56,32 +105,70 @@ const toWeekly = (
   };
 };
 
+// ============= Events and todos =============
+
+const eventPlace = (event: JournalEvent, date: string): number => {
+  if (event.habit_id !== null) return HABIT_EVENT_PLACE + toDayPlace(date);
+  if (event.days === null) return ONCE_EVENT_PLACE;
+
+  return WEEKLY_EVENT_PLACE + toDayPlace(date);
+};
+
 /**
- * One notification for each event still ahead that notifies, its name alone.
- * Its id is the `number * 100` no notification uses.
+ * One notification for each time still ahead of each event that notifies, its
+ * name alone: a once one's, and a weekly one's in the next fourteen days. A
+ * habit's takes the habit's name, and none rings for a stopped habit or on a
+ * day it's done.
  */
 export const planEvents = (
   events: JournalEvent[],
+  habits: Habit[],
   now: DateTime,
 ): LocalNotificationSchema[] => {
-  return events.flatMap((event): LocalNotificationSchema[] => {
-    const { number, name, start_date, time, notifies } = event;
-    // All day never rings. A habit's has no name, and none is made yet.
-    if (!notifies || name === null || time === null) return [];
-    const at = DateTime.fromISO(`${start_date}T${time}`, { zone: now.zone });
+  return events.flatMap((event) => {
+    const { number, habit_id, start_date, time, notifies } = event;
+    // All day never rings.
+    if (!notifies || time === null) return [];
+    const habit = habits.find((h) => h.id === habit_id);
+    if (habit_id !== null && !habit?.active) return [];
+    const name = habit === undefined ? event.name! : oneLine(habit.text);
+
+    const startAt = DateTime.fromISO(`${start_date}T${time}`, {
+      zone: now.zone,
+    });
+    const times =
+      event.days === null
+        ? [startAt].filter((at) => at > now)
+        : timesAhead(time, now);
+
+    return times.flatMap((at) => {
+      const date = at.toISODate()!;
+      const isDone = habit?.done_dates.includes(date) ?? false;
+      if (isDone || !eventStartsOn(event, date)) return [];
+
+      const id = number * IDS_PER_NOTIFICATION + eventPlace(event, date);
+      return [toNameAt(id, name, at)];
+    });
+  });
+};
+
+/** One notification for each open todo whose time notifies and is ahead. */
+export const planTasks = (
+  tasks: Task[],
+  now: DateTime,
+): LocalNotificationSchema[] => {
+  return tasks.flatMap((task) => {
+    const { number, text, timing, planned_date, done_date } = task;
+    if (!timing?.notifies || done_date !== null || planned_date === null) {
+      return [];
+    }
+    const at = DateTime.fromISO(`${planned_date}T${timing.time}`, {
+      zone: now.zone,
+    });
     if (at <= now) return [];
 
-    const isLong = name.length > TITLE_LINE_LENGTH;
-
-    return [
-      {
-        id: number * IDS_PER_NOTIFICATION,
-        title: name,
-        body: "",
-        ...(isLong && { largeBody: name }),
-        schedule: { at: at.toJSDate(), allowWhileIdle: true },
-      },
-    ];
+    const id = number * IDS_PER_NOTIFICATION + TODO_PLACE;
+    return [toNameAt(id, oneLine(text), at)];
   });
 };
 
@@ -108,13 +195,10 @@ const isStillAsking = (habit: Habit, date: string): boolean => {
   return countDoneInWeek(habit.done_dates, date) < habit.times_per_week;
 };
 
-// Counted on the calendar date in UTC, so a clock change doesn't shift it.
 const toDayId = (number: number, date: string): number => {
-  const day = DateTime.fromISO(date, { zone: "utc" });
-  const dayNumber = Math.floor(day.toMillis() / 86_400_000);
   const first = number * IDS_PER_NOTIFICATION + FIRST_LISTED_ID;
 
-  return first + (dayNumber % DAY_IDS);
+  return first + toDayPlace(date);
 };
 
 const toDated = (
@@ -161,14 +245,7 @@ export const planListed = (
   const listed = list.filter((n) => n.notifies && listsThings(n, habits));
 
   return listed.flatMap((notification) => {
-    // Today and the next fourteen, for the first fourteen still ahead.
-    const times = Array.from({ length: DAYS_AHEAD + 1 }, (_, days) => {
-      const date = now.plus({ days }).toISODate()!;
-      return DateTime.fromISO(`${date}T${notification.time}`, {
-        zone: now.zone,
-      });
-    });
-    const ahead = times.filter((at) => at > now).slice(0, DAYS_AHEAD);
+    const ahead = timesAhead(notification.time, now);
     const firing = ahead.filter((at) => notification.days.includes(at.weekday));
 
     return firing.map((at) => toDated(notification, tasks, habits, at));

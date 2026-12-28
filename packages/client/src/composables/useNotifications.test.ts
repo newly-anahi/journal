@@ -84,7 +84,6 @@ const water: NotificationFields = {
   todos: false,
   habitIds: [],
 };
-const todos = { ...water, name: "Morning", todos: true };
 
 // ============= The server and the phone =============
 
@@ -248,19 +247,14 @@ describe("useNotifications", () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
-  it("waits for the todos only when one that rings lists them", async () => {
-    const { createNotification, updateNotification } = await load();
+  it("writes nothing until the todos are in: they say which have a time", async () => {
+    const { createNotification } = await load();
     app.habitsLoaded.value = true;
     await createNotification("water", water);
     await settle();
-    expect(writtenNames()).toEqual(["Water"]);
-
-    written.mockClear();
-    await createNotification("todos", todos);
-    await settle();
     expect(written).not.toHaveBeenCalled();
 
-    await updateNotification("todos", { notifies: false });
+    app.tasksLoaded.value = true;
     await settle();
     expect(writtenNames()).toEqual(["Water"]);
   });

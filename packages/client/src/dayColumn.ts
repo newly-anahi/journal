@@ -1,7 +1,8 @@
 import { DateTime } from "luxon";
 
-import type { JournalEvent } from "./api";
+import type { Habit, JournalEvent, Task } from "./api";
 import { eventsOn, eventTitle } from "./calendarEvents";
+import { eventCovers, eventStartsOn, shiftDay } from "./journalEvents";
 import type { JournalNotification } from "./notifications";
 import type { CalendarEvent } from "./shell";
 
@@ -20,13 +21,29 @@ const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 const MINUTE_MILLIS = 60_000;
 const DAY_MILLIS = DAY_MINUTES * MINUTE_MILLIS;
 
-/** One of the journal's own events with a time of day. */
-export type TimedEvent = JournalEvent & { time: string; minutes: number };
+/** What of the journal's the calendar draws, notifications aside. */
+export type Journal = {
+  events: JournalEvent[];
+  tasks: Task[];
+  habits: Habit[];
+};
 
-type Source =
+/** One of the journal's own events, as drawn for the day `on`. */
+type JournalSource = {
+  kind: "journal";
+  journalEvent: JournalEvent;
+  /** The one it's for, null for an event with a name. */
+  habit: Habit | null;
+  /** The day this one starts on. */
+  on: string;
+  done: boolean;
+};
+
+export type Source =
   | { kind: "event"; event: CalendarEvent }
   | { kind: "notification"; notification: JournalNotification }
-  | { kind: "journal"; journalEvent: TimedEvent };
+  | JournalSource
+  | { kind: "todo"; task: Task; done: boolean };
 
 type Span = Source & { start: number; end: number };
 
@@ -35,13 +52,9 @@ type Laned = Span & { top: number; bottom: number; lane: number };
 /** Drawn from `top` to `bottom`, in the `lane`th of `lanes` equal widths. */
 export type TimedItem = Laned & { lanes: number };
 
-export type DayItems = { allDay: CalendarEvent[]; timed: TimedItem[] };
+export type DayItems = { allDay: Source[]; timed: TimedItem[] };
 
 // ============= Days =============
-
-const shiftDay = (date: string, days: number): string => {
-  return DateTime.fromISO(date, { zone: "utc" }).plus({ days }).toISODate()!;
-};
 
 /** The first and last day of the calendar. */
 export const calendarRange = (today: string) => {
@@ -99,27 +112,28 @@ const eventSpan = (
   return { kind: "event", event, start, end };
 };
 
-// The parts on `date` of time blocked from that day or the one before.
-const blockedParts = (
+// The parts on `date` of a time that starts that day or the one before.
+const timedParts = (
   date: string,
   time: string,
   minutes: number,
   startsOn: (day: string) => boolean,
-): { start: number; end: number }[] => {
+): { start: number; end: number; on: string }[] => {
   const [hour, minute] = time.split(":").map(Number);
   const startOfDay = hour! * 60 + minute!;
 
   return [-1, 0].flatMap((offset) => {
-    if (!startsOn(shiftDay(date, offset))) return [];
+    const on = shiftDay(date, offset);
+    if (!startsOn(on)) return [];
 
     const from = startOfDay + offset * DAY_MINUTES;
     const start = Math.max(0, from);
     const end = Math.min(DAY_MINUTES, from + minutes);
-    return end <= start ? [] : [{ start, end }];
+    return end <= start ? [] : [{ start, end, on }];
   });
 };
 
-// A notification's weekly blocked time on `date`.
+// A notification's weekly time on `date`.
 const notificationSpans = (
   notification: JournalNotification,
   date: string,
@@ -131,28 +145,67 @@ const notificationSpans = (
     const { weekday } = DateTime.fromISO(day, { zone: "utc" });
     return days.includes(weekday);
   };
-  const parts = blockedParts(date, time, minutes, startsOn);
+  const parts = timedParts(date, time, minutes, startsOn);
 
-  return parts.map((part) => ({
+  return parts.map(({ start, end }) => ({
     kind: "notification",
     notification,
-    ...part,
+    start,
+    end,
   }));
 };
 
-const isTimed = (journalEvent: JournalEvent): journalEvent is TimedEvent => {
-  return journalEvent.time !== null && journalEvent.minutes !== null;
+// None for a habit that's gone, or stopped on a day not gone.
+const journalSource = (
+  journalEvent: JournalEvent,
+  on: string,
+  habits: Habit[],
+  today: string,
+): JournalSource | undefined => {
+  const source = { kind: "journal" as const, journalEvent, on };
+  const { habit_id } = journalEvent;
+  if (habit_id === null) return { ...source, habit: null, done: false };
+
+  const habit = habits.find((h) => h.id === habit_id);
+  if (habit === undefined || (!habit.active && on >= today)) return undefined;
+
+  return { ...source, habit, done: habit.done_dates.includes(on) };
 };
 
-// An all-day one isn't drawn: nothing makes one yet.
-const journalSpans = (journalEvent: JournalEvent, date: string): Span[] => {
-  if (!isTimed(journalEvent)) return [];
-
-  const startsOn = (day: string) => day === journalEvent.start_date;
+const journalSpans = (
+  journalEvent: JournalEvent,
+  date: string,
+  habits: Habit[],
+  today: string,
+): Span[] => {
   const { time, minutes } = journalEvent;
-  const parts = blockedParts(date, time, minutes, startsOn);
+  if (time === null || minutes === null) return [];
 
-  return parts.map((part) => ({ kind: "journal", journalEvent, ...part }));
+  const startsOn = (day: string) => eventStartsOn(journalEvent, day);
+  const parts = timedParts(date, time, minutes, startsOn);
+
+  return parts.flatMap(({ start, end, on }) => {
+    const source = journalSource(journalEvent, on, habits, today);
+    return source === undefined ? [] : [{ ...source, start, end }];
+  });
+};
+
+// A todo's time, on the day it's planned for, done or not.
+const todoSpans = (task: Task, date: string): Span[] => {
+  const { timing, planned_date } = task;
+  if (timing === null) return [];
+
+  const startsOn = (day: string) => day === planned_date;
+  const parts = timedParts(date, timing.time, timing.minutes, startsOn);
+  const done = task.done_date !== null;
+
+  return parts.map(({ start, end }) => ({
+    kind: "todo",
+    task,
+    done,
+    start,
+    end,
+  }));
 };
 
 // An event that sits in the all-day strip: all day, or a day long or more.
@@ -160,13 +213,24 @@ const lastsDay = (event: CalendarEvent): boolean => {
   return event.allDay || event.end - event.start >= DAY_MILLIS;
 };
 
-/** The events in the all-day strip of `date`. */
+/** What the all-day strip of `date` holds, the phone's events first. */
 export const allDayOn = (
   date: string,
   events: CalendarEvent[],
+  journal: Journal,
+  today: string,
   zone = "system",
-): CalendarEvent[] => {
-  return eventsOn(events, date, zone).filter(lastsDay);
+): Source[] => {
+  const phone = eventsOn(events, date, zone).filter(lastsDay);
+  const own = journal.events.flatMap((journalEvent) => {
+    const isAllDay = journalEvent.time === null;
+    if (!isAllDay || !eventCovers(journalEvent, date)) return [];
+
+    const source = journalSource(journalEvent, date, journal.habits, today);
+    return source === undefined ? [] : [source];
+  });
+
+  return [...phone.map((event) => ({ kind: "event" as const, event })), ...own];
 };
 
 // Those drawn over each other, in a chain, share one set of widths.
@@ -205,79 +269,89 @@ const layOut = (spans: Span[], shortest: number): TimedItem[] => {
 };
 
 /**
- * The day's events and blocked time: each of the journal's own, and each notification with a
- * length on none of the days before `today`. A box is `shortest` minutes long
- * at least.
+ * What the column of `date` holds: the events, the todos with a time, and each
+ * notification with a length on none of the days before `today`. A box is
+ * `shortest` minutes long at least.
  */
 export const dayItems = (
   date: string,
   events: CalendarEvent[],
   notifications: JournalNotification[],
-  journalEvents: JournalEvent[],
+  journal: Journal,
   today: string,
   zone = "system",
   shortest = SHORTEST_MINUTES,
 ): DayItems => {
-  const allDay: CalendarEvent[] = [];
-  const spans: Span[] = [];
+  const allDay = allDayOn(date, events, journal, today, zone);
 
-  for (const event of eventsOn(events, date, zone)) {
-    if (event.allDay || lastsDay(event)) {
-      allDay.push(event);
-    } else {
-      spans.push(eventSpan(event, date, zone));
-    }
-  }
+  const spans: Span[] = eventsOn(events, date, zone).flatMap((event) =>
+    event.allDay || lastsDay(event) ? [] : [eventSpan(event, date, zone)],
+  );
   if (date >= today) {
     spans.push(...notifications.flatMap((n) => notificationSpans(n, date)));
   }
-  spans.push(...journalEvents.flatMap((e) => journalSpans(e, date)));
+  spans.push(
+    ...journal.events.flatMap((e) =>
+      journalSpans(e, date, journal.habits, today),
+    ),
+    ...journal.tasks.flatMap((task) => todoSpans(task, date)),
+  );
 
   return { allDay, timed: layOut(spans, shortest) };
 };
 
-/** What a timed thing is called on screen. */
-export const timedTitle = (item: Source): string => {
+/** What a thing is called on screen. */
+export const itemTitle = (item: Source): string => {
   switch (item.kind) {
     case "event":
       return eventTitle(item.event);
     case "notification":
       return item.notification.name;
     case "journal":
-      // A habit's has no name of its own.
-      return item.journalEvent.name ?? "";
+      return item.habit?.text ?? item.journalEvent.name ?? "";
+    case "todo":
+      return item.task.text;
   }
 };
 
+export const isItemDone = (item: Source): boolean => {
+  return (item.kind === "journal" || item.kind === "todo") && item.done;
+};
+
 /**
- * The first thing of `today` that starts after `nowMinutes`, an event or blocked
- * time, `start` in minutes on the clock. All-day events have no time.
+ * The first thing of `today` that starts after `nowMinutes`: an event, a
+ * habit's included, a todo or a notification with a length, none of them done.
+ * `start` is in minutes on the clock. All-day events have no time.
  */
 export const nextTimed = (
   today: string,
   nowMinutes: number,
   events: CalendarEvent[],
   notifications: JournalNotification[],
-  journalEvents: JournalEvent[],
+  journal: Journal,
   zone = "system",
 ): { start: number; title: string } | undefined => {
   const { allDay, timed } = dayItems(
     today,
     events,
     notifications,
-    journalEvents,
+    journal,
     today,
     zone,
   );
   // A timed event of a day or more sits with the all-day ones.
-  const long = allDay.flatMap((event) =>
-    event.allDay ? [] : [eventSpan(event, today, zone)],
+  const long = allDay.flatMap((item) =>
+    item.kind !== "event" || item.event.allDay
+      ? []
+      : [eventSpan(item.event, today, zone)],
   );
-  const ahead = [...long, ...timed].filter((span) => span.start > nowMinutes);
+  const ahead = [...long, ...timed].filter(
+    (span) => span.start > nowMinutes && !isItemDone(span),
+  );
   const next = ahead.sort((a, b) => a.start - b.start).at(0);
   if (next === undefined) return undefined;
 
-  return { start: next.start, title: timedTitle(next) };
+  return { start: next.start, title: itemTitle(next) };
 };
 
 /** An event's color as a style may take it, undefined for any other text. */

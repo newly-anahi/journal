@@ -3,15 +3,16 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import type { JournalEvent } from "./api";
+import type { Habit, JournalEvent, Task } from "./api";
 import {
   calendarDates,
   dayFromQuery,
   dayItems,
   eventColor,
   hourAt,
+  itemTitle,
+  type Journal,
   nextTimed,
-  timedTitle,
 } from "./dayColumn";
 import type { JournalNotification } from "./notifications";
 import type { CalendarEvent } from "./shell";
@@ -19,6 +20,55 @@ import type { CalendarEvent } from "./shell";
 const ZONE = "America/New_York";
 // A Thursday.
 const TODAY = "2026-12-24";
+
+const journalOf = (fields: Partial<Journal> = {}): Journal => ({
+  events: [],
+  tasks: [],
+  habits: [],
+  ...fields,
+});
+const NONE = journalOf();
+
+const own = (fields: Partial<JournalEvent> = {}): JournalEvent => ({
+  id: "e",
+  number: 1,
+  name: "dentist",
+  habit_id: null,
+  start_date: TODAY,
+  end_date: null,
+  time: "09:00",
+  minutes: 60,
+  notifies: true,
+  days: null,
+  until_date: null,
+  ...fields,
+});
+
+const habit = (fields: Partial<Habit> = {}): Habit => ({
+  id: "run",
+  text: "Run",
+  minimum: null,
+  times_per_week: 3,
+  active: true,
+  done_dates: [],
+  weeks: [],
+  ...fields,
+});
+
+const todo = (fields: Partial<Task> = {}): Task => ({
+  id: "t",
+  number: 1,
+  text: "Post",
+  done_date: null,
+  planned_date: TODAY,
+  description: null,
+  location: null,
+  checklist: [],
+  repeat: null,
+  timing: { time: "14:00", minutes: 30, notifies: true },
+  created_at: "2026-12-24T10:00:00.000Z",
+  ...fields,
+});
 
 const timed = (
   title: string,
@@ -58,8 +108,8 @@ const block = (
 });
 
 const widths = (events: CalendarEvent[]) =>
-  dayItems(TODAY, events, [], [], TODAY, ZONE).timed.map((item) => [
-    timedTitle(item),
+  dayItems(TODAY, events, [], NONE, TODAY, ZONE).timed.map((item) => [
+    itemTitle(item),
     item.lane,
     item.lanes,
   ]);
@@ -69,7 +119,7 @@ const hours = (
   events: CalendarEvent[],
   blocks: JournalNotification[] = [],
 ) =>
-  dayItems(date, events, blocks, [], TODAY, ZONE).timed.map((item) => [
+  dayItems(date, events, blocks, NONE, TODAY, ZONE).timed.map((item) => [
     item.start / 60,
     item.end / 60,
   ]);
@@ -120,7 +170,7 @@ describe("sharing the width", () => {
       today("next", "09:30", "10:30"),
     ];
 
-    const [short] = dayItems(TODAY, events, [], [], TODAY, ZONE).timed;
+    const [short] = dayItems(TODAY, events, [], NONE, TODAY, ZONE).timed;
 
     expect([short!.end, short!.bottom]).toEqual([550, 585]);
     expect(widths(events)).toEqual([
@@ -132,7 +182,7 @@ describe("sharing the width", () => {
   it("keeps a short one at the day's end inside it", () => {
     const events = [timed("late", `${TODAY}T23:50`, "2026-12-25T00:00")];
 
-    const [late] = dayItems(TODAY, events, [], [], TODAY, ZONE).timed;
+    const [late] = dayItems(TODAY, events, [], NONE, TODAY, ZONE).timed;
 
     expect([late!.top, late!.bottom]).toEqual([1395, 1440]);
   });
@@ -156,7 +206,7 @@ describe("across midnight", () => {
     const event = timed("long", `${TODAY}T12:00`, "2026-12-25T12:00");
 
     const days = [TODAY, "2026-12-25"].map((date) =>
-      dayItems(date, [event], [], [], TODAY, ZONE),
+      dayItems(date, [event], [], NONE, TODAY, ZONE),
     );
 
     expect(days.map((d) => [d.allDay.length, d.timed.length])).toEqual([
@@ -166,7 +216,7 @@ describe("across midnight", () => {
   });
 });
 
-describe("blocked time", () => {
+describe("a notification's time", () => {
   it("is on its weekdays, not on a day gone", () => {
     const blocks = [block("09:00", 60)];
 
@@ -241,31 +291,48 @@ describe("nextTimed", () => {
   const at = (title: string, start: string, end: string) => {
     return timed(title, `${TODAY}T${start}`, `${TODAY}T${end}`);
   };
-  const block = (name: string, time: string): JournalNotification => ({
-    id: name,
-    number: 1,
-    name,
-    time,
-    minutes: 30,
-    days: [4, 5],
-    notifies: false,
-    todos: false,
-    habitIds: [],
-  });
+  const mine = (name: string, time: string) => {
+    return own({ id: name, name, time, minutes: 30 });
+  };
   const next = (
     events: CalendarEvent[],
-    blocks: JournalNotification[] = [],
+    journal: Partial<Journal> = {},
     now = NOON,
-  ) => nextTimed(TODAY, now, events, blocks, [], ZONE);
+  ) => nextTimed(TODAY, now, events, [], journalOf(journal), ZONE);
 
-  it("takes the soonest of events and blocks", () => {
+  it("takes the soonest of the phone's events and the journal's", () => {
     const events = [at("dentist", "13:30", "14:00")];
 
-    expect(next(events, [block("gym", "15:00")])).toEqual({
+    expect(next(events, { events: [mine("gym", "15:00")] })).toEqual({
       start: 13 * 60 + 30,
       title: "dentist",
     });
-    expect(next(events, [block("lunch", "12:30")])?.title).toBe("lunch");
+    expect(next(events, { events: [mine("lunch", "12:30")] })?.title).toBe(
+      "lunch",
+    );
+  });
+
+  it("takes a notification with a length, as the calendar draws it", () => {
+    const events = [at("dentist", "13:30", "14:00")];
+    const gym = [block("12:30", 60)];
+    const next = (notifications: JournalNotification[]) =>
+      nextTimed(TODAY, NOON, events, notifications, NONE, ZONE)?.title;
+
+    expect(next(gym)).toBe("block");
+    expect(next([block("12:30", null)])).toBe("dentist");
+  });
+
+  it("counts todos with a time and habits' events, none done", () => {
+    const events = [own({ name: null, habit_id: "run", time: "13:00" })];
+    const tasks = [todo()];
+
+    expect(next([], { events, tasks, habits: [habit()] })?.title).toBe("Run");
+
+    const done = [habit({ done_dates: [TODAY] })];
+    expect(next([], { events, tasks, habits: done })?.title).toBe("Post");
+
+    const ticked = [todo({ done_date: TODAY })];
+    expect(next([], { events, tasks: ticked, habits: done })).toBeUndefined();
   });
 
   it("skips one going on, and one at this very minute", () => {
@@ -288,11 +355,13 @@ describe("nextTimed", () => {
     };
     const events = [at("gone", "09:00", "10:00"), after, allDay];
 
-    expect(next(events, [block("early", "08:00")])).toBeUndefined();
+    expect(next(events, { events: [mine("early", "08:00")] })).toBeUndefined();
   });
 
   it("takes a late one, and one a day or longer", () => {
-    const late = [block("late", "23:30"), block("later", "23:50")];
+    const late = {
+      events: [mine("late", "23:30"), mine("later", "23:50")],
+    };
     const trip = timed("trip", `${TODAY}T18:00`, "2026-12-26T09:00");
 
     expect(next([], late)?.title).toBe("late");
@@ -300,67 +369,120 @@ describe("nextTimed", () => {
   });
 });
 
-describe("one-off events", () => {
-  const once = (
-    start_date: string,
-    time: string,
-    minutes = 60,
-    name = "dentist",
-  ): JournalEvent => ({
-    id: name,
-    number: 1,
-    name,
-    start_date,
-    time,
-    minutes,
-    notifies: true,
-    habit_id: null,
-    end_date: null,
-    days: null,
-    until_date: null,
-  });
-  const drawn = (date: string, blocks: JournalEvent[]) =>
-    dayItems(date, [], [], blocks, TODAY, ZONE).timed.map((item) => [
-      timedTitle(item),
-      item.start / 60,
-      item.end / 60,
-    ]);
+describe("the journal's own events", () => {
+  const drawn = (date: string, journal: Partial<Journal>) =>
+    dayItems(date, [], [], journalOf(journal), TODAY, ZONE).timed.map(
+      (item) => [itemTitle(item), item.start / 60, item.end / 60],
+    );
 
   it("is on its own day, a day gone too", () => {
-    const blocks = [once("2026-12-17", "09:00")];
+    const events = [own({ start_date: "2026-12-17" })];
 
-    expect(drawn("2026-12-17", blocks)).toEqual([["dentist", 9, 10]]);
-    expect(drawn("2026-12-24", blocks)).toEqual([]);
+    expect(drawn("2026-12-17", { events })).toEqual([["dentist", 9, 10]]);
+    expect(drawn("2026-12-24", { events })).toEqual([]);
   });
 
   it("is on both days across midnight", () => {
-    const blocks = [once(TODAY, "23:00", 120)];
+    const events = [own({ time: "23:00", minutes: 120 })];
 
-    expect(drawn(TODAY, blocks)).toEqual([["dentist", 23, 24]]);
-    expect(drawn("2026-12-25", blocks)).toEqual([["dentist", 0, 1]]);
+    expect(drawn(TODAY, { events })).toEqual([["dentist", 23, 24]]);
+    expect(drawn("2026-12-25", { events })).toEqual([["dentist", 0, 1]]);
   });
 
   it("keeps its time on the clock the day that changes", () => {
-    const blocks = [once("2027-03-14", "09:00")];
+    const events = [own({ start_date: "2027-03-14" })];
 
-    expect(drawn("2027-03-14", blocks)).toEqual([["dentist", 9, 10]]);
+    expect(drawn("2027-03-14", { events })).toEqual([["dentist", 9, 10]]);
   });
 
-  it("is next when it starts first, and not once started", () => {
-    const events = [today("call", "15:00", "16:00")];
-    const blocks = [once(TODAY, "13:00")];
-    const next = (now: number) =>
-      nextTimed(TODAY, now * 60, events, [], blocks, ZONE)?.title;
+  it("repeats on its weekdays, days gone too, until its last", () => {
+    const events = [
+      own({ start_date: "2026-12-10", days: [4], until_date: "2026-12-31" }),
+    ];
+    const shown = ["2026-12-10", "2026-12-17", "2026-12-31", "2027-01-07"].map(
+      (date) => drawn(date, { events }).length,
+    );
 
-    expect(next(12)).toBe("dentist");
-    expect(next(13)).toBe("call");
+    expect(shown).toEqual([1, 1, 1, 0]);
+  });
+
+  it("draws a stopped habit's on days gone alone", () => {
+    const events = [
+      own({ name: null, habit_id: "run", start_date: "2026-12-17", days: [4] }),
+    ];
+    const habits = [habit({ active: false })];
+
+    expect(drawn("2026-12-17", { events, habits })).toEqual([["Run", 9, 10]]);
+    expect(drawn(TODAY, { events, habits })).toEqual([]);
+    expect(drawn("2026-12-31", { events, habits })).toEqual([]);
+  });
+
+  it("marks a habit's done for its own day only", () => {
+    const events = [
+      own({ name: null, habit_id: "run", days: [4], time: "23:00" }),
+    ];
+    const journal = journalOf({
+      events,
+      habits: [habit({ done_dates: [TODAY] })],
+    });
+    const done = (date: string) =>
+      dayItems(date, [], [], journal, TODAY, ZONE).timed.map(
+        (item) => item.kind === "journal" && item.done,
+      );
+
+    expect(done(TODAY)).toEqual([true]);
+    expect(done("2026-12-31")).toEqual([false]);
+  });
+
+  it("puts all-day ones in the strip, several days long", () => {
+    const events = [
+      own({
+        time: null,
+        minutes: null,
+        notifies: false,
+        end_date: "2026-12-26",
+      }),
+    ];
+    const strip = ["2026-12-23", TODAY, "2026-12-26", "2026-12-27"].map(
+      (date) => {
+        const journal = journalOf({ events });
+        const items = dayItems(date, [], [], journal, TODAY, ZONE);
+        return [items.allDay.length, items.timed.length];
+      },
+    );
+
+    expect(strip).toEqual([
+      [0, 0],
+      [1, 0],
+      [1, 0],
+      [0, 0],
+    ]);
+  });
+});
+
+describe("a todo's time", () => {
+  const drawn = (date: string, task: Task) =>
+    dayItems(date, [], [], journalOf({ tasks: [task] }), TODAY, ZONE).timed.map(
+      (item) => [itemTitle(item), item.start / 60],
+    );
+
+  it("is drawn on its planned day alone, ticked or left undone", () => {
+    const left = todo({ planned_date: "2026-12-22" });
+
+    expect(drawn("2026-12-22", left)).toEqual([["Post", 14]]);
+    expect(drawn(TODAY, left)).toEqual([]);
+    expect(drawn(TODAY, todo({ done_date: TODAY }))).toEqual([["Post", 14]]);
+  });
+
+  it("isn't drawn without one", () => {
+    expect(drawn(TODAY, todo({ timing: null }))).toEqual([]);
   });
 });
 
 describe("the smallest box", () => {
   it("is as long as asked, and ends by midnight", () => {
     const events = [today("late", "23:50", "23:55")];
-    const [late] = dayItems(TODAY, events, [], [], TODAY, ZONE, 75).timed;
+    const [late] = dayItems(TODAY, events, [], NONE, TODAY, ZONE, 75).timed;
 
     expect([late!.top, late!.bottom]).toEqual([24 * 60 - 75, 24 * 60]);
   });

@@ -288,9 +288,12 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - When one thing happens: all day or timed, once or on picked weekdays from `start_date`, of its own name or for one habit
   - A weekly one's first day is the first of its `days` from `start_date` on
   - Only an all-day one that isn't weekly has an `end_date`, after `start_date`, and an all-day one never rings
-  - The screens make timed one-offs only so far, as blocked time
+  - The calendar makes and changes them. A habit's takes the habit's name
+    - "This and later ones" on a weekly one sets `until_date` to the day before. With no day left before it, the event is deleted
 - Notifications
-  - The phone schedules every one itself, events too: the server never rings
+  - The phone schedules every one itself, events' and todos' times too: the server never rings
+  - A weekly event is planned 14 days ahead. A done todo, or a habit done that day, doesn't ring
+  - Lock takes off the alarms that name a todo or a habit
   - `time` is the phone's local time, with no date or zone
   - Android names an alarm by a number, made from `number`
 - Single user, so nothing is owner-scoped
@@ -393,7 +396,8 @@ Exists today
 - Markdown export (a day, a week or all days) is built in the client from decrypted data
   - All three are asked for in Settings, and each saves everything unsaved first
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
-  - The one of all days also holds the notes and lists the notifications and the one-off events
+  - The one of all days also holds the notes and lists the notifications and the events
+  - A todo's time stands beside it
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -424,6 +428,9 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Todos: a day lists a few, Lists has all by day: Earlier, Today, Coming up, No date
   - Week lists them under its seven days: a day gone its done ones, today those and its open planned ones, a day to come its planned ones
   - A todo's dialog picks its day: today, tomorrow, no day, or a date
+    - With a day it can have a time: start, end and whether it notifies
+      - A new one for today starts at the next full hour, 11 PM at the latest, for another day at 9 AM
+    - Its row says the time, unless it's carried over from an earlier day
 - Habits are on Today, in Week and under Lists
   - A habit's minimum, when set, shows under its name
   - Notifications are under the habits in Lists
@@ -439,20 +446,27 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
     - With a keyboard, the arrow keys move them
   - Two fingers zoom the hours, from a whole day on the screen to twice the usual height. Kept on the device
   - All-day events are a thin line until opened, then three lines at most, which scroll
-  - A notification's blocked time and a one-off block have each their own color
+  - The journal's events, todos and habits are rose, notifications lavender
   - Times show as AM and PM, exports too. They're stored as `HH:mm`
   - A day to come holds only the todos planned for it, and a button to see it in the columns
     - A tick there is dated today
-  - The phone's Google events, and blocked time
-    - Each notification with a length, on none of the days gone, and each one-off block, on its own day
-  - A tap on an empty hour, today or later, opens "Block time": once, or every week as a new notification
-    - A one-off block opens the same form, to change or delete it
-    - One that rings does so once, at its start, its name alone
+  - The phone's Google events, the journal's events, todos with a time, and notifications with a length
+    - A notification is drawn on none of the days gone
+    - A stopped habit's events are drawn on days gone alone
+    - All-day events are in the strip, with Google's
+  - A tap on an empty hour, or on the opened all-day strip, today or later, opens "New event": an event, a todo or a habit
+    - A todo is a new one or an open one, which gets that day and time
+    - It's all day or a start and end, once or every week on picked days, and can notify unless all day
+  - A tap on an event opens the same form, to change or delete it. A weekly one's change is for all of them, days gone too
+    - Deleting a weekly one asks "This and later ones" or "All of them"
+  - A todo or a habit has a tick on its box where the box is 44px tall or more, and a "Done" in what it opens
+    - A todo's is dated today. A habit's is for that day, none for a day to come
+    - Done: struck through and paler
   - What didn't load, or can't be read, is said above the columns
   - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links
     - "Open in calendar" opens it in the phone's calendar app, on that day of a repeating one
     - An app installed earlier doesn't show it
-- Today has a line under the day's name: the next event or blocked time that starts before midnight. It opens the calendar
+- Today has a line under the day's name: the next event, habit's event, todo with a time or notification with a length that starts before midnight, none done. It opens the calendar
 - On this day: a line at the bottom of a day linking to a month ago and to the same day in earlier years
 - Component breakdown and the `api.ts` pattern: `packages/client/CLAUDE.md`
 - Server conventions: `packages/server/CLAUDE.md`
@@ -644,7 +658,8 @@ Then events of the journal's own
 
 `db/events` > `client/events`
 
-- `block` became `event`, renamed with its rows and numbers, and todos gained a time. The screens don't offer either yet
+- `block` became `event`, renamed with its rows and numbers, and todos gained a time
+- The calendar's form makes events, todos and habits' events, and a todo's form has a time
 
 Later, separate item
 

@@ -16,7 +16,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `src/router.ts` -- every route, and the guard (setup, login, status-load failure)
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
-  - Entries, tasks, habits, notifications, one-off blocks of time, notes, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
+  - Entries, tasks, habits, notifications, events, notes, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
   - An entry's answers, voice notes and photos load with that entry
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
@@ -53,9 +53,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An open photo swipes to the day's others
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
-  - On today, one line under the name for the next event or blocked time that starts before midnight. It opens the calendar
+  - On today, one line under the name for the next thing with a time in the calendar that starts before midnight and isn't done. It opens the calendar
     - The day waits at most a second for it. After that it says "Loading calendar..." until the answer is in
-    - Events or blocked time that failed to load: the line says so. Events Android doesn't allow are left out without a word
+    - Any of it failed to load: the line says so. Events Android doesn't allow are left out without a word
 - A day to come is a screen of its own: its todos alone, and a button to that day in the calendar
   - A tick there is dated today
   - It turns into the day's screen when the day arrives
@@ -70,11 +70,16 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
       - What another device added to it since stays
     - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
 - Calendar: 1 day, 3 days or Month. The view used last is kept on the device
-  - 1 and 3 days are columns of hours, a year each way: the events of the phone's calendars, Google's among them, and blocked time
-    - Blocked time is each notification with an end, from today on, and each one-off block on its own day, days gone too
-      - A tap on an empty hour, today or later, opens "Block time": once, or every week, which makes a notification for that weekday
-      - A tap on a one-off block opens the same form, to change or delete it
-      - Each of the two has its own color
+  - 1 and 3 days are columns of hours, a year each way: the events of the phone's calendars, Google's among them, the journal's own events, todos with a time, and notifications with an end
+    - An event of the journal's is when one thing happens: once or weekly, timed or all day, under its own name or for one habit
+      - A todo is drawn itself, never an event pointing at it
+      - A notification is drawn from today on, a stopped habit's event only on days gone
+    - A tap on an empty hour, or on the opened all-day strip, today or later, opens one form for an event, a todo or a habit's event
+      - It makes no notification. For a todo it makes a new one, or gives an open one that day and time
+      - A tap on an event of the journal's opens the same form, on a todo the todo's own dialog
+      - A change to a weekly one is for all of them, days gone too. Deleting one asks: "This and later ones" or "All of them"
+    - A todo and a habit's event are ticked on their box where it's 44px tall or more, or in what it opens
+      - A todo's tick is dated today. A habit's is for that day, so there's none on a day to come
     - A swipe moves the days only when nearly level, within 30 degrees. Any other scrolls the hours
       - Each day is its own spring: a pull of a quarter of the width snaps to the next, letting go slides back to the day held
       - 1 day moves one day a swipe, 3 days as many as the pull takes
@@ -82,17 +87,17 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - A day's all-day events are one thin line, in the first one's color, until it or the arrow beside it is tapped
     - What didn't load, or isn't allowed, is said above the columns: a day is never empty without a word
       - So is each Google calendar shown on the phone but not synced to it, by name
-    - A tap on an event opens it to read. "Open in calendar" there opens it in the phone's calendar app
+    - A tap on one of the phone's events opens it to read. "Open in calendar" there opens it in the phone's calendar app
       - An app installed earlier doesn't show that button
-    - Events stay in memory: never sent to the server, exported or stored on the device
-    - An event's text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
+    - The phone's events stay in memory: never sent to the server, exported or stored on the device
+    - Their text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
   - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts
     - A day tapped in the grid opens 3 days from it. One past the columns' year opens its own screen, as a favorite or a search result does
     - The search finds notes too, by name or line, in a part of their own under the days
     - A long press on a day up to today in the grid marks it a favorite, or unmarks it
 - Settings: theme, export, Lock
 - Exports are markdown files, made on the device from Settings: every day, or the day or week of a picked date
-  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications and one-off blocks
+  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications and the journal's events
     - A saved mood shows only here: no screen sets or shows one
   - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
@@ -108,7 +113,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
   - A form: `FormDialog`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
-  - A pick from a longer list: `PickDialog`. A yes or no: `Confirm` around a button, else `AskDialog`
+  - A pick from a longer list: `PickDialog`, in a form a plain `select`. A yes or no: `Confirm` around a button, else `AskDialog`
 - `PhoneList` frames each list in Lists but the notifications, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
 - Rose means it can be tapped. A picture that only says something is lavender (`--color-flower`)
@@ -125,6 +130,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Kept until the save works, its editor open or not. One that failed goes out again once the server is reachable
   - In memory only: a page reload loses it
 - A form dialog, like a habit's or a todo's, sends nothing until Save
+  - Except the "Done" on one opened from the calendar, saved as it's tapped
   - A failed save leaves it open with what was typed. Closing it asks before dropping any change
   - Anything new carries its own id, so saving again after a lost reply adds no second one
 - Writes to one entry, task or draft run one at a time, so a late response can't put old text back
@@ -164,26 +170,28 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Notifications
 
-- Only inside the Android app: a browser shows them only as blocked time, in today's next line and in the calendar, which opens their screens and can add one
+- Only inside the Android app: a browser shows only those with an end, in today's next line and in the calendar, which opens their screens
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is in the journal, their names encrypted
 - One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits
   - The end is stored as a length. One before the start is the next day's
-  - Off only stops it ringing: its blocked time stays in the calendar, and its habits still name it in Lists
-  - Made in Lists, or by the calendar's "Block time". Each has a screen of its own, where its switches and habits save as they're tapped. Its dialog holds only name, start, end and days
+  - Off only stops it ringing: one with an end stays in the calendar, and its habits still name it in Lists
+  - Made in Lists. Each has a screen of its own, where its switches and habits save as they're tapped. Its dialog holds only name, start, end and days
   - Which habits it holds is picked on its screen or in a habit's dialog
 - One with no todos and no active habit repeats weekly, for good, and says its name alone
   - One weekly notification per weekday, so yesterday's, still showing, doesn't silence today's
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes
   - With nothing left to list it still fires, its name alone
   - As this phone last knew them: a todo added elsewhere shows after the app is next opened
-  - Lock and a lost session take these off the phone: the names are for whoever is unlocked
-- A one-off block set to notify rings once, at its start, its name alone. Lock leaves it
+- An event or a todo with a time can ring too, at its start, its name alone. Not one done, nor a stopped habit's
+  - A weekly event is scheduled 14 days ahead, since it can start later or end
+- Lock and a lost session take every alarm that names a todo or a habit off the phone: the names are for whoever is unlocked
+  - Those of an event of its own name, or a notification that lists nothing, stay
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
-- Android refuses notifications: the list is kept, nothing is scheduled, and Lists, each one's screen and the "Block time" form with its Notify on say so
+- Android refuses notifications: the list is kept, nothing is scheduled, and Lists, each one's screen, and an event's or todo's form with Notify on say so
 - A tap on one opens today, unless a dialog is open
-- Every page load, return to the app, and change to the notifications, one-off blocks, todos or habits schedules them all again: a force stop drops alarms
-  - Only once the notifications, blocks and habits have loaded, and the todos when one that rings lists them. A locked or offline start leaves what is set
+- Every page load, return to the app, and change to the notifications, events, todos or habits schedules them all again: a force stop drops alarms
+  - Only once all four have loaded. A locked or offline start leaves what is set
 - An installed app too old for a plugin hides what needs it
 
 ## Tasks
@@ -198,6 +206,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A notification: open ones planned for its day or in the 6 days before
 - Carrying over is display only: nothing rewrites `planned_date`
 - One dialog adds and edits a whole todo, its checklist included
+- One planned for a day can have a time: a start, an end and whether it notifies. "No date" takes it off
+  - Its row says the time, but not once it's carried over
 - A todo can repeat, set in its dialog. Ticking it has the server make the next one
   - The tick sends the next one's checklist, unticked: the server can't untick ciphertext
   - After that tick, or any untick, the list is loaded again: the next one appears or goes
