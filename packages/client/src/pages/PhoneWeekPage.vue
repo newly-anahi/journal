@@ -12,7 +12,7 @@ import PhoneWeekNote from "../components/PhoneWeekNote.vue";
 import { useEntries } from "../composables/useEntries";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
-import { useWhenArrived } from "../composables/usePage";
+import { useLoadOnArrival } from "../composables/usePage";
 import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { useWeekNotes } from "../composables/useWeekNotes";
@@ -36,8 +36,8 @@ const { loaded: entriesLoaded, loadError, loadEntries } = useEntries();
 const { loaded: habitsLoaded, loadHabits } = useHabits();
 const habitsLoad = useLoad();
 // Loading habits opens the week: not for a page standing by.
-const whenArrived = useWhenArrived();
-if (!habitsLoaded.value) whenArrived(() => habitsLoad.load(loadHabits));
+const loadOnArrival = useLoadOnArrival();
+loadOnArrival(habitsLoaded, () => habitsLoad.load(loadHabits));
 
 const { loaded: tasksLoaded, loadTasks } = useTasks();
 const tasksLoad = useLoad();

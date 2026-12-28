@@ -1,7 +1,7 @@
 import { computed, watch, type Ref } from "vue";
 
 import { useLoad } from "./useLoad";
-import { useWhenArrived } from "./usePage";
+import { useLoadOnArrival } from "./usePage";
 
 /**
  * Loads a section's list, on a page standing by once it arrives. `settle` is
@@ -14,9 +14,9 @@ export function useSectionLoad(
 ) {
   const { error, load } = useLoad();
   const retry = () => load(run);
-  const whenArrived = useWhenArrived();
+  const loadOnArrival = useLoadOnArrival();
   // A page standing by asks for nothing more.
-  if (!loaded.value) whenArrived(retry);
+  loadOnArrival(loaded, retry);
 
   const failure = computed(() => (loaded.value ? null : error.value));
 

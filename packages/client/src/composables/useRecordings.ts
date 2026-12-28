@@ -93,6 +93,9 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   // The last one started here, for leaving the entry.
   let ownAbort: AbortController | undefined;
 
+  // Counts the times the page was left: a clip asked for before doesn't play.
+  let timesLeft = 0;
+
   function stopPlaying() {
     if (playing.value) URL.revokeObjectURL(playing.value.url);
     playing.value = null;
@@ -155,9 +158,12 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     fetching.value = recording.id;
     error.value = null;
     actionKey.value = targetKey(recording.prompt_response_id);
+    const asked = timesLeft;
 
     try {
       const blob = await api.recording.audio(recording.id, recording.mime_type);
+      if (asked !== timesLeft) return;
+
       stopPlaying();
       playing.value = { id: recording.id, url: URL.createObjectURL(blob) };
     } catch (e) {
@@ -274,6 +280,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   watch(useArrived(), (isHere) => {
     if (isHere) return;
 
+    timesLeft += 1;
     stopPlaying();
     stopOwnTranscription();
   });

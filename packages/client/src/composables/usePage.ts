@@ -29,13 +29,19 @@ export const usePage = (): Page => {
 /** Whether the page is the one shown. */
 export const useArrived = () => usePage().arrived;
 
-/** Returns a function that runs `run` now, or once the page has arrived. */
-export function useWhenArrived() {
+/**
+ * Returns a function that runs `load` unless `loaded`: now, or as the page
+ * arrives, going by `loaded` then.
+ */
+export function useLoadOnArrival() {
   const arrived = useArrived();
 
-  return (run: () => unknown): void => {
+  return (loaded: Ref<boolean>, load: () => unknown): void => {
+    const loadMissing = () => {
+      if (!loaded.value) load();
+    };
     if (arrived.value) {
-      run();
+      loadMissing();
       return;
     }
 
@@ -43,7 +49,7 @@ export function useWhenArrived() {
       if (!isHere) return;
 
       stop();
-      run();
+      loadMissing();
     });
   };
 }

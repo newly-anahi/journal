@@ -2,11 +2,12 @@
 // and two must never run at once, each takes about 1 GB of a phone's memory.
 // Guards uploading: a clip exists nowhere else until the server has it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { effectScope, ref } from "vue";
+import { createApp, effectScope, ref } from "vue";
 
 import { api, type Recording } from "../api";
 import { forgetMemory } from "../memory";
 import { transcribe } from "../transcriber";
+import { pageKey } from "./usePage";
 import { useRecordings } from "./useRecordings";
 import { type Destination, useUnsent } from "./useUploads";
 
@@ -93,6 +94,31 @@ describe("loading", () => {
     await entry.uploadRecording(new Blob(["sound"]), "audio/webm", 1000, body);
 
     expect(entry.loadError.value).toBe("offline");
+  });
+});
+
+describe("playing", () => {
+  it("doesn't start on a page left while its audio loaded", async () => {
+    let arrive: (audio: Blob) => void;
+    vi.mocked(api.recording.audio).mockImplementation(
+      () => new Promise((resolve) => (arrive = resolve)),
+    );
+    const arrived = ref(true);
+    const app = createApp({});
+    app.provide(pageKey, { arrived, name: null, setIn: () => {} });
+    const scope = effectScope();
+    scopes.push(scope);
+    const entry = app.runWithContext(() =>
+      scope.run(() => useRecordings(ref("entry"))),
+    )!;
+
+    const playing = entry.playRecording(recording("a"));
+    arrived.value = false;
+    await settle();
+    arrive!(new Blob());
+    await playing;
+
+    expect(entry.playing.value).toBeNull();
   });
 });
 
