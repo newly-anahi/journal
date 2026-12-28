@@ -1,8 +1,10 @@
 // Guards the week's count: a habit hidden or misreported shows no error.
+import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import type { Habit } from "./api";
-import { dayHabits } from "./dayHabits";
+import { dayHabits, habitCards, laterTimes } from "./dayHabits";
+import type { JournalNotification } from "./notifications";
 
 // A Thursday, its week Dec 20 to 26.
 const TODAY = "2026-12-24";
@@ -116,5 +118,72 @@ describe("a stopped habit", () => {
     expect(rows(stopped([], asked), "2026-12-18")).toHaveLength(1);
     expect(rows(stopped(["2026-12-10"]), "2026-12-10")).toHaveLength(1);
     expect(rows(stopped([], asked), "2026-12-10")).toEqual([]);
+  });
+});
+
+describe("the card for later today", () => {
+  // A Thursday, ISO weekday 4.
+  const nine = DateTime.fromISO(`${TODAY}T09:00`);
+
+  const notification = (
+    time: string,
+    fields: Partial<JournalNotification> = {},
+  ): JournalNotification => ({
+    id: time,
+    number: 1,
+    time,
+    days: [4],
+    notifies: true,
+    name: "Pills",
+    minutes: null,
+    todos: false,
+    habitIds: ["habit"],
+    ...fields,
+  });
+
+  it("takes a habit by its first notification of the day, silent or not", () => {
+    const silent = notification("21:00", { notifies: false });
+    const times = (...list: JournalNotification[]) => [
+      ...laterTimes(list, nine),
+    ];
+
+    expect(times(notification("22:00"), silent)).toEqual([["habit", "21:00"]]);
+    expect(times(silent, notification("08:00"))).toEqual([]);
+    expect(times(notification("09:00"))).toEqual([]);
+    expect(times(notification("21:00", { days: [5] }))).toEqual([]);
+  });
+
+  const named = (id: string, cantWait: boolean, active = true) => ({
+    habit: { ...habit(7, []), id, active },
+    done: false,
+    cantWait,
+  });
+  const shown = (cards: ReturnType<typeof habitCards>) =>
+    cards.map((card) => [card.kind, card.rows.map((row) => row.habit.id)]);
+
+  it("stands last, by time, holding those that can't wait too", () => {
+    const rows = [
+      named("night", true),
+      named("read", true),
+      named("walk", false),
+      named("tea", false),
+    ];
+    const later = new Map([
+      ["night", "22:00"],
+      ["tea", "20:00"],
+    ]);
+
+    expect(shown(habitCards(rows, later))).toEqual([
+      ["needed", ["read"]],
+      ["can-wait", ["walk"]],
+      ["later", ["tea", "night"]],
+    ]);
+  });
+
+  it("draws no empty card, and leaves a stopped habit out of it", () => {
+    const later = new Map([["old", "22:00"]]);
+    const rows = [named("old", false, false)];
+
+    expect(shown(habitCards(rows, later))).toEqual([["can-wait", ["old"]]]);
   });
 });

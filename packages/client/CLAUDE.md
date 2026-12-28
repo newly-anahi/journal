@@ -40,8 +40,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Today fills up to five todos with other open ones, and hides a habit whose week was done before today
     - A repeating todo planned for a later day isn't one of them until that day
     - Held ones take their room first, and keep it until the screen is left, even once let go
-  - Today's habits come in two cards under one heading: first those that can't be skipped today without missing the week's number, then the rest. All of one kind: one card
+  - Today's habits come in up to three cards under one heading: those that can't be skipped today without missing the week's number, the rest, and those for later today
     - One whose number is already out of reach stays in the first
+    - For later: its first notification today, a silent one too, is still to come, even if it can't be skipped. By time, which its row says
+      - Worked out only when Today opens or the app comes back, so no row moves under a finger
     - Today's own tick isn't counted, so ticking never moves a row
   - On today, a long press on an open todo or habit holds it: its row is highlighted in its place. Several can be held
     - Ends on a tick for today, on any screen, a second long press, or midnight. A tick on a past day's screen leaves it
@@ -65,7 +67,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
 - Lists: todos, habits with the notifications under them, question sets, the bucket list, notes and lessons, each added and edited here. A tick counts for today
   - Five places in one row: notes and lessons, still two lists, share one, with a switch on top
-  - A note is one page of text, its first line its name. Its box saves as it's typed
+  - A note is one text, its first line its name. Its screen has a box for the name, up to the first line break, and one for the rest. Both save as they're typed
     - Saved blank, it's deleted, and its bin does just that: a delete is a draft too, kept until it works
       - What another device added to it since stays
     - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
@@ -178,6 +180,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 ## Notifications
 
 - They ring only inside the Android app. A browser shows only those with an end, in today's next line and in the calendar, which opens their forms
+  - Today's habits for later have their notification's time there too, with an end or not
 - The phone schedules them itself, so they fire with the server unreachable
 - The list of them is in the journal, their names encrypted
 - One kind: a name, a start, weekdays, on/off, and optionally an end, the day's todos and habits

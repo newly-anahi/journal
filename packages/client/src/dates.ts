@@ -8,6 +8,7 @@ const FULL_DAY_FORMAT = "cccc d LLLL yyyy";
 export const WEEKDAYS_SHOWN = [7, 1, 2, 3, 4, 5, 6];
 const HEADER_DAY_FORMAT = "ccc d LLL";
 const DAY_OF_MONTH_FORMAT = "ccc d";
+const CHANGED_DAY_FORMAT = "LLL d";
 const RECORDING_TIME_FORMAT = "d LLL, h:mm a";
 const VOICE_NOTE_NAME_FORMAT = "yyyy-MM-dd-'voice-note'-HHmm";
 // How a time is shown. What's stored stays "HH:mm".
@@ -154,6 +155,18 @@ export const formatDayOfMonth = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(
     DAY_OF_MONTH_FORMAT,
   );
+};
+
+/** "Dec 27" from a timestamp, with the year when it isn't `today`'s. */
+export const formatChangedDay = (
+  isoTimestamp: string,
+  today: string,
+): string => {
+  const day = DateTime.fromISO(isoTimestamp);
+  const isThisYear = day.year === Number(today.slice(0, 4));
+  const year = isThisYear ? "" : ", yyyy";
+
+  return day.toFormat(`${CHANGED_DAY_FORMAT}${year}`);
 };
 
 /** "Thu 24 Dec" from a `YYYY-MM-DD` date, with the year when it isn't `today`'s. */

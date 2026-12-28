@@ -439,6 +439,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Lists has five places in a row: Todos, Habits, Bucket, Questions, Notes
   - Notes holds two lists, notes and lessons, picked on top of it
 - Notes are under Lists, each a screen of its own, named by its first line. An emptied one is deleted
+  - Its screen has a box for the name, up to the first line break, and one for the rest
 - The bucket list is on a day only with something ticked on it, or when it didn't load
 - Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
   - `PhoneDayPage` loads the day's recordings once and provides them, each strip filters its own
@@ -831,6 +832,10 @@ Later, separate item
   - A gap inside one card read as poor spacing
   - One can't wait when the days left in its week, today included, are no more than the days it still needs
   - Today's own tick isn't counted, so ticking never moves a row
+- 2026-12-28: a habit whose first notification today hasn't come yet has a third card, last, by time
+  - The owner: pills for the night "just take up space" among what can be done now
+  - A silent notification counts: it says when
+  - Rows change card only when Today opens or the app comes back to it, never by a tick
 - 2026-12-27: the bucket list is on a day only when something was ticked on it
   - Ticking and adding happen in Lists: a day had too much to scroll through
 - 2026-12-27: a day's photos are part of its Diary, with no heading of their own

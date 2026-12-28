@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ListRow, Section } from "@journal/ui-common";
+import { Icon, ListRow, Section } from "@journal/ui-common";
+import { Calendar } from "lucide-vue-next";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 
@@ -51,11 +52,12 @@ const hasFailed = computed(() => {
   return eventsFailed || journalError.value !== null;
 });
 
+// What there is to say: how the load went, or the next thing and its time.
 const line = computed(() => {
   // Past midnight this screen is yesterday's.
   if (now.value.date !== props.date) return null;
-  if (!isLoaded.value) return "Loading calendar...";
-  if (hasFailed.value) return "Calendar didn't load";
+  if (!isLoaded.value) return { text: "Loading calendar..." };
+  if (hasFailed.value) return { text: "Calendar didn't load" };
 
   const next = nextTimed(
     props.date,
@@ -67,7 +69,7 @@ const line = computed(() => {
   if (next === undefined) return null;
 
   const time = formatTime(clockTimeAt(next.start));
-  return `Next: ${time} ${next.title}`;
+  return { text: next.title, at: ` at ${time}` };
 });
 
 function open() {
@@ -78,17 +80,43 @@ function open() {
 <template>
   <Section v-if="ready && line !== null">
     <ListRow opens @open="open">
-      <span class="line">{{ line }}</span>
+      <template #start>
+        <Icon :icon="Calendar" :size="20" class="calendar" />
+      </template>
+      <span class="next">
+        <span v-if="line.at !== undefined" class="heard">Next: </span>
+        <span class="line">{{ line.text }}</span>
+        <span v-if="line.at !== undefined" class="at">{{ line.at }}</span>
+      </span>
     </ListRow>
   </Section>
 </template>
 
 <style scoped lang="scss">
-// A title is someone else's, of any length.
+.calendar {
+  flex-shrink: 0;
+  color: var(--color-flower);
+}
+.next {
+  display: flex;
+}
+// A title is someone else's, of any length: the time stays.
 .line {
-  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.at {
+  flex-shrink: 0;
+  white-space: pre;
+}
+// Off screen, for a screen reader.
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 </style>

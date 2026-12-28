@@ -78,6 +78,7 @@ export function useNotes() {
 export function useNoteBox(id: string) {
   const box = useTextBox(noteDrafts, id, () => storedOf(id)?.text);
   const stored = computed(() => storedOf(id) !== undefined);
+  const changedAt = computed(() => storedOf(id)?.updated_at);
 
   // Deleting is saving it blank: kept until it works, after earlier saves.
   const remove = () => {
@@ -85,5 +86,5 @@ export function useNoteBox(id: string) {
     box.flush();
   };
 
-  return { ...box, stored, remove };
+  return { ...box, stored, changedAt, remove };
 }

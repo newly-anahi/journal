@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { AddRow, Section } from "@journal/ui-common";
-import { computed, ref } from "vue";
+import { DateTime } from "luxon";
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 
 import type { Habit } from "../api";
 import { useHabits } from "../composables/useHabits";
+import { useNotifications } from "../composables/useNotifications";
 import { useSectionLoad } from "../composables/useSectionLoad";
 import { useToday } from "../composables/useToday";
-import { dayHabits } from "../dayHabits";
+import { formatTime } from "../dates";
+import {
+  dayHabits,
+  habitCards,
+  type HabitCard,
+  laterTimes,
+} from "../dayHabits";
 import { sortHabits } from "../sort";
 import HabitDialog from "./HabitDialog.vue";
 import PhoneDaySection from "./PhoneDaySection.vue";
@@ -26,18 +34,54 @@ const rows = computed(() =>
   dayHabits(sortHabits(habits.value), props.date, props.today),
 );
 const hasActiveHabit = computed(() => habits.value.some((h) => h.active));
-// Today those that can't wait have a card first. Another day has none.
-const needed = computed(() => rows.value.filter((row) => row.cantWait));
-const canWait = computed(() => rows.value.filter((row) => !row.cantWait));
-// Two cards only once rows show and there are some of each.
-const isSplit = computed(
-  () =>
-    props.ready &&
-    failure.value === null &&
-    needed.value.length > 0 &&
-    canWait.value.length > 0,
+
+// ============= Cards =============
+
+const CARD_LABELS: Record<HabitCard["kind"], string> = {
+  needed: "Needed today",
+  "can-wait": "Can wait",
+  later: "Later today",
+};
+
+const { notifications, loaded: notificationsLoaded } = useNotifications();
+
+// Today's habits whose notification hadn't come, when last taken.
+const later = shallowRef(new Map<string, string>());
+// Not waited for: without the notifications, no card for later.
+const takeLater = () => {
+  const now = DateTime.now();
+  const isTaken = props.date === now.toISODate() && notificationsLoaded.value;
+  later.value = isTaken ? laterTimes(notifications.value, now) : new Map();
+};
+
+// Only as the day shows and on a return: never under a finger.
+watch(
+  () => props.ready,
+  (ready) => {
+    if (ready) takeLater();
+  },
+  { immediate: true },
 );
-const firstRows = computed(() => (isSplit.value ? needed.value : rows.value));
+const onVisibilityChange = () => {
+  if (document.visibilityState === "visible" && props.ready) takeLater();
+};
+document.addEventListener("visibilitychange", onVisibilityChange);
+onBeforeUnmount(() => {
+  document.removeEventListener("visibilitychange", onVisibilityChange);
+});
+
+const cards = computed(() => habitCards(rows.value, later.value));
+const firstRows = computed(() => cards.value[0]?.rows ?? []);
+// Further cards show only with the rows.
+const moreCards = computed(() =>
+  props.ready && failure.value === null ? cards.value.slice(1) : [],
+);
+const firstLabel = computed(() => {
+  const first = cards.value[0];
+  if (first === undefined || moreCards.value.length === 0) return undefined;
+
+  return CARD_LABELS[first.kind];
+});
 
 // Read as the day goes: past midnight nothing here can be held.
 const currentDay = useToday();
@@ -58,7 +102,7 @@ const opened = ref<Habit | null>(null);
       :is-empty="rows.length === 0"
       :failure="failure === null ? null : `Habits didn't load: ${failure}`"
       :retry="retry"
-      :aria-label="isSplit ? 'Needed today' : undefined"
+      :aria-label="firstLabel"
     >
       <AddRow
         v-if="rows.length === 0 && !hasActiveHabit"
@@ -73,19 +117,26 @@ const opened = ref<Habit | null>(null);
           :habit="row.habit"
           :date="date"
           :done="row.done"
+          :note="row.time === undefined ? undefined : formatTime(row.time)"
           week
           :holdable="date === currentDay"
           @open="opened = row.habit"
         />
       </template>
     </PhoneDaySection>
-    <Section v-if="isSplit" class="can-wait" aria-label="Can wait">
+    <Section
+      v-for="card in moreCards"
+      :key="card.kind"
+      class="more"
+      :aria-label="CARD_LABELS[card.kind]"
+    >
       <PhoneHabitRow
-        v-for="row in canWait"
+        v-for="row in card.rows"
         :key="row.habit.id"
         :habit="row.habit"
         :date="date"
         :done="row.done"
+        :note="row.time === undefined ? undefined : formatTime(row.time)"
         week
         :holdable="date === currentDay"
         @open="opened = row.habit"
@@ -111,7 +162,7 @@ const opened = ref<Habit | null>(null);
   margin: 0;
   padding-block: 0.75rem;
 }
-.can-wait {
+.more {
   margin-top: 1rem;
 }
 </style>

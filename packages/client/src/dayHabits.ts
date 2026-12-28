@@ -1,5 +1,16 @@
+import type { DateTime } from "luxon";
+
 import type { Habit } from "./api";
 import { countDoneInWeek, weekAsked, weekOf } from "./habitWeek";
+import { type JournalNotification, sortByTime } from "./notifications";
+
+type DayRow = { habit: Habit; done: boolean; cantWait: boolean };
+
+export type HabitCard = {
+  kind: "needed" | "can-wait" | "later";
+  /** A row for later has the time its notification comes. */
+  rows: (DayRow & { time?: string })[];
+};
 
 /** An active habit, or one ticked on `date`. */
 const isActiveOrDone = (habit: Habit, date: string): boolean => {
@@ -46,4 +57,50 @@ export const dayHabits = (habits: Habit[], date: string, today: string) => {
     ({ habit, done }) =>
       done || countDoneInWeek(habit.done_dates, today) < habit.times_per_week,
   );
+};
+
+/**
+ * Each habit whose first notification of `now`'s day is still to come, and its
+ * time. A silent notification counts.
+ */
+export const laterTimes = (
+  notifications: JournalNotification[],
+  now: DateTime,
+): Map<string, string> => {
+  const ofDay = notifications.filter((n) => n.days.includes(now.weekday));
+  const first = new Map<string, string>();
+  sortByTime(ofDay).forEach(({ time, habitIds }) => {
+    habitIds.forEach((id) => {
+      if (!first.has(id)) first.set(id, time);
+    });
+  });
+
+  const clock = now.toFormat("HH:mm");
+  return new Map([...first].filter(([, time]) => time > clock));
+};
+
+/**
+ * The cards a day's rows stand in, in order, none empty: those that can't
+ * wait, the rest, then the active ones `later` holds, by time.
+ */
+export const habitCards = (
+  rows: DayRow[],
+  later: ReadonlyMap<string, string>,
+): HabitCard[] => {
+  const timed = rows.map((row) => {
+    const time = row.habit.active ? later.get(row.habit.id) : undefined;
+    return { ...row, time };
+  });
+  const now = timed.filter((row) => row.time === undefined);
+  const ahead = timed.filter((row) => row.time !== undefined);
+
+  const cards: HabitCard[] = [
+    { kind: "needed", rows: now.filter((row) => row.cantWait) },
+    { kind: "can-wait", rows: now.filter((row) => !row.cantWait) },
+    {
+      kind: "later",
+      rows: ahead.sort((a, b) => a.time!.localeCompare(b.time!)),
+    },
+  ];
+  return cards.filter((card) => card.rows.length > 0);
 };
