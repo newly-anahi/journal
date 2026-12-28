@@ -9,7 +9,7 @@ import {
 import { createDrafts } from "../drafts";
 import { isGone } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
-import { createReload } from "../reload";
+import { createReload, createSharedLoad } from "../reload";
 
 // Module-level singleton: every screen shares one list.
 const tasks = ref<Task[]>([]);
@@ -17,10 +17,12 @@ const loaded = ref(false);
 // One task's writes run in order: a late response would put old fields back.
 const inOrder = createKeyedQueue();
 
-async function loadTasks() {
+async function fetchTasks() {
   tasks.value = await api.task.list();
   loaded.value = true;
 }
+
+const loadTasks = createSharedLoad(fetchTasks);
 
 const refreshTasks = createReload(tasks, () => api.task.list());
 

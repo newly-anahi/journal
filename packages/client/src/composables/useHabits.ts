@@ -8,16 +8,18 @@ import {
 } from "../api";
 import { createDrafts } from "../drafts";
 import { isGone } from "../errors";
-import { createReload } from "../reload";
+import { createReload, createSharedLoad } from "../reload";
 
 // Module-level singleton: every screen shares one list.
 const habits = ref<Habit[]>([]);
 const loaded = ref(false);
 
-async function loadHabits() {
+async function fetchHabits() {
   habits.value = await api.habit.list();
   loaded.value = true;
 }
+
+const loadHabits = createSharedLoad(fetchHabits);
 
 const refreshHabits = createReload(habits, () => api.habit.list());
 

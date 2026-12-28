@@ -26,7 +26,9 @@ const now = useNow();
 
 // Null in a browser, and in an app too old to read them.
 const calendar = calendarEventsAvailable
-  ? useCalendarEvents(() => ({ first: props.date, last: props.date }))
+  ? useCalendarEvents(() => ({ first: props.date, last: props.date }), {
+      isKept: true,
+    })
   : null;
 
 const {

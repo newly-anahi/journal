@@ -9,6 +9,7 @@ import { useAuth } from "./composables/useAuth";
 import { useConnection } from "./composables/useConnection";
 import { useEntries } from "./composables/useEntries";
 import PhoneLayout from "./layouts/PhoneLayout.vue";
+import { loadAhead } from "./loadAhead";
 import { restoreUploads } from "./restoreUploads";
 import { matchSystemBars } from "./shell";
 
@@ -53,6 +54,8 @@ watch(
 
     loadEntries();
     restoreUploads();
+    // It waits for what the first screen asks for.
+    loadAhead();
   },
   { immediate: true },
 );

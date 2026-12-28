@@ -13,3 +13,26 @@ export const markReachable = (): void => {
 export const markUnreachable = (): void => {
   unreachable.value = true;
 };
+
+// ============= Requests out =============
+
+// Long enough for a screen to start its next request.
+const QUIET_MS = 50;
+
+let requestsOut = 0;
+
+export const countRequest = async <T>(request: Promise<T>): Promise<T> => {
+  requestsOut += 1;
+  try {
+    return await request;
+  } finally {
+    requestsOut -= 1;
+  }
+};
+
+/** Resolves once no request has been out for a moment. */
+export const whenQuiet = async (): Promise<void> => {
+  do {
+    await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
+  } while (requestsOut > 0);
+};

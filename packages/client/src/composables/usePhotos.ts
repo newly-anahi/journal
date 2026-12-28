@@ -12,11 +12,12 @@ import {
 
 import { api, type Photo } from "../api";
 import { download } from "../download";
+import { createEntryLists } from "../entryLists";
 import { messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
+import { onForget, unlessForgotten } from "../memory";
 import { uploadWritten } from "../keptUploads";
 import { pickedTimes, shrinkPhoto } from "../photoFile";
-import { createReload } from "../reload";
 import { useEntries } from "./useEntries";
 import {
   addUpload,
@@ -78,6 +79,60 @@ const addPhotos = (files: File[], strip: Destination): Promise<void> => {
   });
 };
 
+// ============= Kept in memory =============
+
+/** Every entry's photos kept in memory. */
+export const photoLists = createEntryLists<Photo>((entryId) =>
+  api.photo.list(entryId),
+);
+
+watch(
+  lastPhoto,
+  (uploaded) => {
+    if (uploaded) photoLists.add(uploaded.entry_id, uploaded);
+  },
+  { flush: "sync" },
+);
+
+// Images by photo id, and those being fetched.
+const images = new Map<string, Blob>();
+const arriving = new Map<string, Promise<Blob>>();
+onForget(() => {
+  images.clear();
+  arriving.clear();
+});
+
+export const heldImage = (id: string): Blob | undefined => images.get(id);
+
+/** The photo's image, from memory or fetched once however many ask. */
+export const imageOf = (id: string): Promise<Blob> => {
+  const held = images.get(id);
+  if (held) return Promise.resolve(held);
+
+  const running = arriving.get(id);
+  if (running) return running;
+
+  const fetched = unlessForgotten(() => api.photo.image(id))
+    .then((blob) => {
+      images.set(id, blob);
+      return blob;
+    })
+    .finally(() => arriving.delete(id));
+  arriving.set(id, fetched);
+  return fetched;
+};
+
+/** Resolves once no image is on its way. */
+export const imagesArrived = async (): Promise<void> => {
+  await Promise.allSettled(arriving.values());
+};
+
+/** Drops every image but those of `ids`: they're big. */
+export const keepImages = (ids: Set<string>): void => {
+  const others = [...images.keys()].filter((id) => !ids.has(id));
+  others.forEach((id) => images.delete(id));
+};
+
 // ============= One day's =============
 
 const byPickedTime = (a: DayPhoto, b: DayPhoto): number => {
@@ -90,41 +145,31 @@ export function usePhotos(
   entryId: Ref<string | undefined>,
   strip: Destination,
 ) {
-  const photos = ref<Photo[]>([]);
+  const photos = computed(() => photoLists.listOf(entryId.value));
   // True once the entry's list loaded.
-  const loaded = ref(false);
+  const loaded = computed(() => photoLists.isLoaded(entryId.value));
   // Why the list didn't load, until a load works. `error` is the actions'.
   const loadError = ref<string | null>(null);
   const error = ref<string | null>(null);
   const downloading = ref(false);
   let isDisposed = false;
 
-  const list = (id: string | undefined) =>
-    id === undefined ? Promise.resolve([]) : api.photo.list(id);
-
   async function loadPhotos(id: string) {
+    // Behind a list already shown, a failure says nothing.
+    const isShown = photoLists.isLoaded(id);
     try {
-      const listed = await list(id);
-      if (entryId.value !== id) return;
-
-      const listedIds = new Set(listed.map((p) => p.id));
-
-      // One uploaded during the load may be missing from its answer.
-      const uploaded = photos.value.filter((p) => !listedIds.has(p.id));
-      photos.value = [...listed, ...uploaded];
-      loaded.value = true;
-      loadError.value = null;
+      await photoLists.ask(id);
+      if (entryId.value === id) loadError.value = null;
     } catch (e) {
-      if (entryId.value === id) loadError.value = messageOf(e);
+      if (entryId.value === id && !isShown) loadError.value = messageOf(e);
     }
   }
-
-  const reloadList = createReload(photos, () => list(entryId.value));
 
   /** The list again, and the images that didn't load. */
   async function reload() {
     retryImages();
-    await reloadList();
+    const id = entryId.value;
+    if (id !== undefined) await photoLists.ask(id);
   }
 
   /** The first load again, after it failed, and the images that didn't load. */
@@ -132,20 +177,6 @@ export function usePhotos(
     retryImages();
     if (entryId.value !== undefined) await loadPhotos(entryId.value);
   }
-
-  watch(
-    lastPhoto,
-    (uploaded) => {
-      if (!uploaded || uploaded.entry_id !== entryId.value) return;
-
-      // The entry's list may have loaded it already.
-      const known = photos.value.some((p) => p.id === uploaded.id);
-      if (known) return;
-
-      photos.value = [...photos.value, uploaded];
-    },
-    { flush: "sync" },
-  );
 
   // Oldest pick first. A saved one wins over its unsent copy.
   const items = computed<DayPhoto[]>(() => {
@@ -181,7 +212,7 @@ export function usePhotos(
     unloaded.delete(id);
 
     try {
-      const blob = await api.photo.image(id);
+      const blob = await imageOf(id);
       const isWanted = items.value.some((item) => item.id === id);
       if (!isDisposed && isWanted) urls.set(id, URL.createObjectURL(blob));
     } catch {
@@ -212,9 +243,11 @@ export function usePhotos(
         if (urls.has(item.id) || unloaded.has(item.id)) return;
 
         // A just-saved one keeps the URL made from its unsent copy.
-        if (item.unsent) {
-          urls.set(item.id, URL.createObjectURL(item.unsent.blob));
-        } else loadImage(item.id);
+        const blob = item.unsent?.blob ?? heldImage(item.id);
+        if (blob) urls.set(item.id, URL.createObjectURL(blob));
+        else loadImage(item.id);
+        // Kept, so the saved photo needs no fetch on the next visit.
+        if (item.unsent) images.set(item.id, item.unsent.blob);
       });
     },
     { immediate: true },
@@ -244,8 +277,11 @@ export function usePhotos(
     discardUnsent(id);
 
     try {
+      // Read before the wait: an unsent one isn't in the list.
+      const owner = entryId.value;
       await api.photo.remove(id);
-      photos.value = photos.value.filter((p) => p.id !== id);
+      if (owner !== undefined) photoLists.remove(owner, id);
+      images.delete(id);
       // The day may hold nothing now.
       useEntries()
         .reloadEntries()
@@ -258,8 +294,6 @@ export function usePhotos(
   watch(
     entryId,
     (id) => {
-      photos.value = [];
-      loaded.value = false;
       loadError.value = null;
       error.value = null;
       if (id !== undefined) loadPhotos(id);

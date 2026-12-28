@@ -15,6 +15,7 @@ import { useTasks } from "../composables/useTasks";
 import { useToday } from "../composables/useToday";
 import { calendarRange } from "../dayColumn";
 import { dayTodos } from "../dayTodos";
+import { loadAhead } from "../loadAhead";
 
 // A day to come: what's planned for it, and nothing else. A tick is today's.
 const props = defineProps<{ date: string }>();
@@ -25,11 +26,11 @@ const today = useToday();
 const { tasks, loaded, loadTasks } = useTasks();
 // Once in or failed.
 const ready = ref(false);
-const { failure, retry } = useSectionLoad(
-  loaded,
-  loadTasks,
-  () => (ready.value = true),
-);
+const { failure, retry } = useSectionLoad(loaded, loadTasks, () => {
+  ready.value = true;
+  // The days before it may be a swipe away.
+  loadAhead({ date: props.date, today: today.value });
+});
 
 const todos = computed(() => {
   const rows = dayTodos(tasks.value, props.date, today.value);

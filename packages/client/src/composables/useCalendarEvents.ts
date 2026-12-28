@@ -7,6 +7,7 @@ import {
   withoutCopies,
 } from "../calendarEvents";
 import { messageOf } from "../errors";
+import { onForget } from "../memory";
 import {
   type CalendarEvent,
   calendarPermission,
@@ -17,11 +18,21 @@ import {
 } from "../shell";
 import { onAppReturn } from "./useAppReturn";
 
+type Read = { events: CalendarEvent[]; calendars: DeviceCalendar[] };
+
+// The last read of each range asked to be kept.
+const keptReads = new Map<string, Read>();
+onForget(() => keptReads.clear());
+
 /**
  * The phone's calendar over the days `range` gives, held in memory only. Loads
  * at once and on each return to the app, until the calling scope ends.
+ * With `isKept`, starts from the range's last read while it loads.
  */
-export function useCalendarEvents(range: () => DayRange) {
+export function useCalendarEvents(
+  range: () => DayRange,
+  { isKept = false } = {},
+) {
   // Null until Android has said.
   const permission = ref<PermissionState | null>(null);
   // Only ever replaced whole: years of events, none wrapped.
@@ -41,6 +52,15 @@ export function useCalendarEvents(range: () => DayRange) {
     return permission.value !== "granted" || loaded.value;
   });
 
+  const keyOf = ({ first, last }: DayRange) => `${first}/${last}`;
+  const before = isKept ? keptReads.get(keyOf(range())) : undefined;
+  if (before) {
+    permission.value = "granted";
+    events.value = before.events;
+    calendars.value = before.calendars;
+    loaded.value = true;
+  }
+
   async function load() {
     const mine = ++latest;
     try {
@@ -51,6 +71,7 @@ export function useCalendarEvents(range: () => DayRange) {
       if (state !== "granted") {
         events.value = [];
         calendars.value = [];
+        keptReads.delete(keyOf(range()));
         loaded.value = false;
         error.value = null;
         return;
@@ -65,6 +86,10 @@ export function useCalendarEvents(range: () => DayRange) {
       calendars.value = readList;
       loaded.value = true;
       error.value = null;
+      if (isKept) {
+        const read = { events: events.value, calendars: readList };
+        keptReads.set(keyOf(range()), read);
+      }
     } catch (e) {
       if (mine === latest) error.value = messageOf(e);
     }

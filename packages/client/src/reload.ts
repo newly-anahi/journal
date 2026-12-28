@@ -59,3 +59,14 @@ export const createFirstLoad = <T extends { id: string }>(
     list.value = [...unwritten, ...kept];
   };
 };
+
+/** Makes `load` share its run: a call while one is out gets that one. */
+export const createSharedLoad = (load: () => Promise<void>) => {
+  let running: Promise<void> | undefined;
+
+  return (): Promise<void> => {
+    running ??= load().finally(() => (running = undefined));
+
+    return running;
+  };
+};

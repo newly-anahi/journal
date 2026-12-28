@@ -11,9 +11,9 @@ import {
 
 import { api, type Recording } from "../api";
 import { download } from "../download";
+import { createEntryLists } from "../entryLists";
 import { messageOf } from "../errors";
 import { recordingFilename } from "../recordingFile";
-import { createReload } from "../reload";
 import { transcribe } from "../transcriber";
 import { useEntries } from "./useEntries";
 import {
@@ -43,6 +43,20 @@ const byRecordingTime = (list: Recording[]): Recording[] => {
   );
 };
 
+/** Every entry's voice notes kept in memory. */
+export const recordingLists = createEntryLists<Recording>(
+  (entryId) => api.recording.list(entryId),
+  { sort: byRecordingTime },
+);
+
+watch(
+  lastRecording,
+  (uploaded) => {
+    if (uploaded) recordingLists.add(uploaded.entry_id, uploaded);
+  },
+  { flush: "sync" },
+);
+
 // One at a time for the whole app: each run takes around 1 GB of memory.
 const transcription = ref<Transcription | null>(null);
 let transcriptionAbort: AbortController | undefined;
@@ -60,12 +74,12 @@ export const targetKey = (promptResponseId: string | null | undefined) => {
 
 // One entry's recordings, body and prompts together. Revokes the playing clip's
 // object URL when another clip replaces it or the owner unmounts.
-// State is per entry, except the clips not yet sent. Loads once there is an
-// entry id, and empties itself when it goes.
+// The list is from memory at once when it is there, and asked for once there is
+// an entry id.
 export function useRecordings(entryId: Ref<string | undefined>) {
-  const recordings = ref<Recording[]>([]);
+  const recordings = computed(() => recordingLists.listOf(entryId.value));
   // True once the entry's list loaded.
-  const loaded = ref(false);
+  const loaded = computed(() => recordingLists.isLoaded(entryId.value));
   const playing = ref<Playing | null>(null);
   // Why the list didn't load, until a load works. `error` is the actions'.
   const loadError = ref<string | null>(null);
@@ -87,27 +101,21 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     error.value = `${what}: ${messageOf(e)}`;
   }
 
-  const list = (id: string | undefined) =>
-    id === undefined ? Promise.resolve([]) : api.recording.list(id);
-
   async function loadRecordings(id: string) {
+    // Behind a list already shown, a failure says nothing.
+    const isShown = recordingLists.isLoaded(id);
     try {
-      const listed = await list(id);
-      if (entryId.value !== id) return;
-
-      const listedIds = new Set(listed.map((r) => r.id));
-
-      // A clip uploaded during the load may be missing from its answer.
-      const uploaded = recordings.value.filter((r) => !listedIds.has(r.id));
-      recordings.value = byRecordingTime([...listed, ...uploaded]);
-      loaded.value = true;
-      loadError.value = null;
+      await recordingLists.ask(id);
+      if (entryId.value === id) loadError.value = null;
     } catch (e) {
-      if (entryId.value === id) loadError.value = messageOf(e);
+      if (entryId.value === id && !isShown) loadError.value = messageOf(e);
     }
   }
 
-  const reload = createReload(recordings, () => list(entryId.value));
+  async function reload() {
+    const id = entryId.value;
+    if (id !== undefined) await recordingLists.ask(id);
+  }
 
   /** The first load again, after it failed. */
   async function retryLoad() {
@@ -119,20 +127,6 @@ export function useRecordings(entryId: Ref<string | undefined>) {
       cancelTranscription();
     }
   }
-
-  watch(
-    lastRecording,
-    (uploaded) => {
-      if (!uploaded || uploaded.entry_id !== entryId.value) return;
-
-      // The entry's list may have loaded it already.
-      const known = recordings.value.some((r) => r.id === uploaded.id);
-      if (known) return;
-
-      recordings.value = byRecordingTime([...recordings.value, uploaded]);
-    },
-    { flush: "sync" },
-  );
 
   /** Uploads a new clip. Until that works it stays in `unsentRecordings`. */
   function uploadRecording(
@@ -190,9 +184,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   }
 
   function replaceRecording(updated: Recording) {
-    recordings.value = recordings.value.map((r) =>
-      r.id === updated.id ? updated : r,
-    );
+    recordingLists.put(updated.entry_id, updated);
   }
 
   async function transcribeRecording(recording: Recording) {
@@ -256,7 +248,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     try {
       await api.recording.remove(id);
       if (playing.value?.id === id) stopPlaying();
-      recordings.value = recordings.value.filter((r) => r.id !== id);
+      recordingLists.remove(recording.entry_id, id);
       // The day may hold nothing now.
       useEntries()
         .reloadEntries()
@@ -269,8 +261,6 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   watch(
     entryId,
     (id) => {
-      recordings.value = [];
-      loaded.value = false;
       loadError.value = null;
       error.value = null;
       stopPlaying();

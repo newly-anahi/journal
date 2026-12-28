@@ -2,7 +2,7 @@ import { ref } from "vue";
 
 import { api } from "../api";
 import { messageOf } from "../errors";
-import { createReload } from "../reload";
+import { createReload, createSharedLoad } from "../reload";
 import { createTextDrafts } from "../textDrafts";
 import { useTextBox } from "./useTextBox";
 
@@ -22,7 +22,6 @@ export const weekNoteDrafts = createTextDrafts(
 );
 const loaded = ref(false);
 const loadError = ref<string | null>(null);
-let loading: Promise<void> | null = null;
 
 async function listWeekNotes() {
   const rows = await api.weekNote.list();
@@ -38,20 +37,23 @@ async function reloadWeekNotes() {
 }
 
 async function fetchWeekNotes() {
-  try {
-    saved.value = await listWeekNotes();
-    loaded.value = true;
-    loadError.value = null;
-  } catch (e) {
-    loadError.value = messageOf(e);
-    loading = null;
-  }
+  saved.value = await listWeekNotes();
+  loaded.value = true;
+  loadError.value = null;
 }
 
+// Rejects without a word in `loadError`.
+const askForWeekNotes = createSharedLoad(fetchWeekNotes);
+
 /** Loads once; after a failure, the next call tries again. Never rejects: see `loadError`. */
-function loadWeekNotes() {
-  loading ??= fetchWeekNotes();
-  return loading;
+async function loadWeekNotes() {
+  if (loaded.value) return;
+
+  try {
+    await askForWeekNotes();
+  } catch (e) {
+    loadError.value = messageOf(e);
+  }
 }
 
 /** The week's text as last typed, `""` for a week without a note. */
@@ -60,7 +62,14 @@ function weekNoteOf(weekStart: string): string {
 }
 
 export function useWeekNotes() {
-  return { loaded, loadError, loadWeekNotes, reloadWeekNotes, weekNoteOf };
+  return {
+    loaded,
+    loadError,
+    loadWeekNotes,
+    askForWeekNotes,
+    reloadWeekNotes,
+    weekNoteOf,
+  };
 }
 
 /** The box of one week: its text, autosaved. Don't type into it before `loaded`. */

@@ -17,7 +17,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
   - Entries, tasks, habits, notifications, events, notes, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
-  - An entry's answers, voice notes and photos load with that entry
+  - An entry's lists of answers, voice notes and photos are kept in memory, so a day already loaded shows at once
+    - They're asked for again behind it. That failing says nothing
+    - While no request is out, those of the 3 days on each side of the one shown are loaded ahead, and the photos themselves of 1. None of a day to come
+    - Lock and a lost session drop them, and refuse a reply still on its way
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
 - `icons/` -- the journal's own drawings, like the rose, shown by `RoseIcon`. Copies: the originals are in `packages/design/icons/`
@@ -25,7 +28,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 ## Flow
 
 1. The router guard loads auth status; a failed load shows a retry screen
-2. An unlocked app loads the entries list, and sends the voice notes and photos this device still holds
+2. An unlocked app loads the entries list, and sends the voice notes and photos this device still holds. Every other shared list loads behind the first screen
 3. `/`, `/journal` and any unknown address open today
 4. A text box types into a local draft that autosaves; the shared list updates only after a save succeeds
 

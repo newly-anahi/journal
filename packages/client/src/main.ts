@@ -6,11 +6,13 @@ import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
 import { holdTap } from "./composables/useNotificationTap";
 import { flushDrafts } from "./drafts";
+import { forgetMemory } from "./memory";
 import { router } from "./router";
 import { hideListed, onReminderTap, reminderAvailable } from "./shell";
 
 // A full load, not a router push, so decrypted data held in memory is dropped.
 setUnauthorizedHandler(() => {
+  forgetMemory();
   // Todo and habit names are for whoever is unlocked.
   hideListed().then(() => window.location.assign("/login"));
 });

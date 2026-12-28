@@ -8,16 +8,18 @@ import {
 } from "../api";
 import { createDrafts } from "../drafts";
 import { isGone } from "../errors";
-import { createReload } from "../reload";
+import { createReload, createSharedLoad } from "../reload";
 
 // Module-level singleton: one shared list, no duplicate fetches.
 const items = ref<BucketListItem[]>([]);
 const loaded = ref(false);
 
-async function loadBucketList() {
+async function fetchItems() {
   items.value = await api.bucketList.list();
   loaded.value = true;
 }
+
+const loadBucketList = createSharedLoad(fetchItems);
 
 const refreshItems = createReload(items, () => api.bucketList.list());
 

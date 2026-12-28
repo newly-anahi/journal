@@ -6,16 +6,18 @@ import {
   type Lesson,
   type UpdateLessonBody,
 } from "../api";
-import { createReload } from "../reload";
+import { createReload, createSharedLoad } from "../reload";
 
 // Module-level singleton: one shared list, no duplicate fetches.
 const lessons = ref<Lesson[]>([]);
 const loaded = ref(false);
 
-async function loadLessons() {
+async function fetchLessons() {
   lessons.value = await api.lessons.list();
   loaded.value = true;
 }
+
+const loadLessons = createSharedLoad(fetchLessons);
 
 const refreshLessons = createReload(lessons, () => api.lessons.list());
 

@@ -435,6 +435,14 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - The screen follows the finger. It goes on past half the width or on a flick, else slides back
   - Only its name shows before the finger lifts: nothing loads, and no draft is at risk
   - What moves sideways itself, a focused text box, an open dialog, a recording and a voice note being turned into text keep the finger
+- What may be opened next is kept in memory, so it opens at once
+  - Once the first screen has asked for its own, every list the screens share is loaded
+  - Once a day is in, so are the answers, voice notes and photos of the three days on each side
+    - The images too, of the one day on each side
+    - Nearest first, none of a day to come, and only while nothing else is asked for
+  - What shows from memory is asked for again behind it
+  - A load ahead that fails says nothing: the screen asks again when opened
+  - Nothing of it is stored by the app: Lock and a lost session drop it
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was
 - A form for something new starts with the cursor in its first box that takes text
@@ -452,7 +460,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - Its screen has a box for the name, up to the first line break, and one for the rest
 - The bucket list is on a day only with something ticked on it, or when it didn't load
 - Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
-  - `PhoneDayPage` loads the day's recordings once and provides them, each strip filters its own
+  - `PhoneDayPage` provides the shown day's recordings, each strip filters its own
 - Todos: a day lists a few, Lists has all by day: Earlier, Today, Coming up, No date
   - Week lists them under its seven days: a day gone its done ones, today those and its open planned ones, a day to come its planned ones
   - A todo's dialog picks its day: today, tomorrow, no day, or a date

@@ -5,7 +5,7 @@ import { api, type Prompt } from "../api";
 import type { BankGroup } from "../dayQuestions";
 import { createDrafts } from "../drafts";
 import { isGone, messageOf } from "../errors";
-import { createReload } from "../reload";
+import { createReload, createSharedLoad } from "../reload";
 import { sortByName } from "../sort";
 import { useEntries } from "./useEntries";
 import { shareRows } from "./usePromptResponses";
@@ -40,13 +40,20 @@ async function listBank(): Promise<BankGroup[]> {
 // Loads again when a change landed meanwhile: the answer may lack it.
 const refreshBank = createReload(bank, listBank);
 
+async function fetchBank() {
+  await refreshBank();
+  loaded.value = true;
+  error.value = null;
+  goneSets.clear();
+}
+
+// Rejects without a word in `error`.
+const askForBank = createSharedLoad(fetchBank);
+
 /** Loads the sets with their prompts. A failure keeps the bank there was. */
 async function loadPromptBank(): Promise<void> {
   try {
-    await refreshBank();
-    loaded.value = true;
-    error.value = null;
-    goneSets.clear();
+    await askForBank();
   } catch (e) {
     error.value = messageOf(e);
   }
@@ -170,6 +177,7 @@ export function usePromptBank() {
     loaded,
     error,
     loadPromptBank,
+    askForBank,
     createSet,
     renameSet,
     removeSet,

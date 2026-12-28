@@ -42,6 +42,7 @@ import { usePromptResponses } from "../composables/usePromptResponses";
 import { provideRecordings } from "../composables/useRecordings";
 import { dayQuestions } from "../dayQuestions";
 import { diaryStrip } from "../dayText";
+import { loadAhead } from "../loadAhead";
 import { lessonOf } from "../lessons";
 import { onThisDay } from "../onThisDay";
 import PhoneQuestionPage from "./PhoneQuestionPage.vue";
@@ -77,7 +78,8 @@ const recordings = provideRecordings(entryId);
 const photos = providePhotos(entryId, diaryStrip(date));
 const responses = usePromptResponses(entryId);
 const bank = usePromptBank();
-const bankSettled = ref(false);
+// A bank already in memory is loaded again behind the day.
+const bankSettled = ref(bank.loaded.value);
 bank.loadPromptBank().then(() => {
   bankSettled.value = true;
 });
@@ -232,6 +234,7 @@ watch(
 
     showsLesson.value = lessonsLoaded.value;
     ready.value = true;
+    loadAhead({ date, today });
   },
   { immediate: true },
 );

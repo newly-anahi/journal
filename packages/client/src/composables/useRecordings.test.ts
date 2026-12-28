@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, ref } from "vue";
 
 import { api, type Recording } from "../api";
+import { forgetMemory } from "../memory";
 import { transcribe } from "../transcriber";
 import { useRecordings } from "./useRecordings";
 import { type Destination, useUnsent } from "./useUploads";
@@ -63,6 +64,7 @@ const lastSignal = () => vi.mocked(transcribe).mock.lastCall![1]!.signal!;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  forgetMemory();
   vi.mocked(api.recording.list).mockResolvedValue([
     recording("a"),
     recording("b"),
@@ -147,6 +149,8 @@ describe("uploading", () => {
     const body = stripOf();
     const upload = first.entry.uploadRecording(clip, "audio/webm", 1000, body);
     first.scope.stop();
+    // Reopened with nothing of it in memory.
+    forgetMemory();
 
     const listed = Promise.withResolvers<Recording[]>();
     vi.mocked(api.recording.list).mockReturnValue(listed.promise);

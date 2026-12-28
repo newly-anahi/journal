@@ -11,6 +11,7 @@ import { computed, ref } from "vue";
 import { api, type AuthStatus } from "../api";
 import { emptyKeptUploads } from "../keptUploads";
 import { clearDek, getDek, setDek } from "../keyStore";
+import { forgetMemory } from "../memory";
 import { hideListed } from "../shell";
 
 // Module-level singleton: every reader shares one auth state.
@@ -59,6 +60,7 @@ async function setup(passphrase: string) {
 // The page load always happens, even offline: it drops every decrypted value
 // held in memory, so a failed logout must not skip it.
 async function lock() {
+  forgetMemory();
   // Before the page load, which would cut it short.
   await emptyKeptUploads();
   await clearDek();

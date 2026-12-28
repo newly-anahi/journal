@@ -17,6 +17,7 @@ import {
   serializeChecklist,
 } from "./checklist";
 import {
+  countRequest,
   markReachable,
   markUnreachable,
   UNREACHABLE_MESSAGE,
@@ -76,7 +77,7 @@ const giveUpAfter = (ms: number) => {
 // Rejects only when no response came back at all.
 const fetchOrMarkUnreachable: typeof fetch = async (input, init) => {
   try {
-    const res = await fetchWithReplyLimit(input, init);
+    const res = await countRequest(fetchWithReplyLimit(input, init));
     markReachable();
     return res;
   } catch (e) {
