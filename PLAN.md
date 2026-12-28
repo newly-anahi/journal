@@ -450,10 +450,15 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - Past a phone's width a form keeps to that width, and a tap beside it leaves it
 - A form for something new starts with the cursor in its first box that takes text
 - The forms of a todo, an event, a notification, a habit and a bucket list item open nearly empty: the name, with grey text in place of a label
-  - What isn't set is a button with its icon. What is set is a row: its icon and its value in words
-  - A tap opens a row in place, one at a time, and "Remove" makes it a button again
-    - A row with something that keeps the form from saving stays open and says what
-  - A day, a time and how long before to notify are never opened: the value is what's tapped
+  - What a form always has is on top. Under it one line of options, icon over word, which never changes
+    - An option with something set is rose and bold
+  - A tap on an option puts its row under the line, and nothing above moves. On one that's set, it goes to the row
+    - A row stays until the form closes, emptied or not. A form opened again shows only what's set
+    - A tap never raises a keyboard that's down. With one up, the cursor goes to the new box
+  - Location, details, checklist and smallest version are the text box itself, beside its icon
+  - Repeat, habits, notifications and a notification's days are words, opened by a tap, one at a time
+    - A row with something that keeps the form from saving is shown, says what, and is scrolled into view
+  - A day, a time and how long before to notify are never opened either: the value is what's tapped
     - A date or time in words, with Android's own picker one tap away. An emptied one keeps its value
     - A todo's day is picked by "Pick" itself, beside "Today", "Tomorrow" and "None"
     - A todo's time, once added, asks for its start at once, and a cross takes it off
@@ -481,7 +486,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
     - Its row says the time, unless it's carried over from an earlier day
 - Habits are on Today, in Week and under Lists
   - A habit's minimum, when set, shows under its name
-  - Its form holds the name and days a week. The minimum and its notifications are rows
+  - Its form holds the name and days a week. The minimum and its notifications are options
   - Notifications are under the habits in Lists
   - One listing two or more things says how many, closed: "3 to do: Floss, Pills, Stretch". Opened, one a line, no count
 - Week: a tab with the week's seven days and their todos, habits, last week's note and a box for what to change next week
@@ -528,13 +533,13 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
     - What the other kind can't hold is kept until the dialog closes. Save stores what the chosen kind has
     - Closing asks when anything was typed under any of the three
     - Each is that kind's own form. A todo made here is a new one
-    - An event's day and times are one row: all day with a first and last day, or a start and end
+    - An event's day and times are two rows: the day with "All day", then a start and end, or until a last day
       - It repeats never, daily, weekly on picked days, monthly or yearly, every so many, and can notify unless all day
   - A tap on an event opens its form, to change or delete it. A repeating one's change is for all of them, days gone too
     - Deleting a repeating one asks "Just this one", "This and later ones" or "All of them"
   - A notification is one form, saved whole, the same from its box here and its row in Lists
     - Its name, time and days, a "Notify" switch, its habits, and "Today's todos" as a switch of its own
-    - "Show in calendar", in the time's row, adds the end. Off for a new one, on when made in the calendar
+    - "Show in calendar", under the start, adds the end. Off for a new one, on when made in the calendar
     - Its switch in Lists still saves as it's tapped
   - Opening and saving a form untouched writes nothing
   - No box has a tick: ticking is on the day and in Lists. A done one is struck through and paler

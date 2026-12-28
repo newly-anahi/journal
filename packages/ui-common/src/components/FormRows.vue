@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, X } from "lucide-vue-next";
-import { computed, nextTick, ref, useSlots, useTemplateRef } from "vue";
+import {
+  computed,
+  nextTick,
+  reactive,
+  ref,
+  useSlots,
+  useTemplateRef,
+  watch,
+} from "vue";
 
-import type { FormRowSpec } from "../formRows";
+import { useKeyboardOpen } from "../composables/useKeyboardOpen";
+import { type FormRowSpec, isRowShown } from "../formRows";
 import Alert from "./Alert.vue";
 import Icon from "./Icon.vue";
 import IconButton from "./IconButton.vue";
 import Switch from "./Switch.vue";
 
-// A form's optional fields. A set one is a row on a card, which opens in place,
-// one at a time. The rest are buttons under the cards.
-// Slots, by a row's key: its controls (`close` shuts the row), and
-// `<key>-under`, shown open or closed. `first` heads the first card.
-// An `inPlace` row's slot is always shown, and takes no `close`.
+const TEXT_BOX = 'textarea, input[type="text"]';
+
+// A form's fields past its name. `fixed` rows are on a card on top. Under it,
+// one line of options: a tap puts that row on the card below, where it stays.
+// Slots, by a row's key: its controls, and `<key>-under`, shown open or
+// closed. `first` heads the top card.
+// An `inPlace` row's slot is always shown. Others are words, opened by a tap.
 // A row with `on` has a switch instead, which emits `switch`.
-const props = defineProps<{ cards: FormRowSpec[][] }>();
+const props = defineProps<{ fixed?: FormRowSpec[]; rows: FormRowSpec[] }>();
 
 const emit = defineEmits<{
   add: [key: string];
@@ -24,150 +35,173 @@ const emit = defineEmits<{
 
 const slots = useSlots();
 
-// The key of the row opened by hand.
-const open = ref<string | null>(
-  props.cards.flat().find((row) => row.startsOpen && row.value !== "")?.key ??
-    null,
+// ============= Which show =============
+
+// The keys of optional rows once set: emptied, they keep their place.
+const had = reactive(new Set<string>());
+watch(
+  () =>
+    props.rows.filter((row) => row.value !== "" || row.problem !== undefined),
+  (set) => set.forEach((row) => had.add(row.key)),
+  { immediate: true },
 );
+
+const options = computed(() => props.rows.filter((row) => !row.stays));
+// By place: the top card, then the one under the line.
+const cards = computed(() => [
+  { rows: props.fixed ?? [], headed: slots.first !== undefined },
+  { rows: props.rows.filter((row) => isRowShown(row, had)), headed: false },
+]);
+
+// ============= Opening =============
+
+// The key of the row opened by hand, one in each card.
+// So opening one under the line moves nothing above it.
+const open = ref<(string | null)[]>([null, null]);
 
 const isOpen = (row: FormRowSpec) => {
-  return open.value === row.key || row.problem !== undefined;
-};
-const isShown = (row: FormRowSpec) => {
-  return row.stays === true || row.value !== "" || isOpen(row);
+  return open.value.includes(row.key) || row.problem !== undefined;
 };
 
-// By place, so a card stays itself while another comes and goes.
-const drawn = computed(() =>
-  props.cards
-    .map((rows, place) => ({
-      place,
-      rows: rows.filter(isShown),
-      headed: place === 0 && slots.first !== undefined,
-    }))
-    .filter((card) => card.headed || card.rows.length > 0),
-);
-const unset = computed(() => props.cards.flat().filter((row) => !isShown(row)));
-
-function toggle(key: string) {
-  open.value = open.value === key ? null : key;
-}
-
-function close() {
-  open.value = null;
+function toggle(place: number, key: string) {
+  open.value[place] = open.value[place] === key ? null : key;
 }
 
 const root = useTemplateRef("root");
 
-// The cursor goes into the new row.
-async function add(row: FormRowSpec) {
-  const { key } = row;
-  // A switch and an in-place row have nothing to open.
-  if (row.on !== undefined || row.inPlace) {
-    emit("add", key);
-    return;
-  }
-
-  open.value = key;
-  emit("add", key);
-
+// Scrolls the row into view, once it's drawn.
+async function reveal(key: string) {
   await nextTick();
-  const body = root.value?.querySelector(`[data-row="${key}"] .body`);
-  body?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
+  const row = root.value?.querySelector<HTMLElement>(`[data-row="${key}"]`);
+  row?.scrollIntoView({ block: "nearest" });
+
+  return row;
 }
 
-function remove(key: string) {
-  close();
-  emit("remove", key);
+// A new problem may be off screen, with Save greyed out.
+watch(
+  () =>
+    cards.value
+      .flatMap((card) => card.rows)
+      .filter((row) => row.problem !== undefined)
+      .map((row) => row.key),
+  (keys, before) => {
+    const fresh = keys.find((key) => !before?.includes(key));
+    if (fresh !== undefined) reveal(fresh);
+  },
+  { immediate: true },
+);
+
+const keyboardOpen = useKeyboardOpen();
+
+// A tap on an option. It never takes anything off.
+async function goTo(row: FormRowSpec) {
+  const { key } = row;
+  const isNew = !isRowShown(row, had);
+  const isTyping = keyboardOpen.value;
+
+  if (!row.inPlace && row.on === undefined) open.value[1] = key;
+  had.add(key);
+  if (isNew) emit("add", key);
+
+  const element = await reveal(key);
+  // The cursor moves only where the keyboard is up already.
+  if (!isTyping || !row.inPlace) return;
+
+  const box = element?.querySelector<HTMLElement>(TEXT_BOX);
+  box?.focus({ preventScroll: true });
 }
 </script>
 
 <template>
   <div ref="root" class="form-rows">
-    <div v-for="card in drawn" :key="card.place" class="card">
-      <div v-if="card.headed" class="first">
-        <slot name="first" />
-      </div>
-      <div v-for="row in card.rows" :key="row.key" :data-row="row.key">
-        <div v-if="row.on !== undefined" class="switched">
-          <Icon :icon="row.icon" :size="20" class="mark" />
-          <span class="value">{{ row.value }}</span>
-          <Switch
-            :checked="row.on"
-            :label="row.label"
-            @change="emit('switch', row.key, $event)"
-          />
+    <template v-for="(card, place) in cards" :key="place">
+      <div v-if="card.headed || card.rows.length > 0" class="card">
+        <div v-if="card.headed" class="first">
+          <slot name="first" />
         </div>
-        <div v-else-if="row.inPlace" class="in-place">
-          <Icon :icon="row.icon" :size="20" class="mark" />
-          <div class="control">
-            <slot :name="row.key" />
+        <div v-for="row in card.rows" :key="row.key" :data-row="row.key">
+          <div v-if="row.on !== undefined" class="switched">
+            <Icon :icon="row.icon" :size="20" class="mark" />
+            <span class="value">{{ row.label }}</span>
+            <Switch
+              :checked="row.on"
+              :label="row.label"
+              @change="emit('switch', row.key, $event)"
+            />
           </div>
-          <IconButton
-            v-if="!row.stays"
-            :aria-label="`Remove ${row.label.toLowerCase()}`"
-            @click="remove(row.key)"
-          >
-            <Icon :icon="X" :size="20" />
-          </IconButton>
-        </div>
-        <button
-          v-else
-          type="button"
-          class="head"
-          :aria-expanded="isOpen(row)"
-          @click="toggle(row.key)"
-        >
-          <Icon :icon="row.icon" :size="20" class="mark" />
-          <span class="said">{{ row.label }}</span>
-          <span v-if="row.value === ''" class="value unset" aria-hidden="true">
-            {{ row.label }}
-          </span>
-          <span v-else class="value" :class="{ cut: row.oneLine }">
-            {{ row.value }}
-          </span>
-          <Icon
-            :icon="isOpen(row) ? ChevronUp : ChevronDown"
-            :size="18"
-            class="chevron"
-          />
-        </button>
-        <slot :name="`${row.key}-under`" />
-        <div v-if="row.inPlace && row.problem !== undefined" class="problem">
-          <Alert>{{ row.problem }}</Alert>
-        </div>
-        <!-- Typing in it keeps it open once its problem is gone. -->
-        <div
-          v-if="!row.inPlace && isOpen(row)"
-          class="body"
-          @focusin="open = row.key"
-        >
-          <slot :name="row.key" :close="close" />
-          <Alert v-if="row.problem !== undefined">{{ row.problem }}</Alert>
+          <div v-else-if="row.inPlace" class="in-place">
+            <Icon :icon="row.icon" :size="20" class="mark" />
+            <div class="control">
+              <slot :name="row.key" />
+            </div>
+            <IconButton
+              v-if="row.removable"
+              :aria-label="`Remove ${row.label.toLowerCase()}`"
+              @click="emit('remove', row.key)"
+            >
+              <Icon :icon="X" :size="20" />
+            </IconButton>
+          </div>
           <button
-            v-if="!row.stays"
+            v-else
             type="button"
-            class="remove"
-            @click="remove(row.key)"
+            class="head"
+            :aria-expanded="isOpen(row)"
+            @click="toggle(place, row.key)"
           >
-            Remove
+            <Icon :icon="row.icon" :size="20" class="mark" />
+            <span class="said">{{ row.label }}</span>
+            <span
+              v-if="row.value === ''"
+              class="value unset"
+              aria-hidden="true"
+            >
+              {{ row.label }}
+            </span>
+            <span v-else class="value">{{ row.value }}</span>
+            <Icon
+              :icon="isOpen(row) ? ChevronUp : ChevronDown"
+              :size="18"
+              class="chevron"
+            />
           </button>
+          <slot :name="`${row.key}-under`" />
+          <div v-if="row.inPlace && row.problem !== undefined" class="problem">
+            <Alert>{{ row.problem }}</Alert>
+          </div>
+          <!-- Typing in it keeps it open once its problem is gone. -->
+          <div
+            v-if="!row.inPlace && isOpen(row)"
+            class="body"
+            @focusin="open[place] = row.key"
+          >
+            <slot :name="row.key" />
+            <Alert v-if="row.problem !== undefined">{{ row.problem }}</Alert>
+          </div>
         </div>
       </div>
-    </div>
-    <div v-if="unset.length > 0" class="adds">
-      <button
-        v-for="row in unset"
-        :key="row.key"
-        type="button"
-        class="add"
-        :aria-label="`Add ${row.label.toLowerCase()}`"
-        @click="add(row)"
-      >
-        <Icon :icon="row.icon" :size="18" />
-        {{ row.label }}
-      </button>
-    </div>
+      <div v-if="place === 0 && options.length > 0" class="line">
+        <!-- A press would take the cursor, closing the keyboard. -->
+        <button
+          v-for="row in options"
+          :key="row.key"
+          type="button"
+          class="option"
+          :class="{ set: row.value !== '' }"
+          :aria-label="`${row.label}, ${row.value === '' ? 'not set' : 'set'}`"
+          @mousedown.prevent
+          @click="goTo(row)"
+        >
+          <Icon :icon="row.icon" :size="20" />
+          <span class="word">
+            <span>{{ row.short ?? row.label }}</span>
+            <!-- Holds the room the bold word takes. -->
+            <span class="room">{{ row.short ?? row.label }}</span>
+          </span>
+        </button>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -253,11 +287,6 @@ function remove(key: string) {
   min-width: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
-  white-space: pre-line;
-
-  &.cut {
-    -webkit-line-clamp: 1;
-  }
 
   &.unset {
     color: var(--color-text-muted);
@@ -273,33 +302,44 @@ function remove(key: string) {
   gap: 0.75rem;
   padding-bottom: 0.5rem;
 }
-.remove {
-  @include m.bare;
-  align-self: flex-end;
-  min-width: r.$touch-target;
-  min-height: r.$touch-target;
-  color: var(--color-accent-strong);
-  font-size: 0.875rem;
-  text-align: right;
-}
-.adds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.add {
-  @include m.bare;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: r.$touch-target;
-  padding-inline: 0.75rem;
+// Equal parts, as the switch on top of a list.
+.line {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   border: 1px solid var(--color-border-soft);
-  border-radius: 999px;
-  font-size: 0.875rem;
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+}
+.option {
+  @include m.bare;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 52px;
+  padding: 0.5rem 0 0.25rem;
+  border-radius: inherit;
+  font-size: 0.8125rem;
+  text-align: center;
+  overflow-wrap: anywhere;
 
-  svg {
+  &.set {
     color: var(--color-accent-strong);
+    font-weight: 600;
   }
+}
+.word {
+  display: grid;
+  max-width: 100%;
+
+  > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+}
+.room {
+  visibility: hidden;
+  font-weight: 600;
 }
 </style>

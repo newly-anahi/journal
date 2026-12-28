@@ -5,11 +5,13 @@ const KEYBOARD_PX = 150;
 const TEXT_BOX =
   'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="password"]';
 
+// Turning the phone changes the width, and what "tallest" means.
+// Shared, so one made under a keyboard knows the height without it.
+const tallest = new Map<number, number>();
+
 /** Whether a focused text box has the phone's keyboard open. */
 export function useKeyboardOpen() {
   const open = ref(false);
-  // Turning the phone changes the width, and what "tallest" means.
-  const tallest = new Map<number, number>();
 
   function read() {
     const viewport = window.visualViewport;

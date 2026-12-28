@@ -166,7 +166,32 @@ const daysProblem = computed(() =>
   days.value.length === 0 ? "Pick at least one day" : undefined,
 );
 
-const rows = computed((): FormRowSpec[] => {
+const whenRows = computed((): FormRowSpec[] => [
+  {
+    key: "time",
+    label: "Time",
+    icon: Clock,
+    value: "",
+    problem: timeProblem.value,
+    inPlace: true,
+  },
+  {
+    key: "days",
+    label: "Days",
+    icon: RepeatIcon,
+    value: days.value.length === 0 ? "" : formatWeekdays(days.value),
+    problem: daysProblem.value,
+  },
+  {
+    key: "notify",
+    label: "Notify",
+    icon: Bell,
+    value: "",
+    on: notifies.value,
+  },
+]);
+
+const optionRows = computed((): FormRowSpec[] => {
   const habitRow = {
     key: "habits",
     label: "Habits",
@@ -174,48 +199,19 @@ const rows = computed((): FormRowSpec[] => {
     value: held.value.map((h) => h.text).join(", "),
   };
 
-  return [
-    {
-      key: "time",
-      label: "Time",
-      icon: Clock,
-      value: "",
-      problem: timeProblem.value,
-      stays: true,
-      inPlace: true,
-    },
-    {
-      key: "days",
-      label: "Days",
-      icon: RepeatIcon,
-      value: days.value.length === 0 ? "" : formatWeekdays(days.value),
-      problem: daysProblem.value,
-      stays: true,
-    },
-    {
-      key: "notify",
-      label: "Notify",
-      icon: Bell,
-      value: "Notify",
-      on: notifies.value,
-    },
-    ...(habitsLoaded.value ? [habitRow] : []),
-    {
-      key: "todos",
-      label: "Today's todos",
-      icon: SquareCheck,
-      value: todos.value ? "Today's todos" : "",
-      on: todos.value,
-    },
-  ];
+  const todosRow = {
+    key: "todos",
+    label: "Today's todos",
+    icon: SquareCheck,
+    value: todos.value ? "Today's todos" : "",
+    on: todos.value,
+  };
+
+  return [...(habitsLoaded.value ? [habitRow] : []), todosRow];
 });
 
 function onAdd(key: string) {
   if (key === "todos") todos.value = true;
-}
-
-function onRemove(key: string) {
-  if (key === "habits") habitIds.value = [];
 }
 
 function onSwitch(key: string, on: boolean) {
@@ -321,9 +317,9 @@ async function remove(id: string) {
     />
 
     <FormRows
-      :cards="[rows]"
+      :fixed="whenRows"
+      :rows="optionRows"
       @add="onAdd"
-      @remove="onRemove"
       @switch="onSwitch"
     >
       <template #time>

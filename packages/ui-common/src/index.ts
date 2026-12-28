@@ -22,6 +22,7 @@ export { default as Section } from "./components/Section.vue";
 export { default as Switch } from "./components/Switch.vue";
 export { default as TextInput } from "./components/TextInput.vue";
 export { default as WeekdayPicker } from "./components/WeekdayPicker.vue";
+export { useKeyboardOpen } from "./composables/useKeyboardOpen";
 export { LONG_PRESS_MS, useLongPress } from "./composables/useLongPress";
 export { usePersistedRef } from "./composables/usePersistedRef";
 export { useTheme } from "./composables/useTheme";

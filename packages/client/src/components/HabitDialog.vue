@@ -102,15 +102,11 @@ const rows = computed((): FormRowSpec[] => {
       label: "Smallest version",
       icon: Minimize2,
       value: minimum.value.trim(),
+      inPlace: true,
     },
     ...(canNotify && loaded.value ? [notify] : []),
   ];
 });
-
-function onRemove(key: string) {
-  if (key === "minimum") minimum.value = "";
-  if (key === "notifications") chosen.value = [];
-}
 
 // Whatever their order.
 const isPickChanged = computed(
@@ -196,7 +192,7 @@ async function remove(id: string) {
     @close="emit('close')"
   >
     <TextInput v-model="name" placeholder="What habit?" aria-label="Habit" />
-    <FormRows :cards="[rows]" @remove="onRemove">
+    <FormRows :rows="rows">
       <template #first>
         <Field label="Days a week" group>
           <Choice

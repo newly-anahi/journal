@@ -130,10 +130,6 @@ async function addBelow(event: KeyboardEvent, index: number) {
   inputs?.[index + 1]?.focus();
 }
 
-function clearItems() {
-  boxes.value = [emptyBox()];
-}
-
 // Blank ones are left out.
 function filledItems(): ChecklistItem[] {
   const items = boxes.value.map(({ text, done }) => ({
@@ -312,10 +308,11 @@ const timeRow = computed((): FormRowSpec => {
     value: isTimed.value ? words : "",
     problem: timeProblem.value,
     inPlace: true,
+    removable: true,
   };
 });
 
-const whenRows = computed((): FormRowSpec[] => {
+const rows = computed((): FormRowSpec[] => {
   const notify = {
     key: "notify",
     label: "Notify",
@@ -333,44 +330,32 @@ const whenRows = computed((): FormRowSpec[] => {
     problem: isRepeatValid ? undefined : "Every how many? From 1 to 999",
   };
 
+  const items = filledItems().map((item) => item.text);
+  const checklist = {
+    key: "checklist",
+    label: "Checklist",
+    icon: ListChecks,
+    value: items.join(", "),
+    inPlace: true,
+  };
+
   return [
     timeRow.value,
     ...(isTimed.value ? [notify] : []),
     ...(isDone ? [] : [repeat]),
-  ];
-});
-
-const aboutRows = computed((): FormRowSpec[] => {
-  const items = filledItems().map((item) => item.text);
-
-  return [
     locationRow(location.value),
     descriptionRow(description.value),
-    {
-      key: "checklist",
-      label: "Checklist",
-      icon: ListChecks,
-      value: items.join(", "),
-      startsOpen: true,
-    },
+    checklist,
   ];
 });
 
-// The only row added here: its start is asked for at once.
+// An added time asks for its start at once.
 async function onAdd(key: string) {
   if (key !== "time") return;
 
   addTime();
   await nextTick();
   timeFields.value?.openStart();
-}
-
-function onRemove(key: string) {
-  if (key === "time") hasTime.value = false;
-  if (key === "repeat") unit.value = "never";
-  if (key === "location") location.value = "";
-  if (key === "description") description.value = "";
-  if (key === "checklist") clearItems();
 }
 
 // ============= Saving =============
@@ -540,7 +525,7 @@ async function remove() {
       aria-label="Todo"
     />
 
-    <FormRows :cards="[whenRows, aboutRows]" @add="onAdd" @remove="onRemove">
+    <FormRows :rows="rows" @add="onAdd" @remove="hasTime = false">
       <template #first>
         <Choice
           :model-value="choice"
@@ -609,7 +594,11 @@ async function remove() {
       </template>
 
       <template #description>
-        <GrowingText v-model="description" aria-label="Description" />
+        <GrowingText
+          v-model="description"
+          placeholder="Details"
+          aria-label="Description"
+        />
       </template>
 
       <template #checklist>

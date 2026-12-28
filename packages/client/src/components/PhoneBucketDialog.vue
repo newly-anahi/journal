@@ -48,11 +48,6 @@ const rows = computed(() => [
   descriptionRow(description.value),
 ]);
 
-function onRemove(key: string) {
-  if (key === "location") location.value = "";
-  if (key === "description") description.value = "";
-}
-
 function changes(): UpdateBucketListItemBody {
   const now = fields();
   const changed: UpdateBucketListItemBody = {};
@@ -121,7 +116,7 @@ async function remove() {
       placeholder="Something to do one day"
       aria-label="Item"
     />
-    <FormRows :cards="[rows]" @remove="onRemove">
+    <FormRows :rows="rows">
       <template #location>
         <TextInput
           v-model="location"
@@ -133,7 +128,11 @@ async function remove() {
         <MapLink v-if="location.trim() !== ''" :location="location" />
       </template>
       <template #description>
-        <GrowingText v-model="description" aria-label="Description" />
+        <GrowingText
+          v-model="description"
+          placeholder="Details"
+          aria-label="Description"
+        />
       </template>
     </FormRows>
   </FormDialog>

@@ -8,7 +8,7 @@ export const locationRow = (location: string): FormRowSpec => {
     label: "Location",
     icon: MapPin,
     value: location.trim(),
-    oneLine: true,
+    inPlace: true,
   };
 };
 
@@ -16,7 +16,9 @@ export const descriptionRow = (description: string): FormRowSpec => {
   return {
     key: "description",
     label: "Description",
+    short: "Details",
     icon: TextAlignStart,
     value: description.trim(),
+    inPlace: true,
   };
 };

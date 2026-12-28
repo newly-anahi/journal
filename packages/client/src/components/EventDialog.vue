@@ -261,7 +261,7 @@ const repeatValue = computed(() => {
 });
 
 // A row that is its own control, always there.
-const fixedRow = { value: "", stays: true, inPlace: true };
+const fixedRow = { value: "", inPlace: true };
 
 const whenRows = computed((): FormRowSpec[] => {
   const day = {
@@ -282,30 +282,20 @@ const whenRows = computed((): FormRowSpec[] => {
   // A repeating all-day one has no times and no last day.
   const hasTimes = !allDay.value || hasLastDay.value;
 
-  return [
-    day,
-    ...(hasTimes ? [times] : []),
-    ...(allDay.value ? [] : [notify]),
-    {
-      key: "repeat",
-      label: "Repeat",
-      icon: RepeatIcon,
-      value: repeatValue.value,
-      problem: repeatProblem.value,
-    },
-  ];
+  return [day, ...(hasTimes ? [times] : []), ...(allDay.value ? [] : [notify])];
 });
 
-const aboutRows = computed(() => [
+const optionRows = computed((): FormRowSpec[] => [
+  {
+    key: "repeat",
+    label: "Repeat",
+    icon: RepeatIcon,
+    value: repeatValue.value,
+    problem: repeatProblem.value,
+  },
   locationRow(location.value),
   descriptionRow(description.value),
 ]);
-
-function onRemove(key: string) {
-  if (key === "repeat") unit.value = "never";
-  if (key === "location") location.value = "";
-  if (key === "description") description.value = "";
-}
 
 // ============= Saving =============
 
@@ -422,7 +412,7 @@ function removeChosen(choice: string) {
       aria-label="Event"
     />
 
-    <FormRows :cards="[whenRows, aboutRows]" @remove="onRemove">
+    <FormRows :fixed="whenRows" :rows="optionRows">
       <template #when>
         <div class="day-line">
           <PickBox
@@ -493,7 +483,11 @@ function removeChosen(choice: string) {
       </template>
 
       <template #description>
-        <GrowingText v-model="description" aria-label="Description" />
+        <GrowingText
+          v-model="description"
+          placeholder="Details"
+          aria-label="Description"
+        />
       </template>
     </FormRows>
 

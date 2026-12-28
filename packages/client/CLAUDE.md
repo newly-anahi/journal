@@ -87,7 +87,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - A tap on an empty hour, today or later, draws a box of one hour for something new
       - Dragged, it moves, to another day on the screen too. Its two handles size it. All in steps of 15 minutes
       - A finger on it moves nothing else, and a tap on another empty hour moves it there
-      - "Create" under the columns opens the form with its day and times. "Cancel", or opening anything else, takes it away
+      - A bar over the tabs says its day and times, and "Create" there opens the form with them. The bar's cross, or opening anything else, takes the box away
     - The form makes an event, a todo or a notification, picked on top of it. A tap on the opened all-day strip, today or later, opens it at once
       - What's typed goes along when the pick changes. What the other kind can't hold is kept for switching back
       - A tap on an event of the journal's, a todo or a notification opens its own form
@@ -129,11 +129,15 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
-  - A form: `FormDialog`, `FormRows`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
+  - A form: `FormDialog`, `FormRows`, `PickBox`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
+    - It fills the screen, its buttons above the keyboard. A question or a pick is a small dialog
     - `FormRows` holds all but the name in the form of a todo, event, notification, habit or bucket list item, so each opens nearly empty
-      - What isn't set is a small button. What is set is a row, its icon and its value, and a tap opens it in place
-      - Some are always a row, like an event's day and time. What's only on or off has a switch in its row
-      - One row is open at a time, but one that keeps the form from saving stays open and says why
+      - What the thing always has is on top. Under it is one line with every option, set or not, each rose once set
+      - A tap on an option puts its row under the line, where what's set has its row already. It never raises the keyboard
+      - Most rows are filled in place, like a time or a location. A repeat, habits, notifications and a notification's days are words that open on a tap, one at a time in each card
+      - What's only on or off has a switch in its row
+      - A row that keeps the form from saving says why, and stays open
+    - `PickBox` is a date or a time in words, and a tap on it opens the phone's picker. A todo's day has that picker in its `Choice`
   - A pick from a longer list: `PickDialog`, in a form a plain `select`. A yes or no: `Confirm` around a button, else `AskDialog`
 - `PhoneList` frames each list in Lists but the notifications, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own

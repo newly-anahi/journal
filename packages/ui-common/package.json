@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./draggedDays": "./src/draggedDays.ts",
+    "./formRows": "./src/formRows.ts",
     "./mixins": "./src/styles/_mixins.scss",
     "./responsive": "./src/styles/_responsive.scss",
     "./styles": {

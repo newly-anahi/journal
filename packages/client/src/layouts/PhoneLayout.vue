@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { closeTop, Icon, IconButton } from "@journal/ui-common";
+import {
+  closeTop,
+  Icon,
+  IconButton,
+  useKeyboardOpen,
+} from "@journal/ui-common";
 import {
   Calendar,
   CalendarRange,
@@ -21,7 +26,6 @@ import { trackReturns } from "../composables/useAppReturn";
 import { useCalendarView } from "../composables/useCalendarView";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
-import { useKeyboardOpen } from "../composables/useKeyboardOpen";
 import { trackTaps } from "../composables/useNotificationTap";
 import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
