@@ -515,6 +515,9 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - One listing two or more things says how many, closed: "3 to do: Floss, Pills, Stretch". Opened, one a line, no count
 - Week: a tab with the week's seven days and their todos, habits, last week's note and a box for what to change next week
   - A week to come has only last week's note and its days
+  - Today's row is faintly tinted, as its column in the calendar, and "Today" bold
+  - Each day from today on ends in a "+" for a todo on it. The rest of its row opens the day
+    - A todo added for a day the week doesn't list says where it went
 - Calendar: a tab with three views, 1 day, 3 days and Month. It opens on the one used last
   - 1 or 3 days are columns of hours, a year each way. Month is the search, a month grid and the favorites
   - A day tapped in the month grid opens 3 days from it, and Back returns to Month
