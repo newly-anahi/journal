@@ -41,7 +41,7 @@ const today = useToday();
 const { unreachable } = useConnection();
 const keyboardOpen = useKeyboardOpen();
 const back = usePhoneBack();
-const { dropBox } = useTimeBox();
+const { box, dropBox } = useTimeBox();
 const { view, retap, leftDay } = useCalendarView();
 
 trackReturns();
@@ -184,7 +184,7 @@ function onTab(name: string) {
         </RouterLink>
       </template>
     </header>
-    <PhoneSwipe class="swipe" :sides="sides">
+    <PhoneSwipe class="swipe" :class="{ lowest: !showTabs }" :sides="sides">
       <main class="content">
         <!-- A day and its questions share one page, so the key is the date. -->
         <RouterView v-slot="{ Component }">
@@ -192,21 +192,25 @@ function onTab(name: string) {
         </RouterView>
       </main>
     </PhoneSwipe>
-    <nav v-if="showTabs" class="bottom-bar">
-      <RouterLink
-        v-for="tab in tabs"
-        :key="tab.name"
-        :to="tabLocation(tab.name)"
-        replace
-        class="tab"
-        :class="{ active: lit === tab.name }"
-        :aria-current="lit === tab.name ? 'page' : undefined"
-        @click="onTab(tab.name)"
-      >
-        <Icon :icon="tab.icon" :size="20" />
-        {{ tab.label }}
-      </RouterLink>
-    </nav>
+    <div v-show="showTabs" class="tabs">
+      <nav class="bottom-bar" :inert="box !== null">
+        <RouterLink
+          v-for="tab in tabs"
+          :key="tab.name"
+          :to="tabLocation(tab.name)"
+          replace
+          class="tab"
+          :class="{ active: lit === tab.name }"
+          :aria-current="lit === tab.name ? 'page' : undefined"
+          @click="onTab(tab.name)"
+        >
+          <Icon :icon="tab.icon" :size="20" />
+          {{ tab.label }}
+        </RouterLink>
+      </nav>
+      <!-- A screen teleports what lies over the tabs into it. -->
+      <div id="phone-tabs-slot" />
+    </div>
   </div>
 </template>
 
@@ -269,13 +273,16 @@ function onTab(name: string) {
   flex-direction: column;
   overflow-y: auto;
 }
-// Last only without the tabs, which else clear the system's bar.
-.swipe:last-child {
+// Without the tabs, which else clear the system's bar.
+.swipe.lowest {
   padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs {
+  position: relative;
+  flex-shrink: 0;
 }
 .bottom-bar {
   display: flex;
-  flex-shrink: 0;
   background: var(--color-surface-raised);
   border-top: 1px solid var(--color-border-soft);
   padding-bottom: env(safe-area-inset-bottom);

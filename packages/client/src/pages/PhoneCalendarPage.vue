@@ -330,7 +330,7 @@ watch(
   },
 );
 
-// Scrolls just enough, where the bar or the screen's end hides it.
+// Scrolls just enough, where the head or the screen's end hides it.
 const showBox = ({ start, end }: TimeBox) => {
   const scroller = screen.value?.scroller;
   const corner = scroller?.querySelector<HTMLElement>(".corner");
@@ -352,7 +352,7 @@ async function drawBox(date: string, start: number, isPlaced: boolean) {
   const length = box.value ? box.value.end - box.value.start : undefined;
   const drawn = boxAt(date, start, length);
   box.value = drawn;
-  // The bar takes its room first.
+  // The box and its bar are drawn first.
   await nextTick();
   showBox(drawn);
   if (!isPlaced) boxBar.value?.focusCreate();
@@ -545,14 +545,15 @@ watch(
       <p v-if="isPending" class="loading" role="status">Loading...</p>
     </div>
 
-    <CalendarTimeBoxBar
-      v-if="box !== null"
-      ref="boxBar"
-      :box="box"
-      :today="today"
-      @cancel="dropBox"
-      @create="createFromBox"
-    />
+    <Teleport v-if="box !== null" defer to="#phone-tabs-slot">
+      <CalendarTimeBoxBar
+        ref="boxBar"
+        :box="box"
+        :today="today"
+        @cancel="dropBox"
+        @create="createFromBox"
+      />
+    </Teleport>
 
     <EventDialog
       v-if="form !== null"
