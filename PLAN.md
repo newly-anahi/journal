@@ -295,12 +295,18 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - The calendar makes and changes them
     - "Just this one" on a repeating one adds the day it was opened from to `skipped_dates`. With no day left, the event is deleted
     - "This and later ones" sets `until_date` to the day before. With no day left before it, the event is deleted
+    - A start moved past `until_date` clears it
+    - A weekly repeat whose only weekday is the start's moves with the start, unless the event was stored weekly
+    - An all-day event given a time starts at "At start", as a new one does
   - The events that were a habit's kept the habit's name as their own. A stopped habit's stopped ringing, its weekly ones ended
 - Notifications
   - The phone schedules every one itself, events' and todos' times too: the server never rings
   - A repeating event's rings are planned 14 days ahead. A done todo doesn't ring
   - An event or a todo rings `notify_minutes` before its start, and then says the time after its name. A ring already past isn't planned
   - An event's alarm is placed by the event's own day, not the day it rings
+  - A tap on a todo planned for a later day opens that day
+  - Android hands a one-off alarm's tap over again at each start: the last one's id and time are kept on the device, never a name
+  - A tap that leads to Today's habits sorts their cards again, as a return to the app does
   - Lock takes off the alarms that name a todo or a habit
   - `time` is the phone's local time, with no date or zone
   - Android names an alarm by a number, made from `number`
@@ -428,7 +434,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - A day, a week and the lists swipe sideways to the one beside, as their arrows would, and the lists in their row's order
   - The screen follows the finger. It goes on past half the width or on a flick, else slides back
   - Only its name shows before the finger lifts: nothing loads, and no draft is at risk
-  - What moves sideways itself, a focused text box, an open dialog and a recording keep the finger
+  - What moves sideways itself, a focused text box, an open dialog, a recording and a voice note being turned into text keep the finger
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was
 - A form for something new starts with the cursor in its first box that takes text
@@ -478,7 +484,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
       - Already past a screen, they go to the next whole day
       - Flicked back against its own swipe, to the day it began on
       - A swipe that caught a slide counts from where that slide was heading
-    - A finger put down during the slide catches them where they are
+    - A finger put down during the slide catches them where they are. Lifted with no swipe, they slide on to where they were heading
     - A finger goes one way, sideways or up and down, until it lifts
     - With a keyboard, the arrow keys move them
   - Two fingers zoom the hours, from a whole day on the screen to twice the usual height. Kept on the device
@@ -513,7 +519,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A notification is one form, saved whole, the same from its box here and its row in Lists
     - Its name, time and days, a "Notify" switch, its habits, and "Today's todos" as a switch of its own
     - "Show in calendar", in the time's row, adds the end. Off for a new one, on when made in the calendar
-    - Its switch in Lists still saves as it's tapped. Its old address opens the habits in Lists
+    - Its switch in Lists still saves as it's tapped
   - Opening and saving a form untouched writes nothing
   - No box has a tick: ticking is on the day and in Lists. A done one is struck through and paler
   - A box is as long as what it holds, 15 minutes at the least, at every zoom

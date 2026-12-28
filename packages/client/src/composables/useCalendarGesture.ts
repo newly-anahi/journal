@@ -133,18 +133,18 @@ export function useCalendarGesture(grid: {
     grid.settled();
   };
 
-  // Lets the columns go, to the day a swipe's finger or their place says.
+  // Lets a swipe's columns go, to the day its finger says.
   const release = (
-    swipe?: { began: number; landed: number; at: number },
-    speed = 0,
+    swipe: { began: number; landed: number; at: number },
+    speed: number,
   ) => {
     caught = false;
-    const at = swipe?.at ?? columnShown();
+    const { at, began, landed } = swipe;
     const shown = grid.shown.value;
     const target = releaseColumn({
       at,
-      began: swipe?.began ?? at,
-      landed: swipe?.landed ?? at,
+      began,
+      landed,
       speed,
       shown,
       last: grid.count() - shown,
@@ -275,7 +275,11 @@ export function useCalendarGesture(grid: {
     touch = null;
     if (ended?.mode === "drag" && ended.drag.way === "sideways") {
       release(ended, speed);
-    } else if (caught) release();
+    } else if (caught) {
+      // `left` still holds the caught slide's end.
+      caught = false;
+      moveTo(grid.left.value, true);
+    }
   };
 
   const onTouchEnd = (e: TouchEvent) => {
@@ -319,7 +323,11 @@ export function useCalendarGesture(grid: {
 
   // Tabbing onto a day off the screen brings it in.
   const onFocusIn = (e: FocusEvent) => {
-    const column = (e.target as Element).closest(".calendar-column");
+    const target = e.target as Element;
+    // Not a tapped button's: that would pull back a slide going.
+    if (!target.matches(":focus-visible")) return;
+
+    const column = target.closest(".calendar-column");
     const columns = column?.parentElement?.querySelectorAll(
       ":scope > .calendar-column",
     );

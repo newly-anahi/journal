@@ -161,7 +161,7 @@ function remove() {
     </div>
     <span v-if="loading" class="status" role="status">Loading...</span>
     <AudioPlayer v-if="playingUrl !== undefined" :src="playingUrl" autoplay />
-    <div v-if="transcription !== undefined" class="line">
+    <div v-if="transcription !== undefined" class="line" data-busy>
       <span class="status" role="status">{{ status }}</span>
       <button type="button" class="link" @click="emit('cancel')">Cancel</button>
     </div>

@@ -13,9 +13,9 @@ const TIGHT_LINE_PX = 14;
 const BOX_BORDER_PX = 2;
 const BOX_PADDING_PX = 2;
 // In columns: a place this near a whole one is on it.
-const ON_COLUMN = 0.01;
+export const ON_COLUMN = 0.01;
 
-const clamp = (value: number, min: number, max: number): number => {
+export const clamp = (value: number, min: number, max: number): number => {
   return Math.min(max, Math.max(min, value));
 };
 

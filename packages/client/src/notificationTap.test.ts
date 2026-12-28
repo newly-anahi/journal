@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Habit, JournalEvent, Task } from "./api";
 import { planEvents, planNameAlone, planTasks } from "./notificationPlan";
 import { ALL_DAYS, type JournalNotification } from "./notifications";
-import { readRang, tapPlace } from "./notificationTap";
+import { isNewTap, readRang, tapPlace } from "./notificationTap";
 
 const TODAY = "2026-12-24";
 
@@ -108,10 +108,20 @@ describe("tapPlace", () => {
     ["open", [task()], { todoId: "t" }],
     ["deleted", [], null],
     ["done on an earlier day", [task({ done_date: "2026-12-23" })], null],
-    // Today fills its room with todos of other days.
-    ["moved ahead", [task({ planned_date: "2026-12-28" })], { todoId: "t" }],
   ])("brings Today to a todo that's %s, if there", (_, tasks, row) => {
     expect(tapPlace(rangTodo, lists({ tasks }), TODAY)).toEqual(today(row));
+  });
+
+  // A repeating one never shows on Today before its day.
+  it("opens the day of a todo planned for a later one", () => {
+    const later = task({
+      planned_date: "2026-12-25",
+      repeat: { every: 1, unit: "month", on: null },
+    });
+
+    const place = tapPlace(rangTodo, lists({ tasks: [later] }), TODAY);
+
+    expect(place).toEqual({ screen: "day", day: "2026-12-25" });
   });
 
   it.each([
@@ -127,6 +137,37 @@ describe("tapPlace", () => {
     const place = tapPlace(rangNotification, lists({ notifications }), TODAY);
 
     expect(place).toEqual(today(row));
+  });
+});
+
+describe("isNewTap", () => {
+  const storage = () => {
+    const held = new Map<string, string>();
+
+    return {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+    };
+  };
+  const once = (at: string) => ({ id: 7, schedule: { at } });
+
+  it("takes a one-off alarm's tap once, and its next ring's again", () => {
+    const store = storage();
+    const rang = once("2026-12-24T09:00:00.000Z");
+    const next = once("2026-12-31T09:00:00.000Z");
+
+    const taken = [rang, rang, next].map((tap) => isNewTap(tap, store));
+
+    expect(taken).toEqual([true, false, true]);
+  });
+
+  it("takes every tap of a weekly one", () => {
+    const store = storage();
+    const weekly = { id: 7, schedule: {} };
+
+    const taken = [weekly, weekly].map((tap) => isNewTap(tap, store));
+
+    expect(taken).toEqual([true, true]);
   });
 });
 

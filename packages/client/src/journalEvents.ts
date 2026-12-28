@@ -176,6 +176,21 @@ export const skipping = (
   return firstDay(body) === null ? null : body;
 };
 
+/**
+ * A weekly repeat's days once its start moves: `from`'s weekday, picked alone,
+ * moves to `to`'s. A `stored` weekly repeat keeps its days.
+ */
+export const movedWeekdays = (
+  days: number[],
+  move: { from: string; to: string; stored?: JournalEvent["repeat"] },
+): number[] => {
+  const { from, to, stored } = move;
+  const isOfDay = days.length === 1 && days[0] === weekdayOf(from);
+  if (stored?.unit === "week" || !isOfDay) return days;
+
+  return [weekdayOf(to)];
+};
+
 const textOrNull = (text: string): string | null => {
   const trimmed = text.trim();
 
@@ -199,6 +214,9 @@ export const toEventBody = (
         };
   const hasLastDay = allDay && repeat === null && lastDate > date;
   const isOnce = repeat === null;
+  // An end before the start would leave no day.
+  const until = stored?.until_date ?? null;
+  const isPastEnd = until !== null && until < date;
 
   return {
     name,
@@ -210,7 +228,7 @@ export const toEventBody = (
     minutes: allDay ? null : lengthBetween(time, draft.end),
     notify_minutes: allDay ? null : draft.before,
     repeat,
-    until_date: isOnce ? null : (stored?.until_date ?? null),
+    until_date: isOnce || isPastEnd ? null : until,
     skipped_dates: isOnce ? [] : (stored?.skipped_dates ?? []),
   };
 };

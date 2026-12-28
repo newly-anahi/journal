@@ -32,10 +32,6 @@ import { useEvents } from "./useEvents";
 import { useHabits } from "./useHabits";
 import { useTasks } from "./useTasks";
 
-type Change =
-  | Partial<NotificationFields>
-  | ((current: JournalNotification) => Partial<NotificationFields>);
-
 // Module-level singleton: every screen shares one list.
 const notifications = ref<JournalNotification[]>([]);
 // Until then nothing on the phone is scheduled or cancelled.
@@ -232,18 +228,8 @@ function createNotification(id: string, fields: NotificationFields) {
   });
 }
 
-/** A function gets the notification as it is when the write's turn comes. */
-function updateNotification(id: string, change: Change) {
+function updateNotification(id: string, changes: Partial<NotificationFields>) {
   return writes(id, async () => {
-    let changes = change;
-    if (typeof changes === "function") {
-      const current = notifications.value.find((n) => n.id === id);
-      // Deleted meanwhile: its screen says so.
-      if (current === undefined) return;
-
-      changes = changes(current);
-    }
-
     const saved = await api.notification.update(id, changes);
     void apply(withSaved(notifications.value, saved));
   });

@@ -11,6 +11,7 @@ import { DateTime } from "luxon";
 
 import { createKeyedQueue } from "./keyedQueue";
 import { isListedId } from "./notificationPlan";
+import { isNewTap } from "./notificationTap";
 
 // The only file that talks to the Android shell and its plugins.
 declare global {
@@ -372,12 +373,14 @@ export const hideListed = async (): Promise<void> => {
   await queued(removeListed).catch(() => {});
 };
 
-/** Passes on each tap's `extra`, one that started the app included. */
+/** Passes on each new tap's `extra`, one that started the app included. */
 export const onReminderTap = async (
   handler: (extra: unknown) => void,
 ): Promise<void> => {
   await LocalNotifications.addListener(
     "localNotificationActionPerformed",
-    ({ notification }) => handler(notification?.extra),
+    ({ notification }) => {
+      if (isNewTap(notification, localStorage)) handler(notification?.extra);
+    },
   );
 };

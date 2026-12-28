@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import type { Habit } from "../api";
 import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
+import { useTappedPlace } from "../composables/useNotificationTap";
 import { useSectionLoad } from "../composables/useSectionLoad";
 import { useToday } from "../composables/useToday";
 import { formatTime } from "../dates";
@@ -54,7 +55,7 @@ const takeLater = () => {
   later.value = isTaken ? laterTimes(notifications.value, now) : new Map();
 };
 
-// Only as the day shows and on a return: never under a finger.
+// Only as the day shows, on a return and on a tap: never under a finger.
 watch(
   () => props.ready,
   (ready) => {
@@ -68,6 +69,13 @@ const onVisibilityChange = () => {
 document.addEventListener("visibilitychange", onVisibilityChange);
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", onVisibilityChange);
+});
+
+// A tapped notification's habit isn't for later any more.
+const { todayRow } = useTappedPlace();
+watch(todayRow, (row) => {
+  const isHabits = row && "section" in row && row.section === "habits";
+  if (isHabits && props.ready) takeLater();
 });
 
 const cards = computed(() => habitCards(rows.value, later.value));

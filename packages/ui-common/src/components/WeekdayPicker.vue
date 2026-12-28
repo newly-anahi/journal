@@ -89,7 +89,6 @@ function onPointerEnd() {
     ref="root"
     class="weekday-picker"
     role="group"
-    data-own-swipe
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerEnd"

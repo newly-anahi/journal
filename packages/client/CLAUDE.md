@@ -34,8 +34,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Four tabs: Today, Week, Lists, Calendar
   - Settings, a question set, a note and a question open over them, with a Back of their own
 - A sideways swipe goes to the day, week or list beside: as a day's and a week's arrows do, and the lists in their row's order
-  - What moves sideways itself, like the calendar's columns or a photo, opts out with `data-own-swipe`
-  - Nor does it start in a text box being typed in, with a dialog open, or while a voice note is recorded
+  - Never from a text box being typed in, nor with a dialog open
+  - What a finger drags sideways on those screens, like a voice note's player, opts out with `data-own-swipe`
+  - What leaving would stop holds every swipe with `data-busy`: a voice note being recorded or turned into text
 - A day is one screen: its name, to do, habits, bucket list, questions, a lesson, the diary with its voice notes and photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do or habits when it has none
   - The bucket list shows only once something was ticked off it that day, today too. Ticking and adding happen in Lists
@@ -46,7 +47,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Today's habits come in up to three cards under one heading: those that can't be skipped today without missing the week's number, the rest, and those for later today
     - One whose number is already out of reach stays in the first
     - For later: its first notification today, a silent one too, is still to come, even if it can't be skipped. By time, which its row says
-      - Worked out only when Today opens or the app comes back, so no row moves under a finger
+      - Worked out only when Today opens, the app comes back or a tapped notification leads to the habits, so no row moves under a finger
     - Today's own tick isn't counted, so ticking never moves a row
   - On today, a long press on an open todo or habit holds it: its row is highlighted in its place. Several can be held
     - Ends on a tick for today, on any screen, a second long press, or midnight. A tick on a past day's screen leaves it
@@ -210,6 +211,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - A tap on one opens what rang, once the app is unlocked and no dialog is open
   - An event: its day in the calendar, its form open
   - A todo or a notification: Today, scrolled to the todo, or to the notification's habits, else its todos
+    - Except an open todo planned for a later day: that day
   - Deleted meanwhile, or nothing to show: that day in the calendar, or Today as it is
   - To say what rang, the alarm carries a kind and an id, and an event's day, never a name
 - Every page load, return to the app, and change to the notifications, events, todos or habits schedules them all again: a force stop drops alarms

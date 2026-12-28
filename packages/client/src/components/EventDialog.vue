@@ -20,7 +20,11 @@ import { computed, ref, watch } from "vue";
 import type { JournalEvent } from "../api";
 import { useAction } from "../composables/useAction";
 import { useEvents } from "../composables/useEvents";
-import { type NewItem, useNewItem } from "../composables/useNewItem";
+import {
+  type NewItem,
+  type RepeatUnit,
+  useNewItem,
+} from "../composables/useNewItem";
 import { useNotifications } from "../composables/useNotifications";
 import { useToday } from "../composables/useToday";
 import { isGone } from "../errors";
@@ -34,6 +38,7 @@ import {
 } from "../formValues";
 import {
   firstDay,
+  movedWeekdays,
   shiftDay,
   skipping,
   storedBody,
@@ -51,9 +56,7 @@ import TimeSpanFields from "./TimeSpanFields.vue";
 
 const NEW_MINUTES = 60;
 
-type Unit = NonNullable<JournalEvent["repeat"]>["unit"] | "never";
-
-const UNIT_CHOICES: { value: Unit; label: string }[] = [
+const UNIT_CHOICES: { value: RepeatUnit; label: string }[] = [
   { value: "never", label: "Never" },
   { value: "day", label: "Daily" },
   { value: "week", label: "Weekly" },
@@ -125,11 +128,13 @@ const daysFrom = (from: string, to: string): number => {
 
 // ============= Repeat and ring =============
 
-const unit = ref<Unit>(props.event?.repeat?.unit ?? "never");
+const unit = ref<RepeatUnit>(props.event?.repeat?.unit ?? "never");
 const every = ref(String(props.event?.repeat?.every ?? 1));
 const days = ref(props.event?.repeat?.days ?? [weekdayOf(date.value)]);
-// Minutes before the start, null for none.
-const before = ref(props.event ? props.event.notify_minutes : 0);
+// Minutes before the start, null for none. One given a time starts at 0.
+const before = ref(
+  props.event && props.event.time !== null ? props.event.notify_minutes : 0,
+);
 
 const isRepeating = computed(() => unit.value !== "never");
 const hasLastDay = computed(() => allDay.value && !isRepeating.value);
@@ -203,6 +208,8 @@ watch(date, (next) => {
   if (isDate(lastDate.value)) {
     lastDate.value = shiftDay(lastDate.value, daysFrom(start, next));
   }
+  const move = { from: start, to: next, stored: props.event?.repeat };
+  days.value = movedWeekdays(days.value, move);
   start = next;
 });
 

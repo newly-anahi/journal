@@ -6,6 +6,7 @@ import type { JournalEvent } from "./api";
 import {
   eventStartsOn,
   firstDay,
+  movedWeekdays,
   shiftDay,
   skipping,
   storedBody,
@@ -210,6 +211,24 @@ describe("skipping", () => {
   });
 });
 
+describe("movedWeekdays", () => {
+  // From a Thursday to the Friday after.
+  const move = { from: START, to: "2026-12-25", stored: null };
+
+  it("follows the day where only its weekday was picked", () => {
+    expect(movedWeekdays([4], move)).toEqual([5]);
+    const daily = { ...move, stored: every(1, "day") };
+    expect(movedWeekdays([4], daily)).toEqual([5]);
+  });
+
+  it("keeps picked days, and a stored weekly event's", () => {
+    expect(movedWeekdays([2], move)).toEqual([2]);
+    expect(movedWeekdays([2, 4], move)).toEqual([2, 4]);
+    const weekly = { ...move, stored: every(1, "week", [4]) };
+    expect(movedWeekdays([4], weekly)).toEqual([4]);
+  });
+});
+
 describe("toEventBody", () => {
   const draft = {
     name: "Dentist",
@@ -263,6 +282,21 @@ describe("toEventBody", () => {
       until_date: null,
       skipped_dates: [],
     });
+  });
+
+  // Else it falls on no day, with nothing in the form to change.
+  it("drops an end the new start is past", () => {
+    const stored = event({
+      repeat: every(1, "week", [4]),
+      until_date: "2026-12-31",
+    });
+    const until = (date: string) =>
+      toEventBody({ ...draft, unit: "week", date }, stored).until_date;
+
+    expect(["2026-12-31", "2027-01-10"].map(until)).toEqual([
+      "2026-12-31",
+      null,
+    ]);
   });
 
   it("gives weekdays to a weekly repeat alone", () => {

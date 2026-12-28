@@ -7,6 +7,9 @@ import {
   notifiedHabits,
 } from "./notifications";
 
+// The one-off alarm tapped last, kept on the device.
+const TAKEN_KEY = "journal-tapped-alarm";
+
 /** What an alarm carries to say what rang. Never a name or any text. */
 export type Rang =
   | { kind: "event"; id: string; day: string }
@@ -21,6 +24,7 @@ export type CalendarSpot = { day: string; event: JournalEvent | null };
 
 export type TapPlace =
   | { screen: "today"; row: TodayRow | null }
+  | { screen: "day"; day: string }
   | { screen: "calendar"; spot: CalendarSpot };
 
 type Lists = {
@@ -40,6 +44,25 @@ export const readRang = (extra: unknown): Rang | null => {
   if (kind !== "event" || typeof day !== "string") return null;
 
   return { kind, id, day };
+};
+
+/**
+ * Whether a tap is new. Android hands a one-off alarm's over again at each
+ * start from the same intent, so the last one's id and time go in `store`.
+ */
+export const isNewTap = (
+  tapped: { id: number; schedule?: { at?: Date | string } } | undefined,
+  store: Pick<Storage, "getItem" | "setItem">,
+): boolean => {
+  // A weekly one has no time of its own, and only opens Today.
+  const at = tapped?.schedule?.at;
+  if (tapped === undefined || at === undefined) return true;
+
+  const mark = `${tapped.id} ${String(at)}`;
+  if (store.getItem(TAKEN_KEY) === mark) return false;
+
+  store.setItem(TAKEN_KEY, mark);
+  return true;
 };
 
 const toToday = (row: TodayRow | null): TapPlace => {
@@ -72,6 +95,13 @@ export const tapPlace = (
   }
 
   if (rang.kind === "todo") {
+    // Today may have no row for one planned later: its day has.
+    const task = lists.tasks.find((t) => t.id === rang.id);
+    const planned = task?.done_date === null ? task.planned_date : null;
+    if (planned !== null && planned > today) {
+      return { screen: "day", day: planned };
+    }
+
     const rows = dayTodos(lists.tasks, today, today);
     const isListed = rows.some((row) => row.task.id === rang.id);
 

@@ -4,7 +4,8 @@ import { Section } from "@journal/ui-common";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
 // A part of a day: its heading, today a link to the whole list, then once
-// `ready` its failure or the slot. A past day has none that holds nothing.
+// `ready` its failure or the slot. A past day has none that holds nothing: it's
+// hidden, never removed, so a finger on it keeps being heard.
 defineProps<{
   title: string;
   /** The link's words. */
@@ -21,7 +22,7 @@ defineProps<{
 
 <template>
   <Section
-    v-if="isToday || !ready || !isEmpty || failure !== null"
+    v-show="isToday || !ready || !isEmpty || failure !== null"
     class="phone-day-section"
     :title="title"
   >

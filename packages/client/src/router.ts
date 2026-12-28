@@ -58,11 +58,6 @@ export const router = createRouter({
       component: PhoneSettingsPage,
     },
     { path: "/journal/sets/:id", name: "phone-set", component: PhoneSetPage },
-    // A notification had a screen of its own.
-    {
-      path: "/journal/notifications/:id",
-      redirect: { name: "phone-lists", query: { list: "habits" } },
-    },
     {
       path: "/journal/notes/:id",
       name: "phone-note",

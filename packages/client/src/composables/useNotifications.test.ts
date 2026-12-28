@@ -261,20 +261,6 @@ describe("useNotifications", () => {
     expect(writtenNames()).toEqual(["Water"]);
   });
 
-  it("works a change out from the list as it is at its turn", async () => {
-    const { createNotification, updateNotification } = await load();
-    await createNotification("both", { ...water, habitIds: ["run", "read"] });
-    // Each takes out one from what's there when it runs.
-    const takeOut = (habitId: string) =>
-      updateNotification("both", (current) => ({
-        habitIds: current.habitIds.filter((id) => id !== habitId),
-      }));
-
-    await Promise.all([takeOut("run"), takeOut("read")]);
-
-    expect(rows.get("both")!.habitIds).toEqual([]);
-  });
-
   it("changes neither the list nor the alarms when a save fails", async () => {
     const { notifications, createNotification, updateNotification } =
       await load();

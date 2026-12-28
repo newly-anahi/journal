@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DateTime } from "luxon";
-import { computed } from "vue";
+import { computed, watch } from "vue";
 
 import { useNow } from "../composables/useNow";
 import { isRingPast, notifyChoices } from "../formValues";
@@ -32,18 +32,14 @@ const isPast = computed(() => {
   return isRingPast(props.date, props.time, before.value, moment);
 });
 
-function onPicked() {
-  if (before.value === null) emit("none");
-}
+// A parent's model has the new value only after it renders.
+watch(before, (minutes) => {
+  if (minutes === null) emit("none");
+});
 </script>
 
 <template>
-  <select
-    v-model="before"
-    class="notify-fields"
-    aria-label="Notify"
-    @change="onPicked"
-  >
+  <select v-model="before" class="notify-fields" aria-label="Notify">
     <option :value="null">None</option>
     <option
       v-for="option in notifyChoices(kept)"

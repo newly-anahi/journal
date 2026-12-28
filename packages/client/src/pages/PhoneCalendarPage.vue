@@ -358,13 +358,24 @@ async function drawBox(date: string, start: number, isPlaced: boolean) {
   if (!isPlaced) boxBar.value?.focusCreate();
 }
 
+// Kept when nothing differs, so a drag redraws only on a step.
+const keepBox = (next: TimeBox) => {
+  const held = box.value;
+  const isSame =
+    held !== null &&
+    held.date === next.date &&
+    held.start === next.start &&
+    held.end === next.end;
+  if (!isSame) box.value = next;
+};
+
 // A finger moving the whole box takes it to the day under it.
 function dragBox(next: TimeBox, x: number | null) {
   const scroller = screen.value?.scroller;
   const gutter = scroller?.querySelector(".gutter");
   const width = columnWidth();
   if (x === null || !scroller || !gutter || width === 0) {
-    box.value = next;
+    keepBox(next);
     return;
   }
 
@@ -376,7 +387,7 @@ function dragBox(next: TimeBox, x: number | null) {
     dates: dates.value,
     today: today.value,
   });
-  box.value = { ...next, date };
+  keepBox({ ...next, date });
 }
 
 function createFromBox() {
@@ -477,7 +488,7 @@ watch(
         @focusin="onFocusIn"
         @scroll="onScroll"
       >
-        <div class="track" data-own-swipe>
+        <div class="track">
           <div class="gutter">
             <div class="corner">
               <IconButton

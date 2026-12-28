@@ -138,7 +138,7 @@ defineExpose({ stop });
 <template>
   <div
     class="audio-recorder"
-    :data-recording="recording || starting ? '' : undefined"
+    :data-busy="recording || starting ? '' : undefined"
   >
     <div class="audio-recorder-controls">
       <Button v-if="!recording" :disabled="starting" @click="start">

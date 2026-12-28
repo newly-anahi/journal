@@ -79,6 +79,11 @@ export function trackTaps() {
     };
     const place = tapPlace(tap.rang, lists, DateTime.now().toISODate());
 
+    if (place.screen === "day") {
+      await router.push({ name: "phone-day", params: { date: place.day } });
+      return;
+    }
+
     if (place.screen === "today") {
       await router.push({ name: "phone-home" });
       todayRow.value = place.row;

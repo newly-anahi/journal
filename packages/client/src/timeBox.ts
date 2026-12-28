@@ -1,6 +1,7 @@
 // The box dragged out in the calendar for a new thing's time, as numbers: where
 // each kind of drag puts it. Lengths are CSS px.
 
+import { clamp, ON_COLUMN } from "./calendarGesture";
 import { DAY_MINUTES, SHORTEST_MINUTES } from "./dayColumn";
 
 /** A day and the minutes on its clock, `end` up to the next midnight. */
@@ -15,12 +16,6 @@ const TAP_STEP = 30;
 const LONGEST_MINUTES = DAY_MINUTES - SHORTEST_MINUTES;
 // How far a handle hangs past the box.
 const HANDLE_PX = 44;
-// In columns: a place this near a whole one is on it.
-const ON_COLUMN = 0.01;
-
-const clamp = (value: number, min: number, max: number): number => {
-  return Math.min(max, Math.max(min, value));
-};
 
 /** The half hour at or before `offset` down a day drawn `height` tall. */
 export const tappedStart = (offset: number, height: number): number => {

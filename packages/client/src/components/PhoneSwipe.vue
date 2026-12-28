@@ -36,7 +36,6 @@ type Touching = {
   finger: number;
   x: number;
   y: number;
-  time: number;
   way: "sideways" | "vertical" | null;
   samples: Sample[];
 };
@@ -54,9 +53,9 @@ const isTaken = (target: EventTarget | null): boolean => {
   return box !== null && box === document.activeElement;
 };
 
-// Leaving would stop a recording.
+// Leaving would stop what says so with `data-busy`, like a recording.
 const isHeld = (): boolean => {
-  return hasOverlay() || document.querySelector("[data-recording]") !== null;
+  return hasOverlay() || document.querySelector("[data-busy]") !== null;
 };
 
 const slideTo = (px: number) => {
@@ -83,7 +82,7 @@ function onTouchStart(e: TouchEvent) {
 
   const { identifier: finger, clientX: x, clientY: y } = first;
   const samples = [{ x, time: e.timeStamp }];
-  touch = { finger, x, y, time: e.timeStamp, way: null, samples };
+  touch = { finger, x, y, way: null, samples };
 }
 
 function onTouchMove(e: TouchEvent) {
@@ -99,7 +98,7 @@ function onTouchMove(e: TouchEvent) {
     touch.way = directionOf(dx, y - touch.y);
     // Scrolling already, or rested: it holds or selects.
     const isTooLate =
-      !e.cancelable || e.timeStamp - touch.time >= LONG_PRESS_MS;
+      !e.cancelable || e.timeStamp - touch.samples[0]!.time >= LONG_PRESS_MS;
     const isRefused = isTooLate || isHeld() || isTaken(e.target);
     if (touch.way === "sideways" && isRefused) touch.way = "vertical";
   }
