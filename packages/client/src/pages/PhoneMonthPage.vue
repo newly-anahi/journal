@@ -20,7 +20,6 @@ import {
   favoriteTicks,
   isFavorite,
   isWritten,
-  toggleFavorite,
   useEntries,
 } from "../composables/useEntries";
 import { useToday } from "../composables/useToday";
@@ -130,12 +129,12 @@ function openNote(id: string) {
               :entry-dates="entryDates"
               :favorite-dates="favoriteDates"
               @select="openColumns"
-              @hold="toggleFavorite"
+              @hold="openDay"
             />
           </Section>
           <Section title="Favorites">
             <PhoneEmptyNote v-if="favorites.length === 0">
-              Hold a day above, or tap the rose by its date, to keep it here
+              Tap the rose on a day's page to keep it here
             </PhoneEmptyNote>
             <PhoneEntryRow
               v-for="{ entry, line } in favorites"

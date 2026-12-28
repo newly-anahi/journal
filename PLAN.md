@@ -414,7 +414,8 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
-- Weekdays, wherever picked: a finger drawn across them sets each it crosses to what the first became
+- Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
+  - A day the finger has come back from is again as it was
   - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question, a notification and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
@@ -441,8 +442,16 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - 1 or 3 days are columns of hours, a year each way. Month is the search, a month grid and the favorites
   - A day tapped in the month grid opens 3 days from it, and Back returns to Month
     - A day past the columns' year opens its page, as search results and favorites do
+  - A long press on a day in the month grid opens its page, a day to come too, and Back returns to Month
+    - A favorite day is marked in the grid. The day's own screen sets it
+  - Today's name over its column is filled, and its column faintly tinted
   - A swipe is sideways only within 30 degrees of level, else the hours scroll
-    - The columns follow the finger one to one. Let go, they slide to the nearest day, however many were crossed
+    - The columns follow the finger one to one. Let go slowly, they slide to the nearest day, however many were crossed
+    - Let go fast, they slide a screen on from where the swipe began, 1 day or 3, in the way the finger was going
+      - Fast is the finger's speed over its last 100 ms
+      - Already past a screen, they go to the next whole day
+      - Flicked back against its own swipe, to the day it began on
+      - A swipe that caught a slide counts from where that slide was heading
     - A finger put down during the slide catches them where they are
     - A finger goes one way, sideways or up and down, until it lifts
     - With a keyboard, the arrow keys move them
@@ -462,7 +471,9 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A tap on an event opens the same form, to change or delete it. A weekly one's change is for all of them, days gone too
     - Deleting a weekly one asks "This and later ones" or "All of them"
   - No box has a tick: ticking is on the day and in Lists. A done one is struck through and paler
-  - A box shows whole lines only: the title's first always, the times when they fit after the title
+  - A box is as long as what it holds, 15 minutes at the least, at every zoom
+  - It shows whole lines only: the title's first, then the times when they fit after it
+    - Zoomed out until not one line fits, it has no text
   - The line at now has a dot at its left end
   - What didn't load, or can't be read, is said above the columns
   - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links

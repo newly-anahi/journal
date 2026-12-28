@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { BOX_LINE_PX } from "../calendarGesture";
-
-// A calendar box's title and times, in whole lines. The title's first line
-// always shows, the times only when they fit whole after the title.
+// A calendar box's title and times, in whole lines: with none, hidden from
+// sight alone. The times show only when they fit whole after the title.
 defineProps<{
   title: string;
   /** "" for none. */
   times: string;
   /** How many lines the box holds. */
   lines: number;
+  lineHeight: number;
 }>();
 </script>
 
@@ -16,8 +15,8 @@ defineProps<{
   <span
     class="calendar-box-text"
     :style="{
-      height: `${lines * BOX_LINE_PX}px`,
-      lineHeight: `${BOX_LINE_PX}px`,
+      height: `${lines * lineHeight}px`,
+      lineHeight: `${lineHeight}px`,
     }"
   >
     <span class="title" :style="{ '-webkit-line-clamp': lines }">

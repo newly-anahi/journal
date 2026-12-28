@@ -3,7 +3,7 @@ import { computed } from "vue";
 
 import type { JournalEvent, Task } from "../api";
 import { eventTitle } from "../calendarEvents";
-import { boxLines } from "../calendarGesture";
+import { boxText } from "../calendarGesture";
 import {
   DAY_MINUTES,
   dayItems,
@@ -41,8 +41,6 @@ const props = defineProps<{
   hourHeight: number;
   /** The all-day strip is lines of titles, else a thin line. */
   allDayOpen: boolean;
-  /** The fewest minutes a box is drawn over. */
-  shortest: number;
   /** Minutes on the clock, for the line at now. */
   nowMinutes: number;
 }>();
@@ -67,7 +65,6 @@ const day = computed(() =>
     props.journal,
     props.today,
     "system",
-    props.shortest,
   ),
 );
 // The thin line takes the first one's color.
@@ -130,9 +127,13 @@ const timesOf = (item: Source): string => {
   return formatTimeRange(span.time, endAfter(span.time, span.minutes));
 };
 
-const linesOf = (item: TimedItem): number => {
-  return boxLines(((item.bottom - item.top) / 60) * props.hourHeight);
-};
+// The timed things, each with how its box holds its text.
+const boxes = computed(() =>
+  day.value.timed.map((item) => {
+    const height = ((item.bottom - item.top) / 60) * props.hourHeight;
+    return { item, text: boxText(height) };
+  }),
+);
 
 // What a screen reader says of an event, todo or habit of the journal's.
 const ownLabel = (item: Source): string => {
@@ -182,7 +183,7 @@ function tapHour(e: MouseEvent) {
 </script>
 
 <template>
-  <div class="calendar-column">
+  <div class="calendar-column" :class="{ today: isToday }">
     <div class="head">
       <RouterLink
         :to="{
@@ -191,7 +192,6 @@ function tapHour(e: MouseEvent) {
           query: { from: 'calendar' },
         }"
         class="name"
-        :class="{ today: isToday }"
         :aria-current="isToday ? 'date' : undefined"
         :aria-label="fullName"
       >
@@ -246,7 +246,10 @@ function tapHour(e: MouseEvent) {
         :aria-label="`New event, ${fullName}`"
         @click="tapHour"
       />
-      <template v-for="item in day.timed" :key="`${keyOf(item)}-${item.start}`">
+      <template
+        v-for="{ item, text } in boxes"
+        :key="`${keyOf(item)}-${item.start}`"
+      >
         <RouterLink
           v-if="item.kind === 'notification'"
           :to="{
@@ -254,19 +257,22 @@ function tapHour(e: MouseEvent) {
             params: { id: item.notification.id },
           }"
           class="item timed notification"
+          :class="{ tight: !text.isPadded }"
           :style="placeOf(item)"
           :aria-label="`${timesOf(item)} ${itemTitle(item)}, notification`"
         >
           <CalendarBoxText
             :title="itemTitle(item)"
             :times="timesOf(item)"
-            :lines="linesOf(item)"
+            :lines="text.lines"
+            :line-height="text.lineHeight"
           />
         </RouterLink>
         <button
           v-else-if="item.kind === 'event'"
           type="button"
           class="item timed event"
+          :class="{ tight: !text.isPadded }"
           :style="placeOf(item)"
           :aria-label="`${timesOf(item)} ${itemTitle(item)}`"
           @click="emit('event', item.event)"
@@ -274,14 +280,15 @@ function tapHour(e: MouseEvent) {
           <CalendarBoxText
             :title="itemTitle(item)"
             :times="timesOf(item)"
-            :lines="linesOf(item)"
+            :lines="text.lines"
+            :line-height="text.lineHeight"
           />
         </button>
         <button
           v-else
           type="button"
           class="item timed own"
-          :class="{ done: isItemDone(item) }"
+          :class="{ done: isItemDone(item), tight: !text.isPadded }"
           :style="placeOf(item)"
           :aria-label="ownLabel(item)"
           @click="open(item)"
@@ -289,7 +296,8 @@ function tapHour(e: MouseEvent) {
           <CalendarBoxText
             :title="itemTitle(item)"
             :times="timesOf(item)"
-            :lines="linesOf(item)"
+            :lines="text.lines"
+            :line-height="text.lineHeight"
           />
         </button>
       </template>
@@ -322,18 +330,11 @@ function tapHour(e: MouseEvent) {
   justify-content: center;
   height: var(--name);
   box-sizing: border-box;
-  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--color-accent-strong);
   font-size: 0.875rem;
   text-align: center;
   text-decoration: none;
-
-  // Outlined, as the month grid marks it.
-  &.today {
-    border-color: var(--color-accent);
-    font-weight: 600;
-  }
 }
 .all-day {
   display: flex;
@@ -433,8 +434,27 @@ function tapHour(e: MouseEvent) {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  // Thin, so the smallest box has room for its line.
+  // Thin, so a short box has room for its line.
   padding-block: 1px;
+
+  &.tight {
+    padding-block: 0;
+  }
+}
+// Today's: a faint rose, opaque so the hours pass under its head.
+.today {
+  --tint: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+
+  .head,
+  .hours-of-day {
+    background-color: var(--tint);
+  }
+  // Filled, as a picked choice is.
+  .name {
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-weight: 600;
+  }
 }
 .now {
   position: absolute;

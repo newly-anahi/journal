@@ -1,5 +1,5 @@
 import { hasOverlay, usePersistedRef } from "@journal/ui-common";
-import { computed, onBeforeUnmount, onMounted, type Ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, type Ref } from "vue";
 
 import {
   clampColumn,
@@ -7,8 +7,11 @@ import {
   type Drag,
   dragTo,
   hoursAt,
+  releaseColumn,
+  type Sample,
   scrollTopFor,
   slideLeft,
+  speedAt,
   startDrag,
   zoomedHour,
 } from "../calendarGesture";
@@ -17,7 +20,17 @@ import {
 const STILL_MS = 100;
 
 type Touching =
-  | { mode: "drag"; finger: number; drag: Drag }
+  | {
+      mode: "drag";
+      finger: number;
+      drag: Drag;
+      /** The whole column a flick counts from. */
+      began: number;
+      /** Where the columns showed as the finger landed, and show now. */
+      landed: number;
+      at: number;
+      samples: Sample[];
+    }
   | {
       mode: "pinch";
       spread: number;
@@ -73,6 +86,9 @@ export function useCalendarGesture(grid: {
   let lag = 0;
   let slidAt = 0;
   let frame = 0;
+  // Whole, so a drag redraws only on reaching another column.
+  // Where the slide going set out from, else where the columns are.
+  const slidFrom = ref(grid.left.value);
 
   const draw = () => {
     const scroller = grid.scroller();
@@ -80,6 +96,7 @@ export function useCalendarGesture(grid: {
 
     const behind = lag * slideLeft(performance.now() - slidAt);
     scroller.scrollLeft = (aim + behind) * grid.columnWidth();
+    if (behind === 0) slidFrom.value = Math.round(aim);
     frame = behind === 0 ? 0 : requestAnimationFrame(draw);
   };
 
@@ -98,6 +115,7 @@ export function useCalendarGesture(grid: {
     lag = slides && !isMotionReduced() ? columnShown() - columns : 0;
     slidAt = performance.now();
     aim = columns;
+    slidFrom.value = Math.round(columns + lag);
     cancelAnimationFrame(frame);
     draw();
   };
@@ -114,11 +132,23 @@ export function useCalendarGesture(grid: {
     grid.settled();
   };
 
-  // Lets the columns go: they slide to the nearest day.
-  const release = () => {
+  // Lets the columns go, to the day a swipe's finger or their place says.
+  const release = (
+    swipe?: { began: number; landed: number; at: number },
+    speed = 0,
+  ) => {
     caught = false;
-    const nearest = Math.round(columnShown());
-    moveTo(clampColumn(nearest, grid.shown.value, grid.count()), true);
+    const at = swipe?.at ?? columnShown();
+    const shown = grid.shown.value;
+    const target = releaseColumn({
+      at,
+      began: swipe?.began ?? at,
+      landed: swipe?.landed ?? at,
+      speed,
+      shown,
+      last: grid.count() - shown,
+    });
+    moveTo(target, true);
     grid.settled();
   };
 
@@ -170,7 +200,17 @@ export function useCalendarGesture(grid: {
         caught = true;
         eatsTap = true;
       }
-      touch = { mode: "drag", finger, drag: startDrag(x, y, columnShown()) };
+      const landed = columnShown();
+      touch = {
+        mode: "drag",
+        finger,
+        drag: startDrag(x, y, landed),
+        // A slide going, or just caught, counts from its end.
+        began: grid.left.value,
+        landed,
+        at: landed,
+        samples: [{ x, time: e.timeStamp }],
+      };
       return;
     }
 
@@ -207,7 +247,9 @@ export function useCalendarGesture(grid: {
       return;
     }
     touch.drag = drag;
+    touch.samples.push({ x, time: e.timeStamp });
     if (column === null) return;
+    touch.at = column;
 
     eatsTap = true;
     // Keeps Android from scrolling under it.
@@ -217,17 +259,19 @@ export function useCalendarGesture(grid: {
   };
 
   // The end of a touch: a swipe's, or one that caught a slide.
-  const endTouch = () => {
-    const swiped = touch?.mode === "drag" && touch.drag.way === "sideways";
+  const endTouch = (speed = 0) => {
+    const ended = touch;
     touch = null;
-    if (swiped || caught) release();
+    if (ended?.mode === "drag" && ended.drag.way === "sideways") {
+      release(ended, speed);
+    } else if (caught) release();
   };
 
   const onTouchEnd = (e: TouchEvent) => {
     if (touch?.mode === "drag" && touch.drag.way === "sideways") {
-      const { finger: id } = touch;
-      const lifted = [...e.changedTouches].some((t) => t.identifier === id);
-      if (lifted) endTouch();
+      const { finger: id, samples } = touch;
+      const lifted = [...e.changedTouches].find((t) => t.identifier === id);
+      if (lifted) endTouch(speedAt(samples, lifted.clientX, e.timeStamp));
       return;
     }
 
@@ -305,6 +349,7 @@ export function useCalendarGesture(grid: {
 
   return {
     hourHeight,
+    slidFrom,
     moveTo,
     onTouchStart,
     onTouchMove,

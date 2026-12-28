@@ -78,11 +78,12 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
       - It makes no notification. For a todo it makes a new one, or gives an open one that day and time
       - A tap on an event of the journal's opens the same form, on a todo the todo's own dialog
       - A change to a weekly one is for all of them, days gone too. Deleting one asks: "This and later ones" or "All of them"
-    - A todo and a habit's event are ticked on their box where it's 44px tall or more, or in what it opens
-      - A todo's tick is dated today. A habit's is for that day, so there's none on a day to come
+    - Nothing is ticked here: a done todo or habit is only struck through
+    - A box is as tall as it lasts, 15 minutes at the least, at every zoom. It shows whole lines of text only, none where not one fits
     - A swipe moves the days only when nearly level, within 30 degrees. Any other scrolls the hours
-      - Each day is its own spring: a pull of a quarter of the width snaps to the next, letting go slides back to the day held
-      - 1 day moves one day a swipe, 3 days as many as the pull takes
+      - A touch stays the one or the other until the finger lifts
+      - The columns follow the finger one to one. Let go slowly, they slide to the nearest day
+      - Let go fast, they slide the way the finger was going, never back: a screen of days from where the swipe began, 3 or 1, or to the next day once past that
     - Two fingers zoom the hours, and the zoom is kept on the device
     - A day's all-day events are one thin line, in the first one's color, until it or the arrow beside it is tapped
     - What didn't load, or isn't allowed, is said above the columns: a day is never empty without a word
@@ -94,7 +95,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts
     - A day tapped in the grid opens 3 days from it. One past the columns' year opens its own screen, as a favorite or a search result does
     - The search finds notes too, by name or line, in a part of their own under the days
-    - A long press on a day up to today in the grid marks it a favorite, or unmarks it
+    - A long press on a day in the grid opens its own screen, a day to come too
 - Settings: theme, export, Lock
 - Exports are markdown files, made on the device from Settings: every day, or the day or week of a picked date
   - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications and the journal's events
@@ -120,7 +121,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Except a notification's box in the calendar: lavender, and it can be tapped
   - Deep violet (`--color-special`): a favorite, or a habit's whole week once its goal is met
 - Inside `PhoneLayout`, what can be tapped is at least 44px tall at any window width
-  - Except in the calendar's columns: the thin all-day line, and the boxes once zoomed out
+  - Except in the calendar's columns: the thin all-day line, and a box too short for it
 - Times show as AM and PM, exports too, and are stored as `HH:mm`. A screen shows one with `formatTime` from `dates.ts`
 
 ## Saving
@@ -130,7 +131,6 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Kept until the save works, its editor open or not. One that failed goes out again once the server is reachable
   - In memory only: a page reload loses it
 - A form dialog, like a habit's or a todo's, sends nothing until Save
-  - Except the "Done" on one opened from the calendar, saved as it's tapped
   - A failed save leaves it open with what was typed. Closing it asks before dropping any change
   - Anything new carries its own id, so saving again after a lost reply adds no second one
 - Writes to one entry, task or draft run one at a time, so a late response can't put old text back

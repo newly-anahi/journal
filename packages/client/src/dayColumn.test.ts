@@ -164,18 +164,27 @@ describe("sharing the width", () => {
     ]);
   });
 
-  it("draws a short one longer, sharing with what that covers", () => {
+  it("draws a short one 15 minutes long, sharing with what that covers", () => {
     const events = [
-      today("short", "09:00", "09:10"),
-      today("next", "09:30", "10:30"),
+      today("short", "09:00", "09:05"),
+      today("next", "09:10", "10:30"),
     ];
 
     const [short] = dayItems(TODAY, events, [], NONE, TODAY, ZONE).timed;
 
-    expect([short!.end, short!.bottom]).toEqual([550, 585]);
+    expect([short!.end, short!.bottom]).toEqual([545, 555]);
     expect(widths(events)).toEqual([
       ["short", 0, 2],
       ["next", 1, 2],
+    ]);
+  });
+
+  it("gives two of 15 minutes back to back the full width each", () => {
+    const events = [today("a", "09:00", "09:15"), today("b", "09:15", "09:30")];
+
+    expect(widths(events)).toEqual([
+      ["a", 0, 1],
+      ["b", 0, 1],
     ]);
   });
 
@@ -184,7 +193,7 @@ describe("sharing the width", () => {
 
     const [late] = dayItems(TODAY, events, [], NONE, TODAY, ZONE).timed;
 
-    expect([late!.top, late!.bottom]).toEqual([1395, 1440]);
+    expect([late!.top, late!.bottom]).toEqual([1425, 1440]);
   });
 });
 
@@ -476,15 +485,6 @@ describe("a todo's time", () => {
 
   it("isn't drawn without one", () => {
     expect(drawn(TODAY, todo({ timing: null }))).toEqual([]);
-  });
-});
-
-describe("the smallest box", () => {
-  it("is as long as asked, and ends by midnight", () => {
-    const events = [today("late", "23:50", "23:55")];
-    const [late] = dayItems(TODAY, events, [], NONE, TODAY, ZONE, 75).timed;
-
-    expect([late!.top, late!.bottom]).toEqual([24 * 60 - 75, 24 * 60]);
   });
 });
 

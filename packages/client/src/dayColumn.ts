@@ -14,7 +14,7 @@ import type { CalendarEvent } from "./shell";
 export const DAYS_EACH_WAY = 365;
 export const DAY_MINUTES = 24 * 60;
 /** A shorter one is drawn this long, to be read and tapped. */
-export const SHORTEST_MINUTES = 45;
+export const SHORTEST_MINUTES = 15;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -234,10 +234,10 @@ export const allDayOn = (
 };
 
 // Those drawn over each other, in a chain, share one set of widths.
-const layOut = (spans: Span[], shortest: number): TimedItem[] => {
+const layOut = (spans: Span[]): TimedItem[] => {
   const drawn = spans.map((span) => {
-    const top = Math.min(span.start, DAY_MINUTES - shortest);
-    const bottom = Math.max(span.end, top + shortest);
+    const top = Math.min(span.start, DAY_MINUTES - SHORTEST_MINUTES);
+    const bottom = Math.max(span.end, top + SHORTEST_MINUTES);
     return { ...span, top, bottom };
   });
   drawn.sort((a, b) => a.top - b.top || b.bottom - a.bottom);
@@ -271,7 +271,7 @@ const layOut = (spans: Span[], shortest: number): TimedItem[] => {
 /**
  * What the column of `date` holds: the events, the todos with a time, and each
  * notification with a length on none of the days before `today`. A box is
- * `shortest` minutes long at least.
+ * `SHORTEST_MINUTES` long at least.
  */
 export const dayItems = (
   date: string,
@@ -280,7 +280,6 @@ export const dayItems = (
   journal: Journal,
   today: string,
   zone = "system",
-  shortest = SHORTEST_MINUTES,
 ): DayItems => {
   const allDay = allDayOn(date, events, journal, today, zone);
 
@@ -297,7 +296,7 @@ export const dayItems = (
     ...journal.tasks.flatMap((task) => todoSpans(task, date)),
   );
 
-  return { allDay, timed: layOut(spans, shortest) };
+  return { allDay, timed: layOut(spans) };
 };
 
 /** What a thing is called on screen. */

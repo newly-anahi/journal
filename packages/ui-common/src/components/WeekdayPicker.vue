@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
 
+import { draggedDays } from "../draggedDays";
+
 // Seven day buttons, Sunday first. The model holds ISO weekdays, sorted.
-// A finger drawn across them sets each it crosses to what the first became.
+// A finger drawn across them sets those from the first to the one under it to
+// what the first became. Come back from, a day is as it was.
 const model = defineModel<number[]>({ required: true });
 
 const dayName = (day: number, weekday: "long" | "narrow"): string => {
@@ -23,23 +26,21 @@ const DAYS = [7, 1, 2, 3, 4, 5, 6].map((day) => ({
 
 // ============= Picking =============
 
-function set(days: number[], on: boolean) {
-  const others = model.value.filter((day) => !days.includes(day));
-  model.value = on ? [...others, ...days].sort((a, b) => a - b) : others;
-}
-
 // A drag's click isn't a pick. A keyboard's has no `detail`.
 function onClick(e: MouseEvent, day: number) {
   if (dragged && e.detail !== 0) return;
 
-  set([day], !model.value.includes(day));
+  model.value = model.value.includes(day)
+    ? model.value.filter((d) => d !== day)
+    : [...model.value, day].sort((a, b) => a - b);
 }
 
 // ============= Dragging =============
 
 const root = useTemplateRef("root");
-// The finger down: what its days become, and the last one it was over.
-let press: { on: boolean; over: number } | null = null;
+const ROW = DAYS.map(({ day }) => day);
+// The finger down: the days as it landed, and the places it landed and is at.
+let press: { before: number[]; first: number; over: number } | null = null;
 let dragged = false;
 
 // The button's place in the row under `x`, whatever the height.
@@ -53,9 +54,9 @@ const placeAt = (x: number): number => {
 function onPointerDown(e: PointerEvent) {
   if (!e.isPrimary || e.button !== 0) return;
 
-  const over = placeAt(e.clientX);
+  const first = placeAt(e.clientX);
   dragged = false;
-  press = { on: !model.value.includes(DAYS[over]!.day), over };
+  press = { before: model.value, first, over: first };
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -69,12 +70,10 @@ function onPointerMove(e: PointerEvent) {
   const over = placeAt(e.clientX);
   if (over === press.over) return;
 
-  const [from, to] = [press.over, over].sort((a, b) => a - b);
-  const crossed = DAYS.slice(from, to! + 1).map(({ day }) => day);
   press.over = over;
   dragged = true;
   root.value!.setPointerCapture(e.pointerId);
-  set(crossed, press.on);
+  model.value = draggedDays(press.before, ROW, press.first, over);
   // A form around it takes this for a change.
   root.value!.dispatchEvent(new Event("input", { bubbles: true }));
 }

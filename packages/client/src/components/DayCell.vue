@@ -6,7 +6,7 @@ import { formatDisplayDate } from "../dates";
 import RoseIcon from "./RoseIcon.vue";
 
 // One day of the month grid, as a button. A rose marks a favorite day, else a
-// petal a written one; an outline marks today. Held, a day asks to be marked.
+// petal a written one; an outline marks today. A day can be held.
 const props = defineProps<{
   date: string;
   written: boolean;
@@ -39,6 +39,7 @@ const label = computed(() => {
     class="day"
     :class="{ muted, today }"
     :aria-label="label"
+    aria-description="Hold to open its page"
     @pointerdown="longPress.onPointerDown"
     @pointermove="longPress.onPointerMove"
     @pointerup="longPress.onPointerUp"

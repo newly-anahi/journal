@@ -22,7 +22,7 @@ import { useRoute, useRouter } from "vue-router";
 import type { JournalEvent, Task } from "../api";
 
 import { missingCalendars } from "../calendarEvents";
-import { clampColumn, labelEvery, leastMinutes } from "../calendarGesture";
+import { clampColumn, isDrawn, labelEvery } from "../calendarGesture";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
 import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
@@ -127,11 +127,6 @@ const openedOn = dayFromQuery(route.query.day, today.value);
 // The left column's place among the dates.
 const left = ref(dates.value.indexOf(openedOn));
 
-const isNear = (index: number): boolean => {
-  const last = left.value + shown.value - 1;
-
-  return index >= left.value - BUFFER_DAYS && index <= last + BUFFER_DAYS;
-};
 const isTodayShown = computed(
   () => left.value <= DAYS_EACH_WAY && DAYS_EACH_WAY < left.value + shown.value,
 );
@@ -187,6 +182,7 @@ function nameLeft() {
 
 const {
   hourHeight,
+  slidFrom,
   moveTo,
   onTouchStart,
   onTouchMove,
@@ -204,6 +200,13 @@ const {
   columnWidth,
   settled: nameLeft,
 });
+
+// Every column a slide passes has its content.
+const isNear = (index: number): boolean => {
+  const from = slidFrom.value;
+
+  return isDrawn(index, left.value, from, shown.value, BUFFER_DAYS);
+};
 
 const hourLabels = computed(() => {
   const every = labelEvery(hourHeight.value);
@@ -393,7 +396,6 @@ function openAllDay(day: string) {
               :journal="journal"
               :hour-height="hourHeight"
               :all-day-open="allDayOpen"
-              :shortest="leastMinutes(hourHeight)"
               :now-minutes="nowMinutes"
               @event="openEvent = $event"
               @open-all-day="allDayOpen = true"
