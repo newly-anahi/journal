@@ -21,11 +21,12 @@
   - So the server can't sort or search these columns
 - Every `date`, `time`, `timestamp` and `timestamptz` column is a luxon `DateTime` in zone `utc`, on read and, except `time`, on write
   - A `date` is a civil day: UTC midnight, `.toISODate()` gives the day back. The process timezone never matters
-  - Columns: pg type parsers in `client.ts` (OIDs 1082, 1083, 1114, 1184)
+  - Columns: pg type parsers in `client.ts` (OIDs 1082, 1083, 1114, 1182, 1184)
+    - An array needs a parser of its own, or pg returns plain `Date`s. Only `date[]` has one, for `event.skipped_dates`
   - Dates inside a composite value: piqued's own `parse()`, which `.yarn/patches` changes to return a `DateTime` for its `Date` spec tag
-  - A column that is an array of dates: no table has one, and pg would return plain `Date`s. The first one needs its own parser in `client.ts`
   - A `DateTime` parameter: the same patch sends it as `toISO()`, which Postgres reads as a date, timestamp or timestamptz by the column it meets
     - Not as a `time`, which takes no ISO timestamp: write an `HH:MM` string with `cast(value, "time")`
+    - Nor in a list, which goes out as quoted JSON: write `YYYY-MM-DD` strings with `cast(values, "date[]")`
   - `client.ts` sets luxon's `throwOnInvalid` and its type flag, so every `DateTime` is typed valid
   - Callers never use `Date`. Convert to the API's strings at the edge: `.toISODate()` for a day, `.toISO()` for an instant, `.toFormat("HH:mm")` for a `time`
 - piqued's patch is in `.yarn/patches` (`@piqued/client`): re-apply with `yarn patch -u @piqued/client` when upgrading it
@@ -34,7 +35,7 @@
   - `habit_week` holds the habits that week asked for, each with its days a week. `habit.times_per_week` is only what each new week asks for
   - A week with no `habit_week` rows can be one that only has a note, or one from before the table: its habits were never stored
   - `habit.active` is false once the habit is stopped: new weeks don't ask for it, its history stays
-- `event` is when one thing happens: once or weekly, timed or all day, under its own name or for one habit
+- `event` is when one thing happens: once or repeating, timed or all day, always under its own name
   - A `notification` with `minutes` blocks time every week too, and the calendar draws it, but it's no `event`
   - A task's time is on `task`, set only with its `planned_date`. Not an `event` pointing at it: the day would be kept twice
 - A stored weekday is an ISO number, Monday 1 to Sunday 7, though weeks start on Sunday
@@ -44,7 +45,7 @@
 - `task.repeat_on` NULL on a repeating task = the next one is counted from the day it's done
 - `prompt_response.prompt_group_id` is the question group the row came from, NULL = typed onto the entry, older than the column, or its group was deleted
 - Deleting a parent row cascades to its children (prompts, a week's or notification's habit rows, bucket list and habit completions, recordings, photos, prompt responses): callers don't delete children first
-  - A deleted habit takes its events and its rows in weeks and notifications, never the notifications
+  - A deleted habit takes its rows in weeks and notifications, never the notifications
   - Except recordings and photos: a cascade leaves their files on disk, so the server deletes these rows first to get the file names
   - Except a deleted question group: its prompts go, the answers stay with a NULL group
   - Except a deleted task: the one made from it by a tick stays, with a NULL `repeated_from`

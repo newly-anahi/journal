@@ -2,7 +2,8 @@
 // piqued emits `"created_at": Date` in each row type and `["created_at", Date]`
 // in each runtime spec. The spec's `Date` constructor is piqued's tag for "a
 // date column", so it stays; the patched parser (.yarn/patches) returns a
-// DateTime for it, so only the row types change.
+// DateTime for it, so only the row types change. A `date[]` column comes as
+// `Date[]` and an array spec holding the same tag.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -10,8 +11,9 @@ const POSTGRES_FILE = new URL(
   "../packages/db/src/postgres.ts",
   import.meta.url,
 );
-const DATE_TYPE_LINE = /^(\s*"[^"]+": )Date( \| null)?;$/gm;
-const DATE_SPEC_LINE = /^\s*\["[^"]+", Date\],$/gm;
+const DATE_TYPE_LINE = /^(\s*"[^"]+": )Date(\[\])?( \| null)?;$/gm;
+const DATE_SPEC_LINE =
+  /^\s*\["[^"]+", (?:Date|\{ "kind": "array", "spec": Date \})\],$/gm;
 const DATE_WORD = /\bDate\b/g;
 const IMPORT_LINE = 'import type { DateTime } from "luxon";\n\n';
 const FIRST_NAMESPACE = "export namespace ";
@@ -27,7 +29,7 @@ const retypeDates = (generated: string): string => {
     );
   }
 
-  const retyped = generated.replace(DATE_TYPE_LINE, "$1DateTime$2;");
+  const retyped = generated.replace(DATE_TYPE_LINE, "$1DateTime$2$3;");
 
   const leftover = retyped.replace(DATE_SPEC_LINE, "").match(DATE_WORD);
   if (leftover) {

@@ -55,7 +55,7 @@ const { events, loaded: eventsLoaded, loadEvents } = useEvents();
 const anyOn = () => {
   const now = DateTime.now();
   const own = [
-    ...planEvents(events.value, habits.value, now),
+    ...planEvents(events.value, now),
     ...planTasks(tasks.value, now),
   ];
 
@@ -106,7 +106,7 @@ const planAll = () => {
   return [
     ...planNameAlone(list, habits.value),
     ...planListed(list, tasks.value, habits.value, now),
-    ...planEvents(events.value, habits.value, now),
+    ...planEvents(events.value, now),
     ...planTasks(tasks.value, now),
   ];
 };

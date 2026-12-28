@@ -22,7 +22,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 - PATCH vs PUT
   - A row with an id: PATCH, partial: a field left out stays, null clears one that can be empty
     - A recording's one change is its `transcript`
-    - A task's `timing` (time, length, whether it rings) is one field, so half can't be sent. Clearing the task's day clears it
+    - A task's `timing` (time, length, how long before it rings) is one field, so half can't be sent. Clearing the task's day clears it
     - Except a note and an event: PUT `/notes/:id` and `/events/:id` send all of it, and create or replace under the client's own id
   - What a day or a week names: PUT, creates or replaces, repeatable
     - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it
@@ -43,7 +43,6 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
     - A repeated prompt changes only its text. A repeated notification keeps its `number`
   - A note or event saved again keeps one row. One deleted meanwhile is stored again, so what was typed isn't lost
     - An event keeps its `number`, but one stored again after a delete gets a new one
-    - Except an event whose habit was deleted: a 404
   - An entry for a day that has one returns that entry
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day

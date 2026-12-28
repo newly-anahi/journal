@@ -71,14 +71,14 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
 - Calendar: 1 day, 3 days or Month. The view used last is kept on the device
   - 1 and 3 days are columns of hours, a year each way: the events of the phone's calendars, Google's among them, the journal's own events, todos with a time, and notifications with an end
-    - An event of the journal's is when one thing happens: once or weekly, timed or all day, under its own name or for one habit
+    - An event of the journal's is when one thing happens: once or repeating, timed or all day, always under its own name
       - A todo is drawn itself, never an event pointing at it
-      - A notification is drawn from today on, a stopped habit's event only on days gone
-    - A tap on an empty hour, or on the opened all-day strip, today or later, opens one form for an event, a todo or a habit's event
+      - A notification is drawn from today on
+    - A tap on an empty hour, or on the opened all-day strip, today or later, opens one form for an event or a todo
       - It makes no notification. For a todo it makes a new one, or gives an open one that day and time
       - A tap on an event of the journal's opens the same form, on a todo the todo's own dialog
-      - A change to a weekly one is for all of them, days gone too. Deleting one asks: "This and later ones" or "All of them"
-    - Nothing is ticked here: a done todo or habit is only struck through
+      - A change to a repeating one is for all of them, days gone too. Deleting one asks: "This and later ones" or "All of them"
+    - Nothing is ticked here: a done todo is only struck through
     - A box is as tall as it lasts, 15 minutes at the least, at every zoom. It shows whole lines of text only, none where not one fits
     - A swipe moves the days only when nearly level, within 30 degrees. Any other scrolls the hours
       - A touch stays the one or the other until the finger lifts
@@ -184,10 +184,11 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - One that lists todos or habits is scheduled 14 days ahead, a notification per day, since what it says changes
   - With nothing left to list it still fires, its name alone
   - As this phone last knew them: a todo added elsewhere shows after the app is next opened
-- An event or a todo with a time can ring too, at its start, its name alone. Not one done, nor a stopped habit's
-  - A weekly event is scheduled 14 days ahead, since it can start later or end
+- An event or a todo with a time can ring too, at its start or up to a day before. A done todo doesn't
+  - It says its name alone, or with the start time after it when it rings before
+  - A repeating event is scheduled 14 days ahead, since it can start later, skip days or end
 - Lock and a lost session take every alarm that names a todo or a habit off the phone: the names are for whoever is unlocked
-  - Those of an event of its own name, or a notification that lists nothing, stay
+  - Those of an event, or a notification that lists nothing, stay
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
 - Android refuses notifications: the list is kept, nothing is scheduled, and Lists, each one's screen, and an event's or todo's form with Notify on say so
 - A tap on one opens today, unless a dialog is open

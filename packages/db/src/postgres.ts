@@ -194,8 +194,8 @@ export namespace Task {
         "time": DateTime | null;
         /** How long it lasts, past midnight too, NULL = no time. */
         "minutes": number | null;
-        /** Whether the phone rings at time, NULL = no time. */
-        "notifies": boolean | null;
+        /** Minutes before time that the phone rings, NULL = never, or no time. */
+        "notify_minutes": number | null;
     };
     
     export const spec = {
@@ -217,7 +217,7 @@ export namespace Task {
             ["number", Number],
             ["time", Date],
             ["minutes", Number],
-            ["notifies", Boolean],
+            ["notify_minutes", Number],
         ] as const,
     };
 }
@@ -534,24 +534,32 @@ export namespace Event {
         "id": string;
         /** Android names an alarm by a number, made from this one. */
         "number": number;
-        /** Client-side ciphertext, never readable by the server. NULL = a habit's event, shown by the habit's name. */
-        "name": string | null;
-        /** The day it starts, by the phone's calendar. A weekly one falls on its days from here on. */
+        /** Client-side ciphertext, never readable by the server. */
+        "name": string;
+        /** The day it starts, by the phone's calendar. A repeating one is counted from this day. */
         "start_date": DateTime;
         /** The phone's local time, NULL = all day. */
         "time": DateTime | null;
         /** How long it lasts, past midnight too, NULL = all day. */
         "minutes": number | null;
-        /** Whether the phone rings. */
-        "notifies": boolean;
-        /** The habit it's for, NULL = none. */
-        "habit_id": string | null;
         /** The last day of an all-day one spanning days, else NULL. */
         "end_date": DateTime | null;
-        /** ISO weekdays it repeats on, 1 Monday to 7 Sunday, NULL = once. */
+        /** ISO weekdays a weekly one falls on, 1 Monday to 7 Sunday, NULL = not weekly. */
         "days": number[] | null;
-        /** The last day a weekly one can fall on, NULL = no end, or not weekly. */
+        /** The last day a repeating one can fall on, NULL = no end, or once. */
         "until_date": DateTime | null;
+        /** More about the event, NULL = none. Client-side ciphertext. */
+        "description": string | null;
+        /** Where it happens: an address, a place name or a maps link, NULL = none. Client-side ciphertext. */
+        "location": string | null;
+        /** How many of repeat_unit from one to the next, NULL = once. Weeks start on Sunday. */
+        "repeat_every": number | null;
+        /** day, week, month or year, NULL = once. A month lacking the day of start_date takes its last day. */
+        "repeat_unit": string | null;
+        /** Days a repeating one is left out of, empty = none. */
+        "skipped_dates": DateTime[];
+        /** Minutes before the start that the phone rings, NULL = never. */
+        "notify_minutes": number | null;
     };
     
     export const spec = {
@@ -563,11 +571,15 @@ export namespace Event {
             ["start_date", Date],
             ["time", Date],
             ["minutes", Number],
-            ["notifies", Boolean],
-            ["habit_id", String],
             ["end_date", Date],
             ["days", { "kind": "array", "spec": Number }],
             ["until_date", Date],
+            ["description", String],
+            ["location", String],
+            ["repeat_every", Number],
+            ["repeat_unit", String],
+            ["skipped_dates", { "kind": "array", "spec": Date }],
+            ["notify_minutes", Number],
         ] as const,
     };
 }

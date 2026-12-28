@@ -77,7 +77,7 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - The page schedules them through `@capacitor/local-notifications`
   - One with no todos and no active habit repeats weekly: the plugin sets the next week's alarm when one fires
   - One that lists todos or habits fires once, on its date: the page schedules up to 14 days ahead
-  - A todo's time and each day of an event fire once, at the start: a weekly event is scheduled up to 14 days ahead too
+  - A todo's time and each day of an event fire once, at the start or up to a day before: a repeating event is scheduled up to 14 days ahead too
 - The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
 - The plugin sets alarms again after a reboot. A force stop drops them until the app is next opened
 - Channel `reminders` ("Reminders"), high importance, so a notification pops up

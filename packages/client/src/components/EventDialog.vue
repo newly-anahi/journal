@@ -19,12 +19,13 @@ import { computed, ref, watch } from "vue";
 import type { JournalEvent } from "../api";
 import { useAction } from "../composables/useAction";
 import { useEvents } from "../composables/useEvents";
-import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
 import { useTasks } from "../composables/useTasks";
 import { isGone } from "../errors";
 import {
   firstDay,
+  repeatChoice,
+  type Repeats,
   shiftDay,
   storedBody,
   toEventBody,
@@ -38,13 +39,11 @@ import TimeSpanFields from "./TimeSpanFields.vue";
 
 const NEW_MINUTES = 60;
 
-type Kind = "event" | "todo" | "habit";
-type Repeats = "once" | "weekly";
+type Kind = "event" | "todo";
 
 const KIND_CHOICES: { value: Kind; label: string }[] = [
   { value: "event", label: "Event" },
   { value: "todo", label: "Todo" },
-  { value: "habit", label: "Habit" },
 ];
 const REPEAT_CHOICES: { value: Repeats; label: string }[] = [
   { value: "once", label: "Once" },
@@ -70,7 +69,6 @@ const emit = defineEmits<{ close: [] }>();
 
 const { saveEvent, removeEvent } = useEvents();
 const { tasks, createTask, saveTask } = useTasks();
-const { habits } = useHabits();
 const { askToRing } = useNotifications();
 const { error, attemptOnce } = useAction();
 
@@ -78,23 +76,17 @@ const { error, attemptOnce } = useAction();
 const id = props.event?.id ?? crypto.randomUUID();
 const todoId = crypto.randomUUID();
 
-const storedHabit = props.event?.habit_id ?? null;
-const kind = ref<Kind>(storedHabit === null ? "event" : "habit");
+const kind = ref<Kind>("event");
 
 // ============= What it is =============
 
 const name = ref(props.event?.name ?? "");
-const habitId = ref(storedHabit ?? "");
 // "" for a new todo.
 const todoChoice = ref("");
 const todoText = ref("");
 
 const openTodos = computed(() =>
   tasks.value.filter((task) => task.done_date === null),
-);
-// A stopped one stays listed on its own event.
-const habitChoices = computed(() =>
-  habits.value.filter((h) => h.active || h.id === storedHabit),
 );
 
 // ============= When =============
@@ -110,10 +102,12 @@ const date = ref(props.event?.start_date ?? props.day);
 const lastDate = ref(props.event?.end_date ?? date.value);
 const time = ref(startTime);
 const end = ref(endAfter(startTime, props.event?.minutes ?? NEW_MINUTES));
-const repeats = ref<Repeats>(props.event?.days ? "weekly" : "once");
-const days = ref(props.event?.days ?? [weekdayOf(props.day)]);
-const notifies = ref(props.event?.notifies ?? true);
-const untilDate = props.event?.until_date ?? null;
+// Neither choice shows for a repeat the form has none for.
+const repeats = ref<Repeats>(repeatChoice(props.event?.repeat ?? null));
+const days = ref(props.event?.repeat?.days ?? [weekdayOf(props.day)]);
+const notifies = ref(
+  props.event === undefined ? true : props.event.notify_minutes !== null,
+);
 
 const isDate = (value: string) => {
   return DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).isValid;
@@ -134,31 +128,48 @@ watch(date, (next) => {
 const isTodo = computed(() => kind.value === "todo");
 const isAllDay = computed(() => !isTodo.value && allDay.value);
 const isWeekly = computed(() => !isTodo.value && repeats.value === "weekly");
-const hasLastDay = computed(() => isAllDay.value && !isWeekly.value);
+const isRepeating = computed(() => !isTodo.value && repeats.value !== "once");
+const hasLastDay = computed(() => isAllDay.value && !isRepeating.value);
 const dayLabel = computed(() => {
-  if (isWeekly.value) return "From";
+  if (isRepeating.value) return "From";
 
   return hasLastDay.value ? "First day" : "Day";
 });
 
-const fallsOnNoDay = computed(() => {
-  if (!isWeekly.value || days.value.length === 0 || !isDate(date.value)) {
-    return false;
-  }
-  const event = {
-    start_date: date.value,
+const typedName = () => {
+  // One left as it was isn't cut: a habit's can be longer.
+  if (name.value === props.event?.name) return props.event.name;
+
+  return name.value.trim().slice(0, MAX_NAME_LENGTH).trim();
+};
+
+const eventBody = () => {
+  const draft = {
+    name: typedName(),
+    date: date.value,
+    lastDate: lastDate.value,
+    allDay: allDay.value,
+    time: time.value,
+    end: end.value,
+    repeats: repeats.value,
     days: days.value,
-    until_date: untilDate,
+    notifies: notifies.value,
   };
 
-  return firstDay(event) === null;
+  return toEventBody(draft, props.event);
+};
+
+const fallsOnNoDay = computed(() => {
+  if (!isRepeating.value || !isDate(date.value)) return false;
+  if (isWeekly.value && days.value.length === 0) return false;
+
+  return firstDay(eventBody()) === null;
 });
 
 // ============= Saving =============
 
 const hasWhat = computed(() => {
   if (kind.value === "event") return name.value.trim() !== "";
-  if (kind.value === "habit") return habitId.value !== "";
 
   return todoChoice.value !== "" || todoText.value.trim() !== "";
 });
@@ -172,34 +183,12 @@ const hasWhen = computed(() => {
   return isTime(time.value) && isTime(end.value) && end.value !== time.value;
 });
 const hasDays = computed(
-  () => !isWeekly.value || (days.value.length > 0 && !fallsOnNoDay.value),
+  () => (!isWeekly.value || days.value.length > 0) && !fallsOnNoDay.value,
 );
 const canSave = computed(() => hasWhat.value && hasWhen.value && hasDays.value);
 
 const saving = ref(false);
 const deleting = ref(false);
-
-const typedName = () => {
-  return name.value.trim().slice(0, MAX_NAME_LENGTH).trim();
-};
-
-const eventBody = () => {
-  const isHabit = kind.value === "habit";
-
-  return toEventBody({
-    name: isHabit ? null : typedName(),
-    habit_id: isHabit ? habitId.value : null,
-    date: date.value,
-    lastDate: lastDate.value,
-    allDay: allDay.value,
-    time: time.value,
-    end: end.value,
-    weekly: isWeekly.value,
-    days: days.value,
-    notifies: notifies.value,
-    until_date: untilDate,
-  });
-};
 
 // Says in words what a save found gone.
 const sayingGone = async (message: string, save: Promise<unknown>) => {
@@ -212,12 +201,18 @@ const sayingGone = async (message: string, save: Promise<unknown>) => {
   }
 };
 
+const chosenTiming = () => {
+  return tasks.value.find((t) => t.id === todoChoice.value)?.timing;
+};
+
 const saveTodo = () => {
   const planned_date = date.value;
+  // The todo's own minutes before stay.
+  const before = chosenTiming()?.notify_minutes ?? 0;
   const timing = {
     time: time.value,
     minutes: lengthBetween(time.value, end.value)!,
-    notifies: notifies.value,
+    notify_minutes: notifies.value ? before : null,
   };
   if (todoChoice.value === "") {
     const text = todoText.value.trim();
@@ -228,18 +223,17 @@ const saveTodo = () => {
   return sayingGone("This todo was deleted.", saved);
 };
 
-const saveOwn = () => {
-  return sayingGone("This habit was deleted.", saveEvent(id, eventBody()));
-};
+const saveOwn = () => saveEvent(id, eventBody());
 
 // Whether this save turns a ring on.
 const turnsOn = () => {
   if (isTodo.value) {
-    const chosen = tasks.value.find((t) => t.id === todoChoice.value);
-    return notifies.value && !chosen?.timing?.notifies;
+    const before = chosenTiming()?.notify_minutes ?? null;
+    return notifies.value && before === null;
   }
 
-  return eventBody().notifies && !props.event?.notifies;
+  const before = props.event?.notify_minutes ?? null;
+  return eventBody().notify_minutes !== null && before === null;
 };
 
 // A dialog closed meanwhile emits nothing.
@@ -258,7 +252,8 @@ async function submit() {
 
 // ============= Deleting =============
 
-const isStoredWeekly = props.event !== undefined && props.event.days !== null;
+const isStoredRepeating =
+  props.event !== undefined && props.event.repeat !== null;
 const askingWhich = ref(false);
 
 async function remove(deletion: () => Promise<unknown>) {
@@ -282,9 +277,7 @@ function removeChosen(choice: string) {
   }
 
   const body = { ...storedBody(event), until_date: until };
-  return remove(() =>
-    sayingGone("This habit was deleted.", saveEvent(id, body)),
-  );
+  return remove(() => saveEvent(id, body));
 }
 </script>
 
@@ -294,7 +287,7 @@ function removeChosen(choice: string) {
     :saving="saving"
     :deleting="deleting"
     :deletes="
-      event && !isStoredWeekly ? { title: 'Delete this event?' } : undefined
+      event && !isStoredRepeating ? { title: 'Delete this event?' } : undefined
     "
     :can-save="canSave"
     :error="error"
@@ -303,7 +296,7 @@ function removeChosen(choice: string) {
     @delete="remove(() => removeEvent(id))"
     @close="emit('close')"
   >
-    <template v-if="isStoredWeekly" #action>
+    <template v-if="isStoredRepeating" #action>
       <IconButton
         variant="danger"
         aria-label="Delete"
@@ -313,7 +306,7 @@ function removeChosen(choice: string) {
       </IconButton>
     </template>
 
-    <p v-if="isStoredWeekly" class="note">
+    <p v-if="isStoredRepeating" class="note">
       A change here is for all of them, past days too.
     </p>
 
@@ -323,16 +316,6 @@ function removeChosen(choice: string) {
 
     <Field v-if="kind === 'event'" label="Name">
       <TextInput v-model="name" :maxlength="MAX_NAME_LENGTH" />
-    </Field>
-    <Field v-else-if="kind === 'habit'" label="Habit">
-      <select v-model="habitId" class="pick">
-        <option value="" disabled>
-          {{ habitChoices.length === 0 ? "No habits yet" : "Pick a habit" }}
-        </option>
-        <option v-for="habit in habitChoices" :key="habit.id" :value="habit.id">
-          {{ habit.text }}
-        </option>
-      </select>
     </Field>
     <template v-else>
       <Field label="Todo">

@@ -1,29 +1,35 @@
 import { DateTime } from "luxon";
 
 import type { JournalEvent, SaveEventBody } from "./api";
+import { weekOf } from "./habitWeek";
 import { lengthBetween } from "./notificationEnd";
 
 // Which days one of the journal's own events falls on, and what saving or
 // deleting it leaves. Days are `YYYY-MM-DD`.
 
 /** When an event falls: what `eventStartsOn` and `firstDay` read. */
-type Days = Pick<JournalEvent, "start_date" | "days" | "until_date">;
+type Days = Pick<
+  JournalEvent,
+  "start_date" | "repeat" | "until_date" | "skipped_dates"
+>;
+
+type Repeat = NonNullable<JournalEvent["repeat"]>;
+
+/** The form's "How often". `kept` is a stored repeat it has no choice for. */
+export type Repeats = "once" | "weekly" | "kept";
 
 /** What the event form holds. */
 export type EventDraft = {
-  name: string | null;
-  habit_id: string | null;
+  name: string;
   date: string;
-  /** The last day of an all-day one that isn't weekly. */
+  /** The last day of an all-day one that's once. */
   lastDate: string;
   allDay: boolean;
   time: string;
   end: string;
-  weekly: boolean;
+  repeats: Repeats;
   days: number[];
   notifies: boolean;
-  /** Kept: the form doesn't show it. */
-  until_date: string | null;
 };
 
 const toDay = (date: string): DateTime => {
@@ -39,26 +45,75 @@ export const shiftDay = (date: string, days: number): string => {
   return toDay(date).plus({ days }).toISODate()!;
 };
 
-/** The first day the event falls on, null when it falls on none. */
-export const firstDay = (event: Days): string | null => {
-  const { start_date, days, until_date } = event;
-  if (days === null) return start_date;
+// Days, Sunday weeks, months or years from `from` to `date`.
+const unitsBetween = (
+  unit: Repeat["unit"],
+  from: string,
+  date: string,
+): number => {
+  const start = toDay(from);
+  const day = toDay(date);
 
-  const week = Array.from({ length: 7 }, (_, i) => shiftDay(start_date, i));
-  const first = week.find((date) => days.includes(weekdayOf(date)));
-  if (first === undefined) return null;
-
-  return until_date !== null && first > until_date ? null : first;
+  switch (unit) {
+    case "day":
+      return day.diff(start, "days").days;
+    case "week": {
+      const sunday = toDay(weekOf(date)[0]!);
+      return sunday.diff(toDay(weekOf(from)[0]!), "weeks").weeks;
+    }
+    case "month":
+      return (day.year - start.year) * 12 + day.month - start.month;
+    case "year":
+      return day.year - start.year;
+  }
 };
 
-/** Whether the event starts on `date`: once, or one of its weekly days. */
+// The days of the period `units` after `from`'s, some maybe before `from`.
+const periodDays = (from: string, repeat: Repeat, units: number): string[] => {
+  switch (repeat.unit) {
+    case "day":
+      return [shiftDay(from, units)];
+    case "week": {
+      const week = weekOf(shiftDay(weekOf(from)[0]!, units * 7));
+      return week.filter((date) => repeat.days!.includes(weekdayOf(date)));
+    }
+    // Luxon takes a shorter month's last day, counting from `from`.
+    case "month":
+      return [toDay(from).plus({ months: units }).toISODate()!];
+    case "year":
+      return [toDay(from).plus({ years: units }).toISODate()!];
+  }
+};
+
+/** The first day the event falls on, null when it falls on none. */
+export const firstDay = (event: Days): string | null => {
+  const { start_date, repeat, until_date, skipped_dates } = event;
+  if (repeat === null) return start_date;
+  // No weekday picked: no period would ever hold a day.
+  if (repeat.days?.length === 0) return null;
+
+  // Ends: only so many days are skipped.
+  for (let units = 0; ; units += repeat.every) {
+    for (const date of periodDays(start_date, repeat, units)) {
+      if (date < start_date) continue;
+      if (until_date !== null && date > until_date) return null;
+      if (!skipped_dates.includes(date)) return date;
+    }
+  }
+};
+
+/** Whether the event starts on `date`: once, or one of its repeats. */
 export const eventStartsOn = (event: Days, date: string): boolean => {
-  const { start_date, days, until_date } = event;
-  if (days === null) return date === start_date;
+  const { start_date, repeat, until_date, skipped_dates } = event;
+  if (repeat === null) return date === start_date;
   if (date < start_date) return false;
   if (until_date !== null && date > until_date) return false;
+  if (skipped_dates.includes(date)) return false;
 
-  return days.includes(weekdayOf(date));
+  const units = unitsBetween(repeat.unit, start_date, date);
+  if (units % repeat.every !== 0) return false;
+
+  return periodDays(start_date, repeat, units).includes(date);
 };
 
 /** Whether an all-day event is on `date`, one of several days included. */
@@ -73,7 +128,7 @@ export const eventCovers = (
 };
 
 /**
- * The `until_date` that drops `date` and every later day of a weekly event,
+ * The `until_date` that drops `date` and every later day of a repeating event,
  * null when no day is left before it: then the event is deleted.
  */
 export const untilBefore = (event: Days, date: string): string | null => {
@@ -85,35 +140,59 @@ export const untilBefore = (event: Days, date: string): string | null => {
 
 /** The event as it's saved, to send again with one field changed. */
 export const storedBody = (event: JournalEvent): SaveEventBody => {
-  const { name, habit_id, start_date, end_date, time } = event;
-  const { minutes, notifies, days, until_date } = event;
+  const { name, description, location, start_date, end_date } = event;
+  const { time, minutes, notify_minutes, repeat } = event;
+  const { until_date, skipped_dates } = event;
 
   return {
     name,
-    habit_id,
+    description,
+    location,
     start_date,
     end_date,
     time,
     minutes,
-    notifies,
-    days,
+    notify_minutes,
+    repeat,
     until_date,
+    skipped_dates,
   };
 };
 
-export const toEventBody = (draft: EventDraft): SaveEventBody => {
-  const { name, habit_id, date, lastDate, allDay, time, weekly } = draft;
-  const hasLastDay = allDay && !weekly && lastDate > date;
+export const repeatChoice = (repeat: JournalEvent["repeat"]): Repeats => {
+  if (repeat === null) return "once";
+
+  return repeat.unit === "week" && repeat.every === 1 ? "weekly" : "kept";
+};
+
+/** What saving the draft sends. What the form can't show stays `stored`'s. */
+export const toEventBody = (
+  draft: EventDraft,
+  stored?: JournalEvent,
+): SaveEventBody => {
+  const { name, date, lastDate, allDay, time, repeats } = draft;
+
+  let repeat: SaveEventBody["repeat"] = null;
+  if (repeats === "weekly") {
+    repeat = { every: 1, unit: "week", days: draft.days };
+  }
+  if (repeats === "kept") repeat = stored?.repeat ?? null;
+
+  const hasLastDay = allDay && repeat === null && lastDate > date;
+  const rings = !allDay && draft.notifies;
+  const isOnce = repeat === null;
 
   return {
     name,
-    habit_id,
+    description: stored?.description ?? null,
+    location: stored?.location ?? null,
     start_date: date,
     end_date: hasLastDay ? lastDate : null,
     time: allDay ? null : time,
     minutes: allDay ? null : lengthBetween(time, draft.end),
-    notifies: !allDay && draft.notifies,
-    days: weekly ? draft.days : null,
-    until_date: weekly ? draft.until_date : null,
+    notify_minutes: rings ? (stored?.notify_minutes ?? 0) : null,
+    repeat,
+    until_date: isOnce ? null : (stored?.until_date ?? null),
+    skipped_dates: isOnce ? [] : (stored?.skipped_dates ?? []),
   };
 };

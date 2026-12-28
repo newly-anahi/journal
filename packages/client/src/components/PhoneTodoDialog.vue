@@ -141,7 +141,9 @@ const startTiming = start?.timing ?? null;
 const hasTime = ref(startTiming !== null);
 const time = ref(startTiming?.time ?? NEW_TIME);
 const end = ref(endAfter(time.value, startTiming?.minutes ?? NEW_MINUTES));
-const notifies = ref(startTiming?.notifies ?? true);
+const notifies = ref(
+  startTiming === null ? true : startTiming.notify_minutes !== null,
+);
 
 // A todo with no day has no time.
 const isTimed = computed(() => hasTime.value && choice.value !== "none");
@@ -154,10 +156,13 @@ const isTimeValid = computed(
 function timingField() {
   if (!isTimed.value) return null;
 
+  // Its own minutes before stay: the form shows only on and off.
+  const before = startTiming?.notify_minutes ?? 0;
+
   return {
     time: time.value,
     minutes: lengthBetween(time.value, end.value)!,
-    notifies: notifies.value,
+    notify_minutes: notifies.value ? before : null,
   };
 }
 
@@ -313,7 +318,8 @@ async function edit() {
 const saving = ref(false);
 
 async function save() {
-  const turnsOn = timingField()?.notifies && !initial.timing?.notifies;
+  const rings = (timingField()?.notify_minutes ?? null) !== null;
+  const turnsOn = rings && (initial.timing?.notify_minutes ?? null) === null;
 
   saving.value = true;
   const saved = await attemptOnce(id, props.task ? edit : create);

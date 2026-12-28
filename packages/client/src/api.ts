@@ -208,7 +208,12 @@ export type Transcript = InferResponseType<
 type WithChecklist<T> = Omit<T, "checklist"> & { checklist?: ChecklistItem[] };
 
 type TaskRow = InferResponseType<typeof client.tasks.$get>[number];
-export type Task = Omit<TaskRow, "checklist"> & { checklist: ChecklistItem[] };
+// Without `notifies`, sent for an app from before the update.
+type Timing = Omit<NonNullable<TaskRow["timing"]>, "notifies">;
+export type Task = Omit<TaskRow, "checklist" | "timing"> & {
+  checklist: ChecklistItem[];
+  timing: Timing | null;
+};
 export type CreateTaskBody = WithChecklist<
   InferRequestType<typeof client.tasks.$post>["json"]
 >;
@@ -230,8 +235,10 @@ export type UpdateLessonBody = InferRequestType<
 export type Note = InferResponseType<typeof client.notes.$get>[number];
 const noteById = client.notes[":id"];
 
+type EventRow = InferResponseType<typeof client.events.$get>[number];
 // Not `Event`, which the browser has.
-export type JournalEvent = InferResponseType<typeof client.events.$get>[number];
+// Without what's sent for an app from before the update.
+export type JournalEvent = Omit<EventRow, "habit_id" | "notifies" | "days">;
 const eventById = client.events[":id"];
 export type SaveEventBody = InferRequestType<typeof eventById.$put>["json"];
 
@@ -388,9 +395,18 @@ const decryptChecklist = async (
   return value === null ? [] : parseChecklist(await decrypt(value));
 };
 
+// Field by field, so nothing more of the row's comes along.
+const toTiming = (timing: TaskRow["timing"]): Timing | null => {
+  if (timing === null) return null;
+  const { time, minutes, notify_minutes } = timing;
+
+  return { time, minutes, notify_minutes };
+};
+
 const decryptTask = async (task: TaskRow): Promise<Task> => {
   return {
     ...task,
+    timing: toTiming(task.timing),
     text: await decrypt(task.text),
     description: await decryptNullable(task.description),
     location: await decryptNullable(task.location),
@@ -448,8 +464,22 @@ const decryptNote = async (note: Note): Promise<Note> => {
   return { ...note, text: await decrypt(note.text) };
 };
 
-const decryptEvent = async (event: JournalEvent): Promise<JournalEvent> => {
-  return { ...event, name: await decryptNullable(event.name) };
+const decryptEvent = async (row: EventRow): Promise<JournalEvent> => {
+  return {
+    id: row.id,
+    number: row.number,
+    name: await decrypt(row.name),
+    description: await decryptNullable(row.description),
+    location: await decryptNullable(row.location),
+    start_date: row.start_date,
+    end_date: row.end_date,
+    time: row.time,
+    minutes: row.minutes,
+    notify_minutes: row.notify_minutes,
+    repeat: row.repeat,
+    until_date: row.until_date,
+    skipped_dates: row.skipped_dates,
+  };
 };
 
 const decryptRecording = async (recording: Recording): Promise<Recording> => {
@@ -1095,8 +1125,13 @@ export const api = {
 
     // Creates or replaces, so it's safe to send again.
     save: async (id: string, body: SaveEventBody): Promise<JournalEvent> => {
-      const name = body.name === null ? null : await encrypt(body.name);
-      const json = { ...body, name };
+      const { name, description, location, ...rest } = body;
+      const json = {
+        ...rest,
+        name: await encrypt(name),
+        description: description === null ? null : await encrypt(description),
+        location: location === null ? null : await encrypt(location),
+      };
 
       const res = await ok(
         eventById.$put({ param: { id }, json }, giveUpAfter(REPLY_TIMEOUT_MS)),

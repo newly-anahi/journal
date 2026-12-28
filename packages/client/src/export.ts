@@ -330,35 +330,46 @@ const notificationSections = (data: ExportData): string[] => {
   return titled("# Notifications", list);
 };
 
-// The days an event falls on: once, several, or weekly.
+// "Mon, Thu" for a plain weekly one, else how often.
+const repeatText = (repeat: NonNullable<JournalEvent["repeat"]>): string => {
+  const { every, unit, days } = repeat;
+  const often = every === 1 ? `Every ${unit}` : `Every ${every} ${unit}s`;
+  if (days === null) return often;
+
+  return every === 1
+    ? formatWeekdays(days)
+    : `${often} (${formatWeekdays(days)})`;
+};
+
+// The days an event falls on: once, several, or on a repeat.
 const eventDays = (event: JournalEvent): string => {
-  const { start_date, end_date, days, until_date } = event;
+  const { start_date, end_date, repeat, until_date, skipped_dates } = event;
   const start = formatFullDay(start_date);
-  if (days === null) {
+  if (repeat === null) {
     return end_date === null
       ? start
       : formatRange(start, formatFullDay(end_date));
   }
   const until =
     until_date === null ? "" : ` until ${formatFullDay(until_date)}`;
+  const skipped = [...skipped_dates].sort().map(formatFullDay).join(", ");
+  const except = skipped === "" ? "" : ` except ${skipped}`;
 
-  return `${formatWeekdays(days)} from ${start}${until}`;
+  return `${repeatText(repeat)} from ${start}${until}${except}`;
 };
 
-const toEventLine = (event: JournalEvent, habits: Habit[]): string => {
-  const { habit_id, time, minutes, notifies } = event;
-  const habit = habits.find((h) => h.id === habit_id);
-  const name = habit?.text ?? event.name ?? "";
+const toEventLine = (event: JournalEvent): string => {
+  const { name, time, minutes, notify_minutes } = event;
   const isTimed = time !== null && minutes !== null;
   const times = isTimed ? toTimes(time, minutes) : "all day";
-  const off = isTimed && !notifies ? ", doesn't notify" : "";
+  const off = isTimed && notify_minutes === null ? ", doesn't notify" : "";
 
   return `- ${oneLine(name)}: ${eventDays(event)}, ${times}${off}`;
 };
 
 // In the server's order: by first day and time.
 const eventSections = (data: ExportData): string[] => {
-  const lines = data.events.map((event) => toEventLine(event, data.habits));
+  const lines = data.events.map(toEventLine);
   const list = lines.length === 0 ? [] : [lines.join("\n")];
 
   return titled("# Events", list);

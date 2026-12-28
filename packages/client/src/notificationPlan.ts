@@ -2,6 +2,7 @@ import type { LocalNotificationSchema } from "@capacitor/local-notifications";
 import { DateTime } from "luxon";
 
 import type { Habit, JournalEvent, Task } from "./api";
+import { formatTime } from "./dates";
 import { countDoneInWeek, isWeekMet, weekAsked } from "./habitWeek";
 import { eventStartsOn } from "./journalEvents";
 import {
@@ -19,11 +20,9 @@ const IDS_PER_NOTIFICATION = 100;
 // A thing's ids are its `number * 100` plus a place.
 // A notification's name alone takes its weekdays, 1 to 7.
 const FIRST_LISTED_ID = 10;
-// An event of its own that's once.
 const ONCE_EVENT_PLACE = 0;
-const HABIT_EVENT_PLACE = 40;
 const TODO_PLACE = 70;
-const WEEKLY_EVENT_PLACE = 72;
+const REPEATING_EVENT_PLACE = 72;
 // Roughly what fits on a notification's one title line.
 const TITLE_LINE_LENGTH = 40;
 
@@ -34,10 +33,8 @@ export const isListedId = (id: number): boolean => {
   const place = id % IDS_PER_NOTIFICATION;
   const isListed =
     place >= FIRST_LISTED_ID && place < FIRST_LISTED_ID + DAY_IDS;
-  const isHabitEvent =
-    place >= HABIT_EVENT_PLACE && place < HABIT_EVENT_PLACE + DAY_IDS;
 
-  return isListed || isHabitEvent || place === TODO_PLACE;
+  return isListed || place === TODO_PLACE;
 };
 
 // Counted on the calendar date in UTC, so a clock change doesn't shift it.
@@ -107,68 +104,90 @@ const toWeekly = (
 
 // ============= Events and todos =============
 
-const eventPlace = (event: JournalEvent, date: string): number => {
-  if (event.habit_id !== null) return HABIT_EVENT_PLACE + toDayPlace(date);
-  if (event.days === null) return ONCE_EVENT_PLACE;
+// What one with a time says, ringing `before` minutes ahead of it.
+const titleBefore = (name: string, time: string, before: number): string => {
+  return before === 0 ? name : `${name}, ${formatTime(time)}`;
+};
 
-  return WEEKLY_EVENT_PLACE + toDayPlace(date);
+const eventPlace = (event: JournalEvent, date: string): number => {
+  if (event.repeat === null) return ONCE_EVENT_PLACE;
+
+  return REPEATING_EVENT_PLACE + toDayPlace(date);
+};
+
+// The days an event may ring for, each with when: all still ahead.
+const ringsOf = (
+  event: JournalEvent,
+  time: string,
+  before: number,
+  now: DateTime,
+): { date: string; at: DateTime }[] => {
+  const startOn = (date: string) => {
+    return DateTime.fromISO(`${date}T${time}`, { zone: now.zone });
+  };
+  const toRing = (date: string) => {
+    return { date, at: startOn(date).minus({ minutes: before }) };
+  };
+  if (event.repeat === null) {
+    return [toRing(event.start_date)].filter((ring) => ring.at > now);
+  }
+
+  // One day further: it can ring the day before.
+  const days = Array.from({ length: DAYS_AHEAD + 2 }, (_, i) => {
+    return now.plus({ days: i }).toISODate()!;
+  });
+  const lastRingDay = now.plus({ days: DAYS_AHEAD }).toISODate()!;
+
+  return days
+    .filter((date) => eventStartsOn(event, date))
+    .map(toRing)
+    .filter(({ at }) => at > now && at.toISODate()! <= lastRingDay)
+    .slice(0, DAYS_AHEAD);
 };
 
 /**
- * One notification for each time still ahead of each event that notifies, its
- * name alone: a once one's, and a weekly one's in the next fourteen days. A
- * habit's takes the habit's name, and none rings for a stopped habit or on a
- * day it's done.
+ * One notification for each time still ahead that an event rings,
+ * `notify_minutes` before its start: a once one's, and a repeating one's in the
+ * next fourteen days. Ahead of the start, its title says the time too.
  */
 export const planEvents = (
   events: JournalEvent[],
-  habits: Habit[],
   now: DateTime,
 ): LocalNotificationSchema[] => {
   return events.flatMap((event) => {
-    const { number, habit_id, start_date, time, notifies } = event;
+    const { number, name, time, notify_minutes } = event;
     // All day never rings.
-    if (!notifies || time === null) return [];
-    const habit = habits.find((h) => h.id === habit_id);
-    if (habit_id !== null && !habit?.active) return [];
-    const name = habit === undefined ? event.name! : oneLine(habit.text);
+    if (notify_minutes === null || time === null) return [];
+    const title = titleBefore(name, time, notify_minutes);
 
-    const startAt = DateTime.fromISO(`${start_date}T${time}`, {
-      zone: now.zone,
-    });
-    const times =
-      event.days === null
-        ? [startAt].filter((at) => at > now)
-        : timesAhead(time, now);
-
-    return times.flatMap((at) => {
-      const date = at.toISODate()!;
-      const isDone = habit?.done_dates.includes(date) ?? false;
-      if (isDone || !eventStartsOn(event, date)) return [];
-
+    return ringsOf(event, time, notify_minutes, now).map(({ date, at }) => {
+      // By the event's own day: a ring the day before can't clash.
       const id = number * IDS_PER_NOTIFICATION + eventPlace(event, date);
-      return [toNameAt(id, name, at)];
+      return toNameAt(id, title, at);
     });
   });
 };
 
-/** One notification for each open todo whose time notifies and is ahead. */
+/** One notification for each open todo whose ring is ahead. */
 export const planTasks = (
   tasks: Task[],
   now: DateTime,
 ): LocalNotificationSchema[] => {
   return tasks.flatMap((task) => {
     const { number, text, timing, planned_date, done_date } = task;
-    if (!timing?.notifies || done_date !== null || planned_date === null) {
-      return [];
-    }
-    const at = DateTime.fromISO(`${planned_date}T${timing.time}`, {
+    const before = timing?.notify_minutes ?? null;
+    if (timing === null || before === null) return [];
+    if (done_date !== null || planned_date === null) return [];
+
+    const start = DateTime.fromISO(`${planned_date}T${timing.time}`, {
       zone: now.zone,
     });
+    const at = start.minus({ minutes: before });
     if (at <= now) return [];
 
     const id = number * IDS_PER_NOTIFICATION + TODO_PLACE;
-    return [toNameAt(id, oneLine(text), at)];
+    const title = titleBefore(oneLine(text), timing.time, before);
+    return [toNameAt(id, title, at)];
   });
 };
 

@@ -219,22 +219,25 @@ const ownEvent = (
   id: String(number),
   number,
   name: "Dentist",
+  description: null,
+  location: null,
   start_date: "2026-12-24",
   time: "08:00",
   minutes: 60,
-  notifies: true,
-  habit_id: null,
+  notify_minutes: 0,
   end_date: null,
-  days: null,
+  repeat: null,
   until_date: null,
+  skipped_dates: [],
   ...fields,
 });
-const habitEvent = (number: number, fields: Partial<JournalEvent> = {}) =>
-  ownEvent(number, { name: null, habit_id: "Run", ...fields });
+const weeklyOn = (...days: number[]): JournalEvent["repeat"] => {
+  return { every: 1, unit: "week", days };
+};
 const timedTask = (number: number, fields: Partial<Task> = {}): Task => ({
   ...task("Post", "2026-12-24"),
   number,
-  timing: { time: "08:00", minutes: 30, notifies: true },
+  timing: { time: "08:00", minutes: 30, notify_minutes: 0 },
   ...fields,
 });
 const days = (planned: ReturnType<typeof planTasks>) =>
@@ -244,10 +247,10 @@ const days = (planned: ReturnType<typeof planTasks>) =>
 
 describe("planEvents", () => {
   const ids = (events: JournalEvent[], now = early) =>
-    planEvents(events, [habit("Run")], now).map((n) => n.id);
+    planEvents(events, now).map((n) => n.id);
 
   it("plans each one ahead under its number", () => {
-    const planned = planEvents([ownEvent(3)], [], early);
+    const planned = planEvents([ownEvent(3)], early);
 
     expect(planned).toEqual([
       {
@@ -266,9 +269,9 @@ describe("planEvents", () => {
     const events = [
       ownEvent(1, { start_date: "2026-12-23" }),
       ownEvent(2, { time: "09:00" }),
-      ownEvent(3, { notifies: false }),
+      ownEvent(3, { notify_minutes: null }),
       ownEvent(4, { start_date: "2027-03-01" }),
-      ownEvent(5, { time: null, minutes: null, notifies: false }),
+      ownEvent(5, { time: null, minutes: null, notify_minutes: null }),
     ];
 
     expect(ids(events, late)).toEqual([400]);
@@ -276,9 +279,12 @@ describe("planEvents", () => {
 
   it("plans a weekly one's days of the next fourteen", () => {
     // Mondays and Thursdays, today's past, ending in the second week.
-    const weekly = ownEvent(1, { days: [1, 4], until_date: "2027-01-04" });
+    const weekly = ownEvent(1, {
+      repeat: weeklyOn(1, 4),
+      until_date: "2027-01-04",
+    });
 
-    expect(days(planEvents([weekly], [], late))).toEqual([
+    expect(days(planEvents([weekly], late))).toEqual([
       "2026-12-28",
       "2026-12-31",
       "2027-01-04",
@@ -286,27 +292,41 @@ describe("planEvents", () => {
   });
 
   it("starts a later weekly one on its first day", () => {
-    const weekly = ownEvent(1, { start_date: "2026-12-30", days: [1] });
+    const weekly = ownEvent(1, {
+      start_date: "2026-12-30",
+      repeat: weeklyOn(1),
+    });
 
-    expect(days(planEvents([weekly], [], early))).toEqual(["2027-01-04"]);
+    expect(days(planEvents([weekly], early))).toEqual(["2027-01-04"]);
   });
 
-  it("takes a habit's name, and skips its done days", () => {
-    const run = habit("Run", { done_dates: ["2026-12-24"] });
-    const weekly = habitEvent(1, { days: [4] });
+  it("rings ahead of the start, saying the time, none past", () => {
+    const events = [
+      ownEvent(1, { time: "13:00", notify_minutes: 10 }),
+      // Still ahead, but its ring isn't.
+      ownEvent(2, { time: "09:05", notify_minutes: 10 }),
+    ];
 
-    const planned = planEvents([weekly], [run], early);
+    const planned = planEvents(events, late);
 
-    expect(planned.map((n) => n.title)).toEqual(["Run"]);
-    expect(days(planned)).toEqual(["2026-12-31"]);
-    expect(planEvents([habitEvent(2)], [run], early)).toEqual([]);
+    expect(planned.map((n) => [n.id, n.title, n.schedule!.at])).toEqual([
+      [100, "Dentist, 1:00 PM", new Date("2026-12-24T12:50:00Z")],
+    ]);
   });
 
-  it("is silent for a habit that's stopped or gone", () => {
-    const stopped = habit("Run", { active: false });
+  it("counts a ring the day before, under the event's own day", () => {
+    const daily = ownEvent(1, {
+      repeat: { every: 1, unit: "day", days: null },
+      notify_minutes: 1440,
+    });
 
-    expect(planEvents([habitEvent(1)], [stopped], early)).toEqual([]);
-    expect(planEvents([habitEvent(1)], [], early)).toEqual([]);
+    const planned = planEvents([daily], early);
+    const atStart = planEvents([{ ...daily, notify_minutes: 0 }], early);
+
+    // The one on the 25th rings on the 24th.
+    expect(days(planned).at(0)).toBe("2026-12-24");
+    expect(days(planned).at(-1)).toBe("2027-01-06");
+    expect(planned[0]!.id).toBe(atStart[1]!.id);
   });
 
   it.each([
@@ -318,10 +338,10 @@ describe("planEvents", () => {
     const weekly = ownEvent(1, {
       start_date: "2026-10-01",
       time: "09:00",
-      days: ALL_DAYS,
+      repeat: weeklyOn(...ALL_DAYS),
     });
 
-    const planned = planEvents([weekly], [], now);
+    const planned = planEvents([weekly], now);
 
     expect(planned.slice(0, 2).map((n) => n.schedule!.at)).toEqual(
       expected.map((at) => new Date(at)),
@@ -332,7 +352,7 @@ describe("planEvents", () => {
 
 describe("planTasks", () => {
   it("plans an open one ahead, and no ticked, silent or undated one", () => {
-    const silent = { time: "08:00", minutes: 30, notifies: false };
+    const silent = { time: "08:00", minutes: 30, notify_minutes: null };
     const tasks = [
       timedTask(1),
       timedTask(2, { done_date: "2026-12-24" }),
@@ -345,6 +365,20 @@ describe("planTasks", () => {
 
     expect(planned.map((n) => [n.id, n.title])).toEqual([[170, "Post"]]);
   });
+
+  it("rings ahead of its time, saying the time, none past", () => {
+    const at = (time: string) => ({ time, minutes: 30, notify_minutes: 60 });
+    const tasks = [
+      timedTask(1, { timing: at("10:30") }),
+      timedTask(2, { timing: at("09:30") }),
+    ];
+
+    const planned = planTasks(tasks, late);
+
+    expect(planned.map((n) => [n.title, n.schedule!.at])).toEqual([
+      ["Post, 10:30 AM", new Date("2026-12-24T09:30:00Z")],
+    ]);
+  });
 });
 
 describe("the ids", () => {
@@ -354,19 +388,14 @@ describe("the ids", () => {
     ...planNameAlone([notification({})], []),
     ...planListed([notification({ habitIds: ["Run"] })], [], [run], early),
     ...planEvents(
-      [
-        ownEvent(1),
-        ownEvent(1, { days: ALL_DAYS }),
-        habitEvent(1, { days: ALL_DAYS }),
-      ],
-      [run],
+      [ownEvent(1), ownEvent(1, { repeat: weeklyOn(...ALL_DAYS) })],
       early,
     ),
     ...planTasks([timedTask(1)], early),
   ];
 
   it("are never shared", () => {
-    expect(all).toHaveLength(7 + 14 + 1 + 14 + 14 + 1);
+    expect(all).toHaveLength(7 + 14 + 1 + 14 + 1);
     expect(new Set(all.map((n) => n.id)).size).toBe(all.length);
   });
 
@@ -375,6 +404,6 @@ describe("the ids", () => {
     const range = (from: number, to: number) =>
       Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-    expect(places).toEqual([...range(10, 37), ...range(40, 67), 70]);
+    expect(places).toEqual([...range(10, 37), 70]);
   });
 });

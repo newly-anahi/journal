@@ -171,26 +171,36 @@ describe("buildExport", () => {
       id: "e",
       number: 1,
       name: "Call",
+      description: null,
+      location: null,
       start_date: "2026-12-24",
       time: "09:00",
       minutes: 90,
-      notifies: true,
-      habit_id: null,
+      notify_minutes: 0,
       end_date: null,
-      days: null,
+      repeat: null,
       until_date: null,
+      skipped_dates: [],
       ...fields,
     });
-    const allDay = { time: null, minutes: null, notifies: false };
+    const allDay = { time: null, minutes: null, notify_minutes: null };
     const events = [
-      event({ notifies: false }),
+      event({ notify_minutes: null }),
       event({ ...allDay, name: "Trip", end_date: "2026-12-26" }),
       event({
-        name: null,
-        habit_id: "Run",
-        days: [1, 4],
+        name: "Run",
+        repeat: { every: 1, unit: "week", days: [1, 4] },
         until_date: "2027-01-02",
         time: "23:00",
+      }),
+      event({
+        name: "Bins",
+        repeat: { every: 2, unit: "week", days: [4] },
+        skipped_dates: ["2027-01-07"],
+      }),
+      event({
+        name: "Rent",
+        repeat: { every: 1, unit: "month", days: null },
       }),
     ];
     const morning = {
@@ -204,22 +214,13 @@ describe("buildExport", () => {
       todos: false,
       habitIds: [],
     };
-    const habits = [
-      {
-        id: "Run",
-        text: "Run",
-        minimum: null,
-        times_per_week: 3,
-        active: true,
-        done_dates: [],
-        weeks: [],
-      },
-    ];
-    const everything = data({ events, habits, notifications: [morning] });
+    const everything = data({ events, notifications: [morning] });
     const lines = [
       "- Call: Thursday 24 December 2026, 9:00 \u2013 10:30 AM, doesn't notify",
       "- Trip: Thursday 24 December 2026 \u2013 Saturday 26 December 2026, all day",
       "- Run: Mon, Thu from Thursday 24 December 2026 until Saturday 2 January 2027, 11:00 PM \u2013 12:30 AM",
+      "- Bins: Every 2 weeks (Thu) from Thursday 24 December 2026 except Thursday 7 January 2027, 9:00 \u2013 10:30 AM",
+      "- Rent: Every month from Thursday 24 December 2026, 9:00 \u2013 10:30 AM",
     ];
 
     expect(buildExport(everything, { kind: "all" })).toContain(
@@ -229,7 +230,7 @@ describe("buildExport", () => {
   });
 
   it("puts a todo's time beside it", () => {
-    const timing = { time: "15:00", minutes: 30, notifies: true };
+    const timing = { time: "15:00", minutes: 30, notify_minutes: 0 };
     const tasks = [{ ...task("Dentist", "2026-12-24"), timing }];
 
     const file = buildExport(data({ tasks }), {

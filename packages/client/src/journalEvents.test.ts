@@ -1,0 +1,243 @@
+// Guards which days a repeating event is on: a wrong one shows, and rings,
+// on a day it isn't, or says a taken time is free.
+import { describe, expect, it } from "vitest";
+
+import type { JournalEvent } from "./api";
+import {
+  eventStartsOn,
+  firstDay,
+  shiftDay,
+  toEventBody,
+  untilBefore,
+} from "./journalEvents";
+
+type Repeat = JournalEvent["repeat"];
+
+// A Thursday.
+const START = "2026-12-24";
+
+const event = (fields: Partial<JournalEvent> = {}): JournalEvent => ({
+  id: "e",
+  number: 1,
+  name: "Dentist",
+  description: null,
+  location: null,
+  start_date: START,
+  end_date: null,
+  time: "09:00",
+  minutes: 60,
+  notify_minutes: 0,
+  repeat: null,
+  until_date: null,
+  skipped_dates: [],
+  ...fields,
+});
+
+const every = (
+  count: number,
+  unit: "day" | "week" | "month" | "year",
+  days: number[] | null = null,
+): Repeat => ({ every: count, unit, days });
+
+// The days from its start to `last` that it's on.
+const startsBy = (own: JournalEvent, last: string): string[] => {
+  const found: string[] = [];
+  for (let date = own.start_date; date <= last; date = shiftDay(date, 1)) {
+    if (eventStartsOn(own, date)) found.push(date);
+  }
+
+  return found;
+};
+
+describe("eventStartsOn", () => {
+  it("is on one day when once", () => {
+    expect(startsBy(event(), "2027-01-31")).toEqual([START]);
+  });
+
+  it("counts every third day from its start", () => {
+    const own = event({ repeat: every(3, "day") });
+
+    expect(startsBy(own, "2027-01-02")).toEqual([
+      "2026-12-24",
+      "2026-12-27",
+      "2026-12-30",
+      "2027-01-02",
+    ]);
+  });
+
+  it("keeps its count across a clock change", () => {
+    const own = event({
+      start_date: "2027-03-12",
+      repeat: every(2, "day"),
+    });
+
+    expect(startsBy(own, "2027-03-17")).toEqual([
+      "2027-03-12",
+      "2027-03-14",
+      "2027-03-16",
+    ]);
+  });
+
+  it("counts every second week from Sunday, not from its start", () => {
+    const own = event({ repeat: every(2, "week", [4, 7]) });
+
+    expect(startsBy(own, "2027-01-21")).toEqual([
+      "2026-12-24",
+      "2027-01-03",
+      "2027-01-07",
+      "2027-01-17",
+      "2027-01-21",
+    ]);
+  });
+
+  it("takes a shorter month's last day for the 31st, then the 31st", () => {
+    const own = event({
+      start_date: "2027-01-31",
+      repeat: every(1, "month"),
+    });
+
+    expect(startsBy(own, "2027-05-01")).toEqual([
+      "2027-01-31",
+      "2027-02-28",
+      "2027-03-31",
+      "2027-04-30",
+    ]);
+  });
+
+  it("counts every third month", () => {
+    const own = event({
+      start_date: "2026-11-30",
+      repeat: every(3, "month"),
+    });
+
+    expect(startsBy(own, "2027-06-01")).toEqual([
+      "2026-11-30",
+      "2027-02-28",
+      "2027-05-30",
+    ]);
+  });
+
+  it("takes February 28 for the 29th in a year without it", () => {
+    const own = event({ start_date: "2028-02-29", repeat: every(1, "year") });
+
+    expect(startsBy(own, "2032-03-01")).toEqual([
+      "2028-02-29",
+      "2029-02-28",
+      "2030-02-28",
+      "2031-02-28",
+      "2032-02-29",
+    ]);
+  });
+
+  it("stops after its until_date, and leaves skipped days out", () => {
+    const own = event({
+      repeat: every(1, "day"),
+      until_date: "2026-12-27",
+      skipped_dates: ["2026-12-25"],
+    });
+
+    expect(startsBy(own, "2026-12-31")).toEqual([
+      "2026-12-24",
+      "2026-12-26",
+      "2026-12-27",
+    ]);
+  });
+});
+
+describe("firstDay", () => {
+  it("passes skipped days", () => {
+    const own = event({
+      repeat: every(1, "month"),
+      skipped_dates: [START, "2027-01-24"],
+    });
+
+    expect(firstDay(own)).toBe("2027-02-24");
+  });
+
+  it("finds a later week's when the start's has passed", () => {
+    // Mondays every second week, from a Thursday.
+    expect(firstDay(event({ repeat: every(2, "week", [1]) }))).toBe(
+      "2027-01-04",
+    );
+  });
+
+  it("gives none when until_date comes first, or no weekday is picked", () => {
+    const own = event({
+      repeat: every(1, "week", [1]),
+      until_date: "2026-12-27",
+    });
+
+    expect(firstDay(own)).toBeNull();
+    expect(firstDay(event({ repeat: every(1, "week", []) }))).toBeNull();
+  });
+
+  it("leaves no day before the first one not skipped", () => {
+    const own = event({
+      repeat: every(1, "day"),
+      skipped_dates: [START],
+    });
+
+    expect(untilBefore(own, "2026-12-25")).toBeNull();
+    expect(untilBefore(own, "2026-12-26")).toBe("2026-12-25");
+  });
+});
+
+describe("toEventBody", () => {
+  const draft = {
+    name: "Dentist",
+    date: START,
+    lastDate: START,
+    allDay: false,
+    time: "09:00",
+    end: "10:00",
+    days: [4],
+    notifies: true,
+  };
+
+  it("keeps what the form can't show", () => {
+    const stored = event({
+      description: "Floss",
+      location: "Main St",
+      notify_minutes: 10,
+      repeat: every(1, "month"),
+      until_date: "2027-06-24",
+      skipped_dates: ["2027-01-24"],
+    });
+
+    const body = toEventBody({ ...draft, repeats: "kept" }, stored);
+
+    expect(body).toMatchObject({
+      description: "Floss",
+      location: "Main St",
+      notify_minutes: 10,
+      repeat: stored.repeat,
+      until_date: "2027-06-24",
+      skipped_dates: ["2027-01-24"],
+    });
+  });
+
+  it("drops what a once one can't have, and turns notify off", () => {
+    const stored = event({
+      notify_minutes: 10,
+      repeat: every(1, "day"),
+      until_date: "2027-06-24",
+      skipped_dates: ["2027-01-24"],
+    });
+    const once = { ...draft, repeats: "once" as const, notifies: false };
+
+    expect(toEventBody(once, stored)).toMatchObject({
+      notify_minutes: null,
+      repeat: null,
+      until_date: null,
+      skipped_dates: [],
+    });
+  });
+
+  it("sends a new one with weekly every week and notify at the start", () => {
+    expect(toEventBody({ ...draft, repeats: "weekly" })).toMatchObject({
+      notify_minutes: 0,
+      repeat: { every: 1, unit: "week", days: [4] },
+      skipped_dates: [],
+    });
+  });
+});

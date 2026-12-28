@@ -29,14 +29,16 @@ vi.mock("../api", () => ({
 
 const body = {
   name: "Dentist",
-  habit_id: null,
+  description: null,
+  location: null,
   start_date: "2026-12-24",
   end_date: null,
   time: "09:00",
   minutes: 60,
-  notifies: true,
-  days: null,
+  notify_minutes: 0,
+  repeat: null,
   until_date: null,
+  skipped_dates: [],
 };
 const stored = (id: string): JournalEvent => ({ ...body, id, number: 1 });
 

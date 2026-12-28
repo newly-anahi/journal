@@ -225,7 +225,7 @@ describe("dayTodos on a past day", () => {
 });
 
 describe("a todo's time on its row", () => {
-  const timing = { time: "15:00", minutes: 30, notifies: true };
+  const timing = { time: "15:00", minutes: 30, notify_minutes: 0 };
   const note = (plannedDate: string, date = TODAY) =>
     dayTodos([{ ...task("t", plannedDate), timing }], date, TODAY)[0]?.note;
 

@@ -1,0 +1,3 @@
+version = "event-details#e6e593"
+isolatedTx = false
+parents = [ "event#523671" ]

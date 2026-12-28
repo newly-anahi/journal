@@ -3,7 +3,7 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import type { Habit, JournalEvent, Task } from "./api";
+import type { JournalEvent, Task } from "./api";
 import {
   calendarDates,
   dayFromQuery,
@@ -24,7 +24,6 @@ const TODAY = "2026-12-24";
 const journalOf = (fields: Partial<Journal> = {}): Journal => ({
   events: [],
   tasks: [],
-  habits: [],
   ...fields,
 });
 const NONE = journalOf();
@@ -33,25 +32,16 @@ const own = (fields: Partial<JournalEvent> = {}): JournalEvent => ({
   id: "e",
   number: 1,
   name: "dentist",
-  habit_id: null,
+  description: null,
+  location: null,
   start_date: TODAY,
   end_date: null,
   time: "09:00",
   minutes: 60,
-  notifies: true,
-  days: null,
+  notify_minutes: 0,
+  repeat: null,
   until_date: null,
-  ...fields,
-});
-
-const habit = (fields: Partial<Habit> = {}): Habit => ({
-  id: "run",
-  text: "Run",
-  minimum: null,
-  times_per_week: 3,
-  active: true,
-  done_dates: [],
-  weeks: [],
+  skipped_dates: [],
   ...fields,
 });
 
@@ -65,7 +55,7 @@ const todo = (fields: Partial<Task> = {}): Task => ({
   location: null,
   checklist: [],
   repeat: null,
-  timing: { time: "14:00", minutes: 30, notifies: true },
+  timing: { time: "14:00", minutes: 30, notify_minutes: 0 },
   created_at: "2026-12-24T10:00:00.000Z",
   ...fields,
 });
@@ -331,17 +321,13 @@ describe("nextTimed", () => {
     expect(next([block("12:30", null)])).toBe("dentist");
   });
 
-  it("counts todos with a time and habits' events, none done", () => {
-    const events = [own({ name: null, habit_id: "run", time: "13:00" })];
-    const tasks = [todo()];
+  it("counts events and todos with a time, no done todo", () => {
+    const events = [own({ name: "gym", time: "15:00" })];
 
-    expect(next([], { events, tasks, habits: [habit()] })?.title).toBe("Run");
-
-    const done = [habit({ done_dates: [TODAY] })];
-    expect(next([], { events, tasks, habits: done })?.title).toBe("Post");
+    expect(next([], { events, tasks: [todo()] })?.title).toBe("Post");
 
     const ticked = [todo({ done_date: TODAY })];
-    expect(next([], { events, tasks: ticked, habits: done })).toBeUndefined();
+    expect(next([], { events, tasks: ticked })?.title).toBe("gym");
   });
 
   it("skips one going on, and one at this very minute", () => {
@@ -406,41 +392,23 @@ describe("the journal's own events", () => {
 
   it("repeats on its weekdays, days gone too, until its last", () => {
     const events = [
-      own({ start_date: "2026-12-10", days: [4], until_date: "2026-12-31" }),
+      own({
+        start_date: "2026-12-10",
+        repeat: { every: 1, unit: "week", days: [4] },
+        until_date: "2026-12-31",
+        skipped_dates: ["2026-12-24"],
+      }),
     ];
-    const shown = ["2026-12-10", "2026-12-17", "2026-12-31", "2027-01-07"].map(
-      (date) => drawn(date, { events }).length,
-    );
-
-    expect(shown).toEqual([1, 1, 1, 0]);
-  });
-
-  it("draws a stopped habit's on days gone alone", () => {
-    const events = [
-      own({ name: null, habit_id: "run", start_date: "2026-12-17", days: [4] }),
+    const dates = [
+      "2026-12-10",
+      "2026-12-17",
+      "2026-12-24",
+      "2026-12-31",
+      "2027-01-07",
     ];
-    const habits = [habit({ active: false })];
+    const shown = dates.map((date) => drawn(date, { events }).length);
 
-    expect(drawn("2026-12-17", { events, habits })).toEqual([["Run", 9, 10]]);
-    expect(drawn(TODAY, { events, habits })).toEqual([]);
-    expect(drawn("2026-12-31", { events, habits })).toEqual([]);
-  });
-
-  it("marks a habit's done for its own day only", () => {
-    const events = [
-      own({ name: null, habit_id: "run", days: [4], time: "23:00" }),
-    ];
-    const journal = journalOf({
-      events,
-      habits: [habit({ done_dates: [TODAY] })],
-    });
-    const done = (date: string) =>
-      dayItems(date, [], [], journal, TODAY, ZONE).timed.map(
-        (item) => item.kind === "journal" && item.done,
-      );
-
-    expect(done(TODAY)).toEqual([true]);
-    expect(done("2026-12-31")).toEqual([false]);
+    expect(shown).toEqual([1, 1, 0, 1, 0]);
   });
 
   it("puts all-day ones in the strip, several days long", () => {
@@ -448,7 +416,7 @@ describe("the journal's own events", () => {
       own({
         time: null,
         minutes: null,
-        notifies: false,
+        notify_minutes: null,
         end_date: "2026-12-26",
       }),
     ];

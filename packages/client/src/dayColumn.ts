@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 
-import type { Habit, JournalEvent, Task } from "./api";
+import type { JournalEvent, Task } from "./api";
 import { eventsOn, eventTitle } from "./calendarEvents";
 import { eventCovers, eventStartsOn, shiftDay } from "./journalEvents";
 import type { JournalNotification } from "./notifications";
@@ -25,18 +25,14 @@ const DAY_MILLIS = DAY_MINUTES * MINUTE_MILLIS;
 export type Journal = {
   events: JournalEvent[];
   tasks: Task[];
-  habits: Habit[];
 };
 
 /** One of the journal's own events, as drawn for the day `on`. */
 type JournalSource = {
   kind: "journal";
   journalEvent: JournalEvent;
-  /** The one it's for, null for an event with a name. */
-  habit: Habit | null;
   /** The day this one starts on. */
   on: string;
-  done: boolean;
 };
 
 export type Source =
@@ -155,39 +151,20 @@ const notificationSpans = (
   }));
 };
 
-// None for a habit that's gone, or stopped on a day not gone.
-const journalSource = (
-  journalEvent: JournalEvent,
-  on: string,
-  habits: Habit[],
-  today: string,
-): JournalSource | undefined => {
-  const source = { kind: "journal" as const, journalEvent, on };
-  const { habit_id } = journalEvent;
-  if (habit_id === null) return { ...source, habit: null, done: false };
-
-  const habit = habits.find((h) => h.id === habit_id);
-  if (habit === undefined || (!habit.active && on >= today)) return undefined;
-
-  return { ...source, habit, done: habit.done_dates.includes(on) };
-};
-
-const journalSpans = (
-  journalEvent: JournalEvent,
-  date: string,
-  habits: Habit[],
-  today: string,
-): Span[] => {
+const journalSpans = (journalEvent: JournalEvent, date: string): Span[] => {
   const { time, minutes } = journalEvent;
   if (time === null || minutes === null) return [];
 
   const startsOn = (day: string) => eventStartsOn(journalEvent, day);
   const parts = timedParts(date, time, minutes, startsOn);
 
-  return parts.flatMap(({ start, end, on }) => {
-    const source = journalSource(journalEvent, on, habits, today);
-    return source === undefined ? [] : [{ ...source, start, end }];
-  });
+  return parts.map(({ start, end, on }) => ({
+    kind: "journal",
+    journalEvent,
+    on,
+    start,
+    end,
+  }));
 };
 
 // A todo's time, on the day it's planned for, done or not.
@@ -218,16 +195,14 @@ export const allDayOn = (
   date: string,
   events: CalendarEvent[],
   journal: Journal,
-  today: string,
   zone = "system",
 ): Source[] => {
   const phone = eventsOn(events, date, zone).filter(lastsDay);
-  const own = journal.events.flatMap((journalEvent) => {
+  const own = journal.events.flatMap((journalEvent): Source[] => {
     const isAllDay = journalEvent.time === null;
     if (!isAllDay || !eventCovers(journalEvent, date)) return [];
 
-    const source = journalSource(journalEvent, date, journal.habits, today);
-    return source === undefined ? [] : [source];
+    return [{ kind: "journal", journalEvent, on: date }];
   });
 
   return [...phone.map((event) => ({ kind: "event" as const, event })), ...own];
@@ -281,7 +256,7 @@ export const dayItems = (
   today: string,
   zone = "system",
 ): DayItems => {
-  const allDay = allDayOn(date, events, journal, today, zone);
+  const allDay = allDayOn(date, events, journal, zone);
 
   const spans: Span[] = eventsOn(events, date, zone).flatMap((event) =>
     event.allDay || lastsDay(event) ? [] : [eventSpan(event, date, zone)],
@@ -290,9 +265,7 @@ export const dayItems = (
     spans.push(...notifications.flatMap((n) => notificationSpans(n, date)));
   }
   spans.push(
-    ...journal.events.flatMap((e) =>
-      journalSpans(e, date, journal.habits, today),
-    ),
+    ...journal.events.flatMap((e) => journalSpans(e, date)),
     ...journal.tasks.flatMap((task) => todoSpans(task, date)),
   );
 
@@ -307,20 +280,20 @@ export const itemTitle = (item: Source): string => {
     case "notification":
       return item.notification.name;
     case "journal":
-      return item.habit?.text ?? item.journalEvent.name ?? "";
+      return item.journalEvent.name;
     case "todo":
       return item.task.text;
   }
 };
 
 export const isItemDone = (item: Source): boolean => {
-  return (item.kind === "journal" || item.kind === "todo") && item.done;
+  return item.kind === "todo" && item.done;
 };
 
 /**
- * The first thing of `today` that starts after `nowMinutes`: an event, a
- * habit's included, a todo or a notification with a length, none of them done.
- * `start` is in minutes on the clock. All-day events have no time.
+ * The first thing of `today` that starts after `nowMinutes`: an event, a todo
+ * that isn't done or a notification with a length. `start` is in minutes on
+ * the clock. All-day events have no time.
  */
 export const nextTimed = (
   today: string,

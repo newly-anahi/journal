@@ -31,7 +31,8 @@ const repeatSchema = z.object({
 const timingSchema = z.object({
   time,
   minutes: z.number().int().min(1).max(1439),
-  notifies: z.boolean(),
+  // Before `time`, null for never.
+  notify_minutes: z.int().min(0).max(1440).nullable(),
 });
 
 const NO_DAY_FOR_TIMING = "A todo with no day can't have a timing";
@@ -127,25 +128,28 @@ const toApiRepeat = (row: Task.t) => {
 };
 
 const toTimingColumns = (timing: z.infer<typeof timingSchema> | null) => {
-  if (timing === null) return { time: null, minutes: null, notifies: null };
+  if (timing === null) {
+    return { time: null, minutes: null, notify_minutes: null };
+  }
 
   return {
     time: toColumnTime(timing.time),
     minutes: timing.minutes,
-    notifies: timing.notifies,
+    notify_minutes: timing.notify_minutes,
   };
 };
 
 const toApiTiming = (row: Task.t) => {
-  // The table sets or clears all three together.
-  if (row.time === null || row.minutes === null || row.notifies === null) {
-    return null;
-  }
+  // The table sets or clears the two together.
+  if (row.time === null || row.minutes === null) return null;
 
   return {
     time: row.time.toFormat("HH:mm"),
     minutes: row.minutes,
-    notifies: row.notifies,
+    notify_minutes: row.notify_minutes,
+    // For an app from before the update, still open on a phone.
+    // Today's app drops it. It goes with the next update.
+    notifies: row.notify_minutes !== null,
   };
 };
 

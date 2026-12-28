@@ -135,10 +135,9 @@ const boxes = computed(() =>
   }),
 );
 
-// What a screen reader says of an event, todo or habit of the journal's.
+// What a screen reader says of an event or todo of the journal's.
 const ownLabel = (item: Source): string => {
-  let kind = item.kind === "todo" ? "todo" : "event";
-  if (item.kind === "journal" && item.habit !== null) kind = "habit";
+  const kind = item.kind === "todo" ? "todo" : "event";
   const done = isItemDone(item) ? ", done" : "";
 
   return `${timesOf(item)} ${itemTitle(item)}, ${kind}${done}`.trim();
@@ -380,7 +379,7 @@ function tapHour(e: MouseEvent) {
   color: var(--color-text);
 }
 
-// The journal's own events, todos and habits.
+// The journal's own events and todos.
 .own {
   border: 1px dashed var(--color-accent-ink);
   background: var(--color-accent);

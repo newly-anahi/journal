@@ -224,7 +224,7 @@ const allDayOpen = ref(false);
 const allDayLines = computed(() => {
   const onScreen = dates.value.slice(left.value, left.value + shown.value);
   const counts = onScreen.map((date) => {
-    const held = allDayOn(date, events.value, journal.value, today.value);
+    const held = allDayOn(date, events.value, journal.value);
     // One more where a tap on the strip adds.
     return held.length + (date >= today.value ? 1 : 0);
   });

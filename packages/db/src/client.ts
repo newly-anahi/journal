@@ -7,8 +7,13 @@ const DATE_OID = 1082;
 const TIME_OID = 1083;
 const TIMESTAMP_OID = 1114;
 const TIMESTAMPTZ_OID = 1184;
+const TEXT_ARRAY_OID = 1009;
+const DATE_ARRAY_OID = 1182;
 
 const upgradesDir = new URL("../upgrades", import.meta.url).pathname;
+
+// `pg` names no array OID in its type.
+type TypeOid = Parameters<typeof pg.types.getTypeParser>[0];
 
 type UpgradeOptions = { allowDowngrade?: boolean };
 
@@ -33,6 +38,12 @@ pg.types.setTypeParser(DATE_OID, fromPostgresDate);
 pg.types.setTypeParser(TIME_OID, fromPostgresDate);
 pg.types.setTypeParser(TIMESTAMP_OID, fromPostgresDate);
 pg.types.setTypeParser(TIMESTAMPTZ_OID, fromPostgresDate);
+
+// A date array is split as a text one, so no element becomes a `Date`.
+const splitArray = pg.types.getTypeParser(TEXT_ARRAY_OID as TypeOid);
+pg.types.setTypeParser(DATE_ARRAY_OID as TypeOid, (value: string) => {
+  return (splitArray(value) as string[]).map(fromPostgresDate);
+});
 
 const pool = new pg.Pool({
   host: settings.db.host,

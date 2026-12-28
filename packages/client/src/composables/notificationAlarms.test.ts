@@ -203,7 +203,7 @@ const post: Task = {
   location: null,
   checklist: [],
   repeat: null,
-  timing: { time: "09:00", minutes: 30, notifies: true },
+  timing: { time: "09:00", minutes: 30, notify_minutes: 0 },
   created_at: "2026-12-24T10:00:00.000Z",
 };
 
@@ -211,14 +211,16 @@ const dentist: JournalEvent = {
   id: "e",
   number: 1,
   name: "Dentist",
-  habit_id: null,
+  description: null,
+  location: null,
   start_date: "2999-01-01",
   end_date: null,
   time: "09:00",
   minutes: 60,
-  notifies: true,
-  days: null,
+  notify_minutes: 0,
+  repeat: null,
   until_date: null,
+  skipped_dates: [],
 };
 
 const alarmIds = () => [...app.alarms.keys()].sort((a, b) => a - b);

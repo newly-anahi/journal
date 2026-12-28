@@ -193,14 +193,16 @@ describe("useNotifications", () => {
       id: "b",
       number: 1,
       name: "Dentist",
-      habit_id: null,
+      description: null,
+      location: null,
       start_date: "2999-01-01",
       end_date: null,
       time: "09:00",
       minutes: 60,
-      notifies: true,
-      days: null,
+      notify_minutes: 0,
+      repeat: null,
       until_date: null,
+      skipped_dates: [],
     };
     app.listEvents.mockResolvedValue([event]);
 
