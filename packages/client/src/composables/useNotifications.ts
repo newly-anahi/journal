@@ -4,7 +4,7 @@ import { computed, ref, watch } from "vue";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
-import { planBlocks, planListed, planNameAlone } from "../notificationPlan";
+import { planEvents, planListed, planNameAlone } from "../notificationPlan";
 import {
   type JournalNotification,
   type NotificationFields,
@@ -23,7 +23,7 @@ import {
   scheduleNotifications,
 } from "../shell";
 import { onAppReturn } from "./useAppReturn";
-import { useBlocks } from "./useBlocks";
+import { useEvents } from "./useEvents";
 import { useHabits } from "./useHabits";
 import { useTasks } from "./useTasks";
 
@@ -44,12 +44,12 @@ const actionError = ref<string | null>(null);
 
 const { tasks, loaded: tasksLoaded, loadTasks } = useTasks();
 const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
-const { blocks, loaded: blocksLoaded, loadBlocks } = useBlocks();
+const { events, loaded: eventsLoaded, loadEvents } = useEvents();
 
 // Whether anything is set to ring.
 const anyOn = () => {
   const weekly = notifications.value.some((n) => n.notifies);
-  return weekly || planBlocks(blocks.value, DateTime.now()).length > 0;
+  return weekly || planEvents(events.value, DateTime.now()).length > 0;
 };
 
 const checkPermission = async (ask: boolean): Promise<boolean> => {
@@ -96,7 +96,7 @@ const planAll = () => {
   return [
     ...planNameAlone(list, habits.value),
     ...planListed(list, tasks.value, habits.value, now),
-    ...planBlocks(blocks.value, now),
+    ...planEvents(events.value, now),
   ];
 };
 
@@ -106,7 +106,7 @@ const writer = oneAtATime(async () => {
   inexact.value = !(await exactAlarmsAllowed());
 
   // Before what it plans from loads, what's scheduled stays.
-  if (!loaded.value || !habitsLoaded.value || !blocksLoaded.value) return;
+  if (!loaded.value || !habitsLoaded.value || !eventsLoaded.value) return;
   const needsTodos = notifications.value.some((n) => n.notifies && n.todos);
   if (needsTodos && !tasksLoaded.value) return;
 
@@ -151,7 +151,7 @@ const refresh = async () => {
     reloadNotifications(),
     tasksLoaded.value ? undefined : loadTasks(),
     habitsLoaded.value ? undefined : loadHabits(),
-    blocksLoaded.value ? undefined : loadBlocks(),
+    eventsLoaded.value ? undefined : loadEvents(),
   ]);
 };
 
@@ -166,8 +166,8 @@ export function trackNotifications() {
     tasksLoaded,
     habits,
     habitsLoaded,
-    blocks,
-    blocksLoaded,
+    events,
+    eventsLoaded,
   ];
   watch(sources, () => writer.run(), { deep: true });
   onAppReturn(refresh);

@@ -21,7 +21,7 @@ const data = (fields: Partial<ExportData>): ExportData => ({
   weekNotes: [],
   notes: [],
   notifications: [],
-  oneOffBlocks: [],
+  oneOffEvents: [],
   today: "2027-01-10",
   ...fields,
 });
@@ -55,6 +55,8 @@ const task = (text: string, doneDate: string): Task => ({
   location: null,
   checklist: [],
   repeat: null,
+  timing: null,
+  number: 1,
   created_at: "2026-12-21T10:00:00.000Z",
 });
 
@@ -169,12 +171,16 @@ describe("buildExport", () => {
       id: name,
       number: 1,
       name,
-      block_date: date,
+      start_date: date,
       time,
       minutes: 90,
       notifies: name !== "Call",
+      habit_id: null,
+      end_date: null,
+      days: null,
+      until_date: null,
     });
-    const oneOffBlocks = [
+    const oneOffEvents = [
       block("Call", "2026-12-24", "09:00"),
       block("Late", "2027-01-02", "23:00"),
     ];
@@ -189,7 +195,7 @@ describe("buildExport", () => {
       todos: false,
       habitIds: [],
     };
-    const everything = data({ oneOffBlocks, notifications: [morning] });
+    const everything = data({ oneOffEvents, notifications: [morning] });
 
     expect(buildExport(everything, { kind: "all" })).toContain(
       "- Morning: 8:00 AM, Mon\n\n# Blocked time\n\n" +

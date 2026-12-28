@@ -1,0 +1,3 @@
+version = "event#523671"
+isolatedTx = false
+parents = [ "block#4afb56" ]

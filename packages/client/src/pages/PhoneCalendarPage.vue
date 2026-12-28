@@ -19,7 +19,6 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import type { Block } from "../api";
 import BlockDialog from "../components/BlockDialog.vue";
 import { missingCalendars } from "../calendarEvents";
 import { clampColumn, labelEvery, leastMinutes } from "../calendarGesture";
@@ -43,6 +42,7 @@ import {
   DAY_MINUTES,
   DAYS_EACH_WAY,
   dayFromQuery,
+  type TimedEvent,
 } from "../dayColumn";
 import {
   type CalendarEvent,
@@ -91,7 +91,7 @@ const missing = computed(() => {
 
 const {
   notifications,
-  blocks,
+  journalEvents,
   settled: blockedSettled,
   error: blockedError,
   retry: retryBlocked,
@@ -267,11 +267,11 @@ watch(
 
 const openEvent = ref<CalendarEvent | null>(null);
 // The form's block, or where a new one starts.
-type Form = { block?: Block; date: string; time: string };
+type Form = { block?: TimedEvent; date: string; time: string };
 const form = ref<Form | null>(null);
 
-function openBlock(block: Block) {
-  form.value = { block, date: block.block_date, time: block.time };
+function openBlock(block: TimedEvent) {
+  form.value = { block, date: block.start_date, time: block.time };
 }
 
 function openHour(date: string, time: string) {
@@ -370,13 +370,13 @@ function openHour(date: string, time: string) {
               :today="today"
               :events="events"
               :notifications="notifications"
-              :blocks="blocks"
+              :journal-events="journalEvents"
               :all-day-open="allDayOpen"
               :shortest="leastMinutes(hourHeight)"
               :now-minutes="nowMinutes"
               @event="openEvent = $event"
               @open-all-day="allDayOpen = true"
-              @block="openBlock"
+              @journal-event="openBlock"
               @hour="openHour"
             />
             <div v-else class="calendar-column" />

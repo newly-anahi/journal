@@ -1,8 +1,8 @@
-// Guards a save or a delete undone by a slower answer: the block goes, or comes
+// Guards a save or a delete undone by a slower answer: the event goes, or comes
 // back, with no error.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Block } from "../api";
+import type { JournalEvent } from "../api";
 
 const server = vi.hoisted(() => ({
   list: vi.fn(),
@@ -12,7 +12,7 @@ const server = vi.hoisted(() => ({
 
 vi.mock("../api", () => ({
   api: {
-    blocks: {
+    events: {
       list: server.list,
       save: async (id: string, body: object) => {
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -29,19 +29,23 @@ vi.mock("../api", () => ({
 
 const body = {
   name: "Dentist",
-  block_date: "2026-12-24",
+  habit_id: null,
+  start_date: "2026-12-24",
+  end_date: null,
   time: "09:00",
   minutes: 60,
   notifies: true,
+  days: null,
+  until_date: null,
 };
-const stored = (id: string): Block => ({ ...body, id, number: 1 });
+const stored = (id: string): JournalEvent => ({ ...body, id, number: 1 });
 
 // A page load: the module's list starts over.
 const openPage = async () => {
   vi.resetModules();
-  const { useBlocks } = await import("./useBlocks");
+  const { useEvents } = await import("./useEvents");
 
-  return useBlocks();
+  return useEvents();
 };
 
 beforeEach(() => {
@@ -49,31 +53,31 @@ beforeEach(() => {
   server.log = [];
 });
 
-describe("useBlocks", () => {
+describe("useEvents", () => {
   it("keeps what was saved and deleted while the first load was out", async () => {
-    let reply: (listed: Block[]) => void = () => {};
+    let reply: (listed: JournalEvent[]) => void = () => {};
     server.list.mockImplementation(
       () => new Promise((resolve) => (reply = resolve)),
     );
-    const { blocks, loadBlocks, saveBlock, removeBlock } = await openPage();
-    const loading = loadBlocks();
+    const { events, loadEvents, saveEvent, removeEvent } = await openPage();
+    const loading = loadEvents();
 
-    await saveBlock("new", body);
-    await saveBlock("dropped", body);
-    await removeBlock("dropped");
+    await saveEvent("new", body);
+    await saveEvent("dropped", body);
+    await removeEvent("dropped");
     // Answered from between the last two.
     reply([stored("old"), stored("dropped")]);
     await loading;
 
-    expect(blocks.value.map((block) => block.id)).toEqual(["old", "new"]);
+    expect(events.value.map((event) => event.id)).toEqual(["old", "new"]);
   });
 
   it("sends one block's save and delete in order", async () => {
-    const { blocks, saveBlock, removeBlock } = await openPage();
+    const { events, saveEvent, removeEvent } = await openPage();
 
-    await Promise.all([saveBlock("a", body), removeBlock("a")]);
+    await Promise.all([saveEvent("a", body), removeEvent("a")]);
 
     expect(server.log).toEqual(["save a", "remove a"]);
-    expect(blocks.value).toEqual([]);
+    expect(events.value).toEqual([]);
   });
 });

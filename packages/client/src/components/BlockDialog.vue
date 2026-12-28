@@ -10,9 +10,9 @@ import {
 import { DateTime } from "luxon";
 import { computed, ref } from "vue";
 
-import type { Block, SaveBlockBody } from "../api";
+import type { JournalEvent } from "../api";
 import { useAction } from "../composables/useAction";
-import { useBlocks } from "../composables/useBlocks";
+import { useEvents } from "../composables/useEvents";
 import { useNotifications } from "../composables/useNotifications";
 import { endAfter, lengthBetween } from "../notificationEnd";
 import { isTime, MAX_NAME_LENGTH } from "../notifications";
@@ -27,14 +27,18 @@ const NEW_MINUTES = 60;
 type Repeats = "once" | "weekly";
 
 // Mounted only while open. A new one starts on `date` at `time`, for an hour.
-const props = defineProps<{ block?: Block; date: string; time: string }>();
+const props = defineProps<{
+  block?: JournalEvent;
+  date: string;
+  time: string;
+}>();
 
 const emit = defineEmits<{ close: [] }>();
 
 // Made once, so a save sent again is the same one.
 const id = props.block?.id ?? crypto.randomUUID();
 
-const { saveBlock, removeBlock } = useBlocks();
+const { saveEvent, removeEvent } = useEvents();
 const { createNotification, askToRing } = useNotifications();
 const { error, attemptOnce } = useAction();
 
@@ -73,10 +77,27 @@ const canSave = computed(
 const saving = ref(false);
 const deleting = ref(false);
 
-const save = (body: SaveBlockBody) => {
-  if (repeats.value === "once") return saveBlock(id, body);
+type Typed = {
+  name: string;
+  start_date: string;
+  time: string;
+  minutes: number;
+  notifies: boolean;
+};
 
-  const { name, time, minutes, notifies } = body;
+const save = (typed: Typed) => {
+  if (repeats.value === "once") {
+    // What this form doesn't show stays as stored.
+    return saveEvent(id, {
+      ...typed,
+      habit_id: props.block?.habit_id ?? null,
+      end_date: props.block?.end_date ?? null,
+      days: props.block?.days ?? null,
+      until_date: props.block?.until_date ?? null,
+    });
+  }
+
+  const { name, time, minutes, notifies } = typed;
   return createNotification(id, {
     name,
     time,
@@ -92,7 +113,7 @@ const save = (body: SaveBlockBody) => {
 async function submit() {
   const body = {
     name: trimmed.value,
-    block_date: date.value,
+    start_date: date.value,
     time: time.value,
     minutes: lengthBetween(time.value, end.value)!,
     notifies: notifies.value,
@@ -114,7 +135,7 @@ async function remove() {
   if (deleting.value) return;
 
   deleting.value = true;
-  const removed = await attemptOnce("delete", () => removeBlock(id));
+  const removed = await attemptOnce("delete", () => removeEvent(id));
   deleting.value = false;
   if (removed) emit("close");
 }

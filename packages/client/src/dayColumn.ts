@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 
-import type { Block } from "./api";
+import type { JournalEvent } from "./api";
 import { eventsOn, eventTitle } from "./calendarEvents";
 import type { JournalNotification } from "./notifications";
 import type { CalendarEvent } from "./shell";
@@ -20,10 +20,13 @@ const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 const MINUTE_MILLIS = 60_000;
 const DAY_MILLIS = DAY_MINUTES * MINUTE_MILLIS;
 
+/** One of the journal's own events with a time of day. */
+export type TimedEvent = JournalEvent & { time: string; minutes: number };
+
 type Source =
   | { kind: "event"; event: CalendarEvent }
   | { kind: "notification"; notification: JournalNotification }
-  | { kind: "block"; block: Block };
+  | { kind: "journal"; journalEvent: TimedEvent };
 
 type Span = Source & { start: number; end: number };
 
@@ -137,11 +140,19 @@ const notificationSpans = (
   }));
 };
 
-const blockSpans = (block: Block, date: string): Span[] => {
-  const startsOn = (day: string) => day === block.block_date;
-  const parts = blockedParts(date, block.time, block.minutes, startsOn);
+const isTimed = (journalEvent: JournalEvent): journalEvent is TimedEvent => {
+  return journalEvent.time !== null && journalEvent.minutes !== null;
+};
 
-  return parts.map((part) => ({ kind: "block", block, ...part }));
+// An all-day one isn't drawn: nothing makes one yet.
+const journalSpans = (journalEvent: JournalEvent, date: string): Span[] => {
+  if (!isTimed(journalEvent)) return [];
+
+  const startsOn = (day: string) => day === journalEvent.start_date;
+  const { time, minutes } = journalEvent;
+  const parts = blockedParts(date, time, minutes, startsOn);
+
+  return parts.map((part) => ({ kind: "journal", journalEvent, ...part }));
 };
 
 // An event that sits in the all-day strip: all day, or a day long or more.
@@ -194,7 +205,7 @@ const layOut = (spans: Span[], shortest: number): TimedItem[] => {
 };
 
 /**
- * The day's events and blocked time: each block, and each notification with a
+ * The day's events and blocked time: each of the journal's own, and each notification with a
  * length on none of the days before `today`. A box is `shortest` minutes long
  * at least.
  */
@@ -202,7 +213,7 @@ export const dayItems = (
   date: string,
   events: CalendarEvent[],
   notifications: JournalNotification[],
-  blocks: Block[],
+  journalEvents: JournalEvent[],
   today: string,
   zone = "system",
   shortest = SHORTEST_MINUTES,
@@ -220,7 +231,7 @@ export const dayItems = (
   if (date >= today) {
     spans.push(...notifications.flatMap((n) => notificationSpans(n, date)));
   }
-  spans.push(...blocks.flatMap((block) => blockSpans(block, date)));
+  spans.push(...journalEvents.flatMap((e) => journalSpans(e, date)));
 
   return { allDay, timed: layOut(spans, shortest) };
 };
@@ -232,8 +243,9 @@ export const timedTitle = (item: Source): string => {
       return eventTitle(item.event);
     case "notification":
       return item.notification.name;
-    case "block":
-      return item.block.name;
+    case "journal":
+      // A habit's has no name of its own.
+      return item.journalEvent.name ?? "";
   }
 };
 
@@ -246,14 +258,14 @@ export const nextTimed = (
   nowMinutes: number,
   events: CalendarEvent[],
   notifications: JournalNotification[],
-  blocks: Block[],
+  journalEvents: JournalEvent[],
   zone = "system",
 ): { start: number; title: string } | undefined => {
   const { allDay, timed } = dayItems(
     today,
     events,
     notifications,
-    blocks,
+    journalEvents,
     today,
     zone,
   );

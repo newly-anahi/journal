@@ -20,6 +20,8 @@ const task: Task = {
   location: null,
   checklist: [],
   repeat: null,
+  timing: null,
+  number: 1,
   created_at: "2026-11-01T00:00:00.000Z",
 };
 

@@ -188,6 +188,14 @@ export namespace Task {
         "repeat_month_day": number | null;
         /** The todo whose tick made this one, NULL = none or deleted. */
         "repeated_from": string | null;
+        /** Android names an alarm by a number, made from this one. */
+        "number": number;
+        /** The phone's local time on planned_date, NULL = no time. */
+        "time": DateTime | null;
+        /** How long it lasts, past midnight too, NULL = no time. */
+        "minutes": number | null;
+        /** Whether the phone rings at time, NULL = no time. */
+        "notifies": boolean | null;
     };
     
     export const spec = {
@@ -206,6 +214,10 @@ export namespace Task {
             ["repeat_on", Date],
             ["repeat_month_day", Number],
             ["repeated_from", String],
+            ["number", Number],
+            ["time", Date],
+            ["minutes", Number],
+            ["notifies", Boolean],
         ] as const,
     };
 }
@@ -514,24 +526,32 @@ export namespace Note {
     };
 }
 
-export namespace Block {
-    export const name = "block";
+export namespace Event {
+    export const name = "event";
     
     export type t = {
         /** Made by the phone, so one sent twice is one row. */
         "id": string;
         /** Android names an alarm by a number, made from this one. */
         "number": number;
-        /** Client-side ciphertext, never readable by the server. */
-        "name": string;
-        /** The day it starts, by the phone's calendar. */
-        "block_date": DateTime;
-        /** The phone's local time. */
-        "time": DateTime;
-        /** How long it blocks, past midnight too. */
-        "minutes": number;
+        /** Client-side ciphertext, never readable by the server. NULL = a habit's event, shown by the habit's name. */
+        "name": string | null;
+        /** The day it starts, by the phone's calendar. A weekly one falls on its days from here on. */
+        "start_date": DateTime;
+        /** The phone's local time, NULL = all day. */
+        "time": DateTime | null;
+        /** How long it lasts, past midnight too, NULL = all day. */
+        "minutes": number | null;
         /** Whether the phone rings. */
         "notifies": boolean;
+        /** The habit it's for, NULL = none. */
+        "habit_id": string | null;
+        /** The last day of an all-day one spanning days, else NULL. */
+        "end_date": DateTime | null;
+        /** ISO weekdays it repeats on, 1 Monday to 7 Sunday, NULL = once. */
+        "days": number[] | null;
+        /** The last day a weekly one can fall on, NULL = no end, or not weekly. */
+        "until_date": DateTime | null;
     };
     
     export const spec = {
@@ -540,10 +560,14 @@ export namespace Block {
             ["id", String],
             ["number", Number],
             ["name", String],
-            ["block_date", Date],
+            ["start_date", Date],
             ["time", Date],
             ["minutes", Number],
             ["notifies", Boolean],
+            ["habit_id", String],
+            ["end_date", Date],
+            ["days", { "kind": "array", "spec": Number }],
+            ["until_date", Date],
         ] as const,
     };
 }

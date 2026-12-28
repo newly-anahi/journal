@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 
 import { unreachable } from "../connection";
 import { useAuth } from "./useAuth";
-import { useBlocks } from "./useBlocks";
+import { useEvents } from "./useEvents";
 import { useBucketList } from "./useBucketList";
 import { useEntries } from "./useEntries";
 import { useHabits } from "./useHabits";
@@ -37,7 +37,7 @@ export function trackReturns() {
   const { reloadLessons } = useLessons();
   const { reloadWeekNotes } = useWeekNotes();
   const { reloadNotes } = useNotes();
-  const { reloadBlocks } = useBlocks();
+  const { reloadEvents } = useEvents();
 
   let lastDate = DateTime.now().toISODate();
   let hiddenAt = 0;
@@ -55,7 +55,7 @@ export function trackReturns() {
       reloadLessons(),
       reloadWeekNotes(),
       reloadNotes(),
-      reloadBlocks(),
+      reloadEvents(),
       ...[...refreshes].map((refresh) => refresh()),
     ]);
   }

@@ -230,9 +230,10 @@ export type UpdateLessonBody = InferRequestType<
 export type Note = InferResponseType<typeof client.notes.$get>[number];
 const noteById = client.notes[":id"];
 
-export type Block = InferResponseType<typeof client.blocks.$get>[number];
-const blockById = client.blocks[":id"];
-export type SaveBlockBody = InferRequestType<typeof blockById.$put>["json"];
+// Not `Event`, which the browser has.
+export type JournalEvent = InferResponseType<typeof client.events.$get>[number];
+const eventById = client.events[":id"];
+export type SaveEventBody = InferRequestType<typeof eventById.$put>["json"];
 
 export type BucketListItem = InferResponseType<
   (typeof client)["bucket-list"]["$get"]
@@ -447,8 +448,8 @@ const decryptNote = async (note: Note): Promise<Note> => {
   return { ...note, text: await decrypt(note.text) };
 };
 
-const decryptBlock = async (block: Block): Promise<Block> => {
-  return { ...block, name: await decrypt(block.name) };
+const decryptEvent = async (event: JournalEvent): Promise<JournalEvent> => {
+  return { ...event, name: await decryptNullable(event.name) };
 };
 
 const decryptRecording = async (recording: Recording): Promise<Recording> => {
@@ -1082,29 +1083,30 @@ export const api = {
     },
   },
 
-  blocks: {
-    list: async (): Promise<Block[]> => {
+  events: {
+    list: async (): Promise<JournalEvent[]> => {
       // Limits the body too: a stalled one would hold the alarms back.
       const res = await ok(
-        client.blocks.$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+        client.events.$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
       );
       const rows = await res.json();
-      return decryptAll(rows, decryptBlock);
+      return decryptAll(rows, decryptEvent);
     },
 
     // Creates or replaces, so it's safe to send again.
-    save: async (id: string, body: SaveBlockBody): Promise<Block> => {
-      const json = { ...body, name: await encrypt(body.name) };
+    save: async (id: string, body: SaveEventBody): Promise<JournalEvent> => {
+      const name = body.name === null ? null : await encrypt(body.name);
+      const json = { ...body, name };
 
       const res = await ok(
-        blockById.$put({ param: { id }, json }, giveUpAfter(REPLY_TIMEOUT_MS)),
+        eventById.$put({ param: { id }, json }, giveUpAfter(REPLY_TIMEOUT_MS)),
       );
       const row = await res.json();
-      return decryptBlock(row);
+      return decryptEvent(row);
     },
 
     remove: async (id: string): Promise<void> => {
-      await ok(blockById.$delete({ param: { id } }));
+      await ok(eventById.$delete({ param: { id } }));
     },
   },
 

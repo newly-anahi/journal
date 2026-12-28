@@ -20,6 +20,8 @@ const task = (
     location: null,
     checklist: [],
     repeat: null,
+    timing: null,
+    number: 1,
     created_at,
   };
 };

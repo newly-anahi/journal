@@ -16,6 +16,9 @@ export class NotFound extends Error {
   }
 }
 
+/** Thrown by a db function when the stored row can't take the write: a 400. */
+export class BadRequest extends Error {}
+
 /** Thrown by a db function when the write clashes with existing state: a 409. */
 export class Conflict extends Error {
   constructor(message = "Already exists") {
@@ -63,6 +66,9 @@ const handlePgError = (error: PgError, c: Context): Response | undefined => {
 export const handleError: ErrorHandler = (error, c) => {
   if (error instanceof NotFound) return c.json({ error: error.message }, 404);
   if (error instanceof Conflict) return c.json({ error: error.message }, 409);
+  if (error instanceof BadRequest) {
+    return c.json({ error: error.message }, 400);
+  }
 
   if (error instanceof HTTPException) {
     return c.json({ error: error.message }, error.status);

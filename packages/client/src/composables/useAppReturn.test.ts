@@ -15,8 +15,8 @@ vi.mock("../connection", async () => {
   return { unreachable: ref(false) };
 });
 vi.mock("./useAuth", () => ({ useAuth: () => ({ loadStatus: vi.fn() }) }));
-vi.mock("./useBlocks", () => ({
-  useBlocks: () => ({ reloadBlocks: vi.fn() }),
+vi.mock("./useEvents", () => ({
+  useEvents: () => ({ reloadEvents: vi.fn() }),
 }));
 vi.mock("./useBucketList", () => ({
   useBucketList: () => ({ reloadBucketList: vi.fn() }),

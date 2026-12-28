@@ -20,7 +20,7 @@ const app = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
-  listBlocks: vi.fn(),
+  listEvents: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
@@ -31,7 +31,7 @@ vi.mock("../api", () => ({
       update: app.update,
       remove: app.remove,
     },
-    blocks: { list: app.listBlocks },
+    events: { list: app.listEvents },
   },
 }));
 vi.mock("../shell", () => ({
@@ -133,7 +133,7 @@ beforeEach(() => {
   app.habitsLoaded = ref(false);
   app.loadHabits.mockImplementation(() => new Promise(() => {}));
   app.list.mockImplementation(async () => [...rows.values()]);
-  app.listBlocks.mockResolvedValue([]);
+  app.listEvents.mockResolvedValue([]);
   app.create.mockImplementation(store);
   app.update.mockImplementation(async (id: string, changes: object) =>
     store(id, { ...rows.get(id)!, ...changes }),
@@ -177,8 +177,8 @@ describe("useNotifications", () => {
     expect(notificationsAllowed).not.toHaveBeenCalled();
   });
 
-  it("writes nothing while the blocks don't load", async () => {
-    app.listBlocks.mockRejectedValue(new Error("down"));
+  it("writes nothing while the events don't load", async () => {
+    app.listEvents.mockRejectedValue(new Error("down"));
     const { createNotification } = await load();
     await haveLoaded();
 
@@ -189,17 +189,21 @@ describe("useNotifications", () => {
     expect(written).not.toHaveBeenCalled();
   });
 
-  it("plans the blocks still ahead with the notifications", async () => {
-    const block = {
+  it("plans the events still ahead with the notifications", async () => {
+    const event = {
       id: "b",
       number: 1,
       name: "Dentist",
-      block_date: "2999-01-01",
+      habit_id: null,
+      start_date: "2999-01-01",
+      end_date: null,
       time: "09:00",
       minutes: 60,
       notifies: true,
+      days: null,
+      until_date: null,
     };
-    app.listBlocks.mockResolvedValue([block]);
+    app.listEvents.mockResolvedValue([event]);
 
     await load();
     await haveLoaded();

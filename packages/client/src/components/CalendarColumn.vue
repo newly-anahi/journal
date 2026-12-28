@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { Block } from "../api";
+import type { JournalEvent } from "../api";
 import { eventTitle } from "../calendarEvents";
 import {
   DAY_MINUTES,
   dayItems,
   eventColor,
   hourAt,
+  type TimedEvent,
   type TimedItem,
   timedTitle,
 } from "../dayColumn";
@@ -31,7 +32,7 @@ const props = defineProps<{
   today: string;
   events: CalendarEvent[];
   notifications: JournalNotification[];
-  blocks: Block[];
+  journalEvents: JournalEvent[];
   /** The all-day strip is lines of titles, else a thin line. */
   allDayOpen: boolean;
   /** The fewest minutes a box is drawn over. */
@@ -44,7 +45,7 @@ const emit = defineEmits<{
   event: [event: CalendarEvent];
   /** The thin all-day line was tapped. */
   openAllDay: [];
-  block: [block: Block];
+  journalEvent: [journalEvent: TimedEvent];
   /** An empty hour. */
   hour: [date: string, time: string];
 }>();
@@ -54,7 +55,7 @@ const day = computed(() =>
     props.date,
     props.events,
     props.notifications,
-    props.blocks,
+    props.journalEvents,
     props.today,
     "system",
     props.shortest,
@@ -88,7 +89,8 @@ const placeOf = (item: TimedItem) => {
 // The thing's own times, which may reach past this day.
 const timesOf = (item: TimedItem): string => {
   if (item.kind !== "event") {
-    const blocked = item.kind === "block" ? item.block : item.notification;
+    const blocked =
+      item.kind === "journal" ? item.journalEvent : item.notification;
     const { time, minutes } = blocked;
     return formatTimeRange(time, endAfter(time, minutes));
   }
@@ -104,8 +106,8 @@ const keyOf = (item: TimedItem): string => {
       return `${item.kind}-${item.event.id}-${item.event.start}`;
     case "notification":
       return `${item.kind}-${item.notification.id}-${item.start}`;
-    case "block":
-      return `${item.kind}-${item.block.id}-${item.start}`;
+    case "journal":
+      return `${item.kind}-${item.journalEvent.id}-${item.start}`;
   }
 };
 
@@ -189,12 +191,12 @@ function tapHour(e: MouseEvent) {
           <span>{{ timesOf(item) }}</span>
         </RouterLink>
         <button
-          v-else-if="item.kind === 'block'"
+          v-else-if="item.kind === 'journal'"
           type="button"
           class="item timed block"
           :style="placeOf(item)"
           :aria-label="`${timesOf(item)} ${timedTitle(item)}, blocked`"
-          @click="emit('block', item.block)"
+          @click="emit('journalEvent', item.journalEvent)"
         >
           <span>{{ timedTitle(item) }}</span>
           <span>{{ timesOf(item) }}</span>

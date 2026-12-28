@@ -25,6 +25,8 @@ const task = (
     location: null,
     checklist: [],
     repeat: null,
+    timing: null,
+    number: 1,
     created_at,
   };
 };
@@ -208,6 +210,8 @@ describe("dayTodos on a past day", () => {
       location: null,
       checklist: [],
       repeat: null,
+      timing: null,
+      number: 1,
       created_at: "2026-12-01T10:00:00.000Z",
     };
     const shown = (kept: string[]) =>

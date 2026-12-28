@@ -44,7 +44,8 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Which weeks have a note and about how long it is, never its text
   - Which voice notes have a transcript and about how long it is, never its text
   - Each notification's time, days, length, whether it rings or lists todos, and which habits it holds, never its name
-  - Each one-off block's day, time, length and whether it rings, never its name
+  - Each event's days, time, length, whether it rings and which habit it's for, never its name
+  - Each todo's time of day, length and whether it rings, never what it is
 - Transcribing sends nothing out: the device runs the model, and the journal's own server serves the model and the engine
 - Single user per instance
   - Friends run their own instance
@@ -110,9 +111,11 @@ Plaintext columns
 
 - All ids and `created_at`
 - `note.updated_at`
-- `entry.entry_date`, `task.done_date`, `task.planned_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`, `week.start_date`
+- `entry.entry_date`, `task.done_date`, `task.planned_date`, `event.start_date`, `end_date`, `until_date`, `bucket_list_completion.done_date`, `habit_completion.done_date`, `mood.mood_date`, `week.start_date`
 - `entry.favorite`
 - `task.repeat_every`, `repeat_unit`, `repeat_on`, `repeat_month_day`, `repeated_from`
+- `task.number`, `time`, `minutes`, `notifies`
+- `event.number`, `time`, `minutes`, `notifies`, `days`, `habit_id`
 - `habit.times_per_week`, `habit.active`, `habit_week.times_per_week`
 - `prompt.position`, `prompt_group.days`
 - `recording.mime_type`, `duration_ms`, `path`
@@ -205,7 +208,7 @@ recording              id, entry_id, prompt_response_id (null = the entry body),
 prompt_response        id, entry_id, prompt_group_id (null = none), prompt_text, response, created_at, UNIQUE (id, entry_id)
 photo                  id (made by the client), entry_id (ON DELETE CASCADE), path (UNIQUE), created_at (when picked)
 
-task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), checklist (null = none), repeat_every, repeat_unit (both null = doesn't repeat), repeat_on (null = counted from done), repeat_month_day, repeated_from (UNIQUE, ON DELETE SET NULL), created_at
+task                   id, text, done_date (null = not done), planned_date (null = any time), description, location (null = none), checklist (null = none), repeat_every, repeat_unit (both null = doesn't repeat), repeat_on (null = counted from done), repeat_month_day, repeated_from (UNIQUE, ON DELETE SET NULL), number (identity, UNIQUE), time, minutes (1 to 1439), notifies (all three null = no time, set only with planned_date), created_at
 bucket_list_item       id, text, description, location (null = none), created_at
 bucket_list_completion id, bucket_list_item_id (ON DELETE CASCADE), done_date
 habit                  id, text, minimum (null = none), times_per_week (1 to 7), active, created_at
@@ -215,7 +218,7 @@ lesson                 id, text, created_at
 note                   id (made by the client), text, updated_at
 notification           id (made by the phone), number (identity, UNIQUE), name, time, days (ISO weekdays, never empty), minutes (1 to 1439, null = blocks no time), todos, notifies, created_at
 notification_habit     notification_id, habit_id (composite PK, both FKs ON DELETE CASCADE)
-block                  id (made by the phone), number (identity, UNIQUE), name, block_date, time, minutes (1 to 1439), notifies
+event                  id (made by the phone), number (identity, UNIQUE), name (null exactly with a habit), habit_id (null = none, ON DELETE CASCADE), start_date, end_date (null = one day), time, minutes (1 to 1439, both null = all day), notifies, days (ISO weekdays, null = once), until_date (null = no end)
 
 app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_hash_salt, wrapped_dek, created_at
 ```
@@ -224,7 +227,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - The CHECKs were added `NOT VALID`, which only skips rows that existed at migration time: tables start empty on a new instance, so every row is checked on write
   - `habit_text_ciphertext` is valid from the start: the table never held plaintext
 - Every referencing column is indexed
-- Deleting a parent cascades to its children: a prompt group takes its prompts, a bucket list item takes its completions, a habit takes its completions, week rows and place in notifications, a notification takes its habit rows, a week takes its habit rows
+- Deleting a parent cascades to its children: a prompt group takes its prompts, a bucket list item takes its completions, a habit takes its completions, week rows, events and place in notifications, a notification takes its habit rows, a week takes its habit rows
 
 - One entry per day
   - `entry_date` is UNIQUE
@@ -271,6 +274,9 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
     - `repeat_month_day` is the day a fixed monthly one aims for, so the 31st survives February
     - Unticking deletes the one the tick made, if it's still open. `repeated_from` links the two
     - Today doesn't fill its spare places with a repeating one before its day
+  - A task can have a time of day: `time`, `minutes` and `notifies`, together or not at all, and only with a `planned_date`
+    - Clearing the day clears them, and the task a tick makes gets the same ones
+    - The time is the task's own, not an event pointing at it: the day would be kept twice
 - Moods
   - `value` is the encrypted level, "1" (rough) to "5" (great), at most one per day
   - A table of its own, not a column on `entry`: a mood needs no entry
@@ -278,8 +284,13 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - Weeks
   - Sunday to Saturday, a row each, keyed by its Sunday
   - `note` is what to change after it: an emptied box saves an encrypted empty string
+- Events
+  - When one thing happens: all day or timed, once or on picked weekdays from `start_date`, of its own name or for one habit
+  - A weekly one's first day is the first of its `days` from `start_date` on
+  - Only an all-day one that isn't weekly has an `end_date`, after `start_date`, and an all-day one never rings
+  - The screens make timed one-offs only so far, as blocked time
 - Notifications
-  - The phone schedules every one itself, one-off blocks too: the server never rings
+  - The phone schedules every one itself, events too: the server never rings
   - `time` is the phone's local time, with no date or zone
   - Android names an alarm by a number, made from `number`
 - Single user, so nothing is owner-scoped
@@ -322,7 +333,8 @@ Exists today
   - PATCH `/prompt-responses/:id` (`response`), DELETE (also removes its recordings' files)
 - `prompts`: GET, POST, PATCH `/:id` (`text`), DELETE
 - `prompt-groups`: GET, POST (`name`, optional `description`, `days`), PATCH `/:id` (`name`, `days`), DELETE
-- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`, `checklist`: ciphertext, or null for none; `repeat`: `{ every, unit, on }` or null; `next_checklist`: the checklist of the task a tick makes), DELETE
+- `tasks`: GET, POST, PATCH (`text`, `done_date`: a day, or null for not done; `planned_date`: a day, or null for any time; `description`, `location`, `checklist`: ciphertext, or null for none; `repeat`: `{ every, unit, on }` or null; `timing`: `{ time, minutes, notifies }` or null; `next_checklist`: the checklist of the task a tick makes), DELETE
+  - A `timing` for a task with no day is a 400. A null `planned_date` clears the timing, whatever `timing` says
 - `bucket-list`
   - GET: each item has `completions`
   - POST (`text`, optional `description`, `location`, `id`), DELETE
@@ -339,10 +351,11 @@ Exists today
   - POST (every field, the client's `id`): a repeat replaces the fields, `number` unchanged
   - PATCH `/:id` (any field; `habit_ids` replaces the whole set), 404 when gone, DELETE
   - PUT `/habits/:id/notifications` (`notification_ids`): the habit in exactly these, 204; a missing habit or notification is a 404
-- `blocks`
-  - GET: every one, by day and time, then `number`
-  - PUT `/blocks/:id` (`name`, `block_date`, `time`, `minutes`, `notifies`): creates or replaces under the client's `id`, `number` unchanged, returns the row
-  - DELETE `/blocks/:id`: 204
+- `events`
+  - GET: every one, by first day and time (all-day ones last), then `number`
+  - PUT `/events/:id` (`name`, `habit_id`, `start_date`, `end_date`, `time`, `minutes`, `notifies`, `days`, `until_date`, all sent, null for none): creates or replaces under the client's `id`, `number` unchanged, returns the row
+    - What the table's CHECKs refuse is a 400, a missing habit a 404
+  - DELETE `/events/:id`: 204
 - `moods`
   - GET: every row, `{ mood_date, value }`
   - PUT `/moods/:date` (`value`): creates or replaces, returns the row
@@ -380,7 +393,7 @@ Exists today
 - Markdown export (a day, a week or all days) is built in the client from decrypted data
   - All three are asked for in Settings, and each saves everything unsaved first
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
-  - The one of all days also holds the notes and lists the notifications and the one-off blocks
+  - The one of all days also holds the notes and lists the notifications and the one-off events
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
 
@@ -626,6 +639,12 @@ Built, awaiting the owner's check on the phone
 - The Calendar tab, in place of Past, which is its Month view
 - Days to come open, with their todos
 - Today's line for the next thing, and Week as one list of its days
+
+Then events of the journal's own
+
+`db/events` > `client/events`
+
+- `block` became `event`, renamed with its rows and numbers, and todos gained a time. The screens don't offer either yet
 
 Later, separate item
 

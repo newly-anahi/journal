@@ -3,10 +3,10 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import type { Block, Habit, Task } from "./api";
+import type { Habit, JournalEvent, Task } from "./api";
 import {
   isListedId,
-  planBlocks,
+  planEvents,
   planListed,
   planNameAlone,
 } from "./notificationPlan";
@@ -44,6 +44,8 @@ const task = (
   location: null,
   checklist: [],
   repeat: null,
+  timing: null,
+  number: 1,
   created_at: "2026-12-24T10:00:00.000Z",
 });
 
@@ -183,22 +185,29 @@ describe("planListed", () => {
   });
 });
 
-describe("planBlocks", () => {
-  const block = (number: number, fields: Partial<Block> = {}): Block => ({
+describe("planEvents", () => {
+  const block = (
+    number: number,
+    fields: Partial<JournalEvent> = {},
+  ): JournalEvent => ({
     id: String(number),
     number,
     name: "Dentist",
-    block_date: "2026-12-24",
+    start_date: "2026-12-24",
     time: "08:00",
     minutes: 60,
     notifies: true,
+    habit_id: null,
+    end_date: null,
+    days: null,
+    until_date: null,
     ...fields,
   });
-  const ids = (blocks: Block[], now = early) =>
-    planBlocks(blocks, now).map((n) => n.id);
+  const ids = (blocks: JournalEvent[], now = early) =>
+    planEvents(blocks, now).map((n) => n.id);
 
   it("plans each one ahead, under an id no notification has", () => {
-    const planned = planBlocks([block(3)], early);
+    const planned = planEvents([block(3)], early);
     const weekly = planNameAlone([notification({ number: 3 })], []);
 
     expect(planned).toEqual([
@@ -218,10 +227,10 @@ describe("planBlocks", () => {
 
   it("plans none that's past, started or silent", () => {
     const blocks = [
-      block(1, { block_date: "2026-12-23" }),
+      block(1, { start_date: "2026-12-23" }),
       block(2, { time: "09:00" }),
       block(3, { notifies: false }),
-      block(4, { block_date: "2027-03-01" }),
+      block(4, { start_date: "2027-03-01" }),
     ];
 
     expect(ids(blocks, late)).toEqual([400]);
@@ -231,8 +240,8 @@ describe("planBlocks", () => {
     const now = DateTime.fromISO("2027-03-13T12:00", {
       zone: "America/New_York",
     });
-    const [planned] = planBlocks(
-      [block(1, { block_date: "2027-03-14", time: "09:00" })],
+    const [planned] = planEvents(
+      [block(1, { start_date: "2027-03-14", time: "09:00" })],
       now,
     );
 

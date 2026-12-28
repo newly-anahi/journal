@@ -13,9 +13,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { ciphertext } from "../ciphertext.js";
-import { NotFound } from "../errors.js";
+import { BadRequest, NotFound } from "../errors.js";
 import { nextRepeatDate } from "../next-repeat-date.js";
 import { calendarDate, calendarDateToDateTime } from "../validators.js";
+import { time, toColumnTime } from "./notifications.js";
 
 const repeatUnit = z.enum(["day", "week", "month"]);
 
@@ -26,8 +27,16 @@ const repeatSchema = z.object({
   on: calendarDate.nullable(),
 });
 
-// `id` is the client's own, so a create can be sent again.
-export const createTaskSchema = z.object({
+// The time of day on `planned_date`. One field, so half can't be sent.
+const timingSchema = z.object({
+  time,
+  minutes: z.number().int().min(1).max(1439),
+  notifies: z.boolean(),
+});
+
+const NO_DAY_FOR_TIMING = "A todo with no day can't have a timing";
+
+const createFields = z.object({
   id: z.uuid().optional(),
   text: ciphertext,
   planned_date: calendarDate.nullable().optional(),
@@ -35,12 +44,20 @@ export const createTaskSchema = z.object({
   location: ciphertext.nullable().optional(),
   checklist: ciphertext.nullable().optional(),
   repeat: repeatSchema.nullable().optional(),
+  timing: timingSchema.nullable().optional(),
 });
+
+// `id` is the client's own, so a create can be sent again.
+export const createTaskSchema = createFields.refine(
+  (body) => body.timing == null || body.planned_date != null,
+  NO_DAY_FOR_TIMING,
+);
 
 // Partial (PATCH): a field left out stays as it is. `done_date` is the day
 // the task was done, or null to mark it not done. `planned_date` is the day
 // picked for it, or null for any time. `description`, `location`,
-// `checklist` and `repeat` are null for none.
+// `checklist`, `repeat` and `timing` are null for none.
+// Clearing the day clears the timing, whatever `timing` says.
 // `next_checklist` is for the todo a tick makes.
 // Left out, `checklist` is copied.
 export const updateTaskSchema = z
@@ -52,6 +69,7 @@ export const updateTaskSchema = z
     location: ciphertext.nullable().optional(),
     checklist: ciphertext.nullable().optional(),
     repeat: repeatSchema.nullable().optional(),
+    timing: timingSchema.nullable().optional(),
     next_checklist: ciphertext.nullable().optional(),
   })
   .refine(
@@ -59,7 +77,7 @@ export const updateTaskSchema = z
       Object.entries(body).some(
         ([field, value]) => field !== "next_checklist" && value !== undefined,
       ),
-    "Must send at least one of text, done_date, planned_date, description, location, checklist, repeat",
+    "Must send at least one of text, done_date, planned_date, description, location, checklist, repeat, timing",
   );
 
 // Undefined (left out) and null (cleared) pass through.
@@ -108,9 +126,33 @@ const toApiRepeat = (row: Task.t) => {
   };
 };
 
+const toTimingColumns = (timing: z.infer<typeof timingSchema> | null) => {
+  if (timing === null) return { time: null, minutes: null, notifies: null };
+
+  return {
+    time: toColumnTime(timing.time),
+    minutes: timing.minutes,
+    notifies: timing.notifies,
+  };
+};
+
+const toApiTiming = (row: Task.t) => {
+  // The table sets or clears all three together.
+  if (row.time === null || row.minutes === null || row.notifies === null) {
+    return null;
+  }
+
+  return {
+    time: row.time.toFormat("HH:mm"),
+    minutes: row.minutes,
+    notifies: row.notifies,
+  };
+};
+
 // The dates are plain YYYY-MM-DD, not full ISO instants, like entry.entry_date.
 const toApiTask = (row: Task.t) => ({
   id: row.id,
+  number: row.number,
   text: row.text,
   done_date: row.done_date === null ? null : row.done_date.toISODate(),
   planned_date: row.planned_date === null ? null : row.planned_date.toISODate(),
@@ -118,6 +160,7 @@ const toApiTask = (row: Task.t) => ({
   location: row.location,
   checklist: row.checklist,
   repeat: toApiRepeat(row),
+  timing: toApiTiming(row),
   created_at: row.created_at.toISO(),
 });
 
@@ -152,6 +195,7 @@ export const createTask = async (
     location: input.location ?? null,
     checklist: input.checklist ?? null,
     ...toRepeatColumns(input.repeat ?? null),
+    ...toTimingColumns(input.timing ?? null),
   };
 
   const row = await Insert(TaskTable)
@@ -204,6 +248,7 @@ const createNextTask = async (
       repeat_on: done.repeat_on === null ? null : next,
       repeat_month_day: done.repeat_month_day,
       repeated_from: done.id,
+      ...toTimingColumns(toApiTiming(done)),
     })
     .execute(client);
 };
@@ -229,6 +274,13 @@ export const updateTask = async (
       .opt(client);
     if (before === undefined) throw new NotFound();
 
+    const day = plannedDate === undefined ? before.planned_date : plannedDate;
+    // An app from before `timing` clears a day without it.
+    const timing = plannedDate === null ? null : input.timing;
+    if (timing != null && day === null) {
+      throw new BadRequest(NO_DAY_FOR_TIMING);
+    }
+
     const row = await Update(TaskTable)
       .set({
         ...(input.text !== undefined ? { text: input.text } : {}),
@@ -244,6 +296,7 @@ export const updateTask = async (
         ...(input.repeat !== undefined
           ? toRepeatColumns(input.repeat, before)
           : {}),
+        ...(timing !== undefined ? toTimingColumns(timing) : {}),
       })
       .where(Op.eq(TaskTable.c.id, id))
       .returning(...TaskTable.star)

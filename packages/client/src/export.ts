@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 
 import {
   api,
-  type Block,
+  type JournalEvent,
   type BucketListItem,
   type Entry,
   type Habit,
@@ -87,7 +87,7 @@ export type ExportData = {
   /** Only the export of everything lists them. */
   notifications: JournalNotification[];
   /** Only the export of everything lists them. */
-  oneOffBlocks: Block[];
+  oneOffEvents: JournalEvent[];
   today: string;
 };
 
@@ -316,17 +316,20 @@ const notificationSections = (data: ExportData): string[] => {
   return titled("# Notifications", list);
 };
 
-const toOneOffLine = (block: Block): string => {
-  const { name, block_date, time, minutes, notifies } = block;
-  const times = formatTimeRange(time, endAfter(time, minutes));
+const toOneOffLine = (event: JournalEvent): string => {
+  const { name, start_date, time, minutes, notifies } = event;
+  const times =
+    time === null || minutes === null
+      ? "all day"
+      : formatTimeRange(time, endAfter(time, minutes));
   const off = notifies ? "" : ", doesn't notify";
 
-  return `- ${oneLine(name)}: ${formatFullDay(block_date)}, ${times}${off}`;
+  return `- ${oneLine(name ?? "")}: ${formatFullDay(start_date)}, ${times}${off}`;
 };
 
 // In the server's order: by day and time.
 const blockedSections = (data: ExportData): string[] => {
-  const lines = data.oneOffBlocks.map(toOneOffLine);
+  const lines = data.oneOffEvents.map(toOneOffLine);
   const list = lines.length === 0 ? [] : [lines.join("\n")];
 
   return titled("# Blocked time", list);
@@ -433,7 +436,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     weekNotes,
     notes,
     notifications,
-    oneOffBlocks,
+    oneOffEvents,
   ] = await Promise.all([
     loadPages(isWanted),
     loadPart("the moods", api.mood.list()),
@@ -447,7 +450,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     range.kind === "all"
       ? loadPart("the notifications", api.notification.list())
       : [],
-    range.kind === "all" ? loadPart("the blocked time", api.blocks.list()) : [],
+    range.kind === "all" ? loadPart("the blocked time", api.events.list()) : [],
   ]);
 
   return {
@@ -459,7 +462,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     weekNotes,
     notes,
     notifications,
-    oneOffBlocks,
+    oneOffEvents,
     today,
   };
 };

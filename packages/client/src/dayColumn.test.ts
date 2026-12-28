@@ -3,7 +3,7 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import type { Block } from "./api";
+import type { JournalEvent } from "./api";
 import {
   calendarDates,
   dayFromQuery,
@@ -300,22 +300,26 @@ describe("nextTimed", () => {
   });
 });
 
-describe("one-off blocks", () => {
+describe("one-off events", () => {
   const once = (
-    block_date: string,
+    start_date: string,
     time: string,
     minutes = 60,
     name = "dentist",
-  ): Block => ({
+  ): JournalEvent => ({
     id: name,
     number: 1,
     name,
-    block_date,
+    start_date,
     time,
     minutes,
     notifies: true,
+    habit_id: null,
+    end_date: null,
+    days: null,
+    until_date: null,
   });
-  const drawn = (date: string, blocks: Block[]) =>
+  const drawn = (date: string, blocks: JournalEvent[]) =>
     dayItems(date, [], [], blocks, TODAY, ZONE).timed.map((item) => [
       timedTitle(item),
       item.start / 60,

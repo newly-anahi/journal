@@ -1,6 +1,6 @@
 import { computed } from "vue";
 
-import { useBlocks } from "./useBlocks";
+import { useEvents } from "./useEvents";
 import { useLoad } from "./useLoad";
 import { useNotifications } from "./useNotifications";
 
@@ -14,25 +14,29 @@ export function useBlockedTime() {
     loaded: notificationsLoaded,
     loadNotifications,
   } = useNotifications();
-  const { blocks, loaded: blocksLoaded, loadBlocks } = useBlocks();
+  const {
+    events: journalEvents,
+    loaded: eventsLoaded,
+    loadEvents,
+  } = useEvents();
 
   const { error: loadError, load } = useLoad();
   const loadMissing = async () => {
     await Promise.all([
       notificationsLoaded.value ? undefined : loadNotifications(),
-      blocksLoaded.value ? undefined : loadBlocks(),
+      eventsLoaded.value ? undefined : loadEvents(),
     ]);
   };
   const retry = () => load(loadMissing);
   retry();
 
   const loaded = computed(
-    () => notificationsLoaded.value && blocksLoaded.value,
+    () => notificationsLoaded.value && eventsLoaded.value,
   );
   // Loaded elsewhere meanwhile: the failure is old.
   const error = computed(() => (loaded.value ? null : loadError.value));
   // True once both are in, or one failed.
   const settled = computed(() => loaded.value || error.value !== null);
 
-  return { notifications, blocks, settled, error, retry };
+  return { notifications, journalEvents, settled, error, retry };
 }

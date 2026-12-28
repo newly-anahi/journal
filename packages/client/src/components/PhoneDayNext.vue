@@ -30,7 +30,7 @@ const calendar = calendarEventsAvailable
 
 const {
   notifications,
-  blocks,
+  journalEvents,
   settled: blockedSettled,
   error: blockedError,
 } = useBlockedTime();
@@ -62,7 +62,7 @@ const line = computed(() => {
     now.value.minutes,
     calendar?.events.value ?? [],
     notifications.value,
-    blocks.value,
+    journalEvents.value,
   );
   if (next === undefined) return null;
 

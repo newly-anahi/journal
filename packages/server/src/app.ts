@@ -5,9 +5,9 @@ import { limitBody } from "./body-limit.js";
 import { handleError } from "./errors.js";
 import { requireSession } from "./session.js";
 import { authRouter } from "./routers/auth.js";
-import { blocksRouter } from "./routers/blocks.js";
 import { bucketListRouter } from "./routers/bucket-list.js";
 import { entriesRouter } from "./routers/entries.js";
+import { eventsRouter } from "./routers/events.js";
 import { habitsRouter } from "./routers/habits.js";
 import { lessonsRouter } from "./routers/lessons.js";
 import { moodsRouter } from "./routers/moods.js";
@@ -52,6 +52,6 @@ export const app = new Hono()
   .route("/", weeksRouter)
   .route("/", lessonsRouter)
   .route("/", notesRouter)
-  .route("/", blocksRouter);
+  .route("/", eventsRouter);
 
 export type AppType = typeof app;

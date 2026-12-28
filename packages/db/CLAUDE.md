@@ -34,7 +34,9 @@
   - `habit_week` holds the habits that week asked for, each with its days a week. `habit.times_per_week` is only what each new week asks for
   - A week with no `habit_week` rows can be one that only has a note, or one from before the table: its habits were never stored
   - `habit.active` is false once the habit is stopped: new weeks don't ask for it, its history stays
-- `block` is time blocked on one day. Time blocked every week is a `notification` with `minutes`
+- `event` is when one thing happens: once or weekly, timed or all day, under its own name or for one habit
+  - A `notification` with `minutes` blocks time every week too, and the calendar draws it, but it's no `event`
+  - A task's time is on `task`, set only with its `planned_date`. Not an `event` pointing at it: the day would be kept twice
 - A stored weekday is an ISO number, Monday 1 to Sunday 7, though weeks start on Sunday
   - `prompt_group.days`: the weekdays a question set shows on, empty = only when asked for
 - `recording.transcript` NULL = not transcribed
@@ -42,7 +44,7 @@
 - `task.repeat_on` NULL on a repeating task = the next one is counted from the day it's done
 - `prompt_response.prompt_group_id` is the question group the row came from, NULL = typed onto the entry, older than the column, or its group was deleted
 - Deleting a parent row cascades to its children (prompts, a week's or notification's habit rows, bucket list and habit completions, recordings, photos, prompt responses): callers don't delete children first
-  - A deleted habit takes its rows in weeks and notifications, never the notifications
+  - A deleted habit takes its events and its rows in weeks and notifications, never the notifications
   - Except recordings and photos: a cascade leaves their files on disk, so the server deletes these rows first to get the file names
   - Except a deleted question group: its prompts go, the answers stay with a NULL group
   - Except a deleted task: the one made from it by a tick stays, with a NULL `repeated_from`

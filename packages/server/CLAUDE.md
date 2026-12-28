@@ -22,7 +22,8 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 - PATCH vs PUT
   - A row with an id: PATCH, partial: a field left out stays, null clears one that can be empty
     - A recording's one change is its `transcript`
-    - Except a note and a block of time: PUT `/notes/:id` and `/blocks/:id` send all of it, and create or replace under the client's own id
+    - A task's `timing` (time, length, whether it rings) is one field, so half can't be sent. Clearing the task's day clears it
+    - Except a note and an event: PUT `/notes/:id` and `/events/:id` send all of it, and create or replace under the client's own id
   - What a day or a week names: PUT, creates or replaces, repeatable
     - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it
     - A day's mood: PUT `/moods/:date`, DELETE clears it
@@ -40,8 +41,8 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - A tick of a repeating task makes one next task, however often it's sent
   - A task, habit, notification, lesson, bucket-list item, question group or prompt can be created with the client's own id: a repeat replaces the fields a create takes and returns that row
     - A repeated prompt changes only its text. A repeated notification keeps its `number`
-  - A note or block saved again keeps one row. One deleted meanwhile is stored again, so what was typed isn't lost
-    - A block keeps its `number`, but one stored again after a delete gets a new one
+  - A note or event saved again keeps one row. One deleted meanwhile is stored again, so what was typed isn't lost
+    - An event keeps its `number`, but one stored again after a delete gets a new one
   - An entry for a day that has one returns that entry
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day
@@ -50,6 +51,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 - Errors and validation
   - Every error body is `{ error: string }`
   - A db function reports a missing row or a clash by throwing `NotFound` / `Conflict`; a route never branches on it
+    - A write the stored row can't take, like a `timing` for a task with no day: `BadRequest`, a 400
   - `handleError` also maps Postgres errors: foreign key (23503) to 404, unique (23505) to 409, malformed value (22P02, 22007, 22008) to 400; anything else is a logged 500
   - Every route that takes input validates through `validate(...)`, so a failure is a 400 `{ error }`
     - Every id in a path must be a UUID, every day uses `calendarDate`, a week's Sunday `weekStartDate`
