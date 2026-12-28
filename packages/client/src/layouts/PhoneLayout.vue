@@ -15,6 +15,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { formatMonthTitle } from "../calendarMonth";
 import ConnectionHelp from "../components/ConnectionHelp.vue";
+import PhoneSwipe from "../components/PhoneSwipe.vue";
 import UnsentFiles from "../components/UnsentFiles.vue";
 import { trackReturns } from "../composables/useAppReturn";
 import { useCalendarView } from "../composables/useCalendarView";
@@ -28,7 +29,8 @@ import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekOf } from "../dates";
 import { dayFromQuery } from "../dayColumn";
 import { litTab } from "../phoneRoutes";
-import { weekFromQuery, shiftWeek, weekStartOf } from "../weekReview";
+import { type Beside, sidesOf } from "../screenSwipe";
+import { weekFromQuery, weekStartOf } from "../weekReview";
 
 // The phone app's frame: a header, the routed screen, the tabs.
 const route = useRoute();
@@ -108,10 +110,14 @@ const week = computed(() => weekFromQuery(route.query.week, today.value));
 const thisWeek = computed(() => weekStartOf(today.value));
 const weekTitle = computed(() => formatWeekOf(week.value, today.value));
 
-function goToWeek(weeks: number) {
-  const next = shiftWeek(week.value, weeks);
+// What the arrows and a swipe lead to.
+const sides = computed(() => {
+  const place = { name: route.name, date: date.value, query: route.query };
+  return sidesOf(place, today.value);
+});
 
-  return router.replace({ name: "phone-week", query: { week: next } });
+function goTo(side: Beside | null | undefined) {
+  if (side) return router.replace(side.to);
 }
 
 // Today opens today, whatever day was showing.
@@ -129,16 +135,6 @@ function tabLocation(name: string) {
 // The columns' address may not change: they're told of the tap.
 function onTab(name: string) {
   if (name === "phone-calendar" && route.name === name) retap();
-}
-
-function goToDay(days: number) {
-  const next = DateTime.fromISO(date.value, { zone: "utc" }).plus({ days });
-
-  return router.replace({
-    name: "phone-day",
-    params: { date: next.toISODate() },
-    query: route.query,
-  });
 }
 </script>
 
@@ -158,21 +154,21 @@ function goToDay(days: number) {
       </template>
       <template v-else>
         <template v-if="isDay">
-          <IconButton aria-label="Previous day" @click="goToDay(-1)">
+          <IconButton aria-label="Previous day" @click="goTo(sides?.previous)">
             <Icon :icon="ChevronLeft" :size="20" />
           </IconButton>
           <h1 class="title">{{ dayTitle }}</h1>
           <div id="phone-bar-slot" class="bar-slot" />
-          <IconButton aria-label="Next day" @click="goToDay(1)">
+          <IconButton aria-label="Next day" @click="goTo(sides?.next)">
             <Icon :icon="ChevronRight" :size="20" />
           </IconButton>
         </template>
         <template v-else-if="isWeek">
-          <IconButton aria-label="Previous week" @click="goToWeek(-1)">
+          <IconButton aria-label="Previous week" @click="goTo(sides?.previous)">
             <Icon :icon="ChevronLeft" :size="20" />
           </IconButton>
           <h1 class="title">{{ weekTitle }}</h1>
-          <IconButton aria-label="Next week" @click="goToWeek(1)">
+          <IconButton aria-label="Next week" @click="goTo(sides?.next)">
             <Icon :icon="ChevronRight" :size="20" />
           </IconButton>
         </template>
@@ -186,12 +182,14 @@ function goToDay(days: number) {
         </RouterLink>
       </template>
     </header>
-    <main class="content">
-      <!-- A day and its questions share one page, so the key is the date. -->
-      <RouterView v-slot="{ Component }">
-        <component :is="Component" :key="date || String(route.name)" />
-      </RouterView>
-    </main>
+    <PhoneSwipe class="swipe" :sides="sides">
+      <main class="content">
+        <!-- A day and its questions share one page, so the key is the date. -->
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" :key="date || String(route.name)" />
+        </RouterView>
+      </main>
+    </PhoneSwipe>
     <nav v-if="showTabs" class="bottom-bar">
       <RouterLink
         v-for="tab in tabs"
@@ -268,11 +266,10 @@ function goToDay(days: number) {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-
-  // Last only without the tabs, which else clear the system's bar.
-  &:last-child {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
+}
+// Last only without the tabs, which else clear the system's bar.
+.swipe:last-child {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .bottom-bar {
   display: flex;

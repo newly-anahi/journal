@@ -393,7 +393,7 @@ watch(
         @focusin="onFocusIn"
         @scroll="onScroll"
       >
-        <div class="track">
+        <div class="track" data-own-swipe>
           <div class="gutter">
             <div class="corner">
               <IconButton

@@ -425,6 +425,10 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - One set of screens, made for the phone, at any window width
   - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
+- A day, a week and the lists swipe sideways to the one beside, as their arrows would, and the lists in their row's order
+  - The screen follows the finger. It goes on past half the width or on a flick, else slides back
+  - Only its name shows before the finger lifts: nothing loads, and no draft is at risk
+  - What moves sideways itself, a focused text box, an open dialog and a recording keep the finger
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was
 - A form for something new starts with the cursor in its first box that takes text

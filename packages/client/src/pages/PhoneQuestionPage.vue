@@ -86,6 +86,7 @@ function step(delta: number) {
     <div
       ref="pager"
       class="slides"
+      data-own-swipe
       @scroll.passive="onScroll"
       @scrollend="settle"
     >

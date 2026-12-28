@@ -6,6 +6,7 @@ defineProps<{ src: string; autoplay?: boolean }>();
 <template>
   <audio
     class="audio-player"
+    data-own-swipe
     :src="src"
     :autoplay="autoplay"
     controls

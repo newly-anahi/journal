@@ -7,7 +7,7 @@ import {
   SquareCheck,
   StickyNote,
 } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { type Component, computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import NotificationList from "../components/NotificationList.vue";
@@ -18,16 +18,21 @@ import PhoneNoteList from "../components/PhoneNoteList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
+import { LIST_PLACES, type ListLabel } from "../listPlaces";
 import { reminderAvailable } from "../shell";
 
 // The list shown lives in the URL (`?list=bucket`), none for todos.
-const LISTS = [
-  { value: undefined, label: "Todos", icon: SquareCheck },
-  { value: "habits", label: "Habits", icon: Repeat },
-  { value: "bucket", label: "Bucket", icon: Mountain },
-  { value: "questions", label: "Questions", icon: MessageCircleQuestionMark },
-  { value: "notes", label: "Notes", icon: StickyNote },
-];
+const LIST_ICONS: Record<ListLabel, Component> = {
+  Todos: SquareCheck,
+  Habits: Repeat,
+  Bucket: Mountain,
+  Questions: MessageCircleQuestionMark,
+  Notes: StickyNote,
+};
+const LISTS = LIST_PLACES.map((list) => ({
+  ...list,
+  icon: LIST_ICONS[list.label],
+}));
 // Notes holds two lists, picked on top of it.
 const NOTE_LISTS = [
   { value: "notes", label: "Notes" },
@@ -47,6 +52,13 @@ const place = computed(() =>
   shown.value === "lessons" ? "notes" : shown.value,
 );
 
+// Another list opens at its top.
+const screen = useTemplateRef("screen");
+watch(shown, () => {
+  const scroller = screen.value?.scroller;
+  if (scroller) scroller.scrollTop = 0;
+});
+
 // Set by the list shown: each loads itself.
 const ready = ref(false);
 
@@ -58,7 +70,7 @@ function show(list: string | undefined) {
 </script>
 
 <template>
-  <PhoneScreen class="phone-lists" :ready="ready">
+  <PhoneScreen ref="screen" class="phone-lists" :ready="ready">
     <Choice
       :model-value="place"
       :options="LISTS"

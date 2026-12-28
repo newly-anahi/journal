@@ -69,6 +69,7 @@ watch(
       <div
         ref="row"
         class="slides"
+        data-own-swipe
         @scroll.passive="onScroll"
         @scrollend="settle"
       >

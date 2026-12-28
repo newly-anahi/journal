@@ -136,7 +136,10 @@ defineExpose({ stop });
 </script>
 
 <template>
-  <div class="audio-recorder">
+  <div
+    class="audio-recorder"
+    :data-recording="recording || starting ? '' : undefined"
+  >
     <div class="audio-recorder-controls">
       <Button v-if="!recording" :disabled="starting" @click="start">
         <Icon :icon="Mic" :size="14" />

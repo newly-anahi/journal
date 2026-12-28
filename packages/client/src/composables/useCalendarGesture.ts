@@ -8,13 +8,13 @@ import {
   dragTo,
   hoursAt,
   releaseColumn,
-  type Sample,
   scrollTopFor,
   slideLeft,
-  speedAt,
   startDrag,
   zoomedHour,
 } from "../calendarGesture";
+import { isMotionReduced } from "../motion";
+import { type Sample, speedAt } from "../swipeGesture";
 
 // A tap this soon after a scroll caught the grid moving.
 const STILL_MS = 100;
@@ -42,10 +42,6 @@ type Touching =
     };
 
 const isHour = (value: string): value is string => Number(value) > 0;
-
-const isMotionReduced = (): boolean => {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-};
 
 const spreadOf = (a: Touch, b: Touch): number => {
   return Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
