@@ -83,7 +83,7 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - Channel `reminders` ("Reminders"), high importance, so a notification pops up
   - Android keeps a channel's settings from its first creation: changing them in code needs a new channel id
 - Exact only when the phone already allows exact alarms, otherwise it can be late
-  - Android's setting for it opens only from "Allow exact time", in the journal's Lists, on a notification's screen and in an event's or todo's form
+  - Android's setting for it opens only from "Allow exact time", in the journal's Lists and in a notification's, event's or todo's form
 - What the plugin does to a notification showing in the shade
   - `schedule` clears the one with the same id
   - `cancel` leaves it there

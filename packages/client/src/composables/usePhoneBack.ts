@@ -22,8 +22,6 @@ export function usePhoneBack() {
       router.replace({ name: "phone-day", params: { date } });
     } else if (step === "questions") {
       router.replace({ name: "phone-lists", query: { list: "questions" } });
-    } else if (step === "habits") {
-      router.replace({ name: "phone-lists", query: { list: "habits" } });
     } else if (step === "notes") {
       router.replace({ name: "phone-lists", query: { list: "notes" } });
     } else router.replace({ name: "phone-home" });

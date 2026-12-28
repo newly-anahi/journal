@@ -25,8 +25,10 @@ import { missingCalendars } from "../calendarEvents";
 import { clampColumn, isDrawn, labelEvery } from "../calendarGesture";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
+import CalendarNewDialog from "../components/CalendarNewDialog.vue";
 import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
 import EventDialog from "../components/EventDialog.vue";
+import NotificationDialog from "../components/NotificationDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
@@ -46,6 +48,7 @@ import {
   DAYS_EACH_WAY,
   dayFromQuery,
 } from "../dayColumn";
+import type { JournalNotification } from "../notifications";
 import {
   type CalendarEvent,
   calendarEventsAvailable,
@@ -278,27 +281,24 @@ watch(
 
 const openEvent = ref<CalendarEvent | null>(null);
 const openTask = ref<Task | null>(null);
-// The form's event, or where a new one starts.
-type Form = {
-  event?: JournalEvent;
-  on?: string;
-  day: string;
-  at: string;
-  startsAllDay?: boolean;
-};
-const form = ref<Form | null>(null);
+const openNotification = ref<JournalNotification | null>(null);
+// The event tapped, and the day of it.
+const form = ref<{ event: JournalEvent; on: string; at: string } | null>(null);
+// Where a new thing starts.
+type Start = { day: string; at: string; startsAllDay?: boolean };
+const adding = ref<Start | null>(null);
 
 function openOwn(event: JournalEvent, on: string) {
   const at = event.time ?? clockTimeAt(ALL_DAY_START);
-  form.value = { event, on, day: on, at };
+  form.value = { event, on, at };
 }
 
 function openHour(day: string, at: string) {
-  form.value = { day, at };
+  adding.value = { day, at };
 }
 
 function openAllDay(day: string) {
-  form.value = { day, at: clockTimeAt(ALL_DAY_START), startsAllDay: true };
+  adding.value = { day, at: clockTimeAt(ALL_DAY_START), startsAllDay: true };
 }
 </script>
 
@@ -401,6 +401,7 @@ function openAllDay(day: string) {
               @open-all-day="allDayOpen = true"
               @journal-event="openOwn"
               @todo="openTask = $event"
+              @notification="openNotification = $event"
               @hour="openHour"
               @all-day-tap="openAllDay"
             />
@@ -416,10 +417,21 @@ function openAllDay(day: string) {
       v-if="form !== null"
       :event="form.event"
       :on="form.on"
-      :day="form.day"
+      :day="form.on"
       :at="form.at"
-      :starts-all-day="form.startsAllDay"
       @close="form = null"
+    />
+    <CalendarNewDialog
+      v-if="adding !== null"
+      :day="adding.day"
+      :at="adding.at"
+      :starts-all-day="adding.startsAllDay"
+      @close="adding = null"
+    />
+    <NotificationDialog
+      v-if="openNotification !== null"
+      :notification="openNotification"
+      @close="openNotification = null"
     />
     <PhoneTodoDialog
       v-if="openTask !== null"

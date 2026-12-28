@@ -1,7 +1,13 @@
 // What a form's time, ring and repeat come to. Times are "HH:mm".
 import { DateTime } from "luxon";
 
-import { formatLength } from "./dates";
+import {
+  formatHeaderDay,
+  formatLength,
+  formatRange,
+  formatTimeRange,
+  formatWeekdays,
+} from "./dates";
 import { lengthBetween } from "./notificationEnd";
 import { isTime } from "./notifications";
 
@@ -57,13 +63,59 @@ export const isRingPast = (
   return start.minus({ minutes: before }) <= now;
 };
 
+/** Whether `typed` is a whole number from 1 to 999. */
+export const isCount = (typed: string): boolean => {
+  const value = typed.trim();
+
+  return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 999;
+};
+
 /** "Every week", "Every 10 days", "Every 3 days after it's done". */
 export const repeatWords = (
   every: number,
-  unit: "day" | "week" | "month",
+  unit: "day" | "week" | "month" | "year",
   isAfterDone: boolean,
 ): string => {
   const often = every === 1 ? `Every ${unit}` : `Every ${every} ${unit}s`;
 
   return isAfterDone ? `${often} after it's done` : often;
+};
+
+/** A repeat by the week names its days after how often. */
+export const weeklyWords = (every: number, days: number[]): string => {
+  const often = repeatWords(every, "week", false);
+  if (days.length === 0) return often;
+
+  const named = days.length === 7 ? "every day" : formatWeekdays(days);
+  return `${often} on ${named}`;
+};
+
+/**
+ * An event's day over its times, or over "All day". `lastDate` is `date` for
+ * one day alone. "" without a day.
+ */
+export const whenWords = (
+  when: {
+    date: string;
+    lastDate: string;
+    allDay: boolean;
+    time: string;
+    end: string;
+  },
+  today: string,
+): string => {
+  const { date, lastDate, allDay, time, end } = when;
+  if (date === "") return "";
+
+  const day = formatHeaderDay(date, today);
+  if (allDay) {
+    const days =
+      lastDate > date
+        ? formatRange(day, formatHeaderDay(lastDate, today))
+        : day;
+    return `${days}\nAll day`;
+  }
+  if (!isTime(time) || !isTime(end)) return day;
+
+  return `${day}\n${formatTimeRange(time, end)}`;
 };

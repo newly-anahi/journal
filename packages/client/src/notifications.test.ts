@@ -2,7 +2,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { Habit } from "./api";
-import { nameForTime, switchedHabitIds } from "./notifications";
+import {
+  nameForTime,
+  switchedHabitIds,
+  notificationChanges,
+} from "./notifications";
 
 const habit = (id: string, active: boolean) => ({ id, active }) as Habit;
 
@@ -48,5 +52,34 @@ describe("nameForTime", () => {
       "Evening",
       "Evening",
     ]);
+  });
+});
+
+describe("notificationChanges", () => {
+  const before = {
+    name: "Morning",
+    time: "08:00",
+    days: [1, 2],
+    minutes: null,
+    notifies: true,
+    todos: false,
+    habitIds: ["a"],
+  };
+
+  it("sends nothing for an untouched one", () => {
+    expect(notificationChanges(before, { ...before, days: [1, 2] })).toEqual(
+      {},
+    );
+  });
+
+  it("sends only what differs, a cleared length too", () => {
+    const now = { ...before, habitIds: [], todos: true };
+    expect(notificationChanges(before, now)).toEqual({
+      habitIds: [],
+      todos: true,
+    });
+    expect(notificationChanges({ ...before, minutes: 30 }, before)).toEqual({
+      minutes: null,
+    });
   });
 });

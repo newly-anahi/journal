@@ -3,11 +3,14 @@ import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import {
+  isCount,
   isRingPast,
   lengthLine,
   nextQuarterHour,
   notifyChoices,
   repeatWords,
+  weeklyWords,
+  whenWords,
 } from "./formValues";
 
 describe("nextQuarterHour", () => {
@@ -72,6 +75,47 @@ describe("repeatWords", () => {
     expect(repeatWords(10, "day", false)).toBe("Every 10 days");
     expect(repeatWords(2, "month", true)).toBe(
       "Every 2 months after it's done",
+    );
+  });
+});
+
+describe("isCount", () => {
+  it("takes 1 to 999, whole", () => {
+    expect(["1", " 10 ", "999"].every(isCount)).toBe(true);
+    expect(["", "0", "1000", "1.5", "-2"].some(isCount)).toBe(false);
+  });
+});
+
+describe("weeklyWords", () => {
+  it("names the days", () => {
+    expect(weeklyWords(1, [1, 3])).toBe("Every week on Mon, Wed");
+    expect(weeklyWords(2, [1, 2, 3, 4, 5, 6, 7])).toBe(
+      "Every 2 weeks on every day",
+    );
+  });
+});
+
+describe("whenWords", () => {
+  const when = {
+    date: "2026-12-30",
+    lastDate: "2026-12-30",
+    allDay: false,
+    time: "13:00",
+    end: "14:00",
+  };
+
+  it("puts the day over the times", () => {
+    expect(whenWords(when, "2026-12-27")).toBe(
+      "Wed 30 Dec\n1:00 \u2013 2:00 PM",
+    );
+  });
+
+  it("says all day, over several days too", () => {
+    const allDay = { ...when, allDay: true };
+
+    expect(whenWords(allDay, "2026-12-27")).toBe("Wed 30 Dec\nAll day");
+    expect(whenWords({ ...allDay, lastDate: "2027-01-02" }, "2026-12-27")).toBe(
+      "Wed 30 Dec \u2013 Sat 2 Jan 2027\nAll day",
     );
   });
 });

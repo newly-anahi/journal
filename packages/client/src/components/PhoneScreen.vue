@@ -42,7 +42,6 @@ const opensOver = (to: RouteLocationNormalized): boolean => {
     to.query.from !== undefined ||
     to.name === "phone-settings" ||
     to.name === "phone-set" ||
-    to.name === "phone-notification" ||
     to.name === "phone-note"
   );
 };

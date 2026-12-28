@@ -364,7 +364,21 @@ const toEventLine = (event: JournalEvent): string => {
   const times = isTimed ? toTimes(time, minutes) : "all day";
   const off = isTimed && notify_minutes === null ? ", doesn't notify" : "";
 
-  return `- ${oneLine(name)}: ${eventDays(event)}, ${times}${off}`;
+  const line = `- ${oneLine(name)}: ${eventDays(event)}, ${times}${off}`;
+
+  return [line, ...eventDetails(event)].join("\n");
+};
+
+// Under its line. A description's later lines stay inside its item.
+const eventDetails = (event: JournalEvent): string[] => {
+  const { location, description } = event;
+  const place = isBlank(location)
+    ? []
+    : [`  - Location: ${oneLine(location!)}`];
+  if (isBlank(description)) return place;
+
+  const inside = contain(description!, 2).replace(/\n(?=.)/g, "\n    ");
+  return [...place, `  - Description: ${inside}`];
 };
 
 // In the server's order: by first day and time.

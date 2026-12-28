@@ -15,21 +15,24 @@ type Days = Pick<
 
 type Repeat = NonNullable<JournalEvent["repeat"]>;
 
-/** The form's "How often". `kept` is a stored repeat it has no choice for. */
-export type Repeats = "once" | "weekly" | "kept";
-
 /** What the event form holds. */
 export type EventDraft = {
   name: string;
+  description: string;
+  location: string;
   date: string;
   /** The last day of an all-day one that's once. */
   lastDate: string;
   allDay: boolean;
   time: string;
   end: string;
-  repeats: Repeats;
+  unit: Repeat["unit"] | "never";
+  /** As typed. */
+  every: string;
+  /** Sent by a weekly one. */
   days: number[];
-  notifies: boolean;
+  /** Minutes before the start, null for no ring. */
+  before: number | null;
 };
 
 const toDay = (date: string): DateTime => {
@@ -159,38 +162,53 @@ export const storedBody = (event: JournalEvent): SaveEventBody => {
   };
 };
 
-export const repeatChoice = (repeat: JournalEvent["repeat"]): Repeats => {
-  if (repeat === null) return "once";
+/**
+ * The event with the day `date` left out too, null when no day would be left:
+ * then it's deleted. `date` is the day that occurrence starts on.
+ */
+export const skipping = (
+  event: JournalEvent,
+  date: string,
+): SaveEventBody | null => {
+  const skipped = new Set([...event.skipped_dates, date]);
+  const body = { ...storedBody(event), skipped_dates: [...skipped] };
 
-  return repeat.unit === "week" && repeat.every === 1 ? "weekly" : "kept";
+  return firstDay(body) === null ? null : body;
 };
 
-/** What saving the draft sends. What the form can't show stays `stored`'s. */
+const textOrNull = (text: string): string | null => {
+  const trimmed = text.trim();
+
+  return trimmed === "" ? null : trimmed;
+};
+
+/** What saving the draft sends. Skipped days and the end stay `stored`'s. */
 export const toEventBody = (
   draft: EventDraft,
   stored?: JournalEvent,
 ): SaveEventBody => {
-  const { name, date, lastDate, allDay, time, repeats } = draft;
+  const { name, date, lastDate, allDay, time, unit } = draft;
 
-  let repeat: SaveEventBody["repeat"] = null;
-  if (repeats === "weekly") {
-    repeat = { every: 1, unit: "week", days: draft.days };
-  }
-  if (repeats === "kept") repeat = stored?.repeat ?? null;
-
+  const repeat =
+    unit === "never"
+      ? null
+      : {
+          every: Number(draft.every),
+          unit,
+          days: unit === "week" ? draft.days : null,
+        };
   const hasLastDay = allDay && repeat === null && lastDate > date;
-  const rings = !allDay && draft.notifies;
   const isOnce = repeat === null;
 
   return {
     name,
-    description: stored?.description ?? null,
-    location: stored?.location ?? null,
+    description: textOrNull(draft.description),
+    location: textOrNull(draft.location),
     start_date: date,
     end_date: hasLastDay ? lastDate : null,
     time: allDay ? null : time,
     minutes: allDay ? null : lengthBetween(time, draft.end),
-    notify_minutes: rings ? (stored?.notify_minutes ?? 0) : null,
+    notify_minutes: allDay ? null : draft.before,
     repeat,
     until_date: isOnce ? null : (stored?.until_date ?? null),
     skipped_dates: isOnce ? [] : (stored?.skipped_dates ?? []),

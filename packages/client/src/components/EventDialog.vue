@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import {
-  Alert,
-  Choice,
   Field,
   FormDialog,
+  type FormRowSpec,
+  FormRows,
+  GrowingText,
   Icon,
   IconButton,
   ListRow,
@@ -13,43 +14,54 @@ import {
   WeekdayPicker,
 } from "@journal/ui-common";
 import { DateTime } from "luxon";
-import { Trash2 } from "lucide-vue-next";
+import { Bell, Calendar, Repeat as RepeatIcon, Trash2 } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
 
 import type { JournalEvent } from "../api";
 import { useAction } from "../composables/useAction";
 import { useEvents } from "../composables/useEvents";
+import { type NewItem, useNewItem } from "../composables/useNewItem";
 import { useNotifications } from "../composables/useNotifications";
-import { useTasks } from "../composables/useTasks";
+import { useToday } from "../composables/useToday";
 import { isGone } from "../errors";
+import { descriptionRow, locationRow } from "../formRowSpecs";
+import {
+  isCount,
+  notifyWords,
+  repeatWords,
+  weeklyWords,
+  whenWords,
+} from "../formValues";
 import {
   firstDay,
-  repeatChoice,
-  type Repeats,
   shiftDay,
+  skipping,
   storedBody,
   toEventBody,
   untilBefore,
   weekdayOf,
 } from "../journalEvents";
-import { endAfter, lengthBetween } from "../notificationEnd";
+import { endAfter } from "../notificationEnd";
 import { isTime, MAX_NAME_LENGTH } from "../notifications";
+import MapLink from "./MapLink.vue";
 import NotificationProblems from "./NotificationProblems.vue";
+import NotifyFields from "./NotifyFields.vue";
+import RepeatFields from "./RepeatFields.vue";
 import TimeSpanFields from "./TimeSpanFields.vue";
 
 const NEW_MINUTES = 60;
 
-type Kind = "event" | "todo";
+type Unit = NonNullable<JournalEvent["repeat"]>["unit"] | "never";
 
-const KIND_CHOICES: { value: Kind; label: string }[] = [
-  { value: "event", label: "Event" },
-  { value: "todo", label: "Todo" },
-];
-const REPEAT_CHOICES: { value: Repeats; label: string }[] = [
-  { value: "once", label: "Once" },
-  { value: "weekly", label: "Every week" },
+const UNIT_CHOICES: { value: Unit; label: string }[] = [
+  { value: "never", label: "Never" },
+  { value: "day", label: "Daily" },
+  { value: "week", label: "Weekly" },
+  { value: "month", label: "Monthly" },
+  { value: "year", label: "Yearly" },
 ];
 const DELETE_CHOICES = [
+  { id: "one", label: "Just this one" },
   { id: "later", label: "This and later ones" },
   { id: "all", label: "All of them" },
 ];
@@ -63,31 +75,25 @@ const props = defineProps<{
   at: string;
   /** A new one starts as all day. */
   startsAllDay?: boolean;
+  /** What a new one shares with the other kinds. */
+  item?: NewItem;
 }>();
 
 const emit = defineEmits<{ close: [] }>();
 
 const { saveEvent, removeEvent } = useEvents();
-const { tasks, createTask, saveTask } = useTasks();
 const { askToRing } = useNotifications();
 const { error, attemptOnce } = useAction();
+const today = useToday();
 
 // Made once, so a save sent again is the same one.
 const id = props.event?.id ?? crypto.randomUUID();
-const todoId = crypto.randomUUID();
-
-const kind = ref<Kind>("event");
 
 // ============= What it is =============
 
 const name = ref(props.event?.name ?? "");
-// "" for a new todo.
-const todoChoice = ref("");
-const todoText = ref("");
-
-const openTodos = computed(() =>
-  tasks.value.filter((task) => task.done_date === null),
-);
+const description = ref(props.event?.description ?? "");
+const location = ref(props.event?.location ?? "");
 
 // ============= When =============
 
@@ -102,34 +108,27 @@ const date = ref(props.event?.start_date ?? props.day);
 const lastDate = ref(props.event?.end_date ?? date.value);
 const time = ref(startTime);
 const end = ref(endAfter(startTime, props.event?.minutes ?? NEW_MINUTES));
-// Neither choice shows for a repeat the form has none for.
-const repeats = ref<Repeats>(repeatChoice(props.event?.repeat ?? null));
-const days = ref(props.event?.repeat?.days ?? [weekdayOf(props.day)]);
-const notifies = ref(
-  props.event === undefined ? true : props.event.notify_minutes !== null,
-);
 
 const isDate = (value: string) => {
   return DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).isValid;
 };
 
-// The last day moves with the first, keeping the length.
-let start = date.value;
-watch(date, (next) => {
-  if (!isDate(next)) return;
+const daysFrom = (from: string, to: string): number => {
+  const span = DateTime.fromISO(to).diff(DateTime.fromISO(from), "days");
 
-  const moved = DateTime.fromISO(next).diff(DateTime.fromISO(start), "days");
-  if (isDate(lastDate.value)) {
-    lastDate.value = shiftDay(lastDate.value, Math.round(moved.days));
-  }
-  start = next;
-});
+  return Math.round(span.days);
+};
 
-const isTodo = computed(() => kind.value === "todo");
-const isAllDay = computed(() => !isTodo.value && allDay.value);
-const isWeekly = computed(() => !isTodo.value && repeats.value === "weekly");
-const isRepeating = computed(() => !isTodo.value && repeats.value !== "once");
-const hasLastDay = computed(() => isAllDay.value && !isRepeating.value);
+// ============= Repeat and ring =============
+
+const unit = ref<Unit>(props.event?.repeat?.unit ?? "never");
+const every = ref(String(props.event?.repeat?.every ?? 1));
+const days = ref(props.event?.repeat?.days ?? [weekdayOf(date.value)]);
+// Minutes before the start, null for none.
+const before = ref(props.event ? props.event.notify_minutes : 0);
+
+const isRepeating = computed(() => unit.value !== "never");
+const hasLastDay = computed(() => allDay.value && !isRepeating.value);
 const dayLabel = computed(() => {
   if (isRepeating.value) return "From";
 
@@ -146,107 +145,185 @@ const typedName = () => {
 const eventBody = () => {
   const draft = {
     name: typedName(),
+    description: description.value,
+    location: location.value,
     date: date.value,
     lastDate: lastDate.value,
     allDay: allDay.value,
     time: time.value,
     end: end.value,
-    repeats: repeats.value,
+    unit: unit.value,
+    every: every.value,
     days: days.value,
-    notifies: notifies.value,
+    before: before.value,
   };
 
   return toEventBody(draft, props.event);
 };
 
-const fallsOnNoDay = computed(() => {
-  if (!isRepeating.value || !isDate(date.value)) return false;
-  if (isWeekly.value && days.value.length === 0) return false;
+const initial = JSON.stringify(eventBody());
+const isChanged = computed(() => JSON.stringify(eventBody()) !== initial);
 
-  return firstDay(eventBody()) === null;
+// A new one's weekly day is the one it starts on.
+if (props.item) days.value = [weekdayOf(props.item.day)];
+
+const asks = useNewItem(props.item, "event", isChanged, {
+  name,
+  day: date,
+  isTimed: computed({
+    get: () => !allDay.value,
+    set: (isTimed: boolean) => (allDay.value = !isTimed),
+  }),
+  time,
+  end,
+  extraDays: computed({
+    get: () =>
+      isDate(date.value) && isDate(lastDate.value)
+        ? daysFrom(date.value, lastDate.value)
+        : Number.NaN,
+    set: (extra: number) => (lastDate.value = shiftDay(date.value, extra)),
+  }),
+  location,
+  description,
+  before,
+  unit,
+  every,
+  weekdays: days,
 });
+
+// The last day moves with the first, keeping the length.
+let start = date.value;
+watch(date, (next) => {
+  if (!isDate(next)) return;
+
+  if (isDate(lastDate.value)) {
+    lastDate.value = shiftDay(lastDate.value, daysFrom(start, next));
+  }
+  start = next;
+});
+
+// ============= Rows =============
+
+const whenProblem = computed(() => {
+  if (!isDate(date.value)) return "Pick a day";
+  if (hasLastDay.value) {
+    if (!isDate(lastDate.value)) return "Pick a last day";
+    if (lastDate.value < date.value) {
+      return "The last day can't be before the first";
+    }
+  }
+  if (allDay.value) return undefined;
+  if (!isTime(time.value)) return "Pick a start time";
+  if (!isTime(end.value)) return "Pick an end time";
+
+  return end.value === time.value
+    ? "The end can't be the same as the start"
+    : undefined;
+});
+
+const repeatProblem = computed(() => {
+  if (!isRepeating.value) return undefined;
+  if (!isCount(every.value)) return "Every how many? From 1 to 999";
+  if (unit.value === "week" && days.value.length === 0) {
+    return "Pick at least one day";
+  }
+  if (!isDate(date.value)) return undefined;
+
+  return firstDay(eventBody()) === null ? "That falls on no day" : undefined;
+});
+
+const repeatValue = computed(() => {
+  if (unit.value === "never") return "";
+  if (!isCount(every.value)) return "Repeats";
+
+  const count = Number(every.value);
+  return unit.value === "week"
+    ? weeklyWords(count, days.value)
+    : repeatWords(count, unit.value, false);
+});
+
+const whenRows = computed((): FormRowSpec[] => {
+  const when = {
+    date: isDate(date.value) ? date.value : "",
+    lastDate: hasLastDay.value ? lastDate.value : date.value,
+    allDay: allDay.value,
+    time: time.value,
+    end: end.value,
+  };
+  const notify = {
+    key: "notify",
+    label: "Notify",
+    icon: Bell,
+    value: before.value === null ? "" : notifyWords(before.value),
+  };
+
+  return [
+    {
+      key: "when",
+      label: "When",
+      icon: Calendar,
+      value: whenWords(when, today.value),
+      problem: whenProblem.value,
+      stays: true,
+    },
+    ...(allDay.value ? [] : [notify]),
+    {
+      key: "repeat",
+      label: "Repeat",
+      icon: RepeatIcon,
+      value: repeatValue.value,
+      problem: repeatProblem.value,
+    },
+  ];
+});
+
+const aboutRows = computed(() => [
+  locationRow(location.value),
+  descriptionRow(description.value),
+]);
+
+function onAdd(key: string) {
+  if (key === "notify") before.value = 0;
+}
+
+function onRemove(key: string) {
+  if (key === "notify") before.value = null;
+  if (key === "repeat") unit.value = "never";
+  if (key === "location") location.value = "";
+  if (key === "description") description.value = "";
+}
 
 // ============= Saving =============
 
-const hasWhat = computed(() => {
-  if (kind.value === "event") return name.value.trim() !== "";
-
-  return todoChoice.value !== "" || todoText.value.trim() !== "";
-});
-const hasWhen = computed(() => {
-  if (!isDate(date.value)) return false;
-  if (hasLastDay.value) {
-    return isDate(lastDate.value) && lastDate.value >= date.value;
-  }
-  if (isAllDay.value) return true;
-
-  return isTime(time.value) && isTime(end.value) && end.value !== time.value;
-});
-const hasDays = computed(
-  () => (!isWeekly.value || days.value.length > 0) && !fallsOnNoDay.value,
+const canSave = computed(
+  () =>
+    name.value.trim() !== "" &&
+    whenProblem.value === undefined &&
+    repeatProblem.value === undefined,
 );
-const canSave = computed(() => hasWhat.value && hasWhen.value && hasDays.value);
 
 const saving = ref(false);
 const deleting = ref(false);
 
-// Says in words what a save found gone.
-const sayingGone = async (message: string, save: Promise<unknown>) => {
-  try {
-    await save;
-  } catch (e) {
-    if (!isGone(e)) throw e;
-
-    throw new Error(message, { cause: e });
-  }
-};
-
-const chosenTiming = () => {
-  return tasks.value.find((t) => t.id === todoChoice.value)?.timing;
-};
-
-const saveTodo = () => {
-  const planned_date = date.value;
-  // The todo's own minutes before stay.
-  const before = chosenTiming()?.notify_minutes ?? 0;
-  const timing = {
-    time: time.value,
-    minutes: lengthBetween(time.value, end.value)!,
-    notify_minutes: notifies.value ? before : null,
-  };
-  if (todoChoice.value === "") {
-    const text = todoText.value.trim();
-    return createTask({ id: todoId, text, planned_date, timing });
-  }
-
-  const saved = saveTask(todoChoice.value, { planned_date, timing });
-  return sayingGone("This todo was deleted.", saved);
-};
-
-const saveOwn = () => saveEvent(id, eventBody());
-
-// Whether this save turns a ring on.
-const turnsOn = () => {
-  if (isTodo.value) {
-    const before = chosenTiming()?.notify_minutes ?? null;
-    return notifies.value && before === null;
-  }
-
-  const before = props.event?.notify_minutes ?? null;
-  return eventBody().notify_minutes !== null && before === null;
-};
-
 // A dialog closed meanwhile emits nothing.
 async function submit() {
-  const rings = turnsOn();
+  // One left as it was is not written.
+  if (props.event && !isChanged.value) {
+    emit("close");
+    return;
+  }
+
+  const body = eventBody();
+  const wasOn = (props.event?.notify_minutes ?? null) !== null;
+  const turnsOn = body.notify_minutes !== null && !wasOn;
 
   saving.value = true;
-  const saved = await attemptOnce("save", isTodo.value ? saveTodo : saveOwn);
+  const saved = await attemptOnce("save", () => saveEvent(id, body));
   saving.value = false;
   if (!saved) return;
 
   // Not awaited: Android's prompt would hold the dialog open.
-  if (rings) void askToRing();
+  if (turnsOn) void askToRing();
   emit("close");
 }
 
@@ -265,19 +342,33 @@ async function remove(deletion: () => Promise<unknown>) {
   if (removed) emit("close");
 }
 
+// Says so when the event is gone already.
+const saveStored = async (body: ReturnType<typeof storedBody>) => {
+  try {
+    await saveEvent(id, body);
+  } catch (e) {
+    if (!isGone(e)) throw e;
+
+    throw new Error("This event was deleted.", { cause: e });
+  }
+};
+
+// What's left of a repeating one, null for nothing.
+const without = (event: JournalEvent, choice: string) => {
+  const on = props.on ?? event.start_date;
+  if (choice === "one") return skipping(event, on);
+  if (choice !== "later") return null;
+
+  const until = untilBefore(event, on);
+  return until === null ? null : { ...storedBody(event), until_date: until };
+};
+
 function removeChosen(choice: string) {
   askingWhich.value = false;
-  const { event } = props;
-  const until =
-    choice === "later" && event !== undefined
-      ? untilBefore(event, props.on ?? event.start_date)
-      : null;
-  if (event === undefined || until === null) {
-    return remove(() => removeEvent(id));
-  }
+  const body = props.event ? without(props.event, choice) : null;
+  if (body === null) return remove(() => removeEvent(id));
 
-  const body = { ...storedBody(event), until_date: until };
-  return remove(() => saveEvent(id, body));
+  return remove(() => saveStored(body));
 }
 </script>
 
@@ -290,6 +381,7 @@ function removeChosen(choice: string) {
       event && !isStoredRepeating ? { title: 'Delete this event?' } : undefined
     "
     :can-save="canSave"
+    :changed="asks"
     :error="error"
     :focus-first="!event"
     @save="submit"
@@ -306,75 +398,83 @@ function removeChosen(choice: string) {
       </IconButton>
     </template>
 
-    <p v-if="isStoredRepeating" class="note">
-      A change here is for all of them, past days too.
-    </p>
+    <slot name="kind" />
 
-    <Field v-if="!event" label="Kind" group>
-      <Choice v-model="kind" :options="KIND_CHOICES" label="Kind" />
-    </Field>
-
-    <Field v-if="kind === 'event'" label="Name">
-      <TextInput v-model="name" :maxlength="MAX_NAME_LENGTH" />
-    </Field>
-    <template v-else>
-      <Field label="Todo">
-        <select v-model="todoChoice" class="pick">
-          <option value="">New todo</option>
-          <option v-for="task in openTodos" :key="task.id" :value="task.id">
-            {{ task.text }}
-          </option>
-        </select>
-      </Field>
-      <Field v-if="todoChoice === ''" label="Name">
-        <TextInput v-model="todoText" />
-      </Field>
-    </template>
-
-    <ListRow v-if="!isTodo">
-      All day
-      <template #end>
-        <Switch :checked="allDay" label="All day" @change="allDay = $event" />
-      </template>
-    </ListRow>
-    <TimeSpanFields
-      v-if="!isAllDay"
-      v-model:time="time"
-      v-model:end="end"
-      end-label="End"
+    <TextInput
+      v-model="name"
+      :maxlength="MAX_NAME_LENGTH"
+      placeholder="What's happening?"
+      aria-label="Event"
     />
 
-    <Field :label="dayLabel">
-      <TextInput v-model="date" type="date" />
-    </Field>
-    <Field v-if="hasLastDay" label="Last day">
-      <TextInput v-model="lastDate" type="date" />
-    </Field>
+    <FormRows :cards="[whenRows, aboutRows]" @add="onAdd" @remove="onRemove">
+      <template #when>
+        <ListRow>
+          All day
+          <template #end>
+            <Switch
+              :checked="allDay"
+              label="All day"
+              @change="allDay = $event"
+            />
+          </template>
+        </ListRow>
+        <Field :label="dayLabel">
+          <TextInput v-model="date" type="date" />
+        </Field>
+        <Field v-if="hasLastDay" label="Last day">
+          <TextInput v-model="lastDate" type="date" />
+        </Field>
+        <TimeSpanFields v-if="!allDay" v-model:time="time" v-model:end="end" />
+      </template>
 
-    <template v-if="!isTodo">
-      <Field label="How often" group>
-        <Choice v-model="repeats" :options="REPEAT_CHOICES" label="How often" />
-      </Field>
-      <WeekdayPicker v-if="isWeekly" v-model="days" />
-      <Alert v-if="fallsOnNoDay">That falls on no day</Alert>
-    </template>
+      <template #notify="{ close }">
+        <NotifyFields
+          v-model:before="before"
+          :date="isRepeating ? '' : date"
+          :time="time"
+          :kept="event?.notify_minutes ?? null"
+          @none="close"
+        />
+      </template>
 
-    <template v-if="!isAllDay">
-      <ListRow>
-        Notify
-        <template #end>
-          <Switch
-            :checked="notifies"
-            label="Notify"
-            @change="notifies = $event"
+      <template #repeat>
+        <p v-if="isStoredRepeating" class="note">
+          A change here is for all of them, past days too.
+        </p>
+        <RepeatFields
+          v-model:unit="unit"
+          v-model:every="every"
+          :options="UNIT_CHOICES"
+        >
+          <WeekdayPicker
+            v-if="unit === 'week'"
+            v-model="days"
+            aria-label="Days"
           />
-        </template>
-      </ListRow>
-      <!-- A tap stops here: its buttons change nothing to discard. -->
-      <div v-if="notifies" class="problems" @click.stop>
-        <NotificationProblems />
-      </div>
-    </template>
+        </RepeatFields>
+      </template>
+
+      <template #location>
+        <TextInput
+          v-model="location"
+          placeholder="Address, place or maps link"
+          aria-label="Location"
+        />
+      </template>
+      <template #location-under>
+        <MapLink v-if="location.trim() !== ''" :location="location" />
+      </template>
+
+      <template #description>
+        <GrowingText v-model="description" aria-label="Description" />
+      </template>
+    </FormRows>
+
+    <!-- Shown with its row closed too: nothing rings until it's fixed. -->
+    <div v-if="!allDay && before !== null" class="problems">
+      <NotificationProblems />
+    </div>
   </FormDialog>
   <PickDialog
     v-if="askingWhich"
@@ -387,14 +487,16 @@ function removeChosen(choice: string) {
 
 <style scoped lang="scss">
 @use "@journal/ui-common/mixins" as m;
+@use "@journal/ui-common/responsive" as r;
 
-// The look of the form's other boxes.
-.pick {
-  @include m.box;
-}
 .note {
   @include m.note;
   margin: 0;
+}
+// Under the row's value, past its icon.
+.map-link {
+  min-height: r.$touch-target;
+  margin-left: 2rem;
 }
 // No box of its own, so no gap while nothing is wrong.
 .problems {

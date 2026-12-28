@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { AddRow, Alert, ListRow, Section, Switch } from "@journal/ui-common";
 import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
 
 import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
@@ -17,7 +16,6 @@ import NotificationDialog from "./NotificationDialog.vue";
 import NotificationProblems from "./NotificationProblems.vue";
 import PhoneLoadFailure from "./PhoneLoadFailure.vue";
 
-const router = useRouter();
 const { notifications, loaded, loadNotifications, updateNotification } =
   useNotifications();
 
@@ -41,17 +39,8 @@ function contentsOf(notification: JournalNotification): string {
   return parts.join(", ");
 }
 
-function open(id: string) {
-  return router.push({ name: "phone-notification", params: { id } });
-}
-
-// Whether the dialog for a new one is open.
-const adding = ref(false);
-
-function onAdded(id: string) {
-  adding.value = false;
-  open(id);
-}
+// The open form: without a notification it adds one.
+const dialog = ref<{ notification?: JournalNotification } | null>(null);
 
 // A save that fails leaves the list, and so the switch, as it was.
 const { error: saveError, attempt } = useAction();
@@ -69,7 +58,7 @@ function setNotifies(notification: JournalNotification, notifies: boolean) {
           v-for="notification in sorted"
           :key="notification.id"
           opens
-          @open="open(notification.id)"
+          @open="dialog = { notification }"
         >
           <span class="line">
             <span class="when">
@@ -103,12 +92,12 @@ function setNotifies(notification: JournalNotification, notifies: boolean) {
         :message="`Notifications didn't load: ${loadError}`"
         :retry="() => load(loadNotifications)"
       />
-      <AddRow v-if="loaded" label="Add a notification" @add="adding = true" />
+      <AddRow v-if="loaded" label="Add a notification" @add="dialog = {}" />
     </Section>
     <NotificationDialog
-      v-if="adding"
-      @added="onAdded"
-      @close="adding = false"
+      v-if="dialog"
+      :notification="dialog.notification"
+      @close="dialog = null"
     />
   </div>
 </template>

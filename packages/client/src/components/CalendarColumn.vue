@@ -51,6 +51,7 @@ const emit = defineEmits<{
   openAllDay: [];
   journalEvent: [journalEvent: JournalEvent, on: string];
   todo: [task: Task];
+  notification: [notification: JournalNotification];
   /** An empty hour. */
   hour: [date: string, time: string];
   /** The empty part of the opened all-day strip. */
@@ -249,16 +250,14 @@ function tapHour(e: MouseEvent) {
         v-for="{ item, text } in boxes"
         :key="`${keyOf(item)}-${item.start}`"
       >
-        <RouterLink
+        <button
           v-if="item.kind === 'notification'"
-          :to="{
-            name: 'phone-notification',
-            params: { id: item.notification.id },
-          }"
+          type="button"
           class="item timed notification"
           :class="{ tight: !text.isPadded }"
           :style="placeOf(item)"
           :aria-label="`${timesOf(item)} ${itemTitle(item)}, notification`"
+          @click="emit('notification', item.notification)"
         >
           <CalendarBoxText
             :title="itemTitle(item)"
@@ -266,7 +265,7 @@ function tapHour(e: MouseEvent) {
             :lines="text.lines"
             :line-height="text.lineHeight"
           />
-        </RouterLink>
+        </button>
         <button
           v-else-if="item.kind === 'event'"
           type="button"

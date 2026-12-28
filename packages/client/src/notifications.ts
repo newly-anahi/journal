@@ -138,3 +138,16 @@ export const withHabit = (
     return { ...n, habitIds: [...n.habitIds, habitId] };
   });
 };
+
+/** The fields of `now` that differ from `before`'s: what a save sends. */
+export const notificationChanges = (
+  before: NotificationFields,
+  now: NotificationFields,
+): Partial<NotificationFields> => {
+  const changed = Object.entries(now).filter(([key, value]) => {
+    const old = before[key as keyof NotificationFields];
+    return JSON.stringify(value) !== JSON.stringify(old);
+  });
+
+  return Object.fromEntries(changed);
+};

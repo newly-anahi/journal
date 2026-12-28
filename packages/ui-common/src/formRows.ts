@@ -14,4 +14,8 @@ export type FormRowSpec = {
   oneLine?: boolean;
   /** Open from the start, when set. */
   startsOpen?: boolean;
+  /** Always a row, with no "Remove". */
+  stays?: boolean;
+  /** Given, the row doesn't open: it holds a switch, on or off. */
+  on?: boolean;
 };

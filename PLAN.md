@@ -292,8 +292,9 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
     - A monthly or yearly one takes the day of `start_date`, or a shorter month's last day, counted from `start_date` each time
   - `skipped_dates` are days left out of a repeating one
   - Only an all-day one that's once has an `end_date`, after `start_date`, and an all-day one never rings
-  - The calendar makes and changes them. Its form offers once or every week, and keeps a repeat it can't show
-    - "This and later ones" on a repeating one sets `until_date` to the day before. With no day left before it, the event is deleted
+  - The calendar makes and changes them
+    - "Just this one" on a repeating one adds the day it was opened from to `skipped_dates`. With no day left, the event is deleted
+    - "This and later ones" sets `until_date` to the day before. With no day left before it, the event is deleted
   - The events that were a habit's kept the habit's name as their own. A stopped habit's stopped ringing, its weekly ones ended
 - Notifications
   - The phone schedules every one itself, events' and todos' times too: the server never rings
@@ -404,6 +405,7 @@ Exists today
   - All three are asked for in Settings, and each saves everything unsaved first
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
   - The one of all days also holds the notes and lists the notifications and the events
+    - An event with its location and description
   - A todo's time stands beside it
 
 The client consumes `hono/client` with the server's `AppType`: types flow SQL (piqued) to API (Hono) to Vue.
@@ -421,12 +423,12 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
-  - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question, a notification and a note open over them
+  - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was
 - A form for something new starts with the cursor in its first box that takes text
-- A todo's, habit's and bucket list item's forms open nearly empty: the name, with grey text in place of a label
+- The forms of a todo, an event, a notification, a habit and a bucket list item open nearly empty: the name, with grey text in place of a label
   - What isn't set is a button with its icon. What is set is a row: its icon and its value in words
   - A tap opens a row in place, one at a time, and "Remove" makes it a button again
     - A row with something that keeps the form from saving stays open and says what
@@ -488,11 +490,22 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - The phone's Google events, the journal's events, todos with a time, and notifications with a length
     - A notification is drawn on none of the days gone
     - All-day events are in the strip, with Google's
-  - A tap on an empty hour, or on the opened all-day strip, today or later, opens "New event": an event or a todo
-    - A todo is a new one or an open one, which gets that day and time
-    - It's all day or a start and end, once or every week on picked days, and can notify unless all day
-  - A tap on an event opens the same form, to change or delete it. A repeating one's change is for all of them, days gone too
-    - Deleting a repeating one asks "This and later ones" or "All of them"
+  - A tap on an empty hour, or on the opened all-day strip, today or later, opens one form with Event, Todo or Notification on top
+    - A line under the choice says which it is, and the title follows. Name, day and time stay when it changes
+    - So does what two kinds both have: location, description, how long before it rings, and a repeat both can hold
+      - A notification holds every week on picked days, or every day
+    - What the other kind can't hold is kept until the dialog closes. Save stores what the chosen kind has
+    - Closing asks when anything was typed under any of the three
+    - Each is that kind's own form. A todo made here is a new one
+    - An event's day and times are one row: all day with a first and last day, or a start and end
+      - It repeats never, daily, weekly on picked days, monthly or yearly, every so many, and can notify unless all day
+  - A tap on an event opens its form, to change or delete it. A repeating one's change is for all of them, days gone too
+    - Deleting a repeating one asks "Just this one", "This and later ones" or "All of them"
+  - A notification is one form, saved whole, the same from its box here and its row in Lists
+    - Its name, time and days, a "Notify" switch, its habits, and "Today's todos" as a switch of its own
+    - "Show in calendar", in the time's row, adds the end. Off for a new one, on when made in the calendar
+    - Its switch in Lists still saves as it's tapped. Its old address opens the habits in Lists
+  - Opening and saving a form untouched writes nothing
   - No box has a tick: ticking is on the day and in Lists. A done one is struck through and paler
   - A box is as long as what it holds, 15 minutes at the least, at every zoom
   - It shows whole lines only: the title's first, then the times when they fit after it

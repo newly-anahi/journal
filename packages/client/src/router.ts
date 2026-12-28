@@ -10,7 +10,6 @@ import PhoneDatePage from "./pages/PhoneDatePage.vue";
 import PhoneListsPage from "./pages/PhoneListsPage.vue";
 import PhoneMonthPage from "./pages/PhoneMonthPage.vue";
 import PhoneNotePage from "./pages/PhoneNotePage.vue";
-import PhoneNotificationPage from "./pages/PhoneNotificationPage.vue";
 import PhoneSetPage from "./pages/PhoneSetPage.vue";
 import PhoneSettingsPage from "./pages/PhoneSettingsPage.vue";
 import PhoneWeekPage from "./pages/PhoneWeekPage.vue";
@@ -59,10 +58,10 @@ export const router = createRouter({
       component: PhoneSettingsPage,
     },
     { path: "/journal/sets/:id", name: "phone-set", component: PhoneSetPage },
+    // A notification had a screen of its own.
     {
       path: "/journal/notifications/:id",
-      name: "phone-notification",
-      component: PhoneNotificationPage,
+      redirect: { name: "phone-lists", query: { list: "habits" } },
     },
     {
       path: "/journal/notes/:id",

@@ -32,11 +32,6 @@ describe("backStep", () => {
     expect(step({ name: "phone-set" }, false)).toBe("questions");
   });
 
-  it("returns from a notification, to the habits with nothing before", () => {
-    expect(step({ name: "phone-notification" })).toBe("previous");
-    expect(step({ name: "phone-notification" }, false)).toBe("habits");
-  });
-
   it("returns from a note, to the notes with nothing before", () => {
     expect(step({ name: "phone-note" })).toBe("previous");
     expect(step({ name: "phone-note" }, false)).toBe("notes");

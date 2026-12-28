@@ -5,14 +5,20 @@ import { computed, nextTick, ref, useSlots, useTemplateRef } from "vue";
 import type { FormRowSpec } from "../formRows";
 import Alert from "./Alert.vue";
 import Icon from "./Icon.vue";
+import Switch from "./Switch.vue";
 
 // A form's optional fields. A set one is a row on a card, which opens in place,
 // one at a time. The rest are buttons under the cards.
 // Slots, by a row's key: its controls (`close` shuts the row), and
 // `<key>-under`, shown open or closed. `first` heads the first card.
+// A row with `on` has a switch instead, which emits `switch`.
 const props = defineProps<{ cards: FormRowSpec[][] }>();
 
-const emit = defineEmits<{ add: [key: string]; remove: [key: string] }>();
+const emit = defineEmits<{
+  add: [key: string];
+  remove: [key: string];
+  switch: [key: string, on: boolean];
+}>();
 
 const slots = useSlots();
 
@@ -26,7 +32,7 @@ const isOpen = (row: FormRowSpec) => {
   return open.value === row.key || row.problem !== undefined;
 };
 const isShown = (row: FormRowSpec) => {
-  return row.value !== "" || isOpen(row);
+  return row.stays === true || row.value !== "" || isOpen(row);
 };
 
 // By place, so a card stays itself while another comes and goes.
@@ -52,7 +58,14 @@ function close() {
 const root = useTemplateRef("root");
 
 // The cursor goes into the new row.
-async function add(key: string) {
+async function add(row: FormRowSpec) {
+  const { key } = row;
+  // A switch has nothing to open.
+  if (row.on !== undefined) {
+    emit("add", key);
+    return;
+  }
+
   open.value = key;
   emit("add", key);
 
@@ -74,7 +87,17 @@ function remove(key: string) {
         <slot name="first" />
       </div>
       <div v-for="row in card.rows" :key="row.key" :data-row="row.key">
+        <div v-if="row.on !== undefined" class="switched">
+          <Icon :icon="row.icon" :size="20" class="mark" />
+          <span class="value">{{ row.value }}</span>
+          <Switch
+            :checked="row.on"
+            :label="row.label"
+            @change="emit('switch', row.key, $event)"
+          />
+        </div>
         <button
+          v-else
           type="button"
           class="head"
           :aria-expanded="isOpen(row)"
@@ -99,7 +122,12 @@ function remove(key: string) {
         <div v-if="isOpen(row)" class="body" @focusin="open = row.key">
           <slot :name="row.key" :close="close" />
           <Alert v-if="row.problem !== undefined">{{ row.problem }}</Alert>
-          <button type="button" class="remove" @click="remove(row.key)">
+          <button
+            v-if="!row.stays"
+            type="button"
+            class="remove"
+            @click="remove(row.key)"
+          >
             Remove
           </button>
         </div>
@@ -112,7 +140,7 @@ function remove(key: string) {
         type="button"
         class="add"
         :aria-label="`Add ${row.label.toLowerCase()}`"
-        @click="add(row.key)"
+        @click="add(row)"
       >
         <Icon :icon="row.icon" :size="18" />
         {{ row.label }}
@@ -150,6 +178,9 @@ function remove(key: string) {
   @include m.bare;
   @include m.row;
   padding-block: 0.5rem;
+}
+.switched {
+  @include m.row;
 }
 .mark {
   flex-shrink: 0;

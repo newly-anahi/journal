@@ -229,6 +229,28 @@ describe("buildExport", () => {
     expect(buildExport(everything, week)).toBeNull();
   });
 
+  it("lists an event's location and description under it", () => {
+    const call = {
+      id: "e",
+      number: 1,
+      name: "Call",
+      description: "Ask about\n# the card",
+      location: "Main St 4",
+      start_date: "2026-12-24",
+      end_date: null,
+      time: null,
+      minutes: null,
+      notify_minutes: null,
+      repeat: null,
+      until_date: null,
+      skipped_dates: [],
+    };
+
+    expect(buildExport(data({ events: [call] }), { kind: "all" })).toContain(
+      "all day\n  - Location: Main St 4\n  - Description: Ask about\n    ### the card\n",
+    );
+  });
+
   it("puts a todo's time beside it", () => {
     const timing = { time: "15:00", minutes: 30, notify_minutes: 0 };
     const tasks = [{ ...task("Dentist", "2026-12-24"), timing }];

@@ -7,6 +7,8 @@ import {
   eventStartsOn,
   firstDay,
   shiftDay,
+  skipping,
+  storedBody,
   toEventBody,
   untilBefore,
 } from "./journalEvents";
@@ -182,50 +184,80 @@ describe("firstDay", () => {
   });
 });
 
+describe("skipping", () => {
+  it("leaves one more day out", () => {
+    const own = event({
+      repeat: every(1, "day"),
+      skipped_dates: ["2026-12-25"],
+    });
+
+    expect(skipping(own, "2026-12-26")?.skipped_dates).toEqual([
+      "2026-12-25",
+      "2026-12-26",
+    ]);
+    // Sent twice, the server would refuse it.
+    expect(skipping(own, "2026-12-25")?.skipped_dates).toEqual(["2026-12-25"]);
+  });
+
+  it("gives none once no day is left", () => {
+    const own = event({
+      repeat: every(1, "day"),
+      until_date: "2026-12-25",
+      skipped_dates: [START],
+    });
+
+    expect(skipping(own, "2026-12-25")).toBeNull();
+  });
+});
+
 describe("toEventBody", () => {
   const draft = {
     name: "Dentist",
+    description: "",
+    location: "",
     date: START,
     lastDate: START,
     allDay: false,
     time: "09:00",
     end: "10:00",
+    unit: "never" as const,
+    every: "1",
     days: [4],
-    notifies: true,
+    before: 0,
   };
 
-  it("keeps what the form can't show", () => {
+  it("sends an untouched one back as it's stored", () => {
     const stored = event({
       description: "Floss",
       location: "Main St",
-      notify_minutes: 10,
-      repeat: every(1, "month"),
+      notify_minutes: 20,
+      repeat: every(3, "month"),
       until_date: "2027-06-24",
-      skipped_dates: ["2027-01-24"],
+      skipped_dates: ["2027-03-24"],
     });
+    const body = toEventBody(
+      {
+        ...draft,
+        description: "Floss",
+        location: "Main St",
+        before: 20,
+        unit: "month",
+        every: "3",
+      },
+      stored,
+    );
 
-    const body = toEventBody({ ...draft, repeats: "kept" }, stored);
-
-    expect(body).toMatchObject({
-      description: "Floss",
-      location: "Main St",
-      notify_minutes: 10,
-      repeat: stored.repeat,
-      until_date: "2027-06-24",
-      skipped_dates: ["2027-01-24"],
-    });
+    expect(body).toEqual(storedBody(stored));
   });
 
-  it("drops what a once one can't have, and turns notify off", () => {
+  it("drops what a once one can't have", () => {
     const stored = event({
-      notify_minutes: 10,
       repeat: every(1, "day"),
       until_date: "2027-06-24",
       skipped_dates: ["2027-01-24"],
     });
-    const once = { ...draft, repeats: "once" as const, notifies: false };
 
-    expect(toEventBody(once, stored)).toMatchObject({
+    expect(toEventBody({ ...draft, before: null }, stored)).toMatchObject({
       notify_minutes: null,
       repeat: null,
       until_date: null,
@@ -233,11 +265,23 @@ describe("toEventBody", () => {
     });
   });
 
-  it("sends a new one with weekly every week and notify at the start", () => {
-    expect(toEventBody({ ...draft, repeats: "weekly" })).toMatchObject({
-      notify_minutes: 0,
-      repeat: { every: 1, unit: "week", days: [4] },
-      skipped_dates: [],
+  it("gives weekdays to a weekly repeat alone", () => {
+    expect(toEventBody({ ...draft, unit: "week" }).repeat).toEqual({
+      every: 1,
+      unit: "week",
+      days: [4],
+    });
+    expect(toEventBody({ ...draft, unit: "year" }).repeat?.days).toBeNull();
+  });
+
+  it("has no time, ring or repeat on several all-day days", () => {
+    const trip = { ...draft, allDay: true, lastDate: "2026-12-26" };
+
+    expect(toEventBody(trip)).toMatchObject({
+      end_date: "2026-12-26",
+      time: null,
+      minutes: null,
+      notify_minutes: null,
     });
   });
 });
