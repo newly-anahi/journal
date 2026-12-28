@@ -402,6 +402,8 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
 - A day's Diary holds its text, voice notes and photos
+- Lists has five places in a row: Todos, Habits, Bucket, Questions, Notes
+  - Notes holds two lists, notes and lessons, picked on top of it
 - Notes are under Lists, each a screen of its own, named by its first line. An emptied one is deleted
 - The bucket list is on a day only with something ticked on it, or when it didn't load
 - Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
@@ -611,7 +613,7 @@ Then notes, in branch order
 
 Built, awaiting the owner's check on the phone
 
-- A sixth list, and a screen for each note that saves as it's typed
+- A list of their own, and a screen for each note that saves as it's typed
 - Search on Past finds them, and the export of everything holds them
 
 Then the calendar

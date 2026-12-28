@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Choice } from "@journal/ui-common";
 import {
-  Lightbulb,
   MessageCircleQuestionMark,
   Mountain,
   Repeat,
@@ -28,14 +27,24 @@ const LISTS = [
   { value: "bucket", label: "Bucket", icon: Mountain },
   { value: "questions", label: "Questions", icon: MessageCircleQuestionMark },
   { value: "notes", label: "Notes", icon: StickyNote },
-  { value: "lessons", label: "Lessons", icon: Lightbulb },
+];
+// Notes holds two lists, picked on top of it.
+const NOTE_LISTS = [
+  { value: "notes", label: "Notes" },
+  { value: "lessons", label: "Lessons" },
 ];
 
 const route = useRoute();
 const router = useRouter();
 
 const shown = computed(
-  () => LISTS.find((list) => list.value === route.query.list)?.value,
+  () =>
+    [...LISTS, ...NOTE_LISTS].find((list) => list.value === route.query.list)
+      ?.value,
+);
+// The one of the five that's lit.
+const place = computed(() =>
+  shown.value === "lessons" ? "notes" : shown.value,
 );
 
 // Set by the list shown: each loads itself.
@@ -51,10 +60,17 @@ function show(list: string | undefined) {
 <template>
   <PhoneScreen class="phone-lists" :ready="ready">
     <Choice
-      :model-value="shown"
+      :model-value="place"
       :options="LISTS"
       label="List"
-      :columns="3"
+      class="tabs"
+      @update:model-value="show"
+    />
+    <Choice
+      v-if="place === 'notes'"
+      :model-value="shown"
+      :options="NOTE_LISTS"
+      label="Notes or lessons"
       class="tabs"
       @update:model-value="show"
     />

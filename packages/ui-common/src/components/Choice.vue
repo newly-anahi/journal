@@ -8,8 +8,6 @@ defineProps<{
   options: { value: T; label: string; icon?: Component }[];
   /** The group's accessible name. */
   label: string;
-  /** How many on a row, all on one when not told. */
-  columns?: number;
 }>();
 
 const model = defineModel<T>({ required: true });
@@ -20,11 +18,7 @@ const name = useId();
 <template>
   <div
     class="choice"
-    :class="{
-      icons: options.some((option) => option.icon !== undefined),
-      rows: columns !== undefined,
-    }"
-    :style="{ '--choice-columns': columns }"
+    :class="{ icons: options.some((option) => option.icon !== undefined) }"
     role="radiogroup"
     :aria-label="label"
   >
@@ -56,12 +50,6 @@ const name = useId();
   &.icons {
     border-radius: 14px;
   }
-
-  &.rows {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(var(--choice-columns), minmax(0, 1fr));
-    border-radius: 14px;
-  }
 }
 .option {
   position: relative;
@@ -71,7 +59,7 @@ const name = useId();
   justify-content: center;
   gap: 0.125rem;
   min-height: r.$touch-target;
-  padding: 0.25rem 0.125rem;
+  padding: 0.25rem 0;
   border-radius: inherit;
   font-size: 0.8125rem;
   text-align: center;

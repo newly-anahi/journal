@@ -64,6 +64,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A week to come has only last week's note and its days
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
 - Lists: todos, habits with the notifications under them, question sets, the bucket list, notes and lessons, each added and edited here. A tick counts for today
+  - Five places in one row: notes and lessons, still two lists, share one, with a switch on top
   - A note is one page of text, its first line its name. Its box saves as it's typed
     - Saved blank, it's deleted, and its bin does just that: a delete is a draft too, kept until it works
       - What another device added to it since stays
@@ -106,7 +107,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
-  - A form: `FormDialog`, `Field`, `GrowingText`, `Choice` (one row, or in columns as on Lists), `WeekdayPicker`, `Switch`
+  - A form: `FormDialog`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
   - A pick from a longer list: `PickDialog`. A yes or no: `Confirm` around a button, else `AskDialog`
 - `PhoneList` frames each list in Lists but the notifications, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
