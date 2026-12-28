@@ -4,7 +4,6 @@ import type { Journal } from "../dayColumn";
 import { shownTick } from "../drafts";
 import { useEvents } from "./useEvents";
 import { habitTicks, useHabits } from "./useHabits";
-import { endHold } from "./useHeld";
 import { useLoad } from "./useLoad";
 import { useNotifications } from "./useNotifications";
 import { taskChanges, useTasks } from "./useTasks";
@@ -79,20 +78,4 @@ export function useCalendarItems() {
   }));
 
   return { notifications, journal, settled, error, retry };
-}
-
-/** Ticks a todo, dated `today`, or takes the tick off. */
-export function tickTodo(id: string, done: boolean, today: string) {
-  if (done) endHold(id, today);
-
-  return useTasks().changeTask(id, { done_date: done ? today : null });
-}
-
-/** Ticks a habit for `date`, or takes the tick off. */
-export function tickHabit(id: string, date: string, done: boolean) {
-  if (done) endHold(id, date);
-  const key = `${id}/${date}`;
-  habitTicks.schedule(key, done);
-
-  return habitTicks.flush(key);
 }

@@ -18,13 +18,10 @@ import { computed, ref, watch } from "vue";
 
 import type { JournalEvent } from "../api";
 import { useAction } from "../composables/useAction";
-import { tickHabit } from "../composables/useCalendarItems";
 import { useEvents } from "../composables/useEvents";
-import { habitTicks, useHabits } from "../composables/useHabits";
+import { useHabits } from "../composables/useHabits";
 import { useNotifications } from "../composables/useNotifications";
 import { useTasks } from "../composables/useTasks";
-import { useToday } from "../composables/useToday";
-import { shownTick } from "../drafts";
 import { isGone } from "../errors";
 import {
   firstDay,
@@ -37,7 +34,6 @@ import {
 import { endAfter, lengthBetween } from "../notificationEnd";
 import { isTime, MAX_NAME_LENGTH } from "../notifications";
 import NotificationProblems from "./NotificationProblems.vue";
-import PhoneTick from "./PhoneTick.vue";
 import TimeSpanFields from "./TimeSpanFields.vue";
 
 const NEW_MINUTES = 60;
@@ -77,7 +73,6 @@ const { tasks, createTask, saveTask } = useTasks();
 const { habits } = useHabits();
 const { askToRing } = useNotifications();
 const { error, attemptOnce } = useAction();
-const today = useToday();
 
 // Made once, so a save sent again is the same one.
 const id = props.event?.id ?? crypto.randomUUID();
@@ -291,20 +286,6 @@ function removeChosen(choice: string) {
     sayingGone("This habit was deleted.", saveEvent(id, body)),
   );
 }
-
-// ============= Done =============
-
-// A day to come can't be ticked, nor a stopped habit.
-const doneHabit = computed(() => {
-  const habit = habits.value.find((h) => h.id === storedHabit);
-  const on = props.on;
-  if (!habit?.active || on === undefined || on > today.value) return null;
-
-  const stored = habit.done_dates.includes(on);
-  const done = shownTick(habitTicks, `${habit.id}/${on}`, stored);
-
-  return { id: habit.id, on, done };
-});
 </script>
 
 <template>
@@ -331,21 +312,6 @@ const doneHabit = computed(() => {
         <Icon :icon="Trash2" :size="20" />
       </IconButton>
     </template>
-
-    <!-- Stops here: a tick is saved at once, nothing to discard. -->
-    <div v-if="doneHabit" @click.stop @input.stop>
-      <ListRow>
-        <template #start>
-          <PhoneTick
-            :checked="doneHabit.done"
-            label="Done"
-            round
-            @change="tickHabit(doneHabit.id, doneHabit.on, $event)"
-          />
-        </template>
-        Done
-      </ListRow>
-    </div>
 
     <p v-if="isStoredWeekly" class="note">
       A change here is for all of them, past days too.

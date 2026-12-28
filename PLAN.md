@@ -414,6 +414,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
+- Weekdays, wherever picked: a finger drawn across them sets each it crosses to what the first became
   - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question, a notification and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
@@ -441,8 +442,9 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A day tapped in the month grid opens 3 days from it, and Back returns to Month
     - A day past the columns' year opens its page, as search results and favorites do
   - A swipe is sideways only within 30 degrees of level, else the hours scroll
-    - Each day is its own spring: a pull of a quarter of the width snaps on to the next, and the same pull back returns
-    - Letting go slides back to the day held. A lone column moves one day a swipe
+    - The columns follow the finger one to one. Let go, they slide to the nearest day, however many were crossed
+    - A finger put down during the slide catches them where they are
+    - A finger goes one way, sideways or up and down, until it lifts
     - With a keyboard, the arrow keys move them
   - Two fingers zoom the hours, from a whole day on the screen to twice the usual height. Kept on the device
   - All-day events are a thin line until opened, then three lines at most, which scroll
@@ -459,9 +461,9 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
     - It's all day or a start and end, once or every week on picked days, and can notify unless all day
   - A tap on an event opens the same form, to change or delete it. A weekly one's change is for all of them, days gone too
     - Deleting a weekly one asks "This and later ones" or "All of them"
-  - A todo or a habit has a tick on its box where the box is 44px tall or more, and a "Done" in what it opens
-    - A todo's is dated today. A habit's is for that day, none for a day to come
-    - Done: struck through and paler
+  - No box has a tick: ticking is on the day and in Lists. A done one is struck through and paler
+  - A box shows whole lines only: the title's first always, the times when they fit after the title
+  - The line at now has a dot at its left end
   - What didn't load, or can't be read, is said above the columns
   - An event opens to read. Its text is someone else's: shown as plain text, only `https` addresses as links
     - "Open in calendar" opens it in the phone's calendar app, on that day of a repeating one

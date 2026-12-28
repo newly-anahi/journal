@@ -4,13 +4,12 @@ import { computed, onBeforeUnmount, onMounted, type Ref } from "vue";
 import {
   clampColumn,
   DEFAULT_HOUR,
-  directionOf,
+  type Drag,
+  dragTo,
   hoursAt,
-  type Pull,
-  pullTo,
-  runLeft,
   scrollTopFor,
-  startPull,
+  slideLeft,
+  startDrag,
   zoomedHour,
 } from "../calendarGesture";
 
@@ -18,8 +17,7 @@ import {
 const STILL_MS = 100;
 
 type Touching =
-  | { mode: "undecided" | "vertical"; finger: number; x: number; y: number }
-  | { mode: "sideways"; finger: number; pull: Pull }
+  | { mode: "drag"; finger: number; drag: Drag }
   | {
       mode: "pinch";
       spread: number;
@@ -65,42 +63,49 @@ export function useCalendarGesture(grid: {
   let scrolledAt = 0;
   // Whether this touch's click is to be dropped.
   let eatsTap = false;
+  // Whether this touch stopped the columns mid-slide.
+  let caught = false;
 
   // ============= Sideways place =============
 
   // In columns. What shows trails `aim` by what's left of `lag`.
   let aim = 0;
   let lag = 0;
-  let ranAt = 0;
+  let slidAt = 0;
   let frame = 0;
 
   const draw = () => {
     const scroller = grid.scroller();
     if (!scroller) return;
 
-    const behind = lag * runLeft(performance.now() - ranAt);
+    const behind = lag * slideLeft(performance.now() - slidAt);
     scroller.scrollLeft = (aim + behind) * grid.columnWidth();
     frame = behind === 0 ? 0 : requestAnimationFrame(draw);
   };
 
-  // With `runs`, from where they show now. Else any run on goes on toward it.
-  const showAt = (columns: number, runs: boolean) => {
+  // The column at the left edge, between two while they move.
+  const columnShown = (): number => {
     const scroller = grid.scroller();
     const width = grid.columnWidth();
-    if (runs && scroller && width > 0) {
-      lag = isMotionReduced() ? 0 : scroller.scrollLeft / width - columns;
-      ranAt = performance.now();
-    }
+
+    return scroller && width > 0
+      ? scroller.scrollLeft / width
+      : grid.left.value;
+  };
+
+  // With `slides`, from where they show now. Else at once.
+  const showAt = (columns: number, slides: boolean) => {
+    lag = slides && !isMotionReduced() ? columnShown() - columns : 0;
+    slidAt = performance.now();
     aim = columns;
     cancelAnimationFrame(frame);
     draw();
   };
 
-  /** Puts `index` on the left, running there or at once. */
-  const moveTo = (index: number, runs = false) => {
+  /** Puts `index` on the left, sliding there or at once. */
+  const moveTo = (index: number, slides = false) => {
     grid.left.value = index;
-    if (!runs) lag = 0;
-    showAt(index, runs);
+    showAt(index, slides);
   };
 
   const step = (columns: number) => {
@@ -109,9 +114,11 @@ export function useCalendarGesture(grid: {
     grid.settled();
   };
 
-  // Lets go of a swipe: back to the day held.
-  const release = (day: number) => {
-    moveTo(day, true);
+  // Lets the columns go: they slide to the nearest day.
+  const release = () => {
+    caught = false;
+    const nearest = Math.round(columnShown());
+    moveTo(clampColumn(nearest, grid.shown.value, grid.count()), true);
     grid.settled();
   };
 
@@ -156,17 +163,25 @@ export function useCalendarGesture(grid: {
     const [first, second] = e.touches;
     if (first !== undefined && second === undefined) {
       const { identifier: finger, clientX: x, clientY: y } = first;
-      touch = { mode: "undecided", finger, x, y };
+      // A slide still going stops where it is.
+      if (frame !== 0) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        caught = true;
+        eatsTap = true;
+      }
+      touch = { mode: "drag", finger, drag: startDrag(x, y, columnShown()) };
       return;
     }
 
     // Once Android scrolls, a second finger can't stop it: no pinch then.
-    if (touch?.mode === "sideways" || !e.cancelable) return;
+    const isSwiping = touch?.mode === "drag" && touch.drag.way === "sideways";
+    if (isSwiping || !e.cancelable) return;
     if (first !== undefined && second !== undefined) startPinch(first, second);
   };
 
   const onTouchMove = (e: TouchEvent) => {
-    if (touch === null || touch.mode === "vertical") return;
+    if (touch === null) return;
 
     if (touch.mode === "pinch") {
       if (e.cancelable) e.preventDefault();
@@ -179,53 +194,48 @@ export function useCalendarGesture(grid: {
 
     const id = touch.finger;
     const finger = [...e.touches].find((t) => t.identifier === id);
-    const scroller = grid.scroller();
-    if (finger === undefined || !scroller) return;
+    const width = grid.columnWidth();
+    if (finger === undefined || width === 0) return;
 
-    if (touch.mode === "undecided") {
-      const { x, y } = touch;
-      const direction = directionOf(finger.clientX - x, finger.clientY - y);
-      if (direction === null) return;
-
-      if (direction === "vertical" || !e.cancelable) {
-        touch = { mode: "vertical", finger: id, x, y };
-        return;
-      }
-      eatsTap = true;
-      const left = grid.left.value;
-      const pull = startPull(left, x, grid.shown.value, grid.count());
-      touch = { mode: "sideways", finger: id, pull };
+    const { clientX: x, clientY: y } = finger;
+    const last = grid.count() - grid.shown.value;
+    const { drag, column } = dragTo(touch.drag, x, y, width, last);
+    // Android already scrolls: too late to take it sideways.
+    const isTooLate = touch.drag.way === null && !e.cancelable;
+    if (column !== null && isTooLate) {
+      touch.drag = { ...drag, way: "vertical" };
+      return;
     }
+    touch.drag = drag;
+    if (column === null) return;
 
-    if (touch.mode !== "sideways") return;
-
+    eatsTap = true;
     // Keeps Android from scrolling under it.
     if (e.cancelable) e.preventDefault();
-    const held = touch.pull.day;
-    const next = pullTo(touch.pull, finger.clientX, scroller.clientWidth);
-    touch.pull = next.pull;
-    const { day } = next.pull;
-    grid.left.value = day;
-    showAt(day + next.offset, day !== held);
+    grid.left.value = Math.round(column);
+    showAt(column, false);
+  };
+
+  // The end of a touch: a swipe's, or one that caught a slide.
+  const endTouch = () => {
+    const swiped = touch?.mode === "drag" && touch.drag.way === "sideways";
+    touch = null;
+    if (swiped || caught) release();
   };
 
   const onTouchEnd = (e: TouchEvent) => {
-    if (touch?.mode === "sideways") {
-      const { finger: id, pull } = touch;
+    if (touch?.mode === "drag" && touch.drag.way === "sideways") {
+      const { finger: id } = touch;
       const lifted = [...e.changedTouches].some((t) => t.identifier === id);
-      if (!lifted) return;
-
-      touch = null;
-      release(pull.day);
+      if (lifted) endTouch();
       return;
     }
 
-    if (e.touches.length === 0) touch = null;
+    if (e.touches.length === 0) endTouch();
   };
 
   const onTouchCancel = () => {
-    if (touch?.mode === "sideways") release(touch.pull.day);
-    touch = null;
+    endTouch();
   };
 
   // ============= Taps =============
@@ -234,8 +244,8 @@ export function useCalendarGesture(grid: {
     if (!e.isPrimary) return;
 
     eatsTap = performance.now() - scrolledAt < STILL_MS;
-    // A run still going lands at once.
-    if (frame !== 0) moveTo(grid.left.value);
+    // A mouse's click lands a slide still going. A finger catches it.
+    if (e.pointerType !== "touch" && frame !== 0) moveTo(grid.left.value);
   };
 
   const onScroll = () => {

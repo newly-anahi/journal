@@ -3,11 +3,13 @@ import { computed } from "vue";
 
 import type { JournalEvent, Task } from "../api";
 import { eventTitle } from "../calendarEvents";
+import { boxLines } from "../calendarGesture";
 import {
   DAY_MINUTES,
   dayItems,
   eventColor,
   hourAt,
+  isItemDone,
   itemTitle,
   type Journal,
   type Source,
@@ -23,12 +25,10 @@ import {
 import type { JournalNotification } from "../notifications";
 import { endAfter } from "../notificationEnd";
 import type { CalendarEvent } from "../shell";
-import CalendarOwnItem from "./CalendarOwnItem.vue";
+import CalendarBoxText from "./CalendarBoxText.vue";
 
 // Where a screen reader's tap starts on a day to come.
 const UNPLACED_HOUR = 9;
-// A box this tall has room for a tick.
-const TICK_PX = 44;
 
 // One day of the calendar: its name and all-day strip, then its hours.
 const props = defineProps<{
@@ -53,8 +53,6 @@ const emit = defineEmits<{
   openAllDay: [];
   journalEvent: [journalEvent: JournalEvent, on: string];
   todo: [task: Task];
-  /** A tick on a todo's or a habit's box. */
-  tick: [item: Source, done: boolean];
   /** An empty hour. */
   hour: [date: string, time: string];
   /** The empty part of the opened all-day strip. */
@@ -132,23 +130,17 @@ const timesOf = (item: Source): string => {
   return formatTimeRange(span.time, endAfter(span.time, span.minutes));
 };
 
-// Todos, and a running habit's on a day not to come.
-const canTick = (item: Source): boolean => {
-  if (item.kind === "todo") return true;
-
-  return (
-    item.kind === "journal" &&
-    item.habit !== null &&
-    item.habit.active &&
-    item.on <= props.today
-  );
+const linesOf = (item: TimedItem): number => {
+  return boxLines(((item.bottom - item.top) / 60) * props.hourHeight);
 };
 
-const isTall = (item: TimedItem): boolean => {
-  const height = ((item.bottom - item.top) / 60) * props.hourHeight;
+// What a screen reader says of an event, todo or habit of the journal's.
+const ownLabel = (item: Source): string => {
+  let kind = item.kind === "todo" ? "todo" : "event";
+  if (item.kind === "journal" && item.habit !== null) kind = "habit";
+  const done = isItemDone(item) ? ", done" : "";
 
-  // Rounded, as the shortest box is worked out from the same height.
-  return Math.round(height) >= TICK_PX;
+  return `${timesOf(item)} ${itemTitle(item)}, ${kind}${done}`.trim();
 };
 
 function open(item: Source) {
@@ -216,14 +208,16 @@ function tapHour(e: MouseEvent) {
           >
             {{ eventTitle(item.event) }}
           </button>
-          <CalendarOwnItem
+          <button
             v-else
-            :item="item"
-            times=""
-            :tickable="canTick(item)"
-            @open="open(item)"
-            @tick="emit('tick', item, $event)"
-          />
+            type="button"
+            class="item own"
+            :class="{ done: isItemDone(item) }"
+            :aria-label="ownLabel(item)"
+            @click="open(item)"
+          >
+            {{ itemTitle(item) }}
+          </button>
         </template>
         <button
           v-if="date >= today"
@@ -263,8 +257,11 @@ function tapHour(e: MouseEvent) {
           :style="placeOf(item)"
           :aria-label="`${timesOf(item)} ${itemTitle(item)}, notification`"
         >
-          <span>{{ itemTitle(item) }}</span>
-          <span>{{ timesOf(item) }}</span>
+          <CalendarBoxText
+            :title="itemTitle(item)"
+            :times="timesOf(item)"
+            :lines="linesOf(item)"
+          />
         </RouterLink>
         <button
           v-else-if="item.kind === 'event'"
@@ -274,19 +271,27 @@ function tapHour(e: MouseEvent) {
           :aria-label="`${timesOf(item)} ${itemTitle(item)}`"
           @click="emit('event', item.event)"
         >
-          <span>{{ itemTitle(item) }}</span>
-          <span>{{ timesOf(item) }}</span>
+          <CalendarBoxText
+            :title="itemTitle(item)"
+            :times="timesOf(item)"
+            :lines="linesOf(item)"
+          />
         </button>
-        <CalendarOwnItem
+        <button
           v-else
-          class="placed"
+          type="button"
+          class="item timed own"
+          :class="{ done: isItemDone(item) }"
           :style="placeOf(item)"
-          :item="item"
-          :times="timesOf(item)"
-          :tickable="canTick(item) && isTall(item)"
-          @open="open(item)"
-          @tick="emit('tick', item, $event)"
-        />
+          :aria-label="ownLabel(item)"
+          @click="open(item)"
+        >
+          <CalendarBoxText
+            :title="itemTitle(item)"
+            :times="timesOf(item)"
+            :lines="linesOf(item)"
+          />
+        </button>
       </template>
       <div
         v-if="isToday"
@@ -374,6 +379,17 @@ function tapHour(e: MouseEvent) {
   color: var(--color-text);
 }
 
+// The journal's own events, todos and habits.
+.own {
+  border: 1px dashed var(--color-accent-ink);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+
+  &.done {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+}
 .notification {
   border: 1px dashed var(--color-flower);
   background: color-mix(
@@ -383,8 +399,7 @@ function tapHour(e: MouseEvent) {
   );
   color: var(--color-text);
 }
-.all-day .item,
-.all-day .calendar-own-item {
+.all-day .item {
   flex: none;
   height: var(--line);
   white-space: nowrap;
@@ -412,15 +427,14 @@ function tapHour(e: MouseEvent) {
   inset: 0;
   width: 100%;
 }
-.placed {
-  position: absolute;
-}
 // A button else centres what it holds.
 .timed {
   position: absolute;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
+  // Thin, so the smallest box has room for its line.
+  padding-block: 1px;
 }
 .now {
   position: absolute;
@@ -429,5 +443,17 @@ function tapHour(e: MouseEvent) {
   z-index: 1;
   border-top: 2px solid var(--color-danger);
   pointer-events: none;
+
+  // A clock hand's end, within a box's edge and padding.
+  &::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-danger);
+  }
 }
 </style>

@@ -33,11 +33,7 @@ import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
 import { useAction } from "../composables/useAction";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
 import { useCalendarGesture } from "../composables/useCalendarGesture";
-import {
-  tickHabit,
-  tickTodo,
-  useCalendarItems,
-} from "../composables/useCalendarItems";
+import { useCalendarItems } from "../composables/useCalendarItems";
 import { useCalendarView } from "../composables/useCalendarView";
 import { useNow } from "../composables/useNow";
 import { useToday } from "../composables/useToday";
@@ -49,7 +45,6 @@ import {
   DAY_MINUTES,
   DAYS_EACH_WAY,
   dayFromQuery,
-  type Source,
 } from "../dayColumn";
 import {
   type CalendarEvent,
@@ -302,13 +297,6 @@ function openHour(day: string, at: string) {
 function openAllDay(day: string) {
   form.value = { day, at: clockTimeAt(ALL_DAY_START), startsAllDay: true };
 }
-
-function tick(item: Source, done: boolean) {
-  if (item.kind === "todo") return tickTodo(item.task.id, done, today.value);
-  if (item.kind === "journal" && item.habit !== null) {
-    return tickHabit(item.habit.id, item.on, done);
-  }
-}
 </script>
 
 <template>
@@ -411,7 +399,6 @@ function tick(item: Source, done: boolean) {
               @open-all-day="allDayOpen = true"
               @journal-event="openOwn"
               @todo="openTask = $event"
-              @tick="tick"
               @hour="openHour"
               @all-day-tap="openAllDay"
             />
@@ -435,7 +422,6 @@ function tick(item: Source, done: boolean) {
     <PhoneTodoDialog
       v-if="openTask !== null"
       :task="openTask"
-      tickable
       @close="openTask = null"
     />
     <CalendarEventDialog

@@ -3,15 +3,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  boxLines,
   directionOf,
+  type Drag,
+  dragTo,
   hoursAt,
   labelEvery,
   leastMinutes,
-  type Pull,
-  pullTo,
-  runLeft,
   scrollTopFor,
-  startPull,
+  slideLeft,
+  startDrag,
   zoomedHour,
 } from "./calendarGesture";
 
@@ -34,68 +35,76 @@ describe("directionOf", () => {
   });
 });
 
-// A grid 400 px wide: a day takes a pull of 100.
-const follow = (start: Pull, fingers: number[]) => {
-  let pull = start;
+// Columns 100 px wide, the 11th on the left, the 101st the last one there.
+const follow = (start: Drag, points: [number, number][]) => {
+  let drag = start;
 
-  return fingers.map((finger) => {
-    const next = pullTo(pull, finger, 400);
-    pull = next.pull;
-    return [pull.day, Number(next.offset.toFixed(3))];
+  return points.map(([x, y]) => {
+    const next = dragTo(drag, x, y, 100, 100);
+    drag = next.drag;
+    return [drag.way, next.column];
   });
 };
 
-describe("pullTo", () => {
-  const start = startPull(10, 400, 3, 100);
+// A full circle of radius 100 that starts out from 0, 0 at `degrees`.
+const circleFrom = (degrees: number): [number, number][] => {
+  const toPoint = (angle: number): [number, number] => {
+    const radians = (angle * Math.PI) / 180;
+    return [100 * Math.cos(radians), 100 * Math.sin(radians)];
+  };
+  const around = Array.from({ length: 37 }, (_, i) => degrees + i * 10);
 
-  it("springs, tight then looser, and snaps a day at a whole pull", () => {
-    expect(follow(start, [350, 301, 300, 250, 200])).toEqual([
-      [10, 0.087],
-      [10, 0.343],
-      [11, 0],
-      [11, 0.087],
-      [12, 0],
+  return around.map(toPoint);
+};
+
+describe("dragTo", () => {
+  it.each([0, 180])("follows only x all round a circle from %i", (degrees) => {
+    const circle = circleFrom(degrees);
+    const followed = follow(startDrag(0, 0, 10), circle);
+
+    expect(followed).toEqual(circle.map(([x]) => ["sideways", 10 - x / 100]));
+  });
+
+  it.each([90, 270])("never moves the columns from %i", (degrees) => {
+    const followed = follow(startDrag(0, 0, 10), circleFrom(degrees));
+
+    expect(followed).toEqual(Array(37).fill(["vertical", null]));
+  });
+
+  it("is undecided until the finger has moved", () => {
+    expect(follow(startDrag(0, 0, 10), [[4, 0]])).toEqual([[null, null]]);
+  });
+
+  it("crosses as many days as the finger does", () => {
+    expect(follow(startDrag(0, 0, 10), [[-350, 0]])).toEqual([
+      ["sideways", 13.5],
     ]);
   });
 
-  it("counts every day of a finger that jumped", () => {
-    expect(follow(start, [50])).toEqual([[13, 0.087]]);
-  });
+  it("stops at an end, and comes back from there", () => {
+    const points: [number, number][] = [
+      [200, 0],
+      [150, 0],
+    ];
 
-  it("goes back a day at a whole pull back, not at the edge", () => {
-    expect(follow(start, [100, 101, 99, 150, 200, 300, 500])).toEqual([
-      [13, 0],
-      [13, -0],
-      [13, 0],
-      [13, -0.087],
-      [12, 0],
-      [11, 0],
-      [9, 0],
-    ]);
-  });
-
-  it("moves one day at most with a lone column", () => {
-    const alone = startPull(10, 400, 1, 100);
-
-    expect(follow(alone, [300, 50, 150, 250])).toEqual([
-      [11, 0],
-      [11, 0],
-      [10, 0],
-      [9, 0],
-    ]);
-  });
-
-  it("stays at the calendar's ends", () => {
-    expect(follow(startPull(0, 0, 3, 100), [50, 500])).toEqual([
-      [0, 0],
-      [0, 0],
+    expect(follow(startDrag(0, 0, 1), points)).toEqual([
+      ["sideways", 0],
+      ["sideways", 0.5],
     ]);
   });
 });
 
-describe("runLeft", () => {
-  it("is all at the start and nothing after 120 ms", () => {
-    expect([0, 60, 120, 500].map(runLeft)).toEqual([1, 0.25, 0, 0]);
+describe("slideLeft", () => {
+  it("is all at the start and nothing after 300 ms", () => {
+    expect([0, 150, 300, 900].map(slideLeft)).toEqual([1, 0.25, 0, 0]);
+  });
+});
+
+describe("boxLines", () => {
+  it("counts whole lines, one at least", () => {
+    const heights = [20, 33, 34, 48, 64];
+
+    expect(heights.map(boxLines)).toEqual([1, 1, 2, 2, 4]);
   });
 });
 

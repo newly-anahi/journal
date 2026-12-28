@@ -3,12 +3,8 @@
 
 // ============= Tuned on the phone =============
 
-/** The pull one day takes, as a share of the grid's width. */
-const PULL_SHARE = 0.25;
-/** How far of a column a day's whole pull moves them. */
-const SPRING = 0.35;
-/** How long the columns take to run to the day they snapped to. */
-const SNAP_MS = 120;
+/** How long the columns take to slide to a day once let go. */
+const SLIDE_MS = 300;
 
 // ============= Set =============
 
@@ -22,6 +18,10 @@ const FULL_BOX_PX = 48;
 // One line of a title and its border.
 const LEAST_BOX_PX = 20;
 const LABEL_PX = 20;
+/** A box's line of text. */
+export const BOX_LINE_PX = 15;
+// A box's border and padding, above and below together.
+const BOX_EDGE_PX = 4;
 
 const clamp = (value: number, min: number, max: number): number => {
   return Math.min(max, Math.max(min, value));
@@ -49,65 +49,47 @@ export const clampColumn = (
   return clamp(index, 0, count - shown);
 };
 
-export type Pull = {
-  /** The left column held: where letting go leaves it. */
-  day: number;
-  /** The finger's place when the day was taken. */
-  from: number;
-  /** The left columns this swipe can reach. */
-  first: number;
-  last: number;
+/** A finger down on the columns, and the one way it goes. */
+export type Drag = {
+  /** Where it landed. */
+  x: number;
+  y: number;
+  way: "sideways" | "vertical" | null;
+  /** The finger's place and the columns' that sideways counts from. */
+  from: { x: number; column: number };
 };
 
-/** A swipe starting with `left` on the left. A lone column moves one day. */
-export const startPull = (
-  left: number,
-  finger: number,
-  shown: number,
-  count: number,
-): Pull => {
-  const end = count - shown;
-  const first = shown === 1 ? Math.max(0, left - 1) : 0;
-  const last = shown === 1 ? Math.min(end, left + 1) : end;
-
-  return { day: left, from: finger, first, last };
+export const startDrag = (x: number, y: number, column: number): Drag => {
+  return { x, y, way: null, from: { x, column } };
 };
 
 /**
- * The swipe with its finger now at `finger`, and how many columns past the
- * held day they sit. Every day is its own spring, tight and then looser, and a
- * whole pull snaps to the next one.
+ * The drag with its finger now at `x`, `y`, and the left column that puts it
+ * at, in columns, null when they're not to move. Its way is decided once.
+ * Sideways the columns follow the finger one to one, up to `last`.
  */
-export const pullTo = (
-  pull: Pull,
-  finger: number,
-  gridWidth: number,
-): { pull: Pull; offset: number } => {
-  const unit = gridWidth * PULL_SHARE;
-  const { first, last } = pull;
-  let { day, from } = pull;
-  const reaches = (to: number) => to >= first && to <= last;
+export const dragTo = (
+  drag: Drag,
+  x: number,
+  y: number,
+  columnWidth: number,
+  last: number,
+): { drag: Drag; column: number | null } => {
+  const way = drag.way ?? directionOf(x - drag.x, y - drag.y);
+  if (way !== "sideways") return { drag: { ...drag, way }, column: null };
 
   // A finger going left brings later days.
-  let pulled = from - finger;
-  while (Math.abs(pulled) >= unit && reaches(day + Math.sign(pulled))) {
-    day += Math.sign(pulled);
-    from -= Math.sign(pulled) * unit;
-    pulled = from - finger;
-  }
-  // Past the last one nothing moves, and pulling back counts from here.
-  if (!reaches(day + Math.sign(pulled))) {
-    from = finger;
-    pulled = 0;
-  }
-  const offset = Math.sign(pulled) * SPRING * (pulled / unit) ** 2;
+  const wanted = drag.from.column + (drag.from.x - x) / columnWidth;
+  const column = clamp(wanted, 0, last);
+  // Past an end nothing moves, and coming back counts from there.
+  const from = column === wanted ? drag.from : { x, column };
 
-  return { pull: { day, from, first, last }, offset };
+  return { drag: { ...drag, way, from }, column };
 };
 
-/** The share of a run still to go, `elapsed` ms after it began. */
-export const runLeft = (elapsed: number): number => {
-  return (1 - clamp(elapsed / SNAP_MS, 0, 1)) ** 2;
+/** The share of a slide still to go, `elapsed` ms after it began. */
+export const slideLeft = (elapsed: number): number => {
+  return (1 - clamp(elapsed / SLIDE_MS, 0, 1)) ** 2;
 };
 
 // ============= Zooming =============
@@ -148,6 +130,14 @@ export const leastMinutes = (hour: number): number => {
   const height = clamp(hour * 0.75, LEAST_BOX_PX, FULL_BOX_PX);
 
   return (height / hour) * 60;
+};
+
+/** The lines of text a box `height` px tall holds whole, one at least. */
+export const boxLines = (height: number): number => {
+  // Nudged, as a height worked out from minutes can fall a hair short.
+  const lines = Math.floor((height - BOX_EDGE_PX + 0.01) / BOX_LINE_PX);
+
+  return Math.max(1, lines);
 };
 
 /** Every how many hours the gutter has room for a label. */

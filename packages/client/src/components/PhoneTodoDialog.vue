@@ -17,7 +17,6 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { Task, UpdateTaskBody } from "../api";
 import { type ChecklistItem, serializeChecklist } from "../checklist";
 import { useAction } from "../composables/useAction";
-import { tickTodo } from "../composables/useCalendarItems";
 import { useNotifications } from "../composables/useNotifications";
 import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
 import { clockTimeAt } from "../dates";
@@ -40,16 +39,11 @@ const DAY_CHOICES: { value: DayChoice; label: string }[] = [
 
 // A todo to edit, or none and the day a new one starts on.
 // Mounted only while open.
-const props = defineProps<{
-  task?: Task;
-  day?: string;
-  /** Has a "Done" of its own, saved at once. */
-  tickable?: boolean;
-}>();
+const props = defineProps<{ task?: Task; day?: string }>();
 
 const emit = defineEmits<{ close: []; added: [task: Task] }>();
 
-const { tasks, createTask, latestTask, saveTask, removeTask } = useTasks();
+const { createTask, latestTask, saveTask, removeTask } = useTasks();
 const { askToRing } = useNotifications();
 const { error, attemptOnce } = useAction();
 
@@ -176,14 +170,6 @@ function addTime() {
   end.value = endAfter(time.value, NEW_MINUTES);
   hasTime.value = true;
 }
-
-// ============= Done =============
-
-const isTicked = computed(() => {
-  const task = tasks.value.find((t) => t.id === id) ?? props.task;
-
-  return task !== undefined && latestTask(task).done_date !== null;
-});
 
 // ============= Repeat =============
 
@@ -362,20 +348,6 @@ async function remove() {
     @save="save"
     @close="emit('close')"
   >
-    <!-- Stops here: a tick is saved at once, nothing to discard. -->
-    <div v-if="tickable" @click.stop @input.stop>
-      <ListRow>
-        <template #start>
-          <PhoneTick
-            :checked="isTicked"
-            label="Done"
-            @change="tickTodo(id, $event, dayFromNow(0))"
-          />
-        </template>
-        Done
-      </ListRow>
-    </div>
-
     <Field label="Todo">
       <TextInput v-model="text" />
     </Field>
