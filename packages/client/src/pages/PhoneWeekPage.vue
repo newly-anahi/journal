@@ -4,6 +4,7 @@ import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
+import PhoneLoading from "../components/PhoneLoading.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneWeekDays from "../components/PhoneWeekDays.vue";
 import PhoneWeekHabits from "../components/PhoneWeekHabits.vue";
@@ -81,10 +82,7 @@ const lastWeekNote = computed(() =>
   weekNotes.weekNoteOf(shiftWeek(week.value, -1)),
 );
 const showLastWeekNote = computed(
-  () =>
-    !ready.value ||
-    weekNotesFailure.value !== null ||
-    lastWeekNote.value.trim() !== "",
+  () => weekNotesFailure.value !== null || lastWeekNote.value.trim() !== "",
 );
 
 // ============= Scroll =============
@@ -99,19 +97,18 @@ watch(week, () => {
 
 <template>
   <PhoneScreen ref="screen" class="phone-week" :ready="ready">
-    <Section v-if="showLastWeekNote" title="You wanted to change">
-      <template v-if="ready">
+    <PhoneLoading v-if="!ready" />
+    <template v-else>
+      <Section v-if="showLastWeekNote" title="You wanted to change">
         <PhoneLoadFailure
           v-if="weekNotesFailure !== null"
           :message="`The week's note didn't load: ${weekNotesFailure}`"
           :retry="weekNotes.loadWeekNotes"
         />
         <p v-else class="last-week-note">{{ lastWeekNote }}</p>
-      </template>
-    </Section>
+      </Section>
 
-    <Section v-if="!isToCome" title="Habits">
-      <template v-if="ready">
+      <Section v-if="!isToCome" title="Habits">
         <PhoneLoadFailure
           v-if="habitsFailure !== null"
           :message="`Habits didn't load: ${habitsFailure}`"
@@ -123,11 +120,9 @@ watch(week, () => {
           :is-this-week="isThisWeek"
           :today="today"
         />
-      </template>
-    </Section>
+      </Section>
 
-    <Section title="Days">
-      <template v-if="ready">
+      <Section title="Days">
         <PhoneLoadFailure
           v-if="tasksFailure !== null"
           :message="`Todos didn't load: ${tasksFailure}`"
@@ -139,21 +134,16 @@ watch(week, () => {
           :retry="loadEntries"
         />
         <PhoneWeekDays :week="week" :today="today" />
-      </template>
-    </Section>
+      </Section>
 
-    <PhoneWeekNote
-      v-if="!isToCome"
-      :key="week"
-      :week-start="week"
-      :ready="ready"
-    >
-      <PhoneLoadFailure
-        v-if="weekNotesFailure !== null"
-        :message="`The week's note didn't load: ${weekNotesFailure}`"
-        :retry="weekNotes.loadWeekNotes"
-      />
-    </PhoneWeekNote>
+      <PhoneWeekNote v-if="!isToCome" :key="week" :week-start="week">
+        <PhoneLoadFailure
+          v-if="weekNotesFailure !== null"
+          :message="`The week's note didn't load: ${weekNotesFailure}`"
+          :retry="weekNotes.loadWeekNotes"
+        />
+      </PhoneWeekNote>
+    </template>
   </PhoneScreen>
 </template>
 

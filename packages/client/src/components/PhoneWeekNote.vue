@@ -8,7 +8,7 @@ import PhoneSaveStatus from "./PhoneSaveStatus.vue";
 // loaded: text typed before would go under the stored one.
 // Keyed by week by the parent: the week is read once.
 // The slot goes above the box.
-const props = defineProps<{ weekStart: string; ready: boolean }>();
+const props = defineProps<{ weekStart: string }>();
 
 const { loaded } = useWeekNotes();
 const { text, pending, error, flush } = useWeekNoteBox(props.weekStart);
@@ -17,22 +17,19 @@ const { text, pending, error, flush } = useWeekNoteBox(props.weekStart);
 <template>
   <div class="phone-week-note">
     <Section title="What to change next week">
-      <template v-if="ready">
-        <slot />
-        <GrowingText
-          v-model="text"
-          plain
-          serif
-          aria-label="What to change next week"
-          placeholder="One thing"
-          :disabled="!loaded"
-          @blur="flush"
-        />
-      </template>
+      <slot />
+      <GrowingText
+        v-model="text"
+        plain
+        serif
+        aria-label="What to change next week"
+        placeholder="One thing"
+        :disabled="!loaded"
+        @blur="flush"
+      />
     </Section>
     <!-- Its line is kept under the card, so nothing moves while typing. -->
     <PhoneSaveStatus
-      v-if="ready"
       class="status"
       :pending="pending"
       :failed="error !== null"

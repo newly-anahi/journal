@@ -7,7 +7,7 @@ import {
   SquareCheck,
   StickyNote,
 } from "lucide-vue-next";
-import { type Component, computed, ref, useTemplateRef, watch } from "vue";
+import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import NotificationList from "../components/NotificationList.vue";
@@ -55,13 +55,6 @@ const place = computed(() =>
   shown.value === "lessons" ? "notes" : shown.value,
 );
 
-// Another list opens at its top.
-const screen = useTemplateRef("screen");
-watch(shown, () => {
-  const scroller = screen.value?.scroller;
-  if (scroller) scroller.scrollTop = 0;
-});
-
 // A tap, a swipe and a link all count as using it.
 const lastList = useLastList();
 watch(
@@ -73,8 +66,8 @@ watch(
   { immediate: true },
 );
 
-// Set by the list shown: each loads itself.
-const ready = ref(false);
+// The list that's in: each loads itself, and says so.
+const readyList = ref<string | null>(null);
 
 // Replaces: Back leaves the tab, not the switch, and goes where it would.
 function show(list: string) {
@@ -84,7 +77,11 @@ function show(list: string) {
 </script>
 
 <template>
-  <PhoneScreen ref="screen" class="phone-lists" :ready="ready">
+  <PhoneScreen
+    class="phone-lists"
+    :place="`list:${shown}`"
+    :ready="readyList === shown"
+  >
     <!-- Over what swipes and scrolls, so it stands still. -->
     <Teleport defer to="#phone-switch-slot">
       <div class="list-switch">
@@ -105,14 +102,23 @@ function show(list: string) {
       @update:model-value="show"
     />
     <template v-if="shown === 'habits'">
-      <PhoneHabitList @ready="ready = true" />
+      <PhoneHabitList @ready="readyList = shown" />
       <NotificationList v-if="reminderAvailable" />
     </template>
-    <PhoneSetList v-else-if="shown === 'questions'" @ready="ready = true" />
-    <PhoneBucketList v-else-if="shown === 'bucket'" @ready="ready = true" />
-    <PhoneNoteList v-else-if="shown === 'notes'" @ready="ready = true" />
-    <PhoneLessonList v-else-if="shown === 'lessons'" @ready="ready = true" />
-    <PhoneTodoGroups v-else @ready="ready = true" />
+    <PhoneSetList
+      v-else-if="shown === 'questions'"
+      @ready="readyList = shown"
+    />
+    <PhoneBucketList
+      v-else-if="shown === 'bucket'"
+      @ready="readyList = shown"
+    />
+    <PhoneNoteList v-else-if="shown === 'notes'" @ready="readyList = shown" />
+    <PhoneLessonList
+      v-else-if="shown === 'lessons'"
+      @ready="readyList = shown"
+    />
+    <PhoneTodoGroups v-else @ready="readyList = shown" />
   </PhoneScreen>
 </template>
 

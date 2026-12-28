@@ -40,6 +40,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Never from a text box being typed in, nor with a dialog open
   - What a finger drags sideways on those screens, like a voice note's player, opts out with `data-own-swipe`
   - What leaving would stop holds every swipe with `data-busy`: a voice note being recorded or turned into text
+- A day, one to come and Week show only the bar on top until every part is in or failed, then all at once
+- A day and a list open where they were left, however they're reached. Any other screen does only on Back
+  - A tap on a tab, a new date and Lock forget every place. They're kept in memory only
 - A day is one screen: its name, to do, habits, bucket list, questions, a lesson, the diary with its voice notes and photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do or habits when it has none
   - The bucket list shows only once something was ticked off it that day, today too. Ticking and adding happen in Lists
@@ -65,6 +68,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - On today, one line under the name for the next thing with a time in the calendar that starts before midnight and isn't done. It opens the calendar
     - The day waits at most a second for it. After that it says "Loading calendar..." until the answer is in
     - Any of it failed to load: the line says so. Events Android doesn't allow are left out without a word
+    - Once there it stays, and says "Nothing more today" when nothing is left. Not there as Today opens, it comes in later only to say the calendar didn't load
+      - Back after half an hour, it's decided again
 - A day to come is a screen of its own: its todos alone, and a button to that day in the calendar
   - A tick there is dated today
   - It turns into the day's screen when the day arrives
@@ -73,7 +78,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A week to come has only last week's note and its days
   - A past week, and each day of it, lists the habits it asked for or saw done: a new habit didn't fail in old weeks
 - Lists: todos, habits with the notifications under them, question sets, the bucket list, notes and lessons, each added and edited here. A tick counts for today
-  - Five places in one row: notes and lessons, still two lists, share one, with a switch on top
+  - Five places in one row, which stands still over what swipes and scrolls. Notes and lessons, still two lists, share one, with a switch on top
+    - The tab opens the list used last, kept on the device
   - A note is one text, its first line its name. Its screen has a box for the name, up to the first line break, and one for the rest. Both save as they're typed
     - Saved blank, it's deleted, and its bin does just that: a delete is a draft too, kept until it works
       - What another device added to it since stays

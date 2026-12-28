@@ -35,6 +35,7 @@ import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekOf } from "../dates";
 import { dayFromQuery } from "../dayColumn";
 import { litTab } from "../phoneRoutes";
+import { startOver } from "../places";
 import { type Beside, sidesOf } from "../screenSwipe";
 import { weekFromQuery, weekStartOf } from "../weekReview";
 
@@ -141,8 +142,10 @@ function tabLocation(name: string) {
   return { name, params: { date: today.value } };
 }
 
-// The columns' address may not change: they're told of the tap.
+// Even one that leaves the address as it was starts at the top.
+// The columns' address may not change either: they're told of the tap.
 function onTab(name: string) {
+  startOver();
   if (name === "phone-calendar" && route.name === name) retap();
 }
 </script>

@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { IconButton, ListRow, Section } from "@journal/ui-common";
 import { DateTime } from "luxon";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  ref,
-  useTemplateRef,
-  watch,
-} from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Lesson } from "../api";
@@ -23,6 +16,7 @@ import PhoneDaySection from "../components/PhoneDaySection.vue";
 import PhoneDayTodos from "../components/PhoneDayTodos.vue";
 import PhoneLessonDialog from "../components/PhoneLessonDialog.vue";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
+import PhoneLoading from "../components/PhoneLoading.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import RoseIcon from "../components/RoseIcon.vue";
 import { onAppReturn } from "../composables/useAppReturn";
@@ -46,9 +40,6 @@ import { loadAhead } from "../loadAhead";
 import { lessonOf } from "../lessons";
 import { onThisDay } from "../onThisDay";
 import PhoneQuestionPage from "./PhoneQuestionPage.vue";
-
-// A faster load says nothing, so the word never flashes.
-const LOADING_AFTER_MS = 400;
 
 // One day, keyed by date. A question opens over it, so the day stays as it was.
 const route = useRoute();
@@ -264,25 +255,16 @@ watch(
   { immediate: true },
 );
 
-const isSlow = ref(false);
-const slowTimer = setTimeout(() => (isSlow.value = true), LOADING_AFTER_MS);
-onBeforeUnmount(() => clearTimeout(slowTimer));
-
 // ============= Scroll =============
 
 const screen = useTemplateRef("screen");
-let scrollTop = 0;
 
-function onScroll() {
-  if (!isQuestion.value) scrollTop = screen.value?.scroller?.scrollTop ?? 0;
-}
-
+// Hidden under a question, the screen loses its place.
 watch(isQuestion, async (question) => {
   if (question) return;
 
   await nextTick();
-  const scroller = screen.value?.scroller;
-  if (scroller) scroller.scrollTop = scrollTop;
+  screen.value?.putBack();
 });
 
 // ============= A tapped notification =============
@@ -337,101 +319,101 @@ watch(
       v-show="!isQuestion || !ready"
       ref="screen"
       class="day"
+      :place="`day:${date}`"
       :ready="ready"
-      @scroll.passive="onScroll"
     >
-      <div class="day-name">
+      <PhoneLoading v-if="!ready" />
+      <!-- Hidden, not left out: its parts load, and say when they're in. -->
+      <div v-show="ready">
         <PhoneDayName :date="date" />
-        <!-- Over the name's row, so nothing moves when it goes. -->
-        <p v-if="!ready && isSlow" class="loading" role="status">Loading...</p>
-      </div>
-      <PhoneDayNext
-        v-if="isToday"
-        :date="date"
-        :ready="ready"
-        @settled="nextSettled = true"
-      />
-      <PhoneDayTodos
-        :date="date"
-        :today="today"
-        :ready="ready"
-        @settled="todosSettled = true"
-      />
-      <PhoneDayHabits
-        :date="date"
-        :today="today"
-        :ready="ready"
-        @settled="habitsSettled = true"
-      />
-      <PhoneDayBucket
-        :date="date"
-        :today="today"
-        :ready="ready"
-        @settled="bucketSettled = true"
-      />
-
-      <PhoneDaySection
-        title="Questions"
-        all="All questions"
-        list="questions"
-        :is-today="isToday"
-        :ready="ready"
-        :is-empty="false"
-        :failure="
-          !isHeld
-            ? null
-            : questionsFailure === null
-              ? 'Loading...'
-              : `Questions didn't load: ${questionsFailure}`
-        "
-        :retry="retryQuestions"
-      >
-        <PhoneAddSet
-          v-if="questions.sets.length === 0 && questions.others.length === 0"
-        />
-        <PhoneDayQuestions
-          v-else
+        <PhoneDayNext
+          v-if="isToday"
           :date="date"
-          :sets="questions.sets"
-          :others="questions.others"
+          :ready="ready"
+          @settled="nextSettled = true"
         />
-      </PhoneDaySection>
+        <PhoneDayTodos
+          :date="date"
+          :today="today"
+          :ready="ready"
+          @settled="todosSettled = true"
+        />
+        <PhoneDayHabits
+          :date="date"
+          :today="today"
+          :ready="ready"
+          @settled="habitsSettled = true"
+        />
+        <PhoneDayBucket
+          :date="date"
+          :today="today"
+          :ready="ready"
+          @settled="bucketSettled = true"
+        />
 
-      <Section v-if="ready && lesson" class="lesson">
-        <ListRow opens @open="openedLesson = lesson">
-          <template #start>
-            <RoseIcon name="sprig" :size="20" class="sprig" />
-          </template>
-          <span class="lesson-text">{{ lesson.text }}</span>
-        </ListRow>
-      </Section>
-
-      <Section title="Diary">
-        <template v-if="ready">
-          <PhoneLoadFailure
-            v-if="diaryFailure !== null"
-            :message="`The diary didn't load: ${diaryFailure}`"
-            :retry="loadEntries"
-          />
-          <PhoneDayDiary v-else :date="date" :shown="!isQuestion" />
-        </template>
-      </Section>
-
-      <p v-if="ready && pastDays.length > 0" class="on-this-day">
-        <span>On this day:</span>
-        <RouterLink
-          v-for="past in pastDays"
-          :key="past.date"
-          :to="{
-            name: 'phone-day',
-            params: { date: past.date },
-            query: { from: 'day' },
-          }"
-          class="link"
+        <PhoneDaySection
+          title="Questions"
+          all="All questions"
+          list="questions"
+          :is-today="isToday"
+          :ready="ready"
+          :is-empty="false"
+          :failure="
+            !isHeld
+              ? null
+              : questionsFailure === null
+                ? 'Loading...'
+                : `Questions didn't load: ${questionsFailure}`
+          "
+          :retry="retryQuestions"
         >
-          {{ past.label }}
-        </RouterLink>
-      </p>
+          <PhoneAddSet
+            v-if="questions.sets.length === 0 && questions.others.length === 0"
+          />
+          <PhoneDayQuestions
+            v-else
+            :date="date"
+            :sets="questions.sets"
+            :others="questions.others"
+          />
+        </PhoneDaySection>
+
+        <Section v-if="ready && lesson" class="lesson">
+          <ListRow opens @open="openedLesson = lesson">
+            <template #start>
+              <RoseIcon name="sprig" :size="20" class="sprig" />
+            </template>
+            <span class="lesson-text">{{ lesson.text }}</span>
+          </ListRow>
+        </Section>
+
+        <Section title="Diary">
+          <template v-if="ready">
+            <PhoneLoadFailure
+              v-if="diaryFailure !== null"
+              :message="`The diary didn't load: ${diaryFailure}`"
+              :retry="loadEntries"
+            />
+            <PhoneDayDiary v-else :date="date" :shown="!isQuestion" />
+          </template>
+        </Section>
+
+        <p v-if="ready && pastDays.length > 0" class="on-this-day">
+          <span>On this day:</span>
+          <RouterLink
+            v-for="past in pastDays"
+            :key="past.date"
+            :to="{
+              name: 'phone-day',
+              params: { date: past.date },
+              query: { from: 'day' },
+            }"
+            class="link"
+          >
+            {{ past.label }}
+          </RouterLink>
+        </p>
+      </div>
     </PhoneScreen>
 
     <PhoneLessonDialog
@@ -467,20 +449,6 @@ watch(
 }
 .sprig {
   color: var(--color-flower);
-}
-.day-name {
-  position: relative;
-}
-.loading {
-  @include p.note;
-  position: absolute;
-  top: 0;
-  right: 0.25rem;
-  display: flex;
-  align-items: center;
-  height: 44px;
-  margin: 0;
-  pointer-events: none;
 }
 .on-this-day {
   display: flex;

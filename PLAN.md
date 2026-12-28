@@ -443,6 +443,13 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - What shows from memory is asked for again behind it
   - A load ahead that fails says nothing: the screen asks again when opened
   - Nothing of it is stored by the app: Lock and a lost session drop it
+- A day, one to come and Week show nothing under the header until all of it is in, then the whole screen
+  - "Loading..." after 0.4 seconds. No heading stands over an empty card
+  - A part that failed says so in its place, with "Try again", and holds nothing else up
+- A day and a list open where they were left, by a swipe, an arrow, Back or a link
+  - A tab's tap starts at the top and forgets every place. So do a new date and Lock
+  - Week and Month start at the top. Back from what was opened over any screen finds it as it was
+  - Places are held in memory alone
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was
 - A form fills the screen and stands still: its title on top, its fields scrolling, its buttons under them, above the keyboard

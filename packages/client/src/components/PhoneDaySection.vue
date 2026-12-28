@@ -22,7 +22,7 @@ defineProps<{
 
 <template>
   <Section
-    v-show="isToday || !ready || !isEmpty || failure !== null"
+    v-show="isToday || !isEmpty || failure !== null"
     class="phone-day-section"
     :title="title"
   >

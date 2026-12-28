@@ -8,13 +8,20 @@ import {
   type RouteLocationNormalized,
 } from "vue-router";
 
-// A screen's scroller. Keeps its place while another screen is open over it.
+import { keepPlace, placeOf, tabTaps, takePlace } from "../places";
+
+// A screen's scroller. With a `place` it opens where that was left, however it
+// is come to. Without, only Back from a screen opened over it does.
 const props = withDefaults(
   defineProps<{
     /** Whether the content shows: the kept place is put back once it does. */
     ready?: boolean;
+    /** Names what's shown, like a day or a list. */
+    place?: string;
+    /** Its owner scrolls it, a tab's tap included. */
+    scrollsItself?: boolean;
   }>(),
-  { ready: true },
+  { ready: true, place: undefined },
 );
 
 const scroller = useTemplateRef("scroller");
@@ -22,19 +29,45 @@ const scroller = useTemplateRef("scroller");
 const route = useRoute();
 // The router's number for this screen's history entry.
 const position: unknown = window.history.state?.position;
-const kept = window.history.state?.keptScroll as
-  { path: string; top: number } | undefined;
+const entryPlace = (path: string) => `entry:${position} ${path}`;
 let restored = false;
 
+/** Puts the named place back, as after the screen was hidden. */
+function putBack() {
+  if (props.place === undefined || !scroller.value) return;
+
+  scroller.value.scrollTop = placeOf(props.place);
+}
+
+// In the frame that shows the content, so nothing is seen to jump.
 function restore() {
   if (restored || !props.ready || !scroller.value) return;
 
   restored = true;
-  if (kept?.path === route.fullPath) scroller.value.scrollTop = kept.top;
+  if (props.place !== undefined) return putBack();
+
+  const top = takePlace(entryPlace(route.fullPath));
+  if (top > 0) scroller.value.scrollTop = top;
 }
 
 onMounted(restore);
-watch(() => props.ready, restore, { flush: "post" });
+// Another place in the same scroller, like the next list.
+watch(
+  () => props.place,
+  () => (restored = false),
+);
+watch([() => props.ready, () => props.place], restore, { flush: "post" });
+
+// Only once put back: what shows before would overwrite it.
+function onScroll() {
+  if (!restored || props.place === undefined || !scroller.value) return;
+
+  keepPlace(props.place, scroller.value.scrollTop);
+}
+
+watch(tabTaps, () => {
+  if (!props.scrollsItself && scroller.value) scroller.value.scrollTop = 0;
+});
 
 // What one screen opens of another says `from`; a tab tap doesn't.
 const opensOver = (to: RouteLocationNormalized): boolean => {
@@ -46,25 +79,22 @@ const opensOver = (to: RouteLocationNormalized): boolean => {
   );
 };
 
-// The router restores no scroll inside the layout: kept on the history entry.
+// The router restores no scroll inside the layout.
 const keep: NavigationGuard = (to, from) => {
+  if (props.place !== undefined) return;
   // On Back the entry is already the next screen's.
   if (!opensOver(to) || window.history.state?.position !== position) return;
 
-  const keptScroll = {
-    path: from.fullPath,
-    top: scroller.value?.scrollTop ?? 0,
-  };
-  window.history.replaceState({ ...window.history.state, keptScroll }, "");
+  keepPlace(entryPlace(from.fullPath), scroller.value?.scrollTop ?? 0);
 };
 onBeforeRouteLeave(keep);
 onBeforeRouteUpdate(keep);
 
-defineExpose({ scroller });
+defineExpose({ scroller, putBack });
 </script>
 
 <template>
-  <div ref="scroller" class="phone-screen">
+  <div ref="scroller" class="phone-screen" @scroll.passive="onScroll">
     <slot />
   </div>
 </template>

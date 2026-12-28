@@ -6,6 +6,7 @@ import { useRouter } from "vue-router";
 
 import type { Task } from "../api";
 import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
+import PhoneLoading from "../components/PhoneLoading.vue";
 import PhoneNewTodoRow from "../components/PhoneNewTodoRow.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneTodoDialog from "../components/PhoneTodoDialog.vue";
@@ -57,14 +58,15 @@ const opened = ref<Task | null>(null);
         <Icon :icon="Calendar" :size="22" />
       </IconButton>
     </Teleport>
-    <PhoneScreen>
-      <Section title="To do">
+    <PhoneScreen :place="`day:${date}`" :ready="ready">
+      <PhoneLoading v-if="!ready" />
+      <Section v-else title="To do">
         <PhoneLoadFailure
           v-if="failure !== null"
           :message="`Todos didn't load: ${failure}`"
           :retry="retry"
         />
-        <template v-else-if="ready">
+        <template v-else>
           <PhoneTodoRow
             v-for="task in todos"
             :key="task.id"

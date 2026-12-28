@@ -472,6 +472,7 @@ watch(
       <PhoneScreen
         ref="screen"
         class="grid"
+        scrolls-itself
         :class="{ 'all-day-open': allDayOpen }"
         :style="{
           '--days': shown,
