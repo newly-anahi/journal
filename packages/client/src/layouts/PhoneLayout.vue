@@ -25,6 +25,7 @@ import { useKeyboardOpen } from "../composables/useKeyboardOpen";
 import { trackTaps } from "../composables/useNotificationTap";
 import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
+import { useTimeBox } from "../composables/useTimeBox";
 import { useToday } from "../composables/useToday";
 import { formatHeaderDay, formatWeekOf } from "../dates";
 import { dayFromQuery } from "../dayColumn";
@@ -40,6 +41,7 @@ const today = useToday();
 const { unreachable } = useConnection();
 const keyboardOpen = useKeyboardOpen();
 const back = usePhoneBack();
+const { dropBox } = useTimeBox();
 const { view, retap, leftDay } = useCalendarView();
 
 trackReturns();
@@ -47,7 +49,7 @@ trackNotifications();
 trackTaps();
 
 // Android's Back asks the page. False sends the app to the background.
-window.journalBack = () => closeTop() || back();
+window.journalBack = () => closeTop() || dropBox() || back();
 onBeforeUnmount(() => {
   delete window.journalBack;
 });

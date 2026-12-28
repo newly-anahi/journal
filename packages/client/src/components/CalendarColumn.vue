@@ -8,7 +8,6 @@ import {
   DAY_MINUTES,
   dayItems,
   eventColor,
-  hourAt,
   isItemDone,
   itemTitle,
   type Journal,
@@ -16,7 +15,6 @@ import {
   type TimedItem,
 } from "../dayColumn";
 import {
-  clockTimeAt,
   clockTimeOf,
   formatDayOfMonth,
   formatFullDay,
@@ -25,6 +23,7 @@ import {
 import type { JournalNotification } from "../notifications";
 import { endAfter } from "../notificationEnd";
 import type { CalendarEvent } from "../shell";
+import { tappedStart } from "../timeBox";
 import CalendarBoxText from "./CalendarBoxText.vue";
 
 // Where a screen reader's tap starts on a day to come.
@@ -52,8 +51,8 @@ const emit = defineEmits<{
   journalEvent: [journalEvent: JournalEvent, on: string];
   todo: [task: Task];
   notification: [notification: JournalNotification];
-  /** An empty hour. */
-  hour: [date: string, time: string];
+  /** An empty place, `start` minutes into the day. */
+  hour: [date: string, start: number, isPlaced: boolean];
   /** The empty part of the opened all-day strip. */
   allDayTap: [date: string];
 }>();
@@ -174,11 +173,11 @@ const unplacedHour = () => {
 function tapHour(e: MouseEvent) {
   const isPlaced = e.detail > 0;
   const hours = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  const hour = isPlaced
-    ? hourAt(e.clientY - hours.top, hours.height)
-    : unplacedHour();
+  const start = isPlaced
+    ? tappedStart(e.clientY - hours.top, hours.height)
+    : unplacedHour() * 60;
 
-  emit("hour", props.date, clockTimeAt(hour * 60));
+  emit("hour", props.date, start, isPlaced);
 }
 </script>
 

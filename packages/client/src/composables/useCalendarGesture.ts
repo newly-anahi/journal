@@ -43,6 +43,11 @@ type Touching =
 
 const isHour = (value: string): value is string => Number(value) > 0;
 
+// A finger that landed on the box for a new thing: the box's alone.
+const isOnBox = (touch: Touch): boolean => {
+  return (touch.target as Element).closest(".calendar-time-box") !== null;
+};
+
 const spreadOf = (a: Touch, b: Touch): number => {
   return Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
 };
@@ -185,17 +190,27 @@ export function useCalendarGesture(grid: {
 
   // ============= Touches =============
 
+  // A slide still going stops where it is.
+  const catchSlide = () => {
+    if (frame === 0) return;
+
+    cancelAnimationFrame(frame);
+    frame = 0;
+    caught = true;
+    eatsTap = true;
+  };
+
   const onTouchStart = (e: TouchEvent) => {
+    if ([...e.touches].some(isOnBox)) {
+      // Nothing moves under it. The slide goes on once it lifts.
+      if (e.touches.length === 1) catchSlide();
+      return;
+    }
+
     const [first, second] = e.touches;
     if (first !== undefined && second === undefined) {
       const { identifier: finger, clientX: x, clientY: y } = first;
-      // A slide still going stops where it is.
-      if (frame !== 0) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-        caught = true;
-        eatsTap = true;
-      }
+      catchSlide();
       const landed = columnShown();
       touch = {
         mode: "drag",

@@ -330,10 +330,3 @@ export const nextTimed = (
 export const eventColor = (color: string | null): string | undefined => {
   return color !== null && COLOR_PATTERN.test(color) ? color : undefined;
 };
-
-/** The hour, 0 to 23, at `offset` down a day's hours drawn `height` tall. */
-export const hourAt = (offset: number, height: number): number => {
-  const hour = Math.floor((offset / height) * 24);
-
-  return Math.min(23, Math.max(0, hour));
-};

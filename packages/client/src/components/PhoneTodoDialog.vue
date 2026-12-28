@@ -57,6 +57,8 @@ const props = defineProps<{
   day?: string;
   /** A new one starts with a time here. */
   at?: string;
+  /** A new one's end, else an hour after it starts. */
+  end?: string;
   /** What a new one shares with the other kinds. */
   item?: NewItem;
 }>();
@@ -186,7 +188,9 @@ const firstTime =
 
 const hasTime = ref(startTiming !== null || props.at !== undefined);
 const time = ref(firstTime);
-const end = ref(endAfter(firstTime, startTiming?.minutes ?? NEW_MINUTES));
+const end = ref(
+  props.end ?? endAfter(firstTime, startTiming?.minutes ?? NEW_MINUTES),
+);
 // Minutes before the start, null for no ring.
 const before = ref(startTiming === null ? 0 : startTiming.notify_minutes);
 

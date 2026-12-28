@@ -9,7 +9,6 @@ import {
   dayFromQuery,
   dayItems,
   eventColor,
-  hourAt,
   itemTitle,
   type Journal,
   nextTimed,
@@ -453,16 +452,6 @@ describe("a todo's time", () => {
 
   it("isn't drawn without one", () => {
     expect(drawn(TODAY, todo({ timing: null }))).toEqual([]);
-  });
-});
-
-describe("hourAt", () => {
-  it("gives the hour under a point, inside the day", () => {
-    const offsets = [-1, 0, 63, 64, 1535, 1536];
-
-    expect(offsets.map((offset) => hourAt(offset, 1536))).toEqual([
-      0, 0, 0, 1, 23, 23,
-    ]);
   });
 });
 

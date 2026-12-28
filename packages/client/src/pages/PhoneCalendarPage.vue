@@ -11,6 +11,7 @@ import { ChevronDown, ChevronUp } from "lucide-vue-next";
 import { DateTime, Duration } from "luxon";
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -26,6 +27,8 @@ import { clampColumn, isDrawn, labelEvery } from "../calendarGesture";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
 import CalendarNewDialog from "../components/CalendarNewDialog.vue";
+import CalendarTimeBox from "../components/CalendarTimeBox.vue";
+import CalendarTimeBoxBar from "../components/CalendarTimeBoxBar.vue";
 import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
 import EventDialog from "../components/EventDialog.vue";
 import NotificationDialog from "../components/NotificationDialog.vue";
@@ -39,6 +42,7 @@ import { useCalendarItems } from "../composables/useCalendarItems";
 import { useCalendarView } from "../composables/useCalendarView";
 import { useTappedPlace } from "../composables/useNotificationTap";
 import { useNow } from "../composables/useNow";
+import { useTimeBox } from "../composables/useTimeBox";
 import { useToday } from "../composables/useToday";
 import { clockTimeAt, formatHourLabel } from "../dates";
 import {
@@ -55,6 +59,7 @@ import {
   calendarEventsAvailable,
   openAppSettings,
 } from "../shell";
+import { boxAt, dateUnder, scrollToShow, type TimeBox } from "../timeBox";
 
 // The phone's events and the journal's own, a column a day.
 
@@ -273,6 +278,8 @@ watch(
     const shift = left.value === DAYS_EACH_WAY ? 0 : Math.round(moved.days);
     moveTo(Math.max(0, left.value - shift));
     nameLeft();
+    // A day gone takes no box.
+    if (box.value !== null && box.value.date < now) dropBox();
     calendar?.load();
   },
   { flush: "post" },
@@ -285,8 +292,13 @@ const openTask = ref<Task | null>(null);
 const openNotification = ref<JournalNotification | null>(null);
 // The event tapped, and the day of it.
 const form = ref<{ event: JournalEvent; on: string; at: string } | null>(null);
-// Where a new thing starts.
-type Start = { day: string; at: string; startsAllDay?: boolean };
+// Where a new thing starts, and ends.
+type Start = {
+  day: string;
+  at: string;
+  end?: string;
+  startsAllDay?: boolean;
+};
 const adding = ref<Start | null>(null);
 
 function openOwn(event: JournalEvent, on: string) {
@@ -294,12 +306,84 @@ function openOwn(event: JournalEvent, on: string) {
   form.value = { event, on, at };
 }
 
-function openHour(day: string, at: string) {
-  adding.value = { day, at };
-}
-
 function openAllDay(day: string) {
   adding.value = { day, at: clockTimeAt(ALL_DAY_START), startsAllDay: true };
+}
+
+// ============= The box for a new thing =============
+
+const { box, dropBox } = useTimeBox();
+const boxBar = useTemplateRef("boxBar");
+
+onBeforeUnmount(dropBox);
+
+// Whatever opens takes the box with it.
+watch(
+  () =>
+    openEvent.value ??
+    openTask.value ??
+    openNotification.value ??
+    form.value ??
+    adding.value,
+  (opened) => {
+    if (opened !== null) dropBox();
+  },
+);
+
+// Scrolls just enough, where the bar or the screen's end hides it.
+const showBox = ({ start, end }: TimeBox) => {
+  const scroller = screen.value?.scroller;
+  const corner = scroller?.querySelector<HTMLElement>(".corner");
+  if (!scroller || !corner) return;
+
+  const head = corner.offsetHeight;
+  const downAt = (minutes: number) => head + (minutes / 60) * hourHeight.value;
+  scroller.scrollTop = scrollToShow({
+    scrollTop: scroller.scrollTop,
+    height: scroller.clientHeight,
+    head,
+    top: downAt(start),
+    bottom: downAt(end),
+  });
+};
+
+// A tap on an empty place: a new box, or the one there moved, its length kept.
+async function drawBox(date: string, start: number, isPlaced: boolean) {
+  const length = box.value ? box.value.end - box.value.start : undefined;
+  const drawn = boxAt(date, start, length);
+  box.value = drawn;
+  // The bar takes its room first.
+  await nextTick();
+  showBox(drawn);
+  if (!isPlaced) boxBar.value?.focusCreate();
+}
+
+// A finger moving the whole box takes it to the day under it.
+function dragBox(next: TimeBox, x: number | null) {
+  const scroller = screen.value?.scroller;
+  const gutter = scroller?.querySelector(".gutter");
+  const width = columnWidth();
+  if (x === null || !scroller || !gutter || width === 0) {
+    box.value = next;
+    return;
+  }
+
+  const date = dateUnder({
+    offset: x - gutter.getBoundingClientRect().right,
+    width,
+    at: scroller.scrollLeft / width,
+    shown: shown.value,
+    dates: dates.value,
+    today: today.value,
+  });
+  box.value = { ...next, date };
+}
+
+function createFromBox() {
+  if (box.value === null) return;
+
+  const { date, start, end } = box.value;
+  adding.value = { day: date, at: clockTimeAt(start), end: clockTimeAt(end) };
 }
 
 // ============= A tapped notification =============
@@ -432,16 +516,32 @@ watch(
               @journal-event="openOwn"
               @todo="openTask = $event"
               @notification="openNotification = $event"
-              @hour="openHour"
+              @hour="drawBox"
               @all-day-tap="openAllDay"
             />
             <div v-else class="calendar-column" />
           </template>
+          <CalendarTimeBox
+            v-if="box !== null"
+            :box="box"
+            :column="dates.indexOf(box.date)"
+            :hour-height="hourHeight"
+            @change="dragBox"
+          />
         </div>
       </PhoneScreen>
       <!-- Over the grid, so nothing moves when it goes. -->
       <p v-if="isPending" class="loading" role="status">Loading...</p>
     </div>
+
+    <CalendarTimeBoxBar
+      v-if="box !== null"
+      ref="boxBar"
+      :box="box"
+      :today="today"
+      @cancel="dropBox"
+      @create="createFromBox"
+    />
 
     <EventDialog
       v-if="form !== null"
@@ -455,6 +555,7 @@ watch(
       v-if="adding !== null"
       :day="adding.day"
       :at="adding.at"
+      :end="adding.end"
       :starts-all-day="adding.startsAllDay"
       @close="adding = null"
     />
@@ -542,6 +643,8 @@ watch(
   }
 }
 .track {
+  // What the box is placed against.
+  position: relative;
   display: flex;
   width: max-content;
 }

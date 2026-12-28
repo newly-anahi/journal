@@ -73,6 +73,8 @@ const props = defineProps<{
   on?: string;
   day: string;
   at: string;
+  /** A new one's end, else an hour after `at`. */
+  end?: string;
   /** A new one starts as all day. */
   startsAllDay?: boolean;
   /** What a new one shares with the other kinds. */
@@ -107,7 +109,9 @@ const allDay = ref(
 const date = ref(props.event?.start_date ?? props.day);
 const lastDate = ref(props.event?.end_date ?? date.value);
 const time = ref(startTime);
-const end = ref(endAfter(startTime, props.event?.minutes ?? NEW_MINUTES));
+const end = ref(
+  props.end ?? endAfter(startTime, props.event?.minutes ?? NEW_MINUTES),
+);
 
 const isDate = (value: string) => {
   return DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).isValid;

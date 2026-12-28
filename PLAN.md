@@ -495,7 +495,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - The phone's Google events, the journal's events, todos with a time, and notifications with a length
     - A notification is drawn on none of the days gone
     - All-day events are in the strip, with Google's
-  - A tap on an empty hour, or on the opened all-day strip, today or later, opens one form with Event, Todo or Notification on top
+  - A tap on an empty hour, today or later, draws a box of one hour, from the half hour at or before the tap
+    - Dragged to move it, to another day on the screen too, or by a handle to size it, in steps of 15 minutes
+    - A finger on the box moves nothing else. A tap on another empty place moves the box, its length kept
+    - Under the columns: its day and times, "Cancel" and "Create". Android's Back takes it away too
+  - "Create", or a tap on the opened all-day strip, opens one form with Event, Todo or Notification on top
     - A line under the choice says which it is, and the title follows. Name, day and time stay when it changes
     - So does what two kinds both have: location, description, how long before it rings, and a repeat both can hold
       - A notification holds every week on picked days, or every day

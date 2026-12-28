@@ -33,6 +33,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - Four tabs: Today, Week, Lists, Calendar
   - Settings, a question set, a note and a question open over them, with a Back of their own
+- A sideways swipe goes to the day, week or list beside: as a day's and a week's arrows do, and the lists in their row's order
+  - What moves sideways itself, like the calendar's columns or a photo, opts out with `data-own-swipe`
+  - Nor does it start in a text box being typed in, with a dialog open, or while a voice note is recorded
 - A day is one screen: its name, to do, habits, bucket list, questions, a lesson, the diary with its voice notes and photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do or habits when it has none
   - The bucket list shows only once something was ticked off it that day, today too. Ticking and adding happen in Lists
@@ -77,7 +80,11 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
       - Once, or every so many days, weeks (on picked weekdays), months or years
       - A todo is drawn itself, never an event pointing at it
       - A notification is drawn from today on
-    - A tap on an empty hour, or on the opened all-day strip, today or later, opens a form for a new event, todo or notification, picked on top of it
+    - A tap on an empty hour, today or later, draws a box of one hour for something new
+      - Dragged, it moves, to another day on the screen too. Its two handles size it. All in steps of 15 minutes
+      - A finger on it moves nothing else, and a tap on another empty hour moves it there
+      - "Create" under the columns opens the form with its day and times. "Cancel", or opening anything else, takes it away
+    - The form makes an event, a todo or a notification, picked on top of it. A tap on the opened all-day strip, today or later, opens it at once
       - What's typed goes along when the pick changes. What the other kind can't hold is kept for switching back
       - A tap on an event of the journal's, a todo or a notification opens its own form
       - A change to a repeating event is for all of them, days gone too. Deleting one asks: "Just this one", "This and later ones" or "All of them"
@@ -105,7 +112,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications and the journal's events, each event with its location and description
     - A saved mood shows only here: no screen sets or shows one
   - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
-- Android's Back closes what is open on top, then steps back toward today
+- Android's Back closes what is open on top, then takes away the calendar's box for something new, then steps back toward today
   - A day opened from Week or Calendar goes back there, and so does a list, a day or the calendar opened from a day, scrolled as it was left
   - The columns Month opened go back to Month
   - From today it sends the app to the background, never closes it: unsaved text lives in the page

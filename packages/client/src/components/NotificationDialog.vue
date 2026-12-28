@@ -51,6 +51,8 @@ const props = defineProps<{
   notification?: JournalNotification;
   /** A new one made in the calendar starts here, and shows there. */
   at?: string;
+  /** A new one's end, else an hour after it starts. */
+  end?: string;
   /** What a new one shares with the other kinds. */
   item?: NewItem;
 }>();
@@ -77,7 +79,9 @@ const startTime = stored?.time ?? props.at ?? nextQuarterHour(minutesNow());
 
 const name = ref(stored?.name ?? "");
 const time = ref(startTime);
-const end = ref(endAfter(startTime, stored?.minutes ?? NEW_MINUTES));
+const end = ref(
+  props.end ?? endAfter(startTime, stored?.minutes ?? NEW_MINUTES),
+);
 const isInCalendar = ref(
   stored ? stored.minutes !== null : props.at !== undefined,
 );

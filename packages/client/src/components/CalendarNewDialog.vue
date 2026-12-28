@@ -13,6 +13,8 @@ import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 const props = defineProps<{
   day: string;
   at: string;
+  /** Left out: an hour after `at`. */
+  end?: string;
   startsAllDay?: boolean;
 }>();
 
@@ -25,7 +27,7 @@ const item = reactive<NewItem>({
   day: props.day,
   isTimed: !props.startsAllDay,
   time: props.at,
-  end: endAfter(props.at, 60),
+  end: props.end ?? endAfter(props.at, 60),
   extraDays: 0,
 });
 </script>
@@ -36,6 +38,7 @@ const item = reactive<NewItem>({
     :item="item"
     :day="day"
     :at="at"
+    :end="end"
     :starts-all-day="startsAllDay"
     @close="emit('close')"
   >
@@ -48,13 +51,20 @@ const item = reactive<NewItem>({
     :item="item"
     :day="day"
     :at="startsAllDay ? undefined : at"
+    :end="end"
     @close="emit('close')"
   >
     <template #kind>
       <CalendarKindChoice v-model="kind" />
     </template>
   </PhoneTodoDialog>
-  <NotificationDialog v-else :item="item" :at="at" @close="emit('close')">
+  <NotificationDialog
+    v-else
+    :item="item"
+    :at="at"
+    :end="end"
+    @close="emit('close')"
+  >
     <template #kind>
       <CalendarKindChoice v-model="kind" />
     </template>
