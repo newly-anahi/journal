@@ -456,6 +456,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A question with a few answers, a pick from a list and a photo stay small dialogs in the middle
   - Past a phone's width a form keeps to that width, and a tap beside it leaves it
 - A form for something new starts with the cursor in its first box that takes text
+  - Another kind picked there starts without it, so no keyboard comes up
 - The forms of a todo, an event, a notification, a habit and a bucket list item open nearly empty: the name, with grey text in place of a label
   - What a form always has is on top. Under it one line of options, icon over word, which never changes
     - An option with something set is rose and bold

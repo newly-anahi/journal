@@ -30,7 +30,7 @@ export const countRequest = async <T>(request: Promise<T>): Promise<T> => {
   }
 };
 
-/** Resolves once no request has been out for a moment. */
+/** Resolves at the first 50ms check that finds no request out. */
 export const whenQuiet = async (): Promise<void> => {
   do {
     await new Promise((resolve) => setTimeout(resolve, QUIET_MS));

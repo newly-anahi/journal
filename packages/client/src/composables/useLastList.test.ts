@@ -1,4 +1,4 @@
-// Guards the list the Lists tab opens: a bad or unreadable one shows none.
+// Guards the list the Lists tab opens: a bad one shows none.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The package's entry loads `.vue` files, which these tests can't.
@@ -8,11 +8,8 @@ vi.mock(
 );
 
 // The kept value is read once, as the module loads.
-const listKept = async (getItem: () => string | null) => {
-  const setItem = () => {
-    throw new Error("full");
-  };
-  vi.stubGlobal("localStorage", { getItem, setItem });
+const listKept = async (kept: string | null) => {
+  vi.stubGlobal("localStorage", { getItem: () => kept, setItem: () => {} });
   vi.resetModules();
   const { useLastList } = await import("./useLastList");
 
@@ -30,14 +27,6 @@ describe("useLastList", () => {
     ["gone", "todos"],
     [null, "todos"],
   ])("opens a kept %s as %s", async (kept, list) => {
-    expect(await listKept(() => kept)).toBe(list);
-  });
-
-  it("opens todos where nothing can be stored", async () => {
-    const list = await listKept(() => {
-      throw new Error("blocked");
-    });
-
-    expect(list).toBe("todos");
+    expect(await listKept(kept)).toBe(list);
   });
 });

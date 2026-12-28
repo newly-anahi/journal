@@ -30,12 +30,11 @@ import {
 } from "../composables/useNewItem";
 import { useNotifications } from "../composables/useNotifications";
 import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
-import { formatDayOfMonth, formatTimeRange } from "../dates";
+import { formatHeaderDay, formatTimeRange } from "../dates";
 import { isGone } from "../errors";
 import { descriptionRow, locationRow } from "../formRowSpecs";
 import { isCount, nextQuarterHour, repeatWords } from "../formValues";
 import { endAfter, lengthBetween } from "../notificationEnd";
-import { isTime } from "../notifications";
 import MapLink from "./MapLink.vue";
 import NotificationProblems from "./NotificationProblems.vue";
 import NotifyFields from "./NotifyFields.vue";
@@ -168,7 +167,7 @@ const dayChoices = computed(() => {
     { value: "tomorrow", label: "Tomorrow" },
     {
       value: "other",
-      label: isPicked ? formatDayOfMonth(date.value) : "Pick",
+      label: isPicked ? formatHeaderDay(date.value, dayFromNow(0)) : "Pick",
       isPicker: true,
     },
     { value: "none", label: "None" },
@@ -198,8 +197,6 @@ const before = ref(startTiming === null ? 0 : startTiming.notify_minutes);
 const isTimed = computed(() => hasTime.value && choice.value !== "none");
 const timeProblem = computed(() => {
   if (!isTimed.value) return undefined;
-  if (!isTime(time.value)) return "Pick a start time";
-  if (!isTime(end.value)) return "Pick an end time";
 
   return end.value === time.value
     ? "The end can't be the same as the start"
@@ -298,14 +295,11 @@ const repeatValue = computed(() => {
 });
 
 const timeRow = computed((): FormRowSpec => {
-  const isWhole = isTime(time.value) && isTime(end.value);
-  const words = isWhole ? formatTimeRange(time.value, end.value) : "";
-
   return {
     key: "time",
     label: "Time",
     icon: Clock,
-    value: isTimed.value ? words : "",
+    value: isTimed.value ? formatTimeRange(time.value, end.value) : "",
     problem: timeProblem.value,
     inPlace: true,
     removable: true,
@@ -361,14 +355,13 @@ async function onAdd(key: string) {
 // ============= Saving =============
 
 const canSave = computed(() => {
-  const hasDay = choice.value !== "other" || date.value !== "";
   const hasNumber = isDone || unit.value === "never" || isEveryValid.value;
 
   const hasText = text.value.trim() !== "";
 
   const isTimeValid = timeProblem.value === undefined;
 
-  return hasText && hasDay && hasNumber && isTimeValid;
+  return hasText && hasNumber && isTimeValid;
 });
 
 // Deleting a done one doesn't stop the next.
@@ -393,6 +386,7 @@ const isChanged = computed(
   () => JSON.stringify(fields()) !== JSON.stringify(initial),
 );
 
+const isFirstKind = props.item?.changed === undefined;
 const asks = useNewItem(props.item, "todo", isChanged, {
   name: text,
   day: computed({
@@ -510,7 +504,7 @@ async function remove() {
     :can-save="canSave"
     :changed="asks"
     :error="error"
-    :focus-first="!task"
+    :focus-first="!task && isFirstKind"
     :deletes="task && { title: 'Delete this todo?', message: deleteMessage }"
     :deleting="deleting"
     @delete="remove"
@@ -630,7 +624,7 @@ async function remove() {
       </template>
     </FormRows>
 
-    <!-- Shown with its row closed too: nothing rings until it's fixed. -->
+    <!-- Nothing rings until it's fixed. -->
     <div v-if="isTimed && before !== null" class="problems">
       <NotificationProblems />
     </div>

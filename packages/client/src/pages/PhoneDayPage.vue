@@ -324,7 +324,7 @@ watch(
     >
       <PhoneLoading v-if="!ready" />
       <!-- Hidden, not left out: its parts load, and say when they're in. -->
-      <div v-show="ready">
+      <div :hidden="!ready">
         <PhoneDayName :date="date" />
         <PhoneDayNext
           v-if="isToday"

@@ -102,14 +102,16 @@ async function goTo(row: FormRowSpec) {
 
   if (!row.inPlace && row.on === undefined) open.value[1] = key;
   had.add(key);
-  if (isNew) emit("add", key);
+  // One switched off is switched on again.
+  if (isNew || row.on === false) emit("add", key);
 
   const element = await reveal(key);
   // The cursor moves only where the keyboard is up already.
   if (!isTyping || !row.inPlace) return;
 
-  const box = element?.querySelector<HTMLElement>(TEXT_BOX);
-  box?.focus({ preventScroll: true });
+  // A checklist's empty box waits at the end.
+  const boxes = element?.querySelectorAll<HTMLElement>(TEXT_BOX) ?? [];
+  Array.from(boxes).at(-1)?.focus();
 }
 </script>
 

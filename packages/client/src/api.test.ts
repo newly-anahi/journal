@@ -113,6 +113,31 @@ describe("the wait for a reply", () => {
     await upload;
   });
 
+  // A body that stalls would hold a screen or loading ahead for good.
+  it.each([
+    ["answers", () => api.promptResponse.listForEntry("entry")],
+    ["recordings", () => api.recording.list("entry")],
+    ["photos", () => api.photo.list("entry")],
+    ["a photo", () => api.photo.image("photo")],
+    ["question sets", () => api.promptGroup.list()],
+    ["questions", () => api.prompt.list()],
+    ["lessons", () => api.lessons.list()],
+    ["the bucket list", () => api.bucketList.list()],
+    ["week notes", () => api.weekNote.list()],
+  ])("gives up on %s whose body stalls", async (_name, read) => {
+    // Without a key, a photo fails before its body is read.
+    vi.mocked(getDek).mockResolvedValue(await generateDek());
+    vi.stubGlobal("fetch", slowBody(90_000));
+    const failed = vi.fn();
+
+    void read().catch(failed);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(failed).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "AbortError" }),
+    );
+  });
+
   it("doesn't cut a slow body", async () => {
     vi.stubGlobal("fetch", slowBody(20_000));
 

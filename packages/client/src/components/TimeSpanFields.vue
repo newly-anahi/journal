@@ -5,7 +5,6 @@ import { computed, useTemplateRef, watch } from "vue";
 import { formatTime } from "../dates";
 import { nextDayLine } from "../formValues";
 import { movedEnd } from "../notificationEnd";
-import { isTime } from "../notifications";
 
 // A form's start and end. The end moves with the start, keeping the length.
 // One before the start is the next day's, said under them. The caller says
@@ -18,16 +17,12 @@ const props = defineProps<{
 const time = defineModel<string>("time", { required: true });
 const end = defineModel<string>("end", { required: true });
 
-// The last whole start: what the end moves from.
+// The start before a change: what the end moves from.
 let start = time.value;
 watch(time, (next) => {
-  if (!isTime(next)) return;
-
-  if (start !== "") end.value = movedEnd(end.value, start, next);
+  end.value = movedEnd(end.value, start, next);
   start = next;
 });
-
-const wordsOf = (value: string) => (isTime(value) ? formatTime(value) : "");
 
 const nextDay = computed(() =>
   props.startOnly ? "" : nextDayLine(time.value, end.value),
@@ -46,11 +41,16 @@ defineExpose({ openStart: () => startBox.value?.open() });
         v-model="time"
         type="time"
         label="Start"
-        :words="wordsOf(time)"
+        :words="formatTime(time)"
       />
       <template v-if="!startOnly">
         <span aria-hidden="true">&ndash;</span>
-        <PickBox v-model="end" type="time" label="End" :words="wordsOf(end)" />
+        <PickBox
+          v-model="end"
+          type="time"
+          label="End"
+          :words="formatTime(end)"
+        />
       </template>
     </div>
     <p v-if="nextDay !== ''" class="next-day">{{ nextDay }}</p>

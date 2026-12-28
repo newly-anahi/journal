@@ -603,7 +603,9 @@ export const api = {
 
   promptGroup: {
     list: async (): Promise<PromptGroup[]> => {
-      const res = await ok(client["prompt-groups"].$get());
+      const res = await ok(
+        client["prompt-groups"].$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
       const rows = await res.json();
       const groups = await decryptAll(rows, decryptPromptGroup);
       return sortByName(groups);
@@ -648,7 +650,9 @@ export const api = {
 
   prompt: {
     list: async (): Promise<Prompt[]> => {
-      const res = await ok(client.prompts.$get());
+      const res = await ok(
+        client.prompts.$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
       const rows = await res.json();
       return decryptAll(rows, decryptPrompt);
     },
@@ -685,7 +689,10 @@ export const api = {
   promptResponse: {
     listForEntry: async (entryId: string): Promise<PromptResponse[]> => {
       const res = await ok(
-        entryPromptResponses.$get({ param: { id: entryId } }),
+        entryPromptResponses.$get(
+          { param: { id: entryId } },
+          giveUpAfter(LIST_TIMEOUT_MS),
+        ),
       );
       const rows = await res.json();
       return decryptAll(rows, decryptPromptResponse);
@@ -736,7 +743,12 @@ export const api = {
   // plaintext columns, so they pass through as sent.
   recording: {
     list: async (entryId: string): Promise<Recording[]> => {
-      const res = await ok(entryRecordings.$get({ param: { id: entryId } }));
+      const res = await ok(
+        entryRecordings.$get(
+          { param: { id: entryId } },
+          giveUpAfter(LIST_TIMEOUT_MS),
+        ),
+      );
       const rows = await res.json();
       return decryptAll(rows, decryptRecording);
     },
@@ -821,7 +833,12 @@ export const api = {
   // Each photo is a JPEG the server holds only as ciphertext.
   photo: {
     list: async (entryId: string): Promise<Photo[]> => {
-      const res = await ok(entryPhotos.$get({ param: { id: entryId } }));
+      const res = await ok(
+        entryPhotos.$get(
+          { param: { id: entryId } },
+          giveUpAfter(LIST_TIMEOUT_MS),
+        ),
+      );
       return res.json();
     },
 
@@ -849,7 +866,9 @@ export const api = {
     },
 
     image: async (id: string): Promise<Blob> => {
-      const res = await ok(photoById.image.$get({ param: { id } }));
+      const res = await ok(
+        photoById.image.$get({ param: { id } }, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
 
       const dek = await requireDek();
       const encrypted = new Uint8Array(await res.arrayBuffer());
@@ -1056,7 +1075,9 @@ export const api = {
 
   lessons: {
     list: async (): Promise<Lesson[]> => {
-      const res = await ok(client.lessons.$get());
+      const res = await ok(
+        client.lessons.$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
       const rows = await res.json();
       return decryptAll(rows, decryptLesson);
     },
@@ -1148,7 +1169,9 @@ export const api = {
 
   bucketList: {
     list: async (): Promise<BucketListItem[]> => {
-      const res = await ok(client["bucket-list"].$get());
+      const res = await ok(
+        client["bucket-list"].$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
       const rows = await res.json();
       return decryptAll(rows, decryptBucketListItem);
     },
@@ -1215,7 +1238,7 @@ export const api = {
 
   weekNote: {
     list: async (): Promise<WeekNote[]> => {
-      const res = await ok(client.weeks.$get());
+      const res = await ok(client.weeks.$get({}, giveUpAfter(LIST_TIMEOUT_MS)));
       const rows: Week[] = await res.json();
       const noted = rows.flatMap(({ start_date, note }) =>
         note === null ? [] : [{ start_date, note }],

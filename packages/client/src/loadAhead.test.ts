@@ -158,6 +158,17 @@ describe("failing and locking", () => {
     expect(api.task.list).toHaveBeenCalledTimes(1);
   });
 
+  // Asked again, its older reply would drop a tick made meanwhile.
+  it("leaves a list a screen loaded during the wait", async () => {
+    const { loadAhead, tasks } = await openPage();
+    const walk = loadAhead();
+
+    await tasks.loadTasks();
+    await finish(walk);
+
+    expect(api.task.list).toHaveBeenCalledTimes(1);
+  });
+
   it("asks for nothing more after a Lock", async () => {
     const listed = Promise.withResolvers<[]>();
     vi.mocked(api.task.list).mockReturnValue(listed.promise);

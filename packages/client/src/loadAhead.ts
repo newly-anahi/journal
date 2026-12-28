@@ -84,8 +84,9 @@ const loadSharedLists = async (mine: number): Promise<boolean> => {
     if (loaded.value) continue;
     if (!(await takeTurn(mine))) return false;
 
+    // A screen can have loaded it during the wait.
     // The screen that shows it asks again, and says so.
-    await ask().catch(() => {});
+    if (!loaded.value) await ask().catch(() => {});
   }
 
   return true;

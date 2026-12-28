@@ -2,7 +2,7 @@
 // Attrs (blur/change/etc listeners) fall through to the native input.
 withDefaults(
   defineProps<{
-    type?: "text" | "date" | "password" | "time";
+    type?: "text" | "password";
   }>(),
   { type: "text" },
 );

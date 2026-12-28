@@ -47,7 +47,7 @@ import {
   weekdayOf,
 } from "../journalEvents";
 import { endAfter } from "../notificationEnd";
-import { isTime, MAX_NAME_LENGTH } from "../notifications";
+import { MAX_NAME_LENGTH } from "../notifications";
 import MapLink from "./MapLink.vue";
 import NotificationProblems from "./NotificationProblems.vue";
 import NotifyFields from "./NotifyFields.vue";
@@ -116,10 +116,6 @@ const end = ref(
   props.end ?? endAfter(startTime, props.event?.minutes ?? NEW_MINUTES),
 );
 
-const isDate = (value: string) => {
-  return DateTime.fromFormat(value, "yyyy-MM-dd", { zone: "utc" }).isValid;
-};
-
 const daysFrom = (from: string, to: string): number => {
   const span = DateTime.fromISO(to).diff(DateTime.fromISO(from), "days");
 
@@ -145,7 +141,7 @@ const dayLabel = computed(() => {
 });
 
 const dayWords = (day: string) => {
-  return isDate(day) ? formatHeaderDay(day, today.value) : "";
+  return formatHeaderDay(day, today.value);
 };
 
 const typedName = () => {
@@ -180,6 +176,7 @@ const isChanged = computed(() => JSON.stringify(eventBody()) !== initial);
 // A new one's weekly day is the one it starts on.
 if (props.item) days.value = [weekdayOf(props.item.day)];
 
+const isFirstKind = props.item?.changed === undefined;
 const asks = useNewItem(props.item, "event", isChanged, {
   name,
   day: date,
@@ -190,10 +187,7 @@ const asks = useNewItem(props.item, "event", isChanged, {
   time,
   end,
   extraDays: computed({
-    get: () =>
-      isDate(date.value) && isDate(lastDate.value)
-        ? daysFrom(date.value, lastDate.value)
-        : Number.NaN,
+    get: () => daysFrom(date.value, lastDate.value),
     set: (extra: number) => (lastDate.value = shiftDay(date.value, extra)),
   }),
   location,
@@ -207,11 +201,7 @@ const asks = useNewItem(props.item, "event", isChanged, {
 // The last day moves with the first, keeping the length.
 let start = date.value;
 watch(date, (next) => {
-  if (!isDate(next)) return;
-
-  if (isDate(lastDate.value)) {
-    lastDate.value = shiftDay(lastDate.value, daysFrom(start, next));
-  }
+  lastDate.value = shiftDay(lastDate.value, daysFrom(start, next));
   const move = { from: start, to: next, stored: props.event?.repeat };
   days.value = movedWeekdays(days.value, move);
   start = next;
@@ -219,20 +209,12 @@ watch(date, (next) => {
 
 // ============= Rows =============
 
-const dayProblem = computed(() =>
-  isDate(date.value) ? undefined : "Pick a day",
-);
 // Of the times, or of the last day of an all-day one.
 const timeProblem = computed(() => {
-  if (hasLastDay.value) {
-    if (!isDate(lastDate.value)) return "Pick a last day";
-    if (lastDate.value < date.value) {
-      return "The last day can't be before the first";
-    }
+  if (hasLastDay.value && lastDate.value < date.value) {
+    return "The last day can't be before the first";
   }
   if (allDay.value) return undefined;
-  if (!isTime(time.value)) return "Pick a start time";
-  if (!isTime(end.value)) return "Pick an end time";
 
   return end.value === time.value
     ? "The end can't be the same as the start"
@@ -245,7 +227,6 @@ const repeatProblem = computed(() => {
   if (unit.value === "week" && days.value.length === 0) {
     return "Pick at least one day";
   }
-  if (!isDate(date.value)) return undefined;
 
   return firstDay(eventBody()) === null ? "That falls on no day" : undefined;
 });
@@ -269,7 +250,6 @@ const whenRows = computed((): FormRowSpec[] => {
     key: "when",
     label: "Day",
     icon: Calendar,
-    problem: dayProblem.value,
   };
   const times = {
     ...fixedRow,
@@ -302,7 +282,6 @@ const optionRows = computed((): FormRowSpec[] => [
 const canSave = computed(
   () =>
     name.value.trim() !== "" &&
-    dayProblem.value === undefined &&
     timeProblem.value === undefined &&
     repeatProblem.value === undefined,
 );
@@ -388,7 +367,7 @@ function removeChosen(choice: string) {
     :can-save="canSave"
     :changed="asks"
     :error="error"
-    :focus-first="!event"
+    :focus-first="!event && isFirstKind"
     @save="submit"
     @delete="remove(() => removeEvent(id))"
     @close="emit('close')"
@@ -491,7 +470,7 @@ function removeChosen(choice: string) {
       </template>
     </FormRows>
 
-    <!-- Shown with its row closed too: nothing rings until it's fixed. -->
+    <!-- Nothing rings until it's fixed. -->
     <div v-if="!allDay && before !== null" class="problems">
       <NotificationProblems />
     </div>

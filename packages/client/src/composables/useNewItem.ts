@@ -77,7 +77,7 @@ const write = (item: NewItem, key: keyof Fields, value: unknown) => {
   } else {
     // A day or time left empty keeps the one before. A name may be.
     const isKept = key === "day" || key === "time" || key === "end";
-    if ((isKept && value === "") || Number.isNaN(value)) return;
+    if (isKept && value === "") return;
 
     Object.assign(item, { [key]: value });
     // A time picked on a form means the thing has one.

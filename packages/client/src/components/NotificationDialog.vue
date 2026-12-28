@@ -30,7 +30,6 @@ import { nextQuarterHour } from "../formValues";
 import { endAfter, lengthBetween } from "../notificationEnd";
 import {
   ALL_DAYS,
-  isTime,
   type JournalNotification,
   MAX_NAME_LENGTH,
   nameForTime,
@@ -117,6 +116,7 @@ const isChanged = computed(
   () => Object.keys(notificationChanges(initial, fields())).length > 0,
 );
 
+const isFirstKind = props.item?.changed === undefined;
 const asks = useNewItem(props.item, "notification", isChanged, {
   name,
   time,
@@ -154,9 +154,7 @@ function toggle(habitId: string) {
 // ============= Rows =============
 
 const timeProblem = computed(() => {
-  if (!isTime(time.value)) return "Pick a start time";
   if (!isInCalendar.value) return undefined;
-  if (!isTime(end.value)) return "Pick an end time";
 
   return end.value === time.value
     ? "The end can't be the same as the start"
@@ -302,7 +300,7 @@ async function remove(id: string) {
     :can-save="canSave"
     :changed="asks"
     :error="error"
-    :focus-first="!notification"
+    :focus-first="!notification && isFirstKind"
     @save="save"
     @delete="notification && remove(notification.id)"
     @close="emit('close')"
