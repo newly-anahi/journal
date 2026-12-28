@@ -34,14 +34,17 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 ## Screens
 
-- Four tabs: Today, Week, Lists, Calendar
+- Four tabs: Today, Week, Calendar, Lists
   - Settings, a question set, a note and a question open over them, with a Back of their own
-- A sideways swipe goes to the day, week or list beside: as a day's and a week's arrows do, and the lists in their row's order
+- A sideways swipe goes to the day, week or list beside, the lists in their row's order. The one beside comes in whole with the finger
+  - A new swipe never waits for the last one's slide
+  - A day's and a week's arrows go there too, and show only for a mouse
   - Never from a text box being typed in, nor with a dialog open
   - What a finger drags sideways on those screens, like a voice note's player, opts out with `data-own-swipe`
   - What leaving would stop holds every swipe with `data-busy`: a voice note being recorded or turned into text
-- A day, one to come and Week show only the bar on top until every part is in or failed, then all at once
-- A day and a list open where they were left, however they're reached. Any other screen does only on Back
+  - The pages beside are made ahead and stand out of sight. So what a day, a week or a list does outside its own page (the header, a load, a sound, a kept place) asks `useArrived` first
+- A day, one to come and Week show none of their parts until every one is in or failed, then all at once
+- A day, a week and a list each open where they were left, however they're reached. Any other screen does only on Back
   - A tap on a tab, a new date and Lock forget every place. They're kept in memory only
 - A day is one screen: its name, to do, habits, bucket list, questions, a lesson, the diary with its voice notes and photos, then links to the same day a month and years ago, where something was written
   - A past day leaves out to do or habits when it has none
