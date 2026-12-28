@@ -1,0 +1,110 @@
+import { whenClear } from "@journal/ui-common";
+import { DateTime } from "luxon";
+import { shallowRef, watch } from "vue";
+import { useRouter } from "vue-router";
+
+import {
+  type CalendarSpot,
+  type Rang,
+  readRang,
+  tapPlace,
+  type TodayRow,
+} from "../notificationTap";
+import { useEvents } from "./useEvents";
+import { useHabits } from "./useHabits";
+import { useNotifications } from "./useNotifications";
+import { useTasks } from "./useTasks";
+
+type Tap = { rang: Rang | null };
+
+// The tap not yet acted on. The last one wins.
+const tapped = shallowRef<Tap | null>(null);
+let tappedAt = 0;
+// Each until its screen takes it.
+const todayRow = shallowRef<TodayRow | null>(null);
+const calendarSpot = shallowRef<CalendarSpot | null>(null);
+
+/** Keeps a tapped alarm until the unlocked app can go there. */
+export const holdTap = (extra: unknown): void => {
+  tapped.value = { rang: readRang(extra) };
+  tappedAt = Date.now();
+  todayRow.value = null;
+  calendarSpot.value = null;
+};
+
+/** Whether an alarm was tapped after `time`, in milliseconds. */
+export const isTappedSince = (time: number): boolean => {
+  return tappedAt > time;
+};
+
+/** Goes where each tap leads, until the calling scope ends. */
+export function trackTaps() {
+  const router = useRouter();
+  const { events, loaded: eventsLoaded, loadEvents } = useEvents();
+  const { tasks, loaded: tasksLoaded, loadTasks } = useTasks();
+  const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
+  const {
+    notifications,
+    loaded: notificationsLoaded,
+    loadNotifications,
+  } = useNotifications();
+
+  // The lists that say where this kind goes.
+  const loadFor = (rang: Rang | null) => {
+    switch (rang?.kind) {
+      case "event":
+        return [eventsLoaded.value ? undefined : loadEvents()];
+      case "todo":
+        return [tasksLoaded.value ? undefined : loadTasks()];
+      case "notification":
+        return [
+          notificationsLoaded.value ? undefined : loadNotifications(),
+          habitsLoaded.value ? undefined : loadHabits(),
+        ];
+      default:
+        return [];
+    }
+  };
+
+  const go = async (tap: Tap) => {
+    // A later tap goes instead.
+    if (tapped.value !== tap) return;
+    tapped.value = null;
+
+    const lists = {
+      events: events.value,
+      tasks: tasks.value,
+      habits: habits.value,
+      notifications: notifications.value,
+    };
+    const place = tapPlace(tap.rang, lists, DateTime.now().toISODate());
+
+    if (place.screen === "today") {
+      await router.push({ name: "phone-home" });
+      todayRow.value = place.row;
+      return;
+    }
+
+    const query = { day: place.spot.day };
+    await router.push({ name: "phone-calendar", query });
+    calendarSpot.value = place.spot;
+  };
+
+  watch(
+    tapped,
+    async (tap) => {
+      if (tap === null) return;
+
+      // A list that fails finds nothing: the screen says why.
+      await Promise.allSettled(loadFor(tap.rang));
+      // Something open keeps its screen until it's closed.
+      whenClear(() => go(tap));
+    },
+    { immediate: true },
+  );
+}
+
+/** Where the last tap leads, for the screen that shows it to take. */
+export function useTappedPlace() {
+  return { todayRow, calendarSpot };
+}

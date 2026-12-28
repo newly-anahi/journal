@@ -1,10 +1,10 @@
 import "@journal/ui-common/styles";
 
-import { hasOverlay } from "@journal/ui-common";
 import { createApp } from "vue";
 
 import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
+import { holdTap } from "./composables/useNotificationTap";
 import { flushDrafts } from "./drafts";
 import { router } from "./router";
 import { hideListed, onReminderTap, reminderAvailable } from "./shell";
@@ -24,9 +24,6 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if (reminderAvailable) {
-  // "phone-home" reads today's date at the time of the tap.
-  // Something open keeps its screen.
-  onReminderTap(() => {
-    if (!hasOverlay()) router.push({ name: "phone-home" });
-  });
+  // Held until the journal is unlocked, and nothing is open.
+  onReminderTap(holdTap);
 }

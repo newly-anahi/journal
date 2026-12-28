@@ -8,7 +8,7 @@ import {
   Section,
 } from "@journal/ui-common";
 import { ChevronDown, ChevronUp } from "lucide-vue-next";
-import { DateTime } from "luxon";
+import { DateTime, Duration } from "luxon";
 import {
   computed,
   onBeforeUnmount,
@@ -37,6 +37,7 @@ import { useCalendarEvents } from "../composables/useCalendarEvents";
 import { useCalendarGesture } from "../composables/useCalendarGesture";
 import { useCalendarItems } from "../composables/useCalendarItems";
 import { useCalendarView } from "../composables/useCalendarView";
+import { useTappedPlace } from "../composables/useNotificationTap";
 import { useNow } from "../composables/useNow";
 import { useToday } from "../composables/useToday";
 import { clockTimeAt, formatHourLabel } from "../dates";
@@ -300,6 +301,35 @@ function openHour(day: string, at: string) {
 function openAllDay(day: string) {
   adding.value = { day, at: clockTimeAt(ALL_DAY_START), startsAllDay: true };
 }
+
+// ============= A tapped notification =============
+
+const { calendarSpot } = useTappedPlace();
+
+watch(
+  [calendarSpot, ready, today],
+  () => {
+    const spot = calendarSpot.value;
+    if (spot === null || !ready.value) return;
+    // A new date moves the columns first.
+    if (today.value !== DateTime.now().toISODate()) return;
+
+    calendarSpot.value = null;
+    const index = dates.value.indexOf(dayFromQuery(spot.day, today.value));
+    moveTo(clampColumn(index, shown.value, dates.value.length));
+    nameLeft();
+
+    const { event } = spot;
+    if (event === null) return;
+
+    if (event.time !== null) {
+      const minutes = Duration.fromISOTime(event.time).as("minutes");
+      scrollToMinutes(minutes - BEFORE_NOW_MINUTES);
+    }
+    openOwn(event, spot.day);
+  },
+  { flush: "post" },
+);
 </script>
 
 <template>

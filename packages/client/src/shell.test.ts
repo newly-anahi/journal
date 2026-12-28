@@ -80,6 +80,24 @@ describe("scheduled notifications", () => {
     expect([...phone.scheduled]).toEqual([112, 113]);
   });
 
+  it("gives an older showing one its extra only once it's gone", async () => {
+    const weekly = { ...planned(101), extra: { kind: "notification" } };
+    phone.scheduled = new Set([101]);
+    phone.showing = new Set([101]);
+    vi.mocked(LocalNotifications.getAll).mockResolvedValueOnce({
+      notifications: [{ ...planned(101), isExactNotification: true }],
+    });
+
+    await scheduleNotifications([weekly]);
+    expect(LocalNotifications.schedule).not.toHaveBeenCalled();
+
+    phone.showing = new Set();
+    await scheduleNotifications([weekly]);
+    expect(LocalNotifications.schedule).toHaveBeenCalledExactlyOnceWith({
+      notifications: [expect.objectContaining({ extra: weekly.extra })],
+    });
+  });
+
   it("cancels nothing when the new ones can't be scheduled", async () => {
     phone.scheduled = new Set([112]);
     vi.mocked(LocalNotifications.schedule).mockRejectedValueOnce(

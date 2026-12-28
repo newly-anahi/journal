@@ -23,5 +23,5 @@ export { default as WeekdayPicker } from "./components/WeekdayPicker.vue";
 export { useLongPress } from "./composables/useLongPress";
 export { usePersistedRef } from "./composables/usePersistedRef";
 export { useTheme } from "./composables/useTheme";
-export { addOverlay, closeTop, hasOverlay } from "./overlays";
+export { addOverlay, closeTop, hasOverlay, whenClear } from "./overlays";
 export type { FormRowSpec } from "./formRows";

@@ -35,6 +35,7 @@ import {
 } from "../composables/useEntries";
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
+import { useTappedPlace } from "../composables/useNotificationTap";
 import { providePhotos } from "../composables/usePhotos";
 import { usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
@@ -280,6 +281,32 @@ watch(isQuestion, async (question) => {
   const scroller = screen.value?.scroller;
   if (scroller) scroller.scrollTop = scrollTop;
 });
+
+// ============= A tapped notification =============
+
+const { todayRow } = useTappedPlace();
+
+// After the scroll above, so it stays where the tap put it.
+watch(
+  [todayRow, ready, isQuestion],
+  async () => {
+    const row = todayRow.value;
+    if (row === null || !ready.value || isQuestion.value) return;
+    // Another day's screen leaves it for today's.
+    if (date !== DateTime.now().toISODate()) return;
+
+    todayRow.value = null;
+    await nextTick();
+
+    const isSection = "section" in row;
+    const selector = isSection
+      ? `.phone-day-${row.section}`
+      : `[data-todo="${row.todoId}"]`;
+    const target = screen.value?.scroller?.querySelector(selector);
+    target?.scrollIntoView({ block: isSection ? "start" : "center" });
+  },
+  { immediate: true, flush: "post" },
+);
 </script>
 
 <template>

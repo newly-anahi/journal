@@ -264,6 +264,7 @@ const cancelWhere = async (isStale: (id: number) => boolean): Promise<void> => {
   });
 };
 
+// Without `extra`: adding it would clear one that's showing.
 const toScheduleKey = (notification: LocalNotificationSchema): string => {
   const { title, schedule, isExactNotification } = notification;
   const { weekday, hour, minute } = schedule?.on ?? {};
@@ -371,9 +372,12 @@ export const hideListed = async (): Promise<void> => {
   await queued(removeListed).catch(() => {});
 };
 
-export const onReminderTap = async (handler: () => void): Promise<void> => {
+/** Passes on each tap's `extra`, one that started the app included. */
+export const onReminderTap = async (
+  handler: (extra: unknown) => void,
+): Promise<void> => {
   await LocalNotifications.addListener(
     "localNotificationActionPerformed",
-    handler,
+    ({ notification }) => handler(notification?.extra),
   );
 };

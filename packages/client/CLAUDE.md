@@ -108,6 +108,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - The columns Month opened go back to Month
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
 - Each return to the app loads the lists again and renews the session. On a new date, after half an hour away, it opens today, once no dialog is open
+  - Except when a tapped notification brought it back: that says where to go
 - A page opened while locked comes back after login. After Lock or a lost session, login opens today
 - PWA: precaches the app shell only, never `/api/*`, never the speech files
 
@@ -196,7 +197,11 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Those of an event, or a notification that lists nothing, stay
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
 - Android refuses notifications: the list is kept, nothing is scheduled, and Lists and a notification's, event's or todo's form set to notify say so
-- A tap on one opens today, unless a dialog is open
+- A tap on one opens what rang, once the app is unlocked and no dialog is open
+  - An event: its day in the calendar, its form open
+  - A todo or a notification: Today, scrolled to the todo, or to the notification's habits, else its todos
+  - Deleted meanwhile, or nothing to show: that day in the calendar, or Today as it is
+  - To say what rang, the alarm carries a kind and an id, and an event's day, never a name
 - Every page load, return to the app, and change to the notifications, events, todos or habits schedules them all again: a force stop drops alarms
   - Only once all four have loaded. A locked or offline start leaves what is set
 - An installed app too old for a plugin hides what needs it

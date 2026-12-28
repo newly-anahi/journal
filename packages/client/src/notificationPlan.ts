@@ -10,6 +10,7 @@ import {
   listsThings,
   notifiedHabits,
 } from "./notifications";
+import type { Rang } from "./notificationTap";
 import { oneLine } from "./oneLine";
 import { tasksForDay } from "./tasksForDay";
 
@@ -60,6 +61,7 @@ const toNameAt = (
   id: number,
   name: string,
   at: DateTime,
+  extra: Rang,
 ): LocalNotificationSchema => {
   // The title is cut at one line; the large body shows when expanded.
   const isLong = name.length > TITLE_LINE_LENGTH;
@@ -70,6 +72,7 @@ const toNameAt = (
     body: "",
     ...(isLong && { largeBody: name }),
     schedule: { at: at.toJSDate(), allowWhileIdle: true },
+    extra,
   };
 };
 
@@ -99,6 +102,7 @@ const toWeekly = (
       on: { weekday, hour, minute, second: 0 },
       allowWhileIdle: true,
     },
+    extra: { kind: "notification", id: notification.id } satisfies Rang,
   };
 };
 
@@ -163,7 +167,8 @@ export const planEvents = (
     return ringsOf(event, time, notify_minutes, now).map(({ date, at }) => {
       // By the event's own day: a ring the day before can't clash.
       const id = number * IDS_PER_NOTIFICATION + eventPlace(event, date);
-      return toNameAt(id, title, at);
+      const rang: Rang = { kind: "event", id: event.id, day: date };
+      return toNameAt(id, title, at, rang);
     });
   });
 };
@@ -187,7 +192,7 @@ export const planTasks = (
 
     const id = number * IDS_PER_NOTIFICATION + TODO_PLACE;
     const title = titleBefore(oneLine(text), timing.time, before);
-    return [toNameAt(id, title, at)];
+    return [toNameAt(id, title, at, { kind: "todo", id: task.id })];
   });
 };
 
@@ -251,6 +256,7 @@ const toDated = (
     body: closed,
     ...(expanded.length > 0 && { largeBody: expanded.join("\n") }),
     schedule: { at: at.toJSDate(), allowWhileIdle: true },
+    extra: { kind: "notification", id: notification.id } satisfies Rang,
   };
 };
 

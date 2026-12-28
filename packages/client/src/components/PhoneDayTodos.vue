@@ -63,6 +63,7 @@ const opened = ref<Task | null>(null);
       <PhoneTodoRow
         v-for="row in todos"
         :key="row.task.id"
+        :data-todo="row.task.id"
         :task="row.task"
         :date="date"
         :note="row.note"

@@ -11,6 +11,7 @@ import { useEntries } from "./useEntries";
 import { useHabits } from "./useHabits";
 import { useLessons } from "./useLessons";
 import { useNotes } from "./useNotes";
+import { isTappedSince } from "./useNotificationTap";
 import { useTasks } from "./useTasks";
 import { useWeekNotes } from "./useWeekNotes";
 
@@ -69,6 +70,11 @@ export function trackReturns() {
     const date = DateTime.now().toISODate();
     const wasBrief = Date.now() - hiddenAt < SHORT_ABSENCE_MS;
     if (date !== lastDate && !wasBrief) owesMove = true;
+    // A tapped notification says where to be instead.
+    if (isTappedSince(hiddenAt)) {
+      owesMove = false;
+      lastDate = date;
+    }
     // Something open keeps its screen: a later return moves.
     if (owesMove && !hasOverlay()) {
       owesMove = false;

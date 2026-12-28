@@ -21,6 +21,7 @@ import { useCalendarView } from "../composables/useCalendarView";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
 import { useKeyboardOpen } from "../composables/useKeyboardOpen";
+import { trackTaps } from "../composables/useNotificationTap";
 import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import { useToday } from "../composables/useToday";
@@ -41,6 +42,7 @@ const { view, retap, leftDay } = useCalendarView();
 
 trackReturns();
 trackNotifications();
+trackTaps();
 
 // Android's Back asks the page. False sends the app to the background.
 window.journalBack = () => closeTop() || back();

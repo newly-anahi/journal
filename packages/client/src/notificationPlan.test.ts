@@ -261,6 +261,7 @@ describe("planEvents", () => {
           at: new Date("2026-12-24T08:00:00Z"),
           allowWhileIdle: true,
         },
+        extra: { kind: "event", id: expect.any(String), day: "2026-12-24" },
       },
     ]);
   });
