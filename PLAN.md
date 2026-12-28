@@ -465,10 +465,19 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
     - "Notify" is Android's list, there whenever there's a time, "None" among its choices
   - Only a changed value is a change: a row opened and left, or added and left empty, asks nothing on Cancel
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
+  - Today's line for the next thing with a time stays for the visit once there: "Nothing more today" once nothing is left
+    - Not there as Today opens, it doesn't come in later, but to say the calendar didn't load
+    - Back after half an hour, or on a new date, is a new visit
+- Unlocking starts with the cursor in the passphrase box
+- Ticks, choices and switches dim while pressed, as buttons do
+- On a question, "Previous" and "Next" or "Done" are a foot under the answers, above the keyboard
+  - With the keyboard up, "Previous" and "Next" keep it up, the cursor in the box coming. No count of questions
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
 - A day's Diary holds its text, voice notes and photos
 - Lists has five places in a row: Todos, Habits, Bucket, Questions, Notes
   - Notes holds two lists, notes and lessons, picked on top of it
+  - The tab opens the list used last, kept on the phone. A link opens the list it names
+  - The switch stands still over the lists as they swipe and scroll
 - Notes are under Lists, each a screen of its own, named by its first line. An emptied one is deleted
   - Its screen has a box for the name, up to the first line break, and one for the rest
 - The bucket list is on a day only with something ticked on it, or when it didn't load

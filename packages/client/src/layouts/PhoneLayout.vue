@@ -26,6 +26,7 @@ import { trackReturns } from "../composables/useAppReturn";
 import { useCalendarView } from "../composables/useCalendarView";
 import { useConnection } from "../composables/useConnection";
 import { useDateParam } from "../composables/useDateParam";
+import { useLastList } from "../composables/useLastList";
 import { trackTaps } from "../composables/useNotificationTap";
 import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
@@ -47,6 +48,7 @@ const keyboardOpen = useKeyboardOpen();
 const back = usePhoneBack();
 const { box, dropBox } = useTimeBox();
 const { view, retap, leftDay } = useCalendarView();
+const lastList = useLastList();
 
 trackReturns();
 trackNotifications();
@@ -128,12 +130,13 @@ function goTo(side: Beside | null | undefined) {
 
 // Today opens today, whatever day was showing.
 // Week names its week, so midnight doesn't move it.
-// Calendar opens on the view used last.
+// Calendar opens on the view used last, Lists on the list.
 function tabLocation(name: string) {
   if (name === "phone-calendar" && view.value === "month") {
     return { name: "phone-month" };
   }
   if (name === "phone-week") return { name, query: { week: thisWeek.value } };
+  if (name === "phone-lists") return { name, query: { list: lastList.value } };
   if (name !== "phone-day") return { name };
   return { name, params: { date: today.value } };
 }
@@ -188,6 +191,8 @@ function onTab(name: string) {
         </RouterLink>
       </template>
     </header>
+    <!-- A screen teleports what stands still over the swipe into it. -->
+    <div id="phone-switch-slot" />
     <PhoneSwipe class="swipe" :class="{ lowest: !showTabs }" :sides="sides">
       <main class="content">
         <!-- A day and its questions share one page, so the key is the date. -->
@@ -279,7 +284,8 @@ function onTab(name: string) {
 }
 // Without the tabs, which else clear the system's bar.
 .swipe.lowest {
-  padding-bottom: env(safe-area-inset-bottom);
+  // The Android app sets the variable to 0 while the keyboard is up.
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom));
 }
 .tabs {
   position: relative;

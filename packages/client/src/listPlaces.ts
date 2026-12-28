@@ -1,6 +1,6 @@
-/** The five places of Lists, in the order shown. None in the address is todos. */
+/** The five places of Lists, in the order shown. */
 export const LIST_PLACES = [
-  { value: undefined, label: "Todos" },
+  { value: "todos", label: "Todos" },
   { value: "habits", label: "Habits" },
   { value: "bucket", label: "Bucket" },
   { value: "questions", label: "Questions" },

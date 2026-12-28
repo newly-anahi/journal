@@ -10,8 +10,8 @@ defineProps<{
   title: string;
   /** The link's words. */
   all: string;
-  /** The list it opens, none for todos. */
-  list?: string;
+  /** The list it opens. */
+  list: string;
   isToday: boolean;
   ready: boolean;
   isEmpty: boolean;

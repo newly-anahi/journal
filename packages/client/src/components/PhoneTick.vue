@@ -44,6 +44,11 @@ function onChange(event: Event) {
   min-height: 48px;
   margin: 0 -0.75rem 0 -0.75rem;
   cursor: pointer;
+
+  // As a button is pressed.
+  &:active:has(.box:not(:disabled)) {
+    opacity: 0.6;
+  }
 }
 .box {
   appearance: none;

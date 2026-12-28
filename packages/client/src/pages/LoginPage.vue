@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Alert, Button, TextInput } from "@journal/ui-common";
-import { ref } from "vue";
+import { onMounted, ref, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import AuthCard from "../components/AuthCard.vue";
@@ -14,6 +14,9 @@ const { login } = useAuth();
 const passphrase = ref("");
 const error = ref<string | null>(null);
 const submitting = ref(false);
+
+const box = useTemplateRef("box");
+onMounted(() => box.value?.$el.focus());
 
 // Only a /journal path is honored, so a crafted link can't send the user elsewhere.
 function returnPath(): string | undefined {
@@ -44,6 +47,7 @@ async function submit() {
   <AuthCard title="Unlock your journal">
     <Alert v-if="error !== null">{{ error }}</Alert>
     <TextInput
+      ref="box"
       v-model="passphrase"
       type="password"
       placeholder="Passphrase"

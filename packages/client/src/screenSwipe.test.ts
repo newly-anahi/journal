@@ -48,6 +48,7 @@ describe("sidesOf", () => {
 
   it.each([
     [undefined, undefined, "Habits"],
+    ["todos", undefined, "Habits"],
     ["habits", "Todos", "Bucket"],
     ["questions", "Bucket", "Notes"],
     ["notes", "Questions", undefined],

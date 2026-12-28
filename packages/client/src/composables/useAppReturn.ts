@@ -9,6 +9,7 @@ import { useEvents } from "./useEvents";
 import { useBucketList } from "./useBucketList";
 import { useEntries } from "./useEntries";
 import { useHabits } from "./useHabits";
+import { startVisit } from "./useKeptLine";
 import { useLessons } from "./useLessons";
 import { useNotes } from "./useNotes";
 import { isTappedSince } from "./useNotificationTap";
@@ -83,6 +84,8 @@ export function trackReturns() {
     }
 
     await refreshAll();
+    // Once loaded, so a new visit is decided by what's there now.
+    if (!wasBrief) startVisit();
   }
 
   watch(unreachable, (isUnreachable) => {

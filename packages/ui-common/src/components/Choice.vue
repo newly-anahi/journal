@@ -83,6 +83,11 @@ const name = useId();
   overflow-wrap: anywhere;
   cursor: pointer;
 
+  // As a button is pressed.
+  &:active {
+    opacity: 0.6;
+  }
+
   &:has(input:checked),
   &.picked {
     background: var(--color-accent);

@@ -7,6 +7,7 @@ import { useRouter } from "vue-router";
 import { useBoundedWait } from "../composables/useBoundedWait";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
 import { useCalendarItems } from "../composables/useCalendarItems";
+import { type Said, useKeptLine } from "../composables/useKeptLine";
 import { useNow } from "../composables/useNow";
 import { clockTimeAt, formatTime } from "../dates";
 import { nextTimed } from "../dayColumn";
@@ -55,9 +56,7 @@ const hasFailed = computed(() => {
 });
 
 // What there is to say: how the load went, or the next thing and its time.
-const line = computed(() => {
-  // Past midnight this screen is yesterday's.
-  if (now.value.date !== props.date) return null;
+const said = computed((): Said | null => {
   if (!isLoaded.value) return { text: "Loading calendar..." };
   if (hasFailed.value) return { text: "Calendar didn't load" };
 
@@ -73,6 +72,15 @@ const line = computed(() => {
   const time = formatTime(clockTimeAt(next.start));
   return { text: next.title, at: ` at ${time}` };
 });
+
+const kept = useKeptLine(props.date, () => said.value, {
+  isShown: () => props.ready,
+  hasFailed: () => hasFailed.value,
+});
+// Past midnight this screen is yesterday's.
+const line = computed(() =>
+  now.value.date === props.date ? kept.value : null,
+);
 
 function open() {
   return router.push({ name: "phone-calendar", query: { from: "day" } });

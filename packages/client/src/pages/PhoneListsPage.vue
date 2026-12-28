@@ -18,10 +18,11 @@ import PhoneNoteList from "../components/PhoneNoteList.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import PhoneSetList from "../components/PhoneSetList.vue";
 import PhoneTodoGroups from "../components/PhoneTodoGroups.vue";
+import { useLastList } from "../composables/useLastList";
 import { LIST_PLACES, type ListLabel } from "../listPlaces";
 import { reminderAvailable } from "../shell";
 
-// The list shown lives in the URL (`?list=bucket`), none for todos.
+// The list shown lives in the URL (`?list=bucket`). None there is todos.
 const LIST_ICONS: Record<ListLabel, Component> = {
   Todos: SquareCheck,
   Habits: Repeat,
@@ -35,18 +36,20 @@ const LISTS = LIST_PLACES.map((list) => ({
 }));
 // Notes holds two lists, picked on top of it.
 const NOTE_LISTS = [
-  { value: "notes", label: "Notes" },
-  { value: "lessons", label: "Lessons" },
+  { value: "notes" as const, label: "Notes" },
+  { value: "lessons" as const, label: "Lessons" },
 ];
 
 const route = useRoute();
 const router = useRouter();
 
-const shown = computed(
-  () =>
-    [...LISTS, ...NOTE_LISTS].find((list) => list.value === route.query.list)
-      ?.value,
-);
+const shown = computed(() => {
+  const named = [...LISTS, ...NOTE_LISTS].find(
+    (list) => list.value === route.query.list,
+  );
+
+  return named?.value ?? "todos";
+});
 // The one of the five that's lit.
 const place = computed(() =>
   shown.value === "lessons" ? "notes" : shown.value,
@@ -59,11 +62,22 @@ watch(shown, () => {
   if (scroller) scroller.scrollTop = 0;
 });
 
+// A tap, a swipe and a link all count as using it.
+const lastList = useLastList();
+watch(
+  shown,
+  (list) => {
+    // Leaving empties the address before the screen goes.
+    if (route.name === "phone-lists") lastList.value = list;
+  },
+  { immediate: true },
+);
+
 // Set by the list shown: each loads itself.
 const ready = ref(false);
 
 // Replaces: Back leaves the tab, not the switch, and goes where it would.
-function show(list: string | undefined) {
+function show(list: string) {
   const from = route.query.from;
   router.replace({ name: "phone-lists", query: { list, from } });
 }
@@ -71,13 +85,17 @@ function show(list: string | undefined) {
 
 <template>
   <PhoneScreen ref="screen" class="phone-lists" :ready="ready">
-    <Choice
-      :model-value="place"
-      :options="LISTS"
-      label="List"
-      class="tabs"
-      @update:model-value="show"
-    />
+    <!-- Over what swipes and scrolls, so it stands still. -->
+    <Teleport defer to="#phone-switch-slot">
+      <div class="list-switch">
+        <Choice
+          :model-value="place"
+          :options="LISTS"
+          label="List"
+          @update:model-value="show"
+        />
+      </div>
+    </Teleport>
     <Choice
       v-if="place === 'notes'"
       :model-value="shown"
@@ -99,6 +117,10 @@ function show(list: string | undefined) {
 </template>
 
 <style scoped lang="scss">
+.list-switch {
+  flex-shrink: 0;
+  padding: 0 0.75rem 0.75rem;
+}
 .tabs {
   margin-bottom: 0.75rem;
 }

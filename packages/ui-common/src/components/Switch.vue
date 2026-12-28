@@ -43,6 +43,11 @@ function onChange(event: Event) {
   min-width: r.$touch-target;
   min-height: r.$touch-target;
   cursor: pointer;
+
+  // As a button is pressed.
+  &:active:has(.pill:not(:disabled)) {
+    opacity: 0.6;
+  }
 }
 .pill {
   appearance: none;

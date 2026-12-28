@@ -54,6 +54,7 @@ const opened = ref<Task | null>(null);
     <PhoneDaySection
       title="To do"
       all="All todos"
+      list="todos"
       :is-today="isToday"
       :ready="ready"
       :is-empty="todos.length === 0"

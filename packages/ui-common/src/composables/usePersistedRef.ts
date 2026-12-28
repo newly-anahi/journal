@@ -8,12 +8,23 @@ export function usePersistedRef<T extends string>(
   defaultValue: T,
   isValid: (value: string) => value is T,
 ): Ref<T> {
-  const stored = localStorage.getItem(key);
+  // A device with its storage blocked or full keeps nothing, without a word.
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(key);
+  } catch {
+    // The default stands.
+  }
   const initial = stored !== null && isValid(stored) ? stored : defaultValue;
   const value = ref(initial) as Ref<T>;
 
   watchEffect(() => {
-    localStorage.setItem(key, value.value);
+    const next = value.value;
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      // Kept until the page goes.
+    }
   });
 
   return value;

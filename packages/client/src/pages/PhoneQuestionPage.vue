@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button } from "@journal/ui-common";
+import { Button, useKeyboardOpen } from "@journal/ui-common";
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -75,9 +75,18 @@ watch(
   },
 );
 
+const keyboardOpen = useKeyboardOpen();
+
 // The buttons animate the scroll; the route follows once it settles.
 function step(delta: number) {
-  scrollToSlide(current.value + delta, "smooth");
+  const slide = current.value + delta;
+  // A keyboard that's up stays up, for the box coming.
+  if (keyboardOpen.value) {
+    const coming = pager.value?.children[slide];
+    const box = coming?.querySelector<HTMLElement>("textarea.page");
+    box?.focus({ preventScroll: true });
+  }
+  scrollToSlide(slide, "smooth");
 }
 </script>
 
@@ -100,21 +109,23 @@ function step(delta: number) {
           :question="question"
           :shown="slide === current"
         />
-        <div class="steps">
-          <Button v-if="slide > 0" @click="step(-1)">Previous</Button>
-          <Button
-            v-if="slide < total - 1"
-            variant="accent"
-            class="next"
-            @click="step(1)"
-          >
-            Next
-          </Button>
-          <Button v-else variant="accent" class="next" @click="back">
-            Done
-          </Button>
-        </div>
       </section>
+    </div>
+    <!-- A press would take the cursor, closing the keyboard. -->
+    <div v-if="total > 0" class="steps">
+      <Button v-if="current > 0" @mousedown.prevent @click="step(-1)">
+        Previous
+      </Button>
+      <Button
+        v-if="current < total - 1"
+        variant="accent"
+        class="next"
+        @mousedown.prevent
+        @click="step(1)"
+      >
+        Next
+      </Button>
+      <Button v-else variant="accent" class="next" @click="back">Done</Button>
     </div>
   </div>
 </template>
@@ -149,10 +160,13 @@ function step(delta: number) {
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
+// Under the answers, so the keyboard lifts it.
 .steps {
   display: flex;
+  flex: none;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--color-border-soft);
 }
 .next {
   margin-left: auto;
