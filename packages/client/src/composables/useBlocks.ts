@@ -2,7 +2,7 @@ import { ref } from "vue";
 
 import { api, type Block, type SaveBlockBody } from "../api";
 import { createKeyedQueue } from "../keyedQueue";
-import { createReload } from "../reload";
+import { createFirstLoad, createReload } from "../reload";
 
 // Module-level singleton: every screen shares one list, in no order.
 const blocks = ref<Block[]>([]);
@@ -12,8 +12,10 @@ const inOrder = createKeyedQueue();
 
 // ============= Loading =============
 
+const firstLoad = createFirstLoad(blocks, () => api.blocks.list());
+
 const fetchBlocks = async () => {
-  blocks.value = await api.blocks.list();
+  await firstLoad();
   loaded.value = true;
 };
 

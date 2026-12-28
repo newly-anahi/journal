@@ -77,12 +77,13 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - The page schedules them through `@capacitor/local-notifications`
   - One with no todos and no active habit repeats weekly: the plugin sets the next week's alarm when one fires
   - One that lists todos or habits fires once, on its date: the page schedules up to 14 days ahead
+  - A one-off block of time set to notify fires once, at its start
 - The plugin's manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `SCHEDULE_EXACT_ALARM`
 - The plugin sets alarms again after a reboot. A force stop drops them until the app is next opened
 - Channel `reminders` ("Reminders"), high importance, so a notification pops up
   - Android keeps a channel's settings from its first creation: changing them in code needs a new channel id
 - Exact only when the phone already allows exact alarms, otherwise it can be late
-  - Android's setting for it opens only from "Allow exact time", in the journal's Lists and on a notification's screen
+  - Android's setting for it opens only from "Allow exact time", in the journal's Lists, on a notification's screen and in the "Block time" form
 - What the plugin does to a notification showing in the shade
   - `schedule` clears the one with the same id
   - `cancel` leaves it there

@@ -11,7 +11,7 @@ import {
   withHabit,
   withSaved,
 } from "../notifications";
-import { createReload } from "../reload";
+import { createFirstLoad, createReload } from "../reload";
 import {
   exactAlarmsAllowed,
   notificationsAllowed,
@@ -37,7 +37,7 @@ const notifications = ref<JournalNotification[]>([]);
 const loaded = ref(false);
 
 // Android doesn't allow notifications.
-const blocked = ref(false);
+const refused = ref(false);
 // Android doesn't allow exact alarms, so notifications can arrive late.
 const inexact = ref(false);
 const actionError = ref<string | null>(null);
@@ -55,7 +55,7 @@ const anyOn = () => {
 const checkPermission = async (ask: boolean): Promise<boolean> => {
   const allowed = await (ask ? requestNotifications() : notificationsAllowed());
   // One left on was allowed once, however Android words it now.
-  blocked.value = !allowed && (anyOn() || (await notificationsRefused()));
+  refused.value = !allowed && (anyOn() || (await notificationsRefused()));
 
   return allowed;
 };
@@ -117,8 +117,10 @@ const error = computed(() => actionError.value ?? writer.error.value);
 
 // ============= Loading =============
 
+const firstLoad = createFirstLoad(notifications, () => api.notification.list());
+
 const fetchNotifications = async () => {
-  notifications.value = await api.notification.list();
+  await firstLoad();
   loaded.value = true;
 };
 
@@ -177,6 +179,9 @@ export function trackNotifications() {
 
 // Asks Android if `ask`, then writes: Android may have just answered.
 const writeAsking = async (ask: boolean) => {
+  // A browser has no alarms to write.
+  if (!reminderAvailable) return;
+
   if (ask) {
     try {
       await checkPermission(true);
@@ -188,9 +193,7 @@ const writeAsking = async (ask: boolean) => {
 };
 
 // For a ring just turned on outside this list, like a block's.
-const askToRing = async () => {
-  if (reminderAvailable) await writeAsking(true);
-};
+const askToRing = () => writeAsking(true);
 
 // Takes a list the server already has. The watcher brings the phone in step.
 const apply = async (next: JournalNotification[]) => {
@@ -203,8 +206,7 @@ const apply = async (next: JournalNotification[]) => {
   actionError.value = null;
 
   // Once refused, only turning one on asks Android again.
-  const asks = reminderAvailable && anyOn() && (turnsOn || !blocked.value);
-  await writeAsking(asks);
+  await writeAsking(anyOn() && (turnsOn || !refused.value));
 };
 
 // Writes to one notification, or one habit's, go in order.
@@ -274,7 +276,7 @@ export function useNotifications() {
     loadNotifications,
     createNotification,
     updateNotification,
-    blocked,
+    refused,
     inexact,
     error,
     removeNotification,

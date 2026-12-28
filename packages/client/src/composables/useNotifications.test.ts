@@ -11,6 +11,7 @@ import {
 } from "../shell";
 
 const app = vi.hoisted(() => ({
+  inShell: true,
   tasksLoaded: undefined as unknown as Ref<boolean>,
   habitsLoaded: undefined as unknown as Ref<boolean>,
   comeBack: async () => {},
@@ -18,17 +19,25 @@ const app = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  remove: vi.fn(),
   listBlocks: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
   api: {
-    notification: { list: app.list, create: app.create, update: app.update },
+    notification: {
+      list: app.list,
+      create: app.create,
+      update: app.update,
+      remove: app.remove,
+    },
     blocks: { list: app.listBlocks },
   },
 }));
 vi.mock("../shell", () => ({
-  reminderAvailable: true,
+  get reminderAvailable() {
+    return app.inShell;
+  },
   exactAlarmsAllowed: vi.fn(),
   notificationsAllowed: vi.fn(),
   notificationsRefused: vi.fn(),
@@ -117,6 +126,7 @@ const writtenNames = () => written.mock.lastCall?.[0].map((n) => n.title);
 
 beforeEach(() => {
   vi.resetAllMocks();
+  app.inShell = true;
   rows = new Map();
   nextNumber = 1;
   app.tasksLoaded = ref(false);
@@ -133,6 +143,40 @@ beforeEach(() => {
 });
 
 describe("useNotifications", () => {
+  it("keeps what was saved and deleted while the first load was out", async () => {
+    let reply: (listed: JournalNotification[]) => void = () => {};
+    app.list.mockImplementationOnce(
+      () => new Promise((resolve) => (reply = resolve)),
+    );
+    const old = await store("old", water);
+    const { createNotification, removeNotification, notifications } =
+      await load();
+    await haveLoaded();
+
+    await createNotification("new", { ...water, name: "New" });
+    await createNotification("dropped", water);
+    const dropped = rows.get("dropped")!;
+    await removeNotification("dropped");
+    // Answered from between the two.
+    reply([old, dropped]);
+    await settle();
+
+    expect(notifications.value.map((n) => n.id)).toEqual(["old", "new"]);
+    expect(writtenNames()).toEqual(["Water", "New"]);
+  });
+
+  it("asks and writes nothing in a browser", async () => {
+    app.inShell = false;
+    const { createNotification, askToRing } = await load();
+
+    await createNotification("water", water);
+    await askToRing();
+    await settle();
+
+    expect(request).not.toHaveBeenCalled();
+    expect(notificationsAllowed).not.toHaveBeenCalled();
+  });
+
   it("writes nothing while the blocks don't load", async () => {
     app.listBlocks.mockRejectedValue(new Error("down"));
     const { createNotification } = await load();

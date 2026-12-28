@@ -85,10 +85,8 @@ const {
   notifications,
   blocks,
   settled: blockedSettled,
-  notificationsError,
-  blocksError,
-  retryNotifications,
-  retryBlocks,
+  error: blockedError,
+  retry: retryBlocked,
 } = useBlockedTime();
 
 const isPending = computed(
@@ -101,8 +99,7 @@ const hasProblems = computed(
     isUnasked.value ||
     missing.value.length > 0 ||
     eventsError.value !== null ||
-    notificationsError.value !== null ||
-    blocksError.value !== null ||
+    blockedError.value !== null ||
     actionError.value !== null,
 );
 
@@ -291,14 +288,9 @@ function pickAllDay(id: string) {
         :retry="calendar.load"
       />
       <PhoneLoadFailure
-        v-if="notificationsError !== null"
-        :message="`Notifications didn't load: ${notificationsError}`"
-        :retry="retryNotifications"
-      />
-      <PhoneLoadFailure
-        v-if="blocksError !== null"
-        :message="`Blocked time didn't load: ${blocksError}`"
-        :retry="retryBlocks"
+        v-if="blockedError !== null"
+        :message="`Blocked time didn't load: ${blockedError}`"
+        :retry="retryBlocked"
       />
       <Alert v-if="actionError !== null">{{ actionError }}</Alert>
     </Section>

@@ -168,7 +168,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Lock and a lost session take these off the phone: the names are for whoever is unlocked
 - A one-off block set to notify rings once, at its start, its name alone. Lock leaves it
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
-- Android refuses notifications: the list is kept, nothing is scheduled, and Lists and each one's screen say so
+- Android refuses notifications: the list is kept, nothing is scheduled, and Lists, each one's screen and the "Block time" form with its Notify on say so
 - A tap on one opens today, unless a dialog is open
 - Every page load, return to the app, and change to the notifications, one-off blocks, todos or habits schedules them all again: a force stop drops alarms
   - Only once the notifications, blocks and habits have loaded, and the todos when one that rings lists them. A locked or offline start leaves what is set

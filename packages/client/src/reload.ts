@@ -1,4 +1,4 @@
-import { watch, type Ref } from "vue";
+import { effectScope, watch, type Ref } from "vue";
 
 const TRIES = 3;
 
@@ -26,5 +26,36 @@ export const createReload = <T>(list: Ref<T>, load: () => Promise<T>) => {
         return;
       }
     }
+  };
+};
+
+/**
+ * Makes a list's first load. An item saved or removed in `list` while the load
+ * is out stays that way, whatever it answers.
+ */
+export const createFirstLoad = <T extends { id: string }>(
+  list: Ref<T[]>,
+  load: () => Promise<T[]>,
+) => {
+  return async (): Promise<void> => {
+    const written = new Set<string>();
+    // Detached: the component that started a load may go before it ends.
+    const watching = effectScope(true);
+    watching.run(() => {
+      watch(
+        list,
+        (after, before) => {
+          const gone = before.filter((item) => !after.includes(item));
+          const added = after.filter((item) => !before.includes(item));
+          [...gone, ...added].forEach(({ id }) => written.add(id));
+        },
+        { flush: "sync" },
+      );
+    });
+    const listed = await load().finally(() => watching.stop());
+
+    const unwritten = listed.filter(({ id }) => !written.has(id));
+    const kept = list.value.filter(({ id }) => written.has(id));
+    list.value = [...unwritten, ...kept];
   };
 };

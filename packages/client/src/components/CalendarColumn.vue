@@ -98,11 +98,11 @@ const timesOf = (item: TimedItem): string => {
 const keyOf = (item: TimedItem): string => {
   switch (item.kind) {
     case "event":
-      return `${item.event.id}-${item.event.start}`;
+      return `${item.kind}-${item.event.id}-${item.event.start}`;
     case "notification":
-      return `${item.notification.id}-${item.start}`;
+      return `${item.kind}-${item.notification.id}-${item.start}`;
     case "block":
-      return `${item.block.id}-${item.start}`;
+      return `${item.kind}-${item.block.id}-${item.start}`;
   }
 };
 

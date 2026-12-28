@@ -832,7 +832,10 @@ export const api = {
 
   notification: {
     list: async (): Promise<JournalNotification[]> => {
-      const res = await ok(client.notifications.$get());
+      // Limits the body too: a stalled one would hold the alarms back.
+      const res = await ok(
+        client.notifications.$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
       const rows = await res.json();
       return decryptAll(rows, decryptNotification);
     },
@@ -889,7 +892,8 @@ export const api = {
 
   task: {
     list: async (): Promise<Task[]> => {
-      const res = await ok(client.tasks.$get());
+      // Limits the body too: a stalled one would hold the alarms back.
+      const res = await ok(client.tasks.$get({}, giveUpAfter(LIST_TIMEOUT_MS)));
       const rows = await res.json();
       return decryptAll(rows, decryptTask);
     },
@@ -947,7 +951,10 @@ export const api = {
     list: async (): Promise<Habit[]> => {
       await openThisWeek();
 
-      const res = await ok(client.habits.$get());
+      // Limits the body too: a stalled one would hold the alarms back.
+      const res = await ok(
+        client.habits.$get({}, giveUpAfter(LIST_TIMEOUT_MS)),
+      );
       const rows = await res.json();
       return decryptAll(rows, decryptHabit);
     },

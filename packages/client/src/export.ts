@@ -301,7 +301,7 @@ const toNotificationLine = (
     scheduleOf(notification),
     ...(todos ? ["Today's todos"] : []),
     ...held.map((habit) => oneLine(habit.text)),
-    ...(notifies ? [] : ["off"]),
+    ...(notifies ? [] : ["doesn't notify"]),
   ];
 
   return `- ${oneLine(name)}: ${parts.join(", ")}`;
@@ -319,19 +319,14 @@ const notificationSections = (data: ExportData): string[] => {
 const toOneOffLine = (block: Block): string => {
   const { name, block_date, time, minutes, notifies } = block;
   const times = formatTimeRange(time, endAfter(time, minutes));
-  const off = notifies ? "" : ", off";
+  const off = notifies ? "" : ", doesn't notify";
 
   return `- ${oneLine(name)}: ${formatFullDay(block_date)}, ${times}${off}`;
 };
 
+// In the server's order: by day and time.
 const blockedSections = (data: ExportData): string[] => {
-  const byDay = [...data.oneOffBlocks].sort(
-    (a, b) =>
-      a.block_date.localeCompare(b.block_date) ||
-      a.time.localeCompare(b.time) ||
-      a.number - b.number,
-  );
-  const lines = byDay.map(toOneOffLine);
+  const lines = data.oneOffBlocks.map(toOneOffLine);
   const list = lines.length === 0 ? [] : [lines.join("\n")];
 
   return titled("# Blocked time", list);

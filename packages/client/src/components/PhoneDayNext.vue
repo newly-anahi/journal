@@ -32,8 +32,7 @@ const {
   notifications,
   blocks,
   settled: blockedSettled,
-  notificationsError,
-  blocksError,
+  error: blockedError,
 } = useBlockedTime();
 
 const isLoaded = computed(
@@ -49,11 +48,7 @@ useBoundedWait(
 const hasFailed = computed(() => {
   const eventsFailed = calendar !== null && calendar.error.value !== null;
 
-  return (
-    eventsFailed ||
-    notificationsError.value !== null ||
-    blocksError.value !== null
-  );
+  return eventsFailed || blockedError.value !== null;
 });
 
 const line = computed(() => {

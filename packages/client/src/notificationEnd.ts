@@ -1,4 +1,4 @@
-// A notification's end time, kept as a length. An end before the start is the
+// An end time, kept as a length. An end before the start is the
 // next day's. Times are "HH:mm", "" for no end.
 
 const DAY_MINUTES = 24 * 60;

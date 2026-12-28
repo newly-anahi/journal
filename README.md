@@ -569,6 +569,7 @@ JOURNAL_URL=https://<new-host>.<tailnet>.ts.net/journal yarn workspace @journal/
 - Google Calendar: on the Calendar tab, "Allow" lets the app read the calendars on the phone
   - It reads them from Android's calendar store, where Google's sync puts them. No Google sign-in, and nothing is written
   - Events stay on the screen: never sent to the journal's server, stored or exported
+  - "Open in calendar" on an event opens it in the calendar app. An app installed earlier needs installing again to have it
   - Refused for good? Allow it in the app's page in Android's settings, under Permissions
   - Needs a new APK on an app installed earlier: rebuild and reinstall
 

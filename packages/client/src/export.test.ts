@@ -160,7 +160,7 @@ describe("buildExport", () => {
     );
 
     expect(markdown).toContain(
-      "# Notifications\n\n- Morning: 08:00, 2 h 30 min, Mon, Tue, Today's todos, Run, off\n",
+      "# Notifications\n\n- Morning: 08:00, 2 h 30 min, Mon, Tue, Today's todos, Run, doesn't notify\n",
     );
   });
 
@@ -175,8 +175,8 @@ describe("buildExport", () => {
       notifies: name !== "Call",
     });
     const oneOffBlocks = [
-      block("Late", "2027-01-02", "23:00"),
       block("Call", "2026-12-24", "09:00"),
+      block("Late", "2027-01-02", "23:00"),
     ];
     const morning = {
       id: "n",
@@ -193,7 +193,7 @@ describe("buildExport", () => {
 
     expect(buildExport(everything, { kind: "all" })).toContain(
       "- Morning: 08:00, Mon\n\n# Blocked time\n\n" +
-        "- Call: Thursday 24 December 2026, 09:00\u201310:30, off\n" +
+        "- Call: Thursday 24 December 2026, 09:00\u201310:30, doesn't notify\n" +
         "- Late: Saturday 2 January 2027, 23:00\u201300:30\n",
     );
     expect(buildExport(everything, week)).toBeNull();

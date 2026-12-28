@@ -6,12 +6,12 @@ import { notificationSettingsAvailable } from "../shell";
 
 // What keeps notifications from ringing, nothing when nothing does. No element
 // of its own: the slot sits above the scheduling error.
-const { blocked, inexact, error, allowExactAlarms, openSettings } =
+const { refused, inexact, error, allowExactAlarms, openSettings } =
   useNotifications();
 </script>
 
 <template>
-  <div v-if="blocked" class="blocked">
+  <div v-if="refused" class="blocked">
     <Alert>Android doesn't allow Journal's notifications</Alert>
     <Button v-if="notificationSettingsAvailable" @click="openSettings">
       Open Android's settings

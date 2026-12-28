@@ -10,22 +10,21 @@ import {
 import { DateTime } from "luxon";
 import { computed, ref } from "vue";
 
-import type { Block } from "../api";
+import type { Block, SaveBlockBody } from "../api";
 import { useAction } from "../composables/useAction";
 import { useBlocks } from "../composables/useBlocks";
-import { type Repeats, useBlockSave } from "../composables/useBlockSave";
 import { useNotifications } from "../composables/useNotifications";
 import { endAfter, lengthBetween } from "../notificationEnd";
 import { isTime, MAX_NAME_LENGTH } from "../notifications";
+import NotificationProblems from "./NotificationProblems.vue";
 import TimeSpanFields from "./TimeSpanFields.vue";
 
 // What a name left blank is saved as.
 const BLANK_NAME = "Blocked";
 const NEW_MINUTES = 60;
-const REPEAT_CHOICES: { value: Repeats; label: string }[] = [
-  { value: "once", label: "Once" },
-  { value: "weekly", label: "Every week" },
-];
+
+/** A block of one day, or a notification on that day's weekday. */
+type Repeats = "once" | "weekly";
 
 // Mounted only while open. A new one starts on `date` at `time`, for an hour.
 const props = defineProps<{ block?: Block; date: string; time: string }>();
@@ -35,9 +34,8 @@ const emit = defineEmits<{ close: [] }>();
 // Made once, so a save sent again is the same one.
 const id = props.block?.id ?? crypto.randomUUID();
 
-const save = useBlockSave(id);
-const { removeBlock } = useBlocks();
-const { askToRing } = useNotifications();
+const { saveBlock, removeBlock } = useBlocks();
+const { createNotification, askToRing } = useNotifications();
 const { error, attemptOnce } = useAction();
 
 const name = ref(props.block?.name ?? "");
@@ -47,13 +45,26 @@ const end = ref(endAfter(props.time, props.block?.minutes ?? NEW_MINUTES));
 const repeats = ref<Repeats>("once");
 const notifies = ref(props.block?.notifies ?? true);
 
+// The date box's day, invalid while it's empty.
+const day = computed(() =>
+  DateTime.fromFormat(date.value, "yyyy-MM-dd", { zone: "utc" }),
+);
+const repeatChoices = computed((): { value: Repeats; label: string }[] => {
+  const { isValid, weekdayLong } = day.value;
+  const weekly = isValid ? `Every ${weekdayLong}` : "Every week";
+
+  return [
+    { value: "once", label: "Once" },
+    { value: "weekly", label: weekly },
+  ];
+});
 const trimmed = computed(() => {
   const typed = name.value.trim().slice(0, MAX_NAME_LENGTH).trim();
   return typed === "" ? BLANK_NAME : typed;
 });
 const canSave = computed(
   () =>
-    DateTime.fromFormat(date.value, "yyyy-MM-dd", { zone: "utc" }).isValid &&
+    day.value.isValid &&
     isTime(time.value) &&
     isTime(end.value) &&
     end.value !== time.value,
@@ -61,6 +72,21 @@ const canSave = computed(
 
 const saving = ref(false);
 const deleting = ref(false);
+
+const save = (body: SaveBlockBody) => {
+  if (repeats.value === "once") return saveBlock(id, body);
+
+  const { name, time, minutes, notifies } = body;
+  return createNotification(id, {
+    name,
+    time,
+    minutes,
+    notifies,
+    days: [day.value.weekday!],
+    todos: false,
+    habitIds: [],
+  });
+};
 
 // A dialog closed meanwhile emits nothing.
 async function submit() {
@@ -74,7 +100,7 @@ async function submit() {
   const turnsOn = body.notifies && !props.block?.notifies;
 
   saving.value = true;
-  const saved = await attemptOnce("save", () => save(repeats.value, body));
+  const saved = await attemptOnce("save", () => save(body));
   saving.value = false;
   if (!saved) return;
 
@@ -96,7 +122,7 @@ async function remove() {
 
 <template>
   <FormDialog
-    title="Block time"
+    :title="block ? 'Edit blocked time' : 'Block time'"
     :saving="saving"
     :deleting="deleting"
     :deletes="block ? { title: 'Delete this blocked time?' } : undefined"
@@ -119,7 +145,7 @@ async function remove() {
     </Field>
     <TimeSpanFields v-model:time="time" v-model:end="end" end-label="End" />
     <Field v-if="!block" label="How often" group>
-      <Choice v-model="repeats" :options="REPEAT_CHOICES" label="How often" />
+      <Choice v-model="repeats" :options="repeatChoices" label="How often" />
     </Field>
     <ListRow>
       Notify
@@ -131,5 +157,16 @@ async function remove() {
         />
       </template>
     </ListRow>
+    <!-- A tap stops here: its buttons change nothing to discard. -->
+    <div v-if="notifies" class="problems" @click.stop>
+      <NotificationProblems />
+    </div>
   </FormDialog>
 </template>
+
+<style scoped lang="scss">
+// No box of its own, so no gap while nothing is wrong.
+.problems {
+  display: contents;
+}
+</style>
