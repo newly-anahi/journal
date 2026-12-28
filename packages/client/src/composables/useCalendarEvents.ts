@@ -1,7 +1,11 @@
 import type { PermissionState } from "@capacitor/core";
 import { computed, ref, shallowRef } from "vue";
 
-import { type DayRange, toPaddedMillis } from "../calendarEvents";
+import {
+  type DayRange,
+  toPaddedMillis,
+  withoutCopies,
+} from "../calendarEvents";
 import { messageOf } from "../errors";
 import {
   type CalendarEvent,
@@ -57,7 +61,7 @@ export function useCalendarEvents(range: () => DayRange) {
       const readList = await readCalendars();
       if (mine !== latest) return;
 
-      events.value = readEvents;
+      events.value = withoutCopies(readEvents, readList);
       calendars.value = readList;
       loaded.value = true;
       error.value = null;

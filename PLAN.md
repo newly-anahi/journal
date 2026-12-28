@@ -414,10 +414,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 ## Client UI
 
 - One set of screens, made for the phone, at any window width
-- Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
-  - A day the finger has come back from is again as it was
   - Four tabs: Today, Week, Lists, Calendar. Settings, a question set, a question, a notification and a note open over them
   - They live under `/journal`, and every other address but login and setup leads to today
+- Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
+  - A day the finger has come back from is again as it was
+- A form for something new starts with the cursor in its first box that takes text
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
 - A day's Diary holds its text, voice notes and photos
@@ -436,6 +437,7 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Habits are on Today, in Week and under Lists
   - A habit's minimum, when set, shows under its name
   - Notifications are under the habits in Lists
+  - One listing two or more things says how many, closed: "3 to do: Floss, Pills, Stretch". Opened, one a line, no count
 - Week: a tab with the week's seven days and their todos, habits, last week's note and a box for what to change next week
   - A week to come has only last week's note and its days
 - Calendar: a tab with three views, 1 day, 3 days and Month. It opens on the one used last
@@ -457,6 +459,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
     - With a keyboard, the arrow keys move them
   - Two fingers zoom the hours, from a whole day on the screen to twice the usual height. Kept on the device
   - All-day events are a thin line until opened, then three lines at most, which scroll
+  - The heads are short: a day's name is 32px tall, an opened all-day line 24px
+  - The same event in two of the phone's calendars is shown once: same title, all day or not, start and end
+    - Two in one calendar both stay. An untitled one is never the same as another
+    - The one kept: not declined, then with a place or description, then by calendar name and id
+    - Calendars under one name can't be told apart, so each is taken to hold its share of the copies
   - The journal's events, todos and habits are rose, notifications lavender
   - Times show as AM and PM, exports too. They're stored as `HH:mm`
   - A day to come holds only the todos planned for it, and a button to see it in the columns

@@ -482,8 +482,8 @@ function openAllDay(day: string) {
 // Twice the class, to win over the screen's own padding.
 .phone-calendar .grid {
   --gutter: 3rem;
-  --name: 2.75rem;
-  --line: 2.75rem;
+  --name: 2rem;
+  --line: 1.5rem;
   --strip: 0.75rem;
   --head: calc(var(--name) + var(--strip) + 1px);
 

@@ -148,8 +148,14 @@ describe("planListed", () => {
 
   it.each([
     ["one thing", "Look", [call], [], "call"],
-    ["two todos", "Look", [call, task("go", "2026-12-24")], [], "call, go"],
-    ["one of each", "Look", [call], ["Floss"], "call, Floss"],
+    [
+      "two todos",
+      "Look",
+      [call, task("go", "2026-12-24")],
+      [],
+      "2 to do: call, go",
+    ],
+    ["one of each", "Look", [call], ["Floss"], "2 to do: call, Floss"],
     ["only what its name says", "call", [call], [], ""],
   ])("lists %s under the name", (_case, name, tasks, habitIds, body) => {
     const list = [notification({ name, todos: true, habitIds })];
@@ -158,6 +164,26 @@ describe("planListed", () => {
 
     expect(first).toMatchObject({ title: name, body });
   });
+
+  it.each([
+    [[], "3 to do: Floss, Pills, Stretch", "Floss\nPills\nStretch"],
+    [["2026-12-24"], "2 to do: Floss, Pills", "Floss\nPills"],
+  ])(
+    "counts what's left, Stretch done on %j",
+    (done_dates, body, largeBody) => {
+      const habits = [
+        habit("Pills"),
+        habit("Stretch", { done_dates }),
+        habit("Floss"),
+      ];
+      const habitIds = habits.map((h) => h.id);
+      const list = [notification({ habitIds })];
+
+      const [first] = planListed(list, [], habits, early);
+
+      expect(first).toMatchObject({ body, largeBody });
+    },
+  );
 
   it("leaves a habit out from the day its week is met until Sunday", () => {
     const list = [notification({ habitIds: ["Run"] })];

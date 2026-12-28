@@ -12,12 +12,19 @@ import Modal from "./Modal.vue";
 
 // A form's title and fields, then one foot: delete, one more action,
 // Cancel and Save. Mounted only while open.
+const TEXT_FIELDS = [
+  "textarea",
+  "input:not([type])",
+  'input[type="text"]',
+  'input[type="password"]',
+].join(", ");
+
 const props = defineProps<{
   title: string;
   saving: boolean;
   canSave: boolean;
   error: string | null;
-  /** The cursor starts in the first box. */
+  /** The cursor starts in the first box that takes text. */
   focusFirst?: boolean;
   /** What deleting asks first. None: no bin. */
   deletes?: { title: string; message?: string };
@@ -35,7 +42,7 @@ const fields = useTemplateRef("fields");
 onMounted(() => {
   if (!props.focusFirst) return;
 
-  fields.value?.querySelector<HTMLElement>("input, textarea")?.focus();
+  fields.value?.querySelector<HTMLElement>(TEXT_FIELDS)?.focus();
 });
 
 // A radio or a tick box: picking one isn't typing.

@@ -219,6 +219,9 @@ const toDated = (
   const isTitleTheOne = names.length === 1 && name === names[0];
   const shown = isTitleTheOne ? [] : names;
 
+  const listed = shown.join(", ");
+  const closed = shown.length > 1 ? `${shown.length} to do: ${listed}` : listed;
+
   const isLong = name.length > TITLE_LINE_LENGTH;
   const whole = isLong ? [name] : [];
   const expanded = shown.length > 0 ? shown : whole;
@@ -226,7 +229,7 @@ const toDated = (
   return {
     id: toDayId(number, date),
     title: name,
-    body: shown.join(", "),
+    body: closed,
     ...(expanded.length > 0 && { largeBody: expanded.join("\n") }),
     schedule: { at: at.toJSDate(), allowWhileIdle: true },
   };

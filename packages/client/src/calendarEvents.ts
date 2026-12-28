@@ -53,6 +53,82 @@ const isOnDay = (event: CalendarEvent, day: Day): boolean => {
   return event.start < day.end && reachesIn;
 };
 
+// ============= Copies =============
+
+// What makes two events the same one. None for an untitled one.
+const sameAs = (event: CalendarEvent): string | null => {
+  const title = event.title?.trim() ?? "";
+  if (title === "") return null;
+
+  const { allDay, start, end } = event;
+  return JSON.stringify([title, allDay, start, end]);
+};
+
+const isBare = (event: CalendarEvent): boolean => {
+  const place = event.place?.trim() ?? "";
+  const description = event.description?.trim() ?? "";
+
+  return place === "" && description === "";
+};
+
+// Which of two copies stays comes first.
+const compareCopies = (a: CalendarEvent, b: CalendarEvent): number => {
+  return (
+    Number(a.declined) - Number(b.declined) ||
+    Number(isBare(a)) - Number(isBare(b)) ||
+    (a.calendar ?? "").localeCompare(b.calendar ?? "") ||
+    a.id - b.id
+  );
+};
+
+// How many of the same events one calendar holds. Those shown under one name
+// can't be told apart, so each is taken to hold its share.
+const mostInOneCalendar = (
+  copies: CalendarEvent[],
+  calendars: DeviceCalendar[],
+): number => {
+  const counts = new Map<string | null, number>();
+  for (const { calendar } of copies) {
+    counts.set(calendar, (counts.get(calendar) ?? 0) + 1);
+  }
+  const shares = [...counts].map(([name, count]) => {
+    const named = calendars.filter((c) => c.visible && c.name === name);
+    return Math.ceil(count / Math.max(1, named.length));
+  });
+
+  return Math.max(...shares);
+};
+
+/**
+ * The events, one that several calendars hold kept once: same title, all day or
+ * not, start and end. Two in one calendar both stay.
+ */
+export const withoutCopies = (
+  events: CalendarEvent[],
+  calendars: DeviceCalendar[],
+): CalendarEvent[] => {
+  const groups = new Map<string, CalendarEvent[]>();
+  for (const event of events) {
+    const key = sameAs(event);
+    if (key === null) continue;
+
+    const group = groups.get(key);
+    if (group) group.push(event);
+    else groups.set(key, [event]);
+  }
+
+  const dropped = new Set<CalendarEvent>();
+  for (const copies of groups.values()) {
+    const kept = mostInOneCalendar(copies, calendars);
+    const extra = [...copies].sort(compareCopies).slice(kept);
+    extra.forEach((event) => dropped.add(event));
+  }
+
+  return events.filter((event) => !dropped.has(event));
+};
+
+// ============= A day's =============
+
 /** The day's events in the order shown, declined ones left out. */
 export const eventsOn = (
   events: CalendarEvent[],

@@ -90,6 +90,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
       - So is each Google calendar shown on the phone but not synced to it, by name
     - A tap on one of the phone's events opens it to read. "Open in calendar" there opens it in the phone's calendar app
       - An app installed earlier doesn't show that button
+    - The same event in two of the phone's calendars, by title and times, is shown once
     - The phone's events stay in memory: never sent to the server, exported or stored on the device
     - Their text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
   - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts
@@ -121,7 +122,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Except a notification's box in the calendar: lavender, and it can be tapped
   - Deep violet (`--color-special`): a favorite, or a habit's whole week once its goal is met
 - Inside `PhoneLayout`, what can be tapped is at least 44px tall at any window width
-  - Except in the calendar's columns: the thin all-day line, and a box too short for it
+  - Except in the calendar's columns: the days' names, the all-day strip, closed or opened, and a box too short for it
 - Times show as AM and PM, exports too, and are stored as `HH:mm`. A screen shows one with `formatTime` from `dates.ts`
 
 ## Saving

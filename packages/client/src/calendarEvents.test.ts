@@ -7,6 +7,7 @@ import {
   eventTitle,
   missingCalendars,
   toPaddedMillis,
+  withoutCopies,
 } from "./calendarEvents";
 import type { CalendarEvent, DeviceCalendar } from "./shell";
 
@@ -137,6 +138,94 @@ describe("eventTitle", () => {
     );
 
     expect(titles).toEqual(["(No title)", "(No title)", "Dentist"]);
+  });
+});
+
+describe("withoutCopies", () => {
+  const holiday = (fields: Partial<CalendarEvent> = {}): CalendarEvent => {
+    const event = allDay("Holiday", "2026-12-25", "2026-12-26");
+    return { ...event, ...fields } as CalendarEvent;
+  };
+  const named = (name: string): DeviceCalendar => ({
+    name,
+    accountType: "com.google",
+    visible: true,
+    synced: true,
+  });
+  const APART = [named("me"), named("you")];
+
+  const kept = (events: CalendarEvent[], calendars = APART) =>
+    withoutCopies(events, calendars).map((e) => e.id);
+
+  it("keeps one of an event two calendars hold", () => {
+    const events = [
+      holiday({ id: 1 }),
+      holiday({ id: 2, calendar: "you", title: " Holiday " }),
+    ];
+
+    expect(kept(events)).toEqual([1]);
+  });
+
+  it("keeps both of two in one calendar", () => {
+    const events = [holiday({ id: 1 }), holiday({ id: 2 })];
+
+    expect(kept(events)).toEqual([1, 2]);
+  });
+
+  it("keeps as many as the calendar with most holds", () => {
+    const events = [
+      holiday({ id: 1 }),
+      holiday({ id: 2 }),
+      holiday({ id: 3, calendar: "you" }),
+    ];
+
+    expect(kept(events)).toEqual([1, 2]);
+  });
+
+  it("keeps one of two calendars under one name", () => {
+    const events = [holiday({ id: 1 }), holiday({ id: 2 })];
+
+    expect(kept(events, [named("me"), named("me")])).toEqual([1]);
+  });
+
+  it("never takes untitled ones for the same", () => {
+    const events = [
+      holiday({ id: 1, title: null }),
+      holiday({ id: 2, title: null, calendar: "you" }),
+      holiday({ id: 3, title: " " }),
+      holiday({ id: 4, title: " ", calendar: "you" }),
+    ];
+
+    expect(kept(events)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("keeps ones that differ in title, times or all day", () => {
+    const at = "2026-12-25T09:00";
+    const events = [
+      holiday({ id: 1 }),
+      holiday({ id: 2, calendar: "you", title: "Feast" }),
+      holiday({ id: 3, calendar: "you", end: "2026-12-27" }),
+      { ...timed("Holiday", at, "2026-12-25T10:00"), id: 4 },
+      { ...timed("Holiday", at, "2026-12-25T11:00"), id: 5, calendar: "you" },
+    ];
+
+    expect(kept(events)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("keeps the one not declined, then the one with more said", () => {
+    const declined = holiday({ id: 1, declined: true, place: "Hall" });
+    const bare = holiday({ id: 2, calendar: "you", description: "" });
+    const placed = holiday({ id: 3, calendar: "you", place: "Hall" });
+
+    expect(kept([declined, bare])).toEqual([2]);
+    expect(kept([holiday({ id: 1 }), placed])).toEqual([3]);
+  });
+
+  it("keeps the same one whatever order they're read in", () => {
+    const events = [holiday({ id: 7, calendar: "you" }), holiday({ id: 9 })];
+
+    expect(kept(events)).toEqual([9]);
+    expect(kept([...events].reverse())).toEqual([9]);
   });
 });
 
