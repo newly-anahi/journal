@@ -29,7 +29,9 @@ const VIEWS = [
 function pick(next: CalendarView) {
   const { from } = route.query;
   if (next === "month") {
-    const query = { month: props.month, from };
+    // The columns Month opened have no Month to hand on.
+    const opener = from === "month" ? undefined : from;
+    const query = { month: props.month, from: opener };
     router.replace({ name: "phone-month", query });
     return;
   }

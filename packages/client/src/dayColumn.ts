@@ -144,11 +144,25 @@ const blockSpans = (block: Block, date: string): Span[] => {
   return parts.map((part) => ({ kind: "block", block, ...part }));
 };
 
+// An event that sits in the all-day strip: all day, or a day long or more.
+const lastsDay = (event: CalendarEvent): boolean => {
+  return event.allDay || event.end - event.start >= DAY_MILLIS;
+};
+
+/** The events in the all-day strip of `date`. */
+export const allDayOn = (
+  date: string,
+  events: CalendarEvent[],
+  zone = "system",
+): CalendarEvent[] => {
+  return eventsOn(events, date, zone).filter(lastsDay);
+};
+
 // Those drawn over each other, in a chain, share one set of widths.
-const layOut = (spans: Span[]): TimedItem[] => {
+const layOut = (spans: Span[], shortest: number): TimedItem[] => {
   const drawn = spans.map((span) => {
-    const top = Math.min(span.start, DAY_MINUTES - SHORTEST_MINUTES);
-    const bottom = Math.max(span.end, top + SHORTEST_MINUTES);
+    const top = Math.min(span.start, DAY_MINUTES - shortest);
+    const bottom = Math.max(span.end, top + shortest);
     return { ...span, top, bottom };
   });
   drawn.sort((a, b) => a.top - b.top || b.bottom - a.bottom);
@@ -181,7 +195,8 @@ const layOut = (spans: Span[]): TimedItem[] => {
 
 /**
  * The day's events and blocked time: each block, and each notification with a
- * length on none of the days before `today`.
+ * length on none of the days before `today`. A box is `shortest` minutes long
+ * at least.
  */
 export const dayItems = (
   date: string,
@@ -190,12 +205,13 @@ export const dayItems = (
   blocks: Block[],
   today: string,
   zone = "system",
+  shortest = SHORTEST_MINUTES,
 ): DayItems => {
   const allDay: CalendarEvent[] = [];
   const spans: Span[] = [];
 
   for (const event of eventsOn(events, date, zone)) {
-    if (event.allDay || event.end - event.start >= DAY_MILLIS) {
+    if (event.allDay || lastsDay(event)) {
       allDay.push(event);
     } else {
       spans.push(eventSpan(event, date, zone));
@@ -206,7 +222,7 @@ export const dayItems = (
   }
   spans.push(...blocks.flatMap((block) => blockSpans(block, date)));
 
-  return { allDay, timed: layOut(spans) };
+  return { allDay, timed: layOut(spans, shortest) };
 };
 
 /** What a timed thing is called on screen. */

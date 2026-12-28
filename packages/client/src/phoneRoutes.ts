@@ -30,7 +30,8 @@ export type PhonePlace = {
 /**
  * Where Back goes with nothing open on top: the previous page, the question's
  * day, today, the question sets, habits or notes in Lists, or the app to the
- * background. Lists goes to the previous page only when a day opened it.
+ * background. Lists goes to the previous page only when a day opened it, and
+ * the columns when a day or Month did.
  */
 export const backStep = (
   place: PhonePlace,
@@ -64,8 +65,10 @@ export const backStep = (
   ];
   const fromDay =
     opensFromDay.some((name) => name === place.name) && place.from === "day";
+  const fromMonth = place.name === "phone-calendar" && place.from === "month";
   if (
     fromDay ||
+    fromMonth ||
     place.name === "phone-settings" ||
     (place.name === "phone-day" && fromScreen)
   ) {

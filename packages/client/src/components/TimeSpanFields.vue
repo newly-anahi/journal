@@ -27,11 +27,33 @@ const isEndAtStart = computed(
 </script>
 
 <template>
-  <Field label="Start">
-    <TextInput v-model="time" type="time" />
-  </Field>
-  <Field :label="endLabel">
-    <TextInput v-model="end" type="time" />
+  <div class="time-span-fields">
+    <div class="times">
+      <Field label="Start">
+        <TextInput v-model="time" type="time" />
+      </Field>
+      <Field :label="endLabel">
+        <TextInput v-model="end" type="time" />
+      </Field>
+    </div>
     <Alert v-if="isEndAtStart">The end can't be the same as the start</Alert>
-  </Field>
+  </div>
 </template>
+
+<style scoped lang="scss">
+.time-span-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+// The boxes line up under a label of two lines.
+.times {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+
+  .field {
+    flex: 1;
+  }
+}
+</style>

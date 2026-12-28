@@ -11,6 +11,7 @@ import { computed, ref, watch } from "vue";
 
 import type { Habit } from "../api";
 import { useAction } from "../composables/useAction";
+import { formatTime } from "../dates";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
 import { useNotifications } from "../composables/useNotifications";
@@ -182,7 +183,7 @@ async function remove(id: string) {
           :aria-pressed="chosen.includes(notification.id)"
           @click="toggle(notification.id)"
         >
-          {{ notification.name }} {{ notification.time }}
+          {{ notification.name }} {{ formatTime(notification.time) }}
         </Chip>
       </div>
     </Field>

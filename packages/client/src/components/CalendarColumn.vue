@@ -12,8 +12,8 @@ import {
   timedTitle,
 } from "../dayColumn";
 import {
-  formatClockTime,
-  formatDayMinutes,
+  clockTimeAt,
+  clockTimeOf,
   formatDayOfMonth,
   formatFullDay,
   formatTimeRange,
@@ -32,16 +32,21 @@ const props = defineProps<{
   events: CalendarEvent[];
   notifications: JournalNotification[];
   blocks: Block[];
+  /** The all-day strip is lines of titles, else a thin line. */
+  allDayOpen: boolean;
+  /** The fewest minutes a box is drawn over. */
+  shortest: number;
   /** Minutes on the clock, for the line at now. */
   nowMinutes: number;
 }>();
 
 const emit = defineEmits<{
   event: [event: CalendarEvent];
-  allDay: [date: string, events: CalendarEvent[]];
+  /** The thin all-day line was tapped. */
+  openAllDay: [];
   block: [block: Block];
-  /** An empty hour. Not `isPlaced`: a click with no point on the screen. */
-  hour: [date: string, time: string, isPlaced: boolean];
+  /** An empty hour. */
+  hour: [date: string, time: string];
 }>();
 
 const day = computed(() =>
@@ -51,14 +56,12 @@ const day = computed(() =>
     props.notifications,
     props.blocks,
     props.today,
+    "system",
+    props.shortest,
   ),
 );
-// Three or more: one, and how many more.
-const inStrip = computed(() => {
-  const { allDay } = day.value;
-  return allDay.length > 2 ? allDay.slice(0, 1) : allDay;
-});
-const more = computed(() => day.value.allDay.length - inStrip.value.length);
+// The thin line takes the first one's color.
+const stripe = computed(() => eventColor(day.value.allDay[0]?.color ?? null));
 
 // The month is in the header: the full date is for a screen reader.
 const name = computed(() => formatDayOfMonth(props.date));
@@ -91,8 +94,8 @@ const timesOf = (item: TimedItem): string => {
   }
   if (item.event.allDay) return "";
 
-  const start = formatClockTime(item.event.start);
-  return formatTimeRange(start, formatClockTime(item.event.end));
+  const start = clockTimeOf(item.event.start);
+  return formatTimeRange(start, clockTimeOf(item.event.end));
 };
 
 const keyOf = (item: TimedItem): string => {
@@ -120,7 +123,7 @@ function tapHour(e: MouseEvent) {
     ? hourAt(e.clientY - hours.top, hours.height)
     : unplacedHour();
 
-  emit("hour", props.date, formatDayMinutes(hour * 60), isPlaced);
+  emit("hour", props.date, clockTimeAt(hour * 60));
 }
 </script>
 
@@ -140,9 +143,9 @@ function tapHour(e: MouseEvent) {
       >
         {{ name }}
       </RouterLink>
-      <div class="all-day">
+      <div v-if="allDayOpen" class="all-day">
         <button
-          v-for="event in inStrip"
+          v-for="event in day.allDay"
           :key="`${event.id}-${event.start}`"
           type="button"
           class="item event"
@@ -151,16 +154,16 @@ function tapHour(e: MouseEvent) {
         >
           {{ eventTitle(event) }}
         </button>
-        <button
-          v-if="more > 0"
-          type="button"
-          class="more"
-          :aria-label="`${more} more all day, ${fullName}`"
-          @click="emit('allDay', date, day.allDay)"
-        >
-          +{{ more }}
-        </button>
       </div>
+      <button
+        v-else-if="day.allDay.length > 0"
+        type="button"
+        class="thin"
+        :style="{ '--stripe': stripe }"
+        :aria-label="`${day.allDay.length} all day, ${fullName}. Show`"
+        @click="emit('openAllDay')"
+      />
+      <div v-else class="all-day" />
     </div>
     <div class="hours-of-day">
       <!-- Under all that's drawn, so a tap on one never reaches it. -->
@@ -178,7 +181,7 @@ function tapHour(e: MouseEvent) {
             name: 'phone-notification',
             params: { id: item.notification.id },
           }"
-          class="item timed block"
+          class="item timed notification"
           :style="placeOf(item)"
           :aria-label="`${timesOf(item)} ${timedTitle(item)}, blocked`"
         >
@@ -253,6 +256,24 @@ function tapHour(e: MouseEvent) {
 .all-day {
   display: flex;
   flex-direction: column;
+  height: var(--strip);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.thin {
+  @include p.bare;
+  display: block;
+  width: 100%;
+  height: var(--strip);
+  padding: 0 0.125rem;
+
+  &::after {
+    content: "";
+    display: block;
+    height: 0.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--stripe, var(--color-text-muted));
+  }
 }
 .item {
   display: block;
@@ -275,21 +296,26 @@ function tapHour(e: MouseEvent) {
   background: var(--color-surface-raised);
   color: var(--color-text);
 }
-// The journal's own.
+// The journal's own: time blocked once, and a notification's every week.
 .block {
   border: 1px dashed var(--color-accent-ink);
   background: var(--color-accent);
   color: var(--color-accent-ink);
 }
+.notification {
+  border: 1px dashed var(--color-flower);
+  background: color-mix(
+    in srgb,
+    var(--color-flower) 35%,
+    var(--color-surface-raised)
+  );
+  color: var(--color-text);
+}
 .all-day .item {
+  flex: none;
   height: var(--line);
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.more {
-  @include p.link;
-  height: var(--line);
-  justify-content: center;
 }
 .hours-of-day {
   position: relative;

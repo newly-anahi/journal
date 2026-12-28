@@ -7,7 +7,7 @@ import { useBlockedTime } from "../composables/useBlockedTime";
 import { useBoundedWait } from "../composables/useBoundedWait";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
 import { useNow } from "../composables/useNow";
-import { formatDayMinutes } from "../dates";
+import { clockTimeAt, formatTime } from "../dates";
 import { nextTimed } from "../dayColumn";
 import { calendarEventsAvailable } from "../shell";
 
@@ -66,7 +66,8 @@ const line = computed(() => {
   );
   if (next === undefined) return null;
 
-  return `Next: ${formatDayMinutes(next.start)} ${next.title}`;
+  const time = formatTime(clockTimeAt(next.start));
+  return `Next: ${time} ${next.title}`;
 });
 
 function open() {

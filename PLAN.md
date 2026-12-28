@@ -416,6 +416,16 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - A week to come has only last week's note and its days
 - Calendar: a tab with three views, 1 day, 3 days and Month. It opens on the one used last
   - 1 or 3 days are columns of hours, a year each way. Month is the search, a month grid and the favorites
+  - A day tapped in the month grid opens 3 days from it, and Back returns to Month
+    - A day past the columns' year opens its page, as search results and favorites do
+  - A swipe is sideways only within 30 degrees of level, else the hours scroll
+    - Each day is its own spring: a pull of a quarter of the width snaps on to the next, and the same pull back returns
+    - Letting go slides back to the day held. A lone column moves one day a swipe
+    - With a keyboard, the arrow keys move them
+  - Two fingers zoom the hours, from a whole day on the screen to twice the usual height. Kept on the device
+  - All-day events are a thin line until opened, then three lines at most, which scroll
+  - A notification's blocked time and a one-off block have each their own color
+  - Times show as AM and PM, exports too. They're stored as `HH:mm`
   - A day to come holds only the todos planned for it, and a button to see it in the columns
     - A tick there is dated today
   - The phone's Google events, and blocked time

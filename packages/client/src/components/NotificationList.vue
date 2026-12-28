@@ -7,7 +7,7 @@ import { useAction } from "../composables/useAction";
 import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
 import { useNotifications } from "../composables/useNotifications";
-import { formatLength, formatWeekdays } from "../dates";
+import { formatLength, formatWeekdays, formatTime } from "../dates";
 import {
   type JournalNotification,
   notifiedHabits,
@@ -73,7 +73,7 @@ function setNotifies(notification: JournalNotification, notifies: boolean) {
         >
           <span class="line">
             <span class="when">
-              <span>{{ notification.time }}</span>
+              <span>{{ formatTime(notification.time) }}</span>
               <span v-if="notification.minutes !== null" class="more">
                 {{ formatLength(notification.minutes) }}
               </span>
@@ -91,7 +91,7 @@ function setNotifies(notification: JournalNotification, notifies: boolean) {
           <template #end>
             <Switch
               :checked="notification.notifies"
-              :label="`Notify: ${notification.name} ${notification.time}`"
+              :label="`Notify: ${notification.name} ${formatTime(notification.time)}`"
               @change="setNotifies(notification, $event)"
             />
           </template>

@@ -1,5 +1,5 @@
 import type { Habit } from "./api";
-import { formatLength, formatWeekdays } from "./dates";
+import { formatLength, formatTime, formatWeekdays } from "./dates";
 import { sortHabits } from "./sort";
 
 export const MAX_NAME_LENGTH = 100;
@@ -47,13 +47,13 @@ export const sortByTime = (
   );
 };
 
-/** "08:00, 30 min, every day". */
+/** "8:00 AM, 30 min, every day". */
 export const scheduleOf = (notification: JournalNotification): string => {
   const { time, minutes, days } = notification;
   const length = minutes === null ? [] : [formatLength(minutes)];
   const on = days.length === 7 ? "every day" : formatWeekdays(days);
 
-  return [time, ...length, on].join(", ");
+  return [formatTime(time), ...length, on].join(", ");
 };
 
 /** The habits it reminds of, as Lists orders them: no stopped or deleted one. */

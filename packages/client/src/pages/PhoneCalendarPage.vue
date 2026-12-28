@@ -2,17 +2,27 @@
 import {
   Alert,
   Button,
+  Icon,
+  IconButton,
   ListRow,
-  PickDialog,
   Section,
 } from "@journal/ui-common";
+import { ChevronDown, ChevronUp } from "lucide-vue-next";
 import { DateTime } from "luxon";
-import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import type { Block } from "../api";
 import BlockDialog from "../components/BlockDialog.vue";
-import { eventTitle, missingCalendars } from "../calendarEvents";
+import { missingCalendars } from "../calendarEvents";
+import { clampColumn, labelEvery, leastMinutes } from "../calendarGesture";
 import CalendarColumn from "../components/CalendarColumn.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
 import CalendarViewSwitch from "../components/CalendarViewSwitch.vue";
@@ -20,12 +30,14 @@ import PhoneLoadFailure from "../components/PhoneLoadFailure.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAction } from "../composables/useAction";
 import { useBlockedTime } from "../composables/useBlockedTime";
+import { useCalendarGesture } from "../composables/useCalendarGesture";
 import { useCalendarEvents } from "../composables/useCalendarEvents";
 import { useCalendarView } from "../composables/useCalendarView";
 import { useNow } from "../composables/useNow";
 import { useToday } from "../composables/useToday";
-import { formatHeaderDay } from "../dates";
+import { formatHourLabel } from "../dates";
 import {
+  allDayOn,
   calendarDates,
   calendarRange,
   DAY_MINUTES,
@@ -44,12 +56,8 @@ import {
 const BUFFER_DAYS = 7;
 const OTHER_DAY_MINUTES = 7 * 60;
 const BEFORE_NOW_MINUTES = 60;
-// The grid scrolled this lately was still moving.
-const STILL_MS = 100;
-const HOURS = Array.from(
-  { length: 24 },
-  (_, hour) => `${String(hour).padStart(2, "0")}:00`,
-);
+// All-day lines shown at once, open. More scroll.
+const MOST_ALL_DAY = 3;
 
 const route = useRoute();
 const router = useRouter();
@@ -105,7 +113,7 @@ const hasProblems = computed(
 
 // ============= The columns =============
 
-const { view, retaps } = useCalendarView();
+const { view, retaps, leftDay } = useCalendarView();
 // Opened while Month was the view used last: 3 days.
 if (view.value === "month") view.value = "3";
 const days = computed(() => (view.value === "1" ? "1" : "3"));
@@ -134,12 +142,6 @@ const columnWidth = (): number => {
   return column?.getBoundingClientRect().width ?? 0;
 };
 
-const scrollToColumn = (index: number) => {
-  left.value = index;
-  const scroller = screen.value?.scroller;
-  if (scroller) scroller.scrollLeft = index * columnWidth();
-};
-
 const scrollToMinutes = (minutes: number) => {
   const scroller = screen.value?.scroller;
   const hoursOfDay = scroller?.querySelector(".hours");
@@ -154,59 +156,19 @@ const scrollToMinutes = (minutes: number) => {
 const now = useNow();
 const nowMinutes = computed(() => now.value.minutes);
 
-const goToToday = () => {
-  scrollToColumn(DAYS_EACH_WAY);
-  scrollToMinutes(nowMinutes.value - BEFORE_NOW_MINUTES);
-};
+// ============= The address =============
 
-onMounted(() => {
-  scrollToColumn(left.value);
-  const isToday = openedOn === today.value;
-  scrollToMinutes(
-    isToday ? nowMinutes.value - BEFORE_NOW_MINUTES : OTHER_DAY_MINUTES,
-  );
-  ready.value = true;
-});
-
-// The Calendar tab, tapped again.
-watch(retaps, goToToday);
-
-// Another width of column: the same day stays on the left.
-watch(shown, () => scrollToColumn(left.value), { flush: "post" });
-
-// A new date moves every column, and the reach of what's read.
+// The header follows the left column, a swipe still on included.
 watch(
-  today,
-  (now, before) => {
-    const moved = DateTime.fromISO(now).diff(DateTime.fromISO(before), "days");
-    // Today on the left stays there: its place among the dates never moves.
-    const shift = left.value === DAYS_EACH_WAY ? 0 : Math.round(moved.days);
-    scrollToColumn(Math.max(0, left.value - shift));
-    calendar?.load();
-  },
-  { flush: "post" },
+  () => dates.value.at(left.value),
+  (day) => (leftDay.value = day ?? null),
+  { immediate: true },
 );
+onBeforeUnmount(() => (leftDay.value = null));
 
-let scrolledAt = 0;
-// A tap that caught the grid moving.
-let caughtMoving = false;
-
-function onPointerDown() {
-  caughtMoving = performance.now() - scrolledAt < STILL_MS;
-}
-
-function onScroll() {
-  scrolledAt = performance.now();
-  const scroller = screen.value?.scroller;
-  const width = columnWidth();
-  if (!scroller || width === 0) return;
-
-  left.value = Math.round(scroller.scrollLeft / width);
-}
-
-// The swipe settled: the address names the left column. Today goes unnamed, so
-// it follows a new date with no navigation to cut off the one going to Today.
-function onScrollEnd() {
+// The address names the left column. Today goes unnamed, so it follows a new
+// date with no navigation to cut off the one going to Today.
+function nameLeft() {
   const day = dates.value.at(left.value);
   if (route.name !== "phone-calendar") return;
   if (dayFromQuery(route.query.day, today.value) === day) return;
@@ -217,18 +179,93 @@ function onScrollEnd() {
   router.replace({ name: "phone-calendar", query });
 }
 
+// ============= Touches =============
+
+const {
+  hourHeight,
+  moveTo,
+  onTouchStart,
+  onTouchMove,
+  onTouchEnd,
+  onTouchCancel,
+  onPointerDown,
+  onScroll,
+  onClick,
+  onFocusIn,
+} = useCalendarGesture({
+  scroller: () => screen.value?.scroller,
+  left,
+  shown,
+  count: () => dates.value.length,
+  columnWidth,
+  settled: nameLeft,
+});
+
+const hourLabels = computed(() => {
+  const every = labelEvery(hourHeight.value);
+
+  return Array.from({ length: 24 }, (_, hour) =>
+    hour % every === 0 ? formatHourLabel(hour) : "",
+  );
+});
+
+// ============= All day =============
+
+// Closed again on the next visit.
+const allDayOpen = ref(false);
+// The lines the fullest day shown needs.
+const allDayLines = computed(() => {
+  const onScreen = dates.value.slice(left.value, left.value + shown.value);
+  const counts = onScreen.map((date) => allDayOn(date, events.value).length);
+
+  return Math.min(MOST_ALL_DAY, Math.max(1, ...counts));
+});
+
+// ============= Moving =============
+
+const showToday = () => {
+  moveTo(DAYS_EACH_WAY);
+  scrollToMinutes(nowMinutes.value - BEFORE_NOW_MINUTES);
+};
+
+const goToToday = () => {
+  showToday();
+  nameLeft();
+};
+
+onMounted(() => {
+  moveTo(clampColumn(left.value, shown.value, dates.value.length));
+  nameLeft();
+  const isToday = openedOn === today.value;
+  scrollToMinutes(
+    isToday ? nowMinutes.value - BEFORE_NOW_MINUTES : OTHER_DAY_MINUTES,
+  );
+  ready.value = true;
+});
+
+// The Calendar tab, tapped again: its own navigation names Today.
+watch(retaps, showToday);
+
+// Another width of column: the same day stays on the left.
+watch(shown, () => moveTo(left.value), { flush: "post" });
+
+// A new date moves every column, and the reach of what's read.
+watch(
+  today,
+  (now, before) => {
+    const moved = DateTime.fromISO(now).diff(DateTime.fromISO(before), "days");
+    // Today on the left stays there: its place among the dates never moves.
+    const shift = left.value === DAYS_EACH_WAY ? 0 : Math.round(moved.days);
+    moveTo(Math.max(0, left.value - shift));
+    nameLeft();
+    calendar?.load();
+  },
+  { flush: "post" },
+);
+
 // ============= Dialogs =============
 
 const openEvent = ref<CalendarEvent | null>(null);
-const allDayList = ref<{ date: string; events: CalendarEvent[] } | null>(null);
-
-const allDayOptions = computed(() => {
-  return (allDayList.value?.events ?? []).map((event) => ({
-    id: `${event.id}-${event.start}`,
-    label: eventTitle(event),
-  }));
-});
-
 // The form's block, or where a new one starts.
 type Form = { block?: Block; date: string; time: string };
 const form = ref<Form | null>(null);
@@ -237,20 +274,8 @@ function openBlock(block: Block) {
   form.value = { block, date: block.block_date, time: block.time };
 }
 
-function openHour(date: string, time: string, isPlaced: boolean) {
-  if (isPlaced && caughtMoving) return;
-
+function openHour(date: string, time: string) {
   form.value = { date, time };
-}
-
-function openAllDay(date: string, list: CalendarEvent[]) {
-  allDayList.value = { date, events: list };
-}
-
-function pickAllDay(id: string) {
-  const index = allDayOptions.value.findIndex((option) => option.id === id);
-  openEvent.value = allDayList.value?.events.at(index) ?? null;
-  allDayList.value = null;
 }
 </script>
 
@@ -299,18 +324,42 @@ function pickAllDay(id: string) {
       <PhoneScreen
         ref="screen"
         class="grid"
-        :style="{ '--days': shown }"
+        :class="{ 'all-day-open': allDayOpen }"
+        :style="{
+          '--days': shown,
+          '--hour': `${hourHeight}px`,
+          '--lines': allDayLines,
+        }"
         :ready="ready"
+        @touchstart="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchCancel"
         @pointerdown.capture="onPointerDown"
+        @click.capture="onClick"
+        @focusin="onFocusIn"
         @scroll="onScroll"
-        @scrollend="onScrollEnd"
       >
         <div class="track">
-          <div class="gutter" aria-hidden="true">
-            <div class="corner">all day</div>
-            <div class="hours">
-              <span v-for="hour in HOURS" :key="hour" class="hour">
-                {{ hour }}
+          <div class="gutter">
+            <div class="corner">
+              <IconButton
+                :aria-label="
+                  allDayOpen ? 'Hide all-day events' : 'Show all-day events'
+                "
+                :aria-expanded="allDayOpen"
+                @click="allDayOpen = !allDayOpen"
+              >
+                <Icon :icon="allDayOpen ? ChevronUp : ChevronDown" :size="20" />
+              </IconButton>
+            </div>
+            <div class="hours" aria-hidden="true">
+              <span
+                v-for="(label, hour) in hourLabels"
+                :key="hour"
+                class="hour"
+              >
+                {{ label }}
               </span>
             </div>
           </div>
@@ -322,9 +371,11 @@ function pickAllDay(id: string) {
               :events="events"
               :notifications="notifications"
               :blocks="blocks"
+              :all-day-open="allDayOpen"
+              :shortest="leastMinutes(hourHeight)"
               :now-minutes="nowMinutes"
               @event="openEvent = $event"
-              @all-day="openAllDay"
+              @open-all-day="allDayOpen = true"
               @block="openBlock"
               @hour="openHour"
             />
@@ -342,13 +393,6 @@ function pickAllDay(id: string) {
       :date="form.date"
       :time="form.time"
       @close="form = null"
-    />
-    <PickDialog
-      v-if="allDayList !== null"
-      :title="formatHeaderDay(allDayList.date, today)"
-      :options="allDayOptions"
-      @pick="pickAllDay"
-      @close="allDayList = null"
     />
     <CalendarEventDialog
       v-if="openEvent !== null"
@@ -406,17 +450,22 @@ function pickAllDay(id: string) {
 // Twice the class, to win over the screen's own padding.
 .phone-calendar .grid {
   --gutter: 3rem;
-  --hour: 4rem;
   --name: 2.75rem;
   --line: 2.75rem;
-  --head: calc(var(--name) + 2 * var(--line) + 1px);
+  --strip: 0.75rem;
+  --head: calc(var(--name) + var(--strip) + 1px);
 
-  overflow: auto;
+  // Sideways is scrolled by the swipe alone.
+  overflow: hidden auto;
   padding: 0;
   overscroll-behavior: contain;
   container-type: inline-size;
-  scroll-snap-type: x mandatory;
-  scroll-padding-left: var(--gutter);
+  // Both ways, so no slanted scroll is dropped, and no browser zoom.
+  touch-action: pan-x pan-y;
+
+  &.all-day-open {
+    --strip: calc(var(--lines) * var(--line));
+  }
 }
 .track {
   display: flex;
@@ -436,13 +485,16 @@ function pickAllDay(id: string) {
   z-index: 1;
   height: var(--head);
   box-sizing: border-box;
-  // Beside the all-day lines, under the names' row.
-  padding: var(--name) 0.25rem 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  text-align: right;
+  // Its arrow sits beside the all-day strip.
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   background: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
+}
+.corner .icon-button {
+  width: 2.75rem;
+  height: 2.75rem;
 }
 .hour {
   display: block;
@@ -452,11 +504,10 @@ function pickAllDay(id: string) {
   font-size: 0.75rem;
   text-align: right;
 }
-// A column, with content or not: one width, and a place to snap to.
+// A column, with content or not: one width.
 .calendar-column {
   flex: none;
   width: calc((100cqw - var(--gutter)) / var(--days));
   min-width: 0;
-  scroll-snap-align: none start;
 }
 </style>

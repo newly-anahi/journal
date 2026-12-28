@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   formatDisplayDate,
   formatLength,
+  formatTime,
+  formatTimeRange,
   formatWeekdays,
   formatWeekOf,
 } from "./dates";
@@ -82,5 +84,34 @@ describe("formatWeekOf", () => {
 
   it("names another year", () => {
     expect(formatWeekOf("2025-12-28", TODAY)).toBe("Week of 28 Dec 2025");
+  });
+});
+
+describe("times", () => {
+  it("shows AM and PM, noon and midnight included", () => {
+    const times = ["00:00", "09:05", "12:00", "13:30"];
+
+    expect(times.map(formatTime)).toEqual([
+      "12:00 AM",
+      "9:05 AM",
+      "12:00 PM",
+      "1:30 PM",
+    ]);
+  });
+
+  it("says AM or PM once only when both ends share it that day", () => {
+    const ranges = [
+      formatTimeRange("13:30", "14:30"),
+      formatTimeRange("11:30", "13:30"),
+      formatTimeRange("23:00", "22:00"),
+      formatTimeRange("08:00", ""),
+    ];
+
+    expect(ranges).toEqual([
+      "1:30 \u2013 2:30 PM",
+      "11:30 AM \u2013 1:30 PM",
+      "11:00 PM \u2013 10:00 PM",
+      "8:00 AM",
+    ]);
   });
 });

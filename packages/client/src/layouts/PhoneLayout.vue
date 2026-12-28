@@ -37,7 +37,7 @@ const today = useToday();
 const { unreachable } = useConnection();
 const keyboardOpen = useKeyboardOpen();
 const back = usePhoneBack();
-const { view, retap } = useCalendarView();
+const { view, retap, leftDay } = useCalendarView();
 
 trackReturns();
 trackNotifications();
@@ -80,7 +80,8 @@ const overTitle = computed(() => {
 // On the columns, the left one's month.
 const title = computed(() => {
   if (route.name === "phone-calendar") {
-    const left = dayFromQuery(route.query.day, today.value);
+    const named = dayFromQuery(route.query.day, today.value);
+    const left = leftDay.value ?? named;
     return formatMonthTitle(left.slice(0, 7));
   }
   if (route.name === "phone-month") return "Calendar";

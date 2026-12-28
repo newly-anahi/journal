@@ -15,6 +15,8 @@ const view = usePersistedRef<CalendarView>(
 );
 // Taps on the Calendar tab while on its columns.
 const retaps = ref(0);
+// The columns' left day while they show, before the address has it.
+const leftDay = ref<string | null>(null);
 
 /** The calendar view used last, and the tab's taps on the columns. */
 export function useCalendarView() {
@@ -22,5 +24,5 @@ export function useCalendarView() {
     retaps.value += 1;
   };
 
-  return { view, retaps, retap };
+  return { view, retaps, retap, leftDay };
 }

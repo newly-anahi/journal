@@ -73,6 +73,12 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - Blocked time is each notification with an end, from today on, and each one-off block on its own day, days gone too
       - A tap on an empty hour, today or later, opens "Block time": once, or every week, which makes a notification for that weekday
       - A tap on a one-off block opens the same form, to change or delete it
+      - Each of the two has its own color
+    - A swipe moves the days only when nearly level, within 30 degrees. Any other scrolls the hours
+      - Each day is its own spring: a pull of a quarter of the width snaps to the next, letting go slides back to the day held
+      - 1 day moves one day a swipe, 3 days as many as the pull takes
+    - Two fingers zoom the hours, and the zoom is kept on the device
+    - A day's all-day events are one thin line, in the first one's color, until it or the arrow beside it is tapped
     - What didn't load, or isn't allowed, is said above the columns: a day is never empty without a word
       - So is each Google calendar shown on the phone but not synced to it, by name
     - A tap on an event opens it to read. "Open in calendar" there opens it in the phone's calendar app
@@ -80,6 +86,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - Events stay in memory: never sent to the server, exported or stored on the device
     - An event's text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
   - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts
+    - A day tapped in the grid opens 3 days from it. One past the columns' year opens its own screen, as a favorite or a search result does
     - The search finds notes too, by name or line, in a part of their own under the days
     - A long press on a day up to today in the grid marks it a favorite, or unmarks it
 - Settings: theme, export, Lock
@@ -89,6 +96,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
 - Android's Back closes what is open on top, then steps back toward today
   - A day opened from Week or Calendar goes back there, and so does a list, a day or the calendar opened from a day, scrolled as it was left
+  - The columns Month opened go back to Month
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
 - Each return to the app loads the lists again and renews the session. On a new date, after half an hour away, it opens today, once no dialog is open
 - A page opened while locked comes back after login. After Lock or a lost session, login opens today
@@ -103,8 +111,11 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - `PhoneList` frames each list in Lists but the notifications, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
 - Rose means it can be tapped. A picture that only says something is lavender (`--color-flower`)
+  - Except a notification's box in the calendar: lavender, and it can be tapped
   - Deep violet (`--color-special`): a favorite, or a habit's whole week once its goal is met
 - Inside `PhoneLayout`, what can be tapped is at least 44px tall at any window width
+  - Except in the calendar's columns: the thin all-day line, and the boxes once zoomed out
+- Times show as AM and PM, exports too, and are stored as `HH:mm`. A screen shows one with `formatTime` from `dates.ts`
 
 ## Saving
 

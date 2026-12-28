@@ -23,10 +23,14 @@ import {
   toggleFavorite,
   useEntries,
 } from "../composables/useEntries";
+import { useToday } from "../composables/useToday";
+import { dayFromQuery } from "../dayColumn";
 
 const route = useRoute();
 const router = useRouter();
 const { entries, loaded, loadError, loadEntries } = useEntries();
+
+const today = useToday();
 
 // The Calendar tab opens on the view used last.
 const { view } = useCalendarView();
@@ -84,6 +88,16 @@ function openDay(date: string) {
   return router.push({ name: "phone-day", params: { date }, query });
 }
 
+// A day of the grid: three days from it, or its page past the columns' year.
+function openColumns(date: string) {
+  if (dayFromQuery(date, today.value) !== date) return openDay(date);
+
+  view.value = "3";
+  const day = date === today.value ? undefined : date;
+  const query = { day, from: "month" };
+  return router.push({ name: "phone-calendar", query });
+}
+
 function openNote(id: string) {
   return router.push({ name: "phone-note", params: { id } });
 }
@@ -115,7 +129,7 @@ function openNote(id: string) {
               class="month"
               :entry-dates="entryDates"
               :favorite-dates="favoriteDates"
-              @select="openDay"
+              @select="openColumns"
               @hold="toggleFavorite"
             />
           </Section>

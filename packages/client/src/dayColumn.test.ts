@@ -353,6 +353,15 @@ describe("one-off blocks", () => {
   });
 });
 
+describe("the smallest box", () => {
+  it("is as long as asked, and ends by midnight", () => {
+    const events = [today("late", "23:50", "23:55")];
+    const [late] = dayItems(TODAY, events, [], [], TODAY, ZONE, 75).timed;
+
+    expect([late!.top, late!.bottom]).toEqual([24 * 60 - 75, 24 * 60]);
+  });
+});
+
 describe("hourAt", () => {
   it("gives the hour under a point, inside the day", () => {
     const offsets = [-1, 0, 63, 64, 1535, 1536];

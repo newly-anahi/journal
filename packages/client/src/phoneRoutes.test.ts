@@ -68,6 +68,15 @@ describe("backStep", () => {
     },
   );
 
+  it("returns from the columns to the Month that opened them", () => {
+    const columns = { name: "phone-calendar", from: "month" };
+
+    expect([step(columns), step(columns, false)]).toEqual([
+      "previous",
+      "today",
+    ]);
+  });
+
   it("returns from a list a day opened, not from one a tab did", () => {
     const opened = { name: "phone-lists", from: "day" };
 

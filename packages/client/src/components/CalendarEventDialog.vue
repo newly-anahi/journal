@@ -5,7 +5,13 @@ import { computed } from "vue";
 
 import { eventTitle } from "../calendarEvents";
 import { useAction } from "../composables/useAction";
-import { formatClockTime, formatHeaderDay, formatTimeRange } from "../dates";
+import {
+  clockTimeOf,
+  formatHeaderDay,
+  formatRange,
+  formatTime,
+  formatTimeRange,
+} from "../dates";
 import { descriptionText, linkParts } from "../eventDescription";
 import {
   type CalendarEvent,
@@ -33,20 +39,20 @@ const when = computed(() => {
     const last = end.minus({ days: 1 }).toISODate()!;
     if (last <= event.start) return dayName(event.start);
 
-    return formatTimeRange(dayName(event.start), dayName(last));
+    return formatRange(dayName(event.start), dayName(last));
   }
 
   const firstDay = DateTime.fromMillis(event.start).toISODate()!;
   const lastDay = DateTime.fromMillis(event.end).toISODate()!;
-  const start = formatClockTime(event.start);
-  const end = formatClockTime(event.end);
+  const start = clockTimeOf(event.start);
+  const end = clockTimeOf(event.end);
   if (firstDay === lastDay) {
     return `${dayName(firstDay)}, ${formatTimeRange(start, end)}`;
   }
 
-  return formatTimeRange(
-    `${dayName(firstDay)}, ${start}`,
-    `${dayName(lastDay)}, ${end}`,
+  return formatRange(
+    `${dayName(firstDay)}, ${formatTime(start)}`,
+    `${dayName(lastDay)}, ${formatTime(end)}`,
   );
 });
 

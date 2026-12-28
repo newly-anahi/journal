@@ -8,8 +8,10 @@ const FULL_DAY_FORMAT = "cccc d LLLL yyyy";
 export const WEEKDAYS_SHOWN = [7, 1, 2, 3, 4, 5, 6];
 const HEADER_DAY_FORMAT = "ccc d LLL";
 const DAY_OF_MONTH_FORMAT = "ccc d";
-const RECORDING_TIME_FORMAT = "d LLL, HH:mm";
+const RECORDING_TIME_FORMAT = "d LLL, h:mm a";
 const VOICE_NOTE_NAME_FORMAT = "yyyy-MM-dd-'voice-note'-HHmm";
+// How a time is shown. What's stored stays "HH:mm".
+const TIME_FORMAT = "h:mm a";
 // –
 const RANGE_DASH = "\u2013";
 // Fewer days in a row are named one by one.
@@ -65,9 +67,36 @@ export const formatWeekdays = (days: number[]): string => {
   return runs.map(formatRun).join(", ");
 };
 
-/** "08:00", or "08:00–08:30" with an end. */
+/** Two ends of a span, joined by a dash. */
+export const formatRange = (from: string, to: string): string => {
+  return `${from} ${RANGE_DASH} ${to}`;
+};
+
+const fromStored = (time: string): DateTime => {
+  return DateTime.fromFormat(time, "HH:mm", { zone: "utc" });
+};
+
+/** "1:30 PM" from "13:30". */
+export const formatTime = (time: string): string => {
+  return fromStored(time).toFormat(TIME_FORMAT);
+};
+
+/** "1:30 – 2:30 PM" or "11:30 AM – 1:30 PM", only the start with no end. */
 export const formatTimeRange = (time: string, end: string): string => {
-  return end === "" ? time : `${time}${RANGE_DASH}${end}`;
+  if (end === "") return formatTime(time);
+
+  // AM or PM said once, unless the end is in the other half or the next day.
+  const sharesHalf = time < end && time < "12:00" === end < "12:00";
+  const from = sharesHalf
+    ? fromStored(time).toFormat("h:mm")
+    : formatTime(time);
+
+  return formatRange(from, formatTime(end));
+};
+
+/** "1 PM" from the hour 13. */
+export const formatHourLabel = (hour: number): string => {
+  return DateTime.utc(2026, 6, 1, hour).toFormat("h a");
 };
 
 /** "30 min", "2 h" or "2 h 30 min" from a length in minutes. */
@@ -85,8 +114,8 @@ export const formatIsoWeekday = (day: number): string => {
   return DateTime.utc(2026, 6, day).toFormat(SHORT_WEEKDAY_FORMAT);
 };
 
-/** "13:30" from the minutes gone of a day. */
-export const formatDayMinutes = (minutes: number): string => {
+/** "13:30", as a time is stored, from the minutes gone of a day. */
+export const clockTimeAt = (minutes: number): string => {
   return DateTime.utc(2026, 6, 1).plus({ minutes }).toFormat("HH:mm");
 };
 
@@ -95,8 +124,8 @@ export const formatFullDay = (isoDate: string): string => {
   return DateTime.fromISO(isoDate, { zone: "utc" }).toFormat(FULL_DAY_FORMAT);
 };
 
-/** "09:05" in the viewer's zone, from epoch ms. */
-export const formatClockTime = (millis: number): string => {
+/** "09:05", as a time is stored, in the viewer's zone from epoch ms. */
+export const clockTimeOf = (millis: number): string => {
   return DateTime.fromMillis(millis).toFormat("HH:mm");
 };
 
