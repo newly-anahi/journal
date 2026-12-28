@@ -440,7 +440,7 @@ function tapHour(e: MouseEvent) {
 }
 // Today's: a faint rose, opaque so the hours pass under its head.
 .today {
-  --tint: #{p.today-tint(var(--color-bg))};
+  --tint: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
 
   .head,
   .hours-of-day {

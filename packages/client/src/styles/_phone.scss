@@ -3,11 +3,6 @@
 @use "@journal/ui-common/responsive" as r;
 @forward "@journal/ui-common/mixins" show bare, row, note;
 
-// Today's faint rose, opaque, over what it stands on.
-@function today-tint($surface) {
-  @return color-mix(in srgb, var(--color-accent) 10%, $surface);
-}
-
 // A line where a screen's content will be.
 @mixin screen-note {
   @include m.note;

@@ -77,13 +77,6 @@ export const listNote = (task: Task, today: string): string | undefined => {
   return withTime(note, task, today);
 };
 
-/** What an add says of a todo its screen doesn't list. */
-export const addedElsewhere = (task: Task, today: string): string => {
-  return task.planned_date === null
-    ? "Added with no date, in Lists"
-    : `Added for ${formatHeaderDay(task.planned_date, today)}`;
-};
-
 // Today's own, then others while there's room. A done one holds its place.
 const todayTodos = (
   tasks: Task[],

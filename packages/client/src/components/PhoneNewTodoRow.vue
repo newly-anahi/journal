@@ -4,7 +4,7 @@ import { ref } from "vue";
 
 import type { Task } from "../api";
 import { useToday } from "../composables/useToday";
-import { addedElsewhere } from "../dayTodos";
+import { formatHeaderDay } from "../dates";
 import PhoneTodoDialog from "./PhoneTodoDialog.vue";
 
 // "Add a todo". `isListed` says whether the screen shows one.
@@ -27,7 +27,10 @@ function open() {
 function onAdded(task: Task) {
   if (props.isListed(task.id)) return;
 
-  elsewhere.value = addedElsewhere(task, today.value);
+  elsewhere.value =
+    task.planned_date === null
+      ? "Added with no date, in Lists"
+      : `Added for ${formatHeaderDay(task.planned_date, today.value)}`;
 }
 </script>
 
