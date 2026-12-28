@@ -86,7 +86,7 @@ function leave() {
 </script>
 
 <template>
-  <Modal :model-value="true" :title="title" @update:model-value="leave">
+  <Modal :model-value="true" :title="title" sheet @update:model-value="leave">
     <div class="form-dialog">
       <div
         ref="fields"
@@ -147,14 +147,23 @@ function leave() {
 
 .form-dialog {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.75rem;
+  min-height: 0;
   color: var(--color-text);
 }
+// A grid, so a box keeps its height however little room there is.
 .fields {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem 0.75rem 0.75rem;
 
   // The form owns its boxes, at any width.
   :deep(.text-input) {
@@ -165,19 +174,19 @@ function leave() {
   @include m.note;
   margin: 0;
 }
-// Stays in view while the fields scroll.
-// Reaches into Modal's padding, so nothing shows under it.
+// Under the fields, on the surface of the app's tabs.
 .foot {
-  position: sticky;
-  bottom: -1.5rem;
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 0.5rem;
-  margin-bottom: -1.5rem;
-  margin-inline: -1.5rem;
-  padding-block: 0.75rem 1.5rem;
-  padding-inline: 1.5rem;
+  padding: 0.5rem 0.75rem;
+  // The Android app sets the variable to 0 while the keyboard is up.
+  padding-bottom: calc(
+    0.5rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom))
+  );
   background: var(--color-surface-raised);
+  border-top: 1px solid var(--color-border-soft);
 }
 .actions {
   display: flex;

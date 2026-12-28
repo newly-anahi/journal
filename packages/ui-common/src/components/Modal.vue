@@ -4,8 +4,12 @@ import { onUnmounted, watch } from "vue";
 import { addOverlay, hasOverlay } from "../overlays";
 
 const open = defineModel<boolean>({ required: true });
-// The dialog's heading, and its accessible name.
-defineProps<{ title?: string }>();
+defineProps<{
+  /** The dialog's heading, and its accessible name. */
+  title?: string;
+  /** It fills the screen: its content does its own scrolling. */
+  sheet?: boolean;
+}>();
 
 // Set while the modal is open.
 let overlay: ReturnType<typeof addOverlay> | undefined;
@@ -46,7 +50,12 @@ onUnmounted(hide);
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="modal-backdrop" @click.self="open = false">
+    <div
+      v-if="open"
+      class="modal-backdrop"
+      :class="{ sheet }"
+      @click.self="open = false"
+    >
       <div
         class="modal-panel"
         role="dialog"
@@ -93,5 +102,35 @@ onUnmounted(hide);
   font-size: 1.15rem;
   color: var(--color-text);
   overflow-wrap: anywhere;
+}
+// The panel covers the status bar's room too, so nothing shows above it.
+.modal-backdrop.sheet {
+  padding: 0;
+
+  .modal-panel {
+    display: flex;
+    flex-direction: column;
+    // Past a phone's width the backdrop shows beside it.
+    max-width: 30rem;
+    height: 100%;
+    overflow: hidden;
+    padding: env(safe-area-inset-top) 0 0;
+    background: var(--color-bg);
+    border: none;
+    border-radius: 0;
+  }
+
+  // As the app's top bar.
+  .modal-title {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 52px;
+    margin: 0;
+    padding: 0.25rem 1rem 0;
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
 }
 </style>

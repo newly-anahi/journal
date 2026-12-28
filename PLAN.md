@@ -445,6 +445,9 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - Nothing of it is stored by the app: Lock and a lost session drop it
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was
+- A form fills the screen and stands still: its title on top, its fields scrolling, its buttons under them, above the keyboard
+  - A question with a few answers, a pick from a list and a photo stay small dialogs in the middle
+  - Past a phone's width a form keeps to that width, and a tap beside it leaves it
 - A form for something new starts with the cursor in its first box that takes text
 - The forms of a todo, an event, a notification, a habit and a bucket list item open nearly empty: the name, with grey text in place of a label
   - What isn't set is a button with its icon. What is set is a row: its icon and its value in words
