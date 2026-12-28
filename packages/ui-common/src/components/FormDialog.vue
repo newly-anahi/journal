@@ -19,22 +19,29 @@ const TEXT_FIELDS = [
   'input[type="password"]',
 ].join(", ");
 
-const props = defineProps<{
-  title: string;
-  saving: boolean;
-  canSave: boolean;
-  error: string | null;
-  /** The cursor starts in the first box that takes text. */
-  focusFirst?: boolean;
-  /** What deleting asks first. None: no bin. */
-  deletes?: { title: string; message?: string };
-  /** The delete is under way. */
-  deleting?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    title: string;
+    saving: boolean;
+    canSave: boolean;
+    error: string | null;
+    /** The cursor starts in the first box that takes text. */
+    focusFirst?: boolean;
+    /** What deleting asks first. None: no bin. */
+    deletes?: { title: string; message?: string };
+    /** The delete is under way. */
+    deleting?: boolean;
+    /** Whether a value differs. Left out: any input or button tap counts. */
+    changed?: boolean;
+  }>(),
+  // A `changed` left out stays apart from false.
+  { deletes: undefined, changed: undefined },
+);
 
 const emit = defineEmits<{ save: []; close: []; delete: [] }>();
 
-const changed = ref(false);
+// A field was typed in or a button tapped.
+const touched = ref(false);
 // Whether "Discard your changes?" is open.
 const asking = ref(false);
 
@@ -51,12 +58,12 @@ const isChoice = (input: HTMLInputElement): boolean => {
 };
 
 function onInput() {
-  changed.value = true;
+  touched.value = true;
 }
 
 // Days, pills and a list's bins are buttons, which send no input.
 function onClick(e: MouseEvent) {
-  if ((e.target as Element).closest("button")) changed.value = true;
+  if ((e.target as Element).closest("button")) touched.value = true;
 }
 
 function save() {
@@ -73,7 +80,7 @@ function onEnter(e: KeyboardEvent) {
 }
 
 function leave() {
-  if (changed.value) asking.value = true;
+  if (props.changed ?? touched.value) asking.value = true;
   else emit("close");
 }
 </script>

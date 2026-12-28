@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { Field, FormDialog, TextInput } from "@journal/ui-common";
-import { ref } from "vue";
+import {
+  FormDialog,
+  FormRows,
+  GrowingText,
+  TextInput,
+} from "@journal/ui-common";
+import { computed, ref } from "vue";
 
 import type { BucketListItem, UpdateBucketListItemBody } from "../api";
 import { useAction } from "../composables/useAction";
 import { useBucketList } from "../composables/useBucketList";
 import { blankToNull } from "../composables/useTasks";
 import { isGone } from "../errors";
-import PhoneDetailsFields from "./PhoneDetailsFields.vue";
+import { descriptionRow, locationRow } from "../formRowSpecs";
+import MapLink from "./MapLink.vue";
 
 // A bucket list item to edit, or none for a new one. Mounted only while open.
 const props = defineProps<{ item?: BucketListItem }>();
@@ -33,6 +39,19 @@ function fields() {
 }
 
 const initial = fields();
+const isChanged = computed(
+  () => JSON.stringify(fields()) !== JSON.stringify(initial),
+);
+
+const rows = computed(() => [
+  locationRow(location.value),
+  descriptionRow(description.value),
+]);
+
+function onRemove(key: string) {
+  if (key === "location") location.value = "";
+  if (key === "description") description.value = "";
+}
 
 function changes(): UpdateBucketListItemBody {
   const now = fields();
@@ -88,6 +107,7 @@ async function remove() {
     :title="item ? 'Edit item' : 'New item'"
     :saving="saving"
     :can-save="text.trim() !== ''"
+    :changed="isChanged"
     :error="error"
     :focus-first="!item"
     :deletes="item && { title: 'Delete this item?' }"
@@ -96,12 +116,35 @@ async function remove() {
     @save="save"
     @close="emit('close')"
   >
-    <Field label="Item">
-      <TextInput v-model="text" />
-    </Field>
-    <PhoneDetailsFields
-      v-model:description="description"
-      v-model:location="location"
+    <TextInput
+      v-model="text"
+      placeholder="Something to do one day"
+      aria-label="Item"
     />
+    <FormRows :cards="[rows]" @remove="onRemove">
+      <template #location>
+        <TextInput
+          v-model="location"
+          placeholder="Address, place or maps link"
+          aria-label="Location"
+        />
+      </template>
+      <template #location-under>
+        <MapLink v-if="location.trim() !== ''" :location="location" />
+      </template>
+      <template #description>
+        <GrowingText v-model="description" aria-label="Description" />
+      </template>
+    </FormRows>
   </FormDialog>
 </template>
+
+<style scoped lang="scss">
+@use "@journal/ui-common/responsive" as r;
+
+// Under the row's value, past its icon.
+.map-link {
+  min-height: r.$touch-target;
+  margin-left: 2rem;
+}
+</style>

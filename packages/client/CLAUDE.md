@@ -114,7 +114,10 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 
 - `PhoneScreen`, which scrolls and keeps its place, around ui-common's generic parts
   - A list: `Section` (heading, link, card), `ListRow`, `AddRow` ("Add a todo")
-  - A form: `FormDialog`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
+  - A form: `FormDialog`, `FormRows`, `Field`, `GrowingText`, `Choice`, `WeekdayPicker`, `Switch`
+    - `FormRows` holds what's optional in a todo's, habit's and bucket list item's form, so each opens with its name and little else
+      - What isn't set is a small button. What is set is a row, its icon and its value, and a tap opens it in place
+      - One row is open at a time, but one that keeps the form from saving stays open and says why
   - A pick from a longer list: `PickDialog`, in a form a plain `select`. A yes or no: `Confirm` around a button, else `AskDialog`
 - `PhoneList` frames each list in Lists but the notifications, `PhoneDaySection` a day's part: both say what didn't load
 - A new screen uses them, never a row, card or dialog of its own
@@ -190,7 +193,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Lock and a lost session take every alarm that names a todo or a habit off the phone: the names are for whoever is unlocked
   - Those of an event, or a notification that lists nothing, stay
 - Scheduling an id clears it from the shade: `shell.ts` skips one still showing and already scheduled the same way
-- Android refuses notifications: the list is kept, nothing is scheduled, and Lists, each one's screen, and an event's or todo's form with Notify on say so
+- Android refuses notifications: the list is kept, nothing is scheduled, and Lists, each one's screen, and an event's or todo's form set to notify say so
 - A tap on one opens today, unless a dialog is open
 - Every page load, return to the app, and change to the notifications, events, todos or habits schedules them all again: a force stop drops alarms
   - Only once all four have loaded. A locked or offline start leaves what is set
@@ -208,7 +211,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - A notification: open ones planned for its day or in the 6 days before
 - Carrying over is display only: nothing rewrites `planned_date`
 - One dialog adds and edits a whole todo, its checklist included
-- One planned for a day can have a time: a start, an end and whether it notifies. "No date" takes it off
+- One planned for a day can have a time: a start, an end, and how long before the start it notifies, if at all. Picking "None" as its day takes the time off
   - Its row says the time, but not once it's carried over
 - A todo can repeat, set in its dialog. Ticking it has the server make the next one
   - The tick sends the next one's checklist, unticked: the server can't untick ciphertext

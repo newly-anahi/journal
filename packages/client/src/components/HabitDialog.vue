@@ -5,8 +5,11 @@ import {
   Choice,
   Field,
   FormDialog,
+  type FormRowSpec,
+  FormRows,
   TextInput,
 } from "@journal/ui-common";
+import { Bell, Minimize2 } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
 
 import type { Habit } from "../api";
@@ -80,6 +83,49 @@ function toggle(id: string) {
     : [...chosen.value, id];
 }
 
+// ============= Rows =============
+
+const rows = computed((): FormRowSpec[] => {
+  const picked = choices.value
+    .filter((n) => chosen.value.includes(n.id))
+    .map((n) => `${n.name} ${formatTime(n.time)}`);
+  const notify = {
+    key: "notifications",
+    label: "Notifications",
+    icon: Bell,
+    value: picked.join(", "),
+  };
+
+  return [
+    {
+      key: "minimum",
+      label: "Smallest version",
+      icon: Minimize2,
+      value: minimum.value.trim(),
+    },
+    ...(canNotify && loaded.value ? [notify] : []),
+  ];
+});
+
+function onRemove(key: string) {
+  if (key === "minimum") minimum.value = "";
+  if (key === "notifications") chosen.value = [];
+}
+
+// Whatever their order.
+const isPickChanged = computed(
+  () =>
+    chosen.value.length !== initial.length ||
+    !chosen.value.every((c) => initial.includes(c)),
+);
+const isChanged = computed(
+  () =>
+    name.value.trim() !== (props.habit?.text ?? "").trim() ||
+    minimum.value.trim() !== (props.habit?.minimum ?? "").trim() ||
+    timesPerWeek.value !== (props.habit?.times_per_week ?? 7) ||
+    isPickChanged.value,
+);
+
 // ============= Saving =============
 
 const saving = ref(false);
@@ -107,10 +153,7 @@ async function save(active?: boolean) {
     if (!canNotify || !loaded.value) return;
 
     // Untouched pills may be behind what the server has.
-    const isUnchanged =
-      chosen.value.length === initial.length &&
-      chosen.value.every((c) => initial.includes(c));
-    if (isUnchanged) return;
+    if (!isPickChanged.value) return;
 
     // One deleted since it was picked would refuse the whole save.
     const listed = new Set(notifications.value.map((n) => n.id));
@@ -136,6 +179,7 @@ async function remove(id: string) {
     :title="habit ? 'Edit habit' : 'New habit'"
     :saving="saving"
     :can-save="name.trim() !== ''"
+    :changed="isChanged"
     :error="error"
     :focus-first="!habit"
     :deletes="
@@ -151,42 +195,46 @@ async function remove(id: string) {
     @save="save()"
     @close="emit('close')"
   >
-    <Field label="Habit">
-      <TextInput v-model="name" />
-    </Field>
-    <Field label="Smallest version that counts">
-      <TextInput v-model="minimum" />
-    </Field>
-    <Field label="Days a week" group>
-      <Choice
-        v-model="timesPerWeek"
-        :options="DAY_CHOICES"
-        label="Days a week"
-      />
-    </Field>
-    <!-- Stopped: a retry isn't an edit to discard. -->
+    <TextInput v-model="name" placeholder="What habit?" aria-label="Habit" />
+    <FormRows :cards="[rows]" @remove="onRemove">
+      <template #first>
+        <Field label="Days a week" group>
+          <Choice
+            v-model="timesPerWeek"
+            :options="DAY_CHOICES"
+            label="Days a week"
+          />
+        </Field>
+      </template>
+      <template #minimum>
+        <TextInput
+          v-model="minimum"
+          placeholder="Smallest version that counts"
+          aria-label="Smallest version that counts"
+        />
+      </template>
+      <template #notifications>
+        <p v-if="choices.length === 0" class="none">
+          Add one in Lists, under Habits, first
+        </p>
+        <div v-else class="pills">
+          <Chip
+            v-for="notification in choices"
+            :key="notification.id"
+            :active="chosen.includes(notification.id)"
+            :aria-pressed="chosen.includes(notification.id)"
+            @click="toggle(notification.id)"
+          >
+            {{ notification.name }} {{ formatTime(notification.time) }}
+          </Chip>
+        </div>
+      </template>
+    </FormRows>
     <PhoneLoadFailure
       v-if="canNotify && !loaded && loadError !== null"
       :message="`Notifications didn't load: ${loadError}`"
       :retry="() => load(loadNotifications)"
-      @click.stop
     />
-    <Field v-else-if="canNotify && loaded" label="Notifications" group>
-      <p v-if="choices.length === 0" class="none">
-        Add one in Lists, under Habits, first
-      </p>
-      <div v-else class="pills">
-        <Chip
-          v-for="notification in choices"
-          :key="notification.id"
-          :active="chosen.includes(notification.id)"
-          :aria-pressed="chosen.includes(notification.id)"
-          @click="toggle(notification.id)"
-        >
-          {{ notification.name }} {{ formatTime(notification.time) }}
-        </Chip>
-      </div>
-    </Field>
     <PhoneHabitWeeks v-if="showWeeks && habit" :habit="habit" />
     <template v-if="habit" #action>
       <Button

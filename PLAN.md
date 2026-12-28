@@ -426,6 +426,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Weekdays, wherever picked: a finger drawn across them sets those from the first to the one under it to what the first became
   - A day the finger has come back from is again as it was
 - A form for something new starts with the cursor in its first box that takes text
+- A todo's, habit's and bucket list item's forms open nearly empty: the name, with grey text in place of a label
+  - What isn't set is a button with its icon. What is set is a row: its icon and its value in words
+  - A tap opens a row in place, one at a time, and "Remove" makes it a button again
+    - A row with something that keeps the form from saving stays open and says what
+  - Only a changed value is a change: a row opened and left, or added and left empty, asks nothing on Cancel
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other
 - A day's Diary holds its text, voice notes and photos
@@ -438,11 +443,16 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
 - Todos: a day lists a few, Lists has all by day: Earlier, Today, Coming up, No date
   - Week lists them under its seven days: a day gone its done ones, today those and its open planned ones, a day to come its planned ones
   - A todo's dialog picks its day: today, tomorrow, no day, or a date
-    - With a day it can have a time: start, end and whether it notifies
-      - A new one for today starts at the next full hour, 11 PM at the latest, for another day at 9 AM
+    - With a day it can have a time: start and end. Adding one to a todo with no day makes it today
+      - It starts at the next quarter hour, 11:45 PM at the latest, and ends an hour later
+      - Neither box stays empty, and the end moves with the start
+    - With a time it can notify: at its start, which it does when the time is added, or 5 minutes to 1 day before
+      - Another stored number of minutes is shown and kept
+      - A moment already gone is said to be past, and saving works
     - Its row says the time, unless it's carried over from an earlier day
 - Habits are on Today, in Week and under Lists
   - A habit's minimum, when set, shows under its name
+  - Its form holds the name and days a week. The minimum and its notifications are rows
   - Notifications are under the habits in Lists
   - One listing two or more things says how many, closed: "3 to do: Floss, Pills, Stretch". Opened, one a line, no count
 - Week: a tab with the week's seven days and their todos, habits, last week's note and a box for what to change next week
