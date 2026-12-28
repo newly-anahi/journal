@@ -24,7 +24,7 @@ import { useHabits } from "../composables/useHabits";
 import { useLoad } from "../composables/useLoad";
 import { type NewItem, useNewItem } from "../composables/useNewItem";
 import { useNotifications } from "../composables/useNotifications";
-import { formatTime, formatTimeRange, formatWeekdays } from "../dates";
+import { formatWeekdays } from "../dates";
 import { isGone } from "../errors";
 import { nextQuarterHour } from "../formValues";
 import { endAfter, lengthBetween } from "../notificationEnd";
@@ -166,13 +166,6 @@ const daysProblem = computed(() =>
   days.value.length === 0 ? "Pick at least one day" : undefined,
 );
 
-const timeValue = computed(() => {
-  if (!isTime(time.value)) return "";
-  if (!isInCalendar.value || !isTime(end.value)) return formatTime(time.value);
-
-  return formatTimeRange(time.value, end.value);
-});
-
 const rows = computed((): FormRowSpec[] => {
   const habitRow = {
     key: "habits",
@@ -186,9 +179,10 @@ const rows = computed((): FormRowSpec[] => {
       key: "time",
       label: "Time",
       icon: Clock,
-      value: timeValue.value,
+      value: "",
       problem: timeProblem.value,
       stays: true,
+      inPlace: true,
     },
     {
       key: "days",
@@ -338,7 +332,9 @@ async function remove(id: string) {
           v-model:end="end"
           :start-only="!isInCalendar"
         />
-        <ListRow>
+      </template>
+      <template #time-under>
+        <ListRow class="in-calendar">
           Show in calendar
           <template #end>
             <Switch
@@ -392,6 +388,10 @@ async function remove(id: string) {
 .note {
   @include p.note;
   margin: 0;
+}
+// Under the times, past the row's icon.
+.in-calendar {
+  padding-left: 2rem;
 }
 // No box of its own, so no gap while nothing is wrong.
 .problems {

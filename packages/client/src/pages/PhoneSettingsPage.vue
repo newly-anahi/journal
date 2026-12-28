@@ -4,8 +4,8 @@ import {
   Button,
   Choice,
   ListRow,
+  PickBox,
   Section,
-  TextInput,
   useTheme,
 } from "@journal/ui-common";
 import { DateTime } from "luxon";
@@ -15,7 +15,7 @@ import ExportButton from "../components/ExportButton.vue";
 import PhoneScreen from "../components/PhoneScreen.vue";
 import { useAuth } from "../composables/useAuth";
 import { useUnsent } from "../composables/useUploads";
-import { formatWeekOf } from "../dates";
+import { formatHeaderDay, formatWeekOf } from "../dates";
 import { hasUnsavedDrafts } from "../drafts";
 import { exportRangeOf, type ExportRange } from "../export";
 import { saveAll } from "../saveAll";
@@ -138,7 +138,12 @@ watch(isAllSaved, (isSaved) => {
             label="What to export"
           />
           <template v-if="exportKind !== 'all'">
-            <TextInput v-model="exportDate" type="date" aria-label="Date" />
+            <PickBox
+              v-model="exportDate"
+              type="date"
+              label="Date"
+              :words="formatHeaderDay(exportDate, today)"
+            />
             <p v-if="exportRange?.kind === 'week'" class="week">
               {{ formatWeekOf(exportRange.start, today) }}
             </p>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DateTime } from "luxon";
-import { computed, watch } from "vue";
+import { computed } from "vue";
 
 import { useNow } from "../composables/useNow";
 import { isRingPast, notifyChoices } from "../formValues";
@@ -15,8 +15,6 @@ const props = defineProps<{
   kept: number | null;
 }>();
 
-const emit = defineEmits<{ none: [] }>();
-
 /** Minutes before the start, null for no ring. */
 const before = defineModel<number | null>("before", { required: true });
 
@@ -30,11 +28,6 @@ const isPast = computed(() => {
   const moment = DateTime.fromISO(date).plus({ minutes });
 
   return isRingPast(props.date, props.time, before.value, moment);
-});
-
-// A parent's model has the new value only after it renders.
-watch(before, (minutes) => {
-  if (minutes === null) emit("none");
 });
 </script>
 
@@ -57,7 +50,19 @@ watch(before, (minutes) => {
 @use "@journal/ui-common/mixins" as m;
 
 .notify-fields {
-  @include m.box;
+  @include m.pick;
+  width: 100%;
+
+  // As a pick box: a ring for a keyboard alone.
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+  }
+
+  @media (hover: none) {
+    &:focus-visible {
+      outline: none;
+    }
+  }
 }
 .past {
   @include p.note;

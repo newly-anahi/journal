@@ -16,6 +16,11 @@ export type FormRowSpec = {
   startsOpen?: boolean;
   /** Always a row, with no "Remove". */
   stays?: boolean;
+  /**
+   * The row is its own control: its slot stands beside its icon, never opened
+   * or closed. One that isn't `stays` has a cross that removes it.
+   */
+  inPlace?: boolean;
   /** Given, the row doesn't open: it holds a switch, on or off. */
   on?: boolean;
 };

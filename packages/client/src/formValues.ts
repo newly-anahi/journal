@@ -1,13 +1,7 @@
 // What a form's time, ring and repeat come to. Times are "HH:mm".
 import { DateTime } from "luxon";
 
-import {
-  formatHeaderDay,
-  formatLength,
-  formatRange,
-  formatTimeRange,
-  formatWeekdays,
-} from "./dates";
+import { formatLength, formatWeekdays } from "./dates";
 import { lengthBetween } from "./notificationEnd";
 import { isTime } from "./notifications";
 
@@ -25,12 +19,11 @@ export const nextQuarterHour = (minutesGone: number): string => {
   return `${hours}:${rest}`;
 };
 
-/** "1 h 15 min", saying when it ends the next day. "" without a length. */
-export const lengthLine = (time: string, end: string): string => {
-  if (!isTime(time) || !isTime(end) || time === end) return "";
+/** "7 h, ends the next day" for an end before the start, else "". */
+export const nextDayLine = (time: string, end: string): string => {
+  if (!isTime(time) || !isTime(end) || end >= time) return "";
 
-  const length = formatLength(lengthBetween(time, end)!);
-  return end < time ? `${length}, ends the next day` : length;
+  return `${formatLength(lengthBetween(time, end)!)}, ends the next day`;
 };
 
 /** "At start", "10 minutes before", "1 hour before" or "1 day before". */
@@ -88,34 +81,4 @@ export const weeklyWords = (every: number, days: number[]): string => {
 
   const named = days.length === 7 ? "every day" : formatWeekdays(days);
   return `${often} on ${named}`;
-};
-
-/**
- * An event's day over its times, or over "All day". `lastDate` is `date` for
- * one day alone. "" without a day.
- */
-export const whenWords = (
-  when: {
-    date: string;
-    lastDate: string;
-    allDay: boolean;
-    time: string;
-    end: string;
-  },
-  today: string,
-): string => {
-  const { date, lastDate, allDay, time, end } = when;
-  if (date === "") return "";
-
-  const day = formatHeaderDay(date, today);
-  if (allDay) {
-    const days =
-      lastDate > date
-        ? formatRange(day, formatHeaderDay(lastDate, today))
-        : day;
-    return `${days}\nAll day`;
-  }
-  if (!isTime(time) || !isTime(end)) return day;
-
-  return `${day}\n${formatTimeRange(time, end)}`;
 };

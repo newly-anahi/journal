@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import {
-  Field,
   FormDialog,
   type FormRowSpec,
   FormRows,
   GrowingText,
   Icon,
   IconButton,
-  ListRow,
+  PickBox,
   PickDialog,
   Switch,
   TextInput,
   WeekdayPicker,
 } from "@journal/ui-common";
 import { DateTime } from "luxon";
-import { Bell, Calendar, Repeat as RepeatIcon, Trash2 } from "lucide-vue-next";
+import {
+  Bell,
+  Calendar,
+  Clock,
+  Repeat as RepeatIcon,
+  Trash2,
+} from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
 
 import type { JournalEvent } from "../api";
@@ -27,15 +32,10 @@ import {
 } from "../composables/useNewItem";
 import { useNotifications } from "../composables/useNotifications";
 import { useToday } from "../composables/useToday";
+import { formatHeaderDay } from "../dates";
 import { isGone } from "../errors";
 import { descriptionRow, locationRow } from "../formRowSpecs";
-import {
-  isCount,
-  notifyWords,
-  repeatWords,
-  weeklyWords,
-  whenWords,
-} from "../formValues";
+import { isCount, repeatWords, weeklyWords } from "../formValues";
 import {
   firstDay,
   movedWeekdays,
@@ -144,6 +144,10 @@ const dayLabel = computed(() => {
   return hasLastDay.value ? "First day" : "Day";
 });
 
+const dayWords = (day: string) => {
+  return isDate(day) ? formatHeaderDay(day, today.value) : "";
+};
+
 const typedName = () => {
   // One left as it was isn't cut: a habit's can be longer.
   if (name.value === props.event?.name) return props.event.name;
@@ -215,8 +219,11 @@ watch(date, (next) => {
 
 // ============= Rows =============
 
-const whenProblem = computed(() => {
-  if (!isDate(date.value)) return "Pick a day";
+const dayProblem = computed(() =>
+  isDate(date.value) ? undefined : "Pick a day",
+);
+// Of the times, or of the last day of an all-day one.
+const timeProblem = computed(() => {
   if (hasLastDay.value) {
     if (!isDate(lastDate.value)) return "Pick a last day";
     if (lastDate.value < date.value) {
@@ -253,30 +260,31 @@ const repeatValue = computed(() => {
     : repeatWords(count, unit.value, false);
 });
 
+// A row that is its own control, always there.
+const fixedRow = { value: "", stays: true, inPlace: true };
+
 const whenRows = computed((): FormRowSpec[] => {
-  const when = {
-    date: isDate(date.value) ? date.value : "",
-    lastDate: hasLastDay.value ? lastDate.value : date.value,
-    allDay: allDay.value,
-    time: time.value,
-    end: end.value,
+  const day = {
+    ...fixedRow,
+    key: "when",
+    label: "Day",
+    icon: Calendar,
+    problem: dayProblem.value,
   };
-  const notify = {
-    key: "notify",
-    label: "Notify",
-    icon: Bell,
-    value: before.value === null ? "" : notifyWords(before.value),
+  const times = {
+    ...fixedRow,
+    key: "time",
+    label: "Time",
+    icon: Clock,
+    problem: timeProblem.value,
   };
+  const notify = { ...fixedRow, key: "notify", label: "Notify", icon: Bell };
+  // A repeating all-day one has no times and no last day.
+  const hasTimes = !allDay.value || hasLastDay.value;
 
   return [
-    {
-      key: "when",
-      label: "When",
-      icon: Calendar,
-      value: whenWords(when, today.value),
-      problem: whenProblem.value,
-      stays: true,
-    },
+    day,
+    ...(hasTimes ? [times] : []),
     ...(allDay.value ? [] : [notify]),
     {
       key: "repeat",
@@ -293,12 +301,7 @@ const aboutRows = computed(() => [
   descriptionRow(description.value),
 ]);
 
-function onAdd(key: string) {
-  if (key === "notify") before.value = 0;
-}
-
 function onRemove(key: string) {
-  if (key === "notify") before.value = null;
   if (key === "repeat") unit.value = "never";
   if (key === "location") location.value = "";
   if (key === "description") description.value = "";
@@ -309,7 +312,8 @@ function onRemove(key: string) {
 const canSave = computed(
   () =>
     name.value.trim() !== "" &&
-    whenProblem.value === undefined &&
+    dayProblem.value === undefined &&
+    timeProblem.value === undefined &&
     repeatProblem.value === undefined,
 );
 
@@ -418,34 +422,45 @@ function removeChosen(choice: string) {
       aria-label="Event"
     />
 
-    <FormRows :cards="[whenRows, aboutRows]" @add="onAdd" @remove="onRemove">
+    <FormRows :cards="[whenRows, aboutRows]" @remove="onRemove">
       <template #when>
-        <ListRow>
-          All day
-          <template #end>
+        <div class="day-line">
+          <PickBox
+            v-model="date"
+            type="date"
+            :label="dayLabel"
+            :words="dayWords(date)"
+          />
+          <span class="all-day">
+            All day
             <Switch
               :checked="allDay"
               label="All day"
               @change="allDay = $event"
             />
-          </template>
-        </ListRow>
-        <Field :label="dayLabel">
-          <TextInput v-model="date" type="date" />
-        </Field>
-        <Field v-if="hasLastDay" label="Last day">
-          <TextInput v-model="lastDate" type="date" />
-        </Field>
-        <TimeSpanFields v-if="!allDay" v-model:time="time" v-model:end="end" />
+          </span>
+        </div>
       </template>
 
-      <template #notify="{ close }">
+      <template #time>
+        <TimeSpanFields v-if="!allDay" v-model:time="time" v-model:end="end" />
+        <div v-else class="until">
+          until
+          <PickBox
+            v-model="lastDate"
+            type="date"
+            label="Last day"
+            :words="dayWords(lastDate)"
+          />
+        </div>
+      </template>
+
+      <template #notify>
         <NotifyFields
           v-model:before="before"
           :date="isRepeating ? '' : date"
           :time="time"
           :kept="event?.notify_minutes ?? null"
-          @none="close"
         />
       </template>
 
@@ -503,6 +518,17 @@ function removeChosen(choice: string) {
 .note {
   @include m.note;
   margin: 0;
+}
+.day-line,
+.until,
+.all-day {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.day-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
 // Under the row's value, past its icon.
 .map-link {

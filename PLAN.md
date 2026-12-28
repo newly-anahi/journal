@@ -453,6 +453,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - What isn't set is a button with its icon. What is set is a row: its icon and its value in words
   - A tap opens a row in place, one at a time, and "Remove" makes it a button again
     - A row with something that keeps the form from saving stays open and says what
+  - A day, a time and how long before to notify are never opened: the value is what's tapped
+    - A date or time in words, with Android's own picker one tap away. An emptied one keeps its value
+    - A todo's day is picked by "Pick" itself, beside "Today", "Tomorrow" and "None"
+    - A todo's time, once added, asks for its start at once, and a cross takes it off
+    - "Notify" is Android's list, there whenever there's a time, "None" among its choices
   - Only a changed value is a change: a row opened and left, or added and left empty, asks nothing on Cancel
 - Daily flow: `/` opens today's screen. The first thing written on a day creates its entry (no duplicate per date)
 - Question sets are under Lists. A day shows the sets for its weekday or with an answer, and "Another set" opens any other

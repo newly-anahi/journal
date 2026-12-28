@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp } from "lucide-vue-next";
+import { ChevronDown, ChevronUp, X } from "lucide-vue-next";
 import { computed, nextTick, ref, useSlots, useTemplateRef } from "vue";
 
 import type { FormRowSpec } from "../formRows";
 import Alert from "./Alert.vue";
 import Icon from "./Icon.vue";
+import IconButton from "./IconButton.vue";
 import Switch from "./Switch.vue";
 
 // A form's optional fields. A set one is a row on a card, which opens in place,
 // one at a time. The rest are buttons under the cards.
 // Slots, by a row's key: its controls (`close` shuts the row), and
 // `<key>-under`, shown open or closed. `first` heads the first card.
+// An `inPlace` row's slot is always shown, and takes no `close`.
 // A row with `on` has a switch instead, which emits `switch`.
 const props = defineProps<{ cards: FormRowSpec[][] }>();
 
@@ -60,8 +62,8 @@ const root = useTemplateRef("root");
 // The cursor goes into the new row.
 async function add(row: FormRowSpec) {
   const { key } = row;
-  // A switch has nothing to open.
-  if (row.on !== undefined) {
+  // A switch and an in-place row have nothing to open.
+  if (row.on !== undefined || row.inPlace) {
     emit("add", key);
     return;
   }
@@ -96,6 +98,19 @@ function remove(key: string) {
             @change="emit('switch', row.key, $event)"
           />
         </div>
+        <div v-else-if="row.inPlace" class="in-place">
+          <Icon :icon="row.icon" :size="20" class="mark" />
+          <div class="control">
+            <slot :name="row.key" />
+          </div>
+          <IconButton
+            v-if="!row.stays"
+            :aria-label="`Remove ${row.label.toLowerCase()}`"
+            @click="remove(row.key)"
+          >
+            <Icon :icon="X" :size="20" />
+          </IconButton>
+        </div>
         <button
           v-else
           type="button"
@@ -118,8 +133,15 @@ function remove(key: string) {
           />
         </button>
         <slot :name="`${row.key}-under`" />
+        <div v-if="row.inPlace && row.problem !== undefined" class="problem">
+          <Alert>{{ row.problem }}</Alert>
+        </div>
         <!-- Typing in it keeps it open once its problem is gone. -->
-        <div v-if="isOpen(row)" class="body" @focusin="open = row.key">
+        <div
+          v-if="!row.inPlace && isOpen(row)"
+          class="body"
+          @focusin="open = row.key"
+        >
           <slot :name="row.key" :close="close" />
           <Alert v-if="row.problem !== undefined">{{ row.problem }}</Alert>
           <button
@@ -185,6 +207,34 @@ function remove(key: string) {
 .mark {
   flex-shrink: 0;
   color: var(--color-flower);
+}
+.in-place {
+  @include m.row;
+  align-items: flex-start;
+  padding-block: 0.5rem;
+
+  // Level with the first line of the control, 44px tall.
+  > .mark {
+    margin-top: 0.75rem;
+  }
+
+  .icon-button {
+    width: r.$touch-target;
+    height: r.$touch-target;
+  }
+}
+.control {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: r.$touch-target;
+}
+// Under the control, past the icon.
+.problem {
+  padding: 0 0 0.5rem 2rem;
 }
 // Off screen, for a screen reader.
 .said {

@@ -5,7 +5,13 @@ import Icon from "./Icon.vue";
 
 // Pick one of a few, in equal parts.
 defineProps<{
-  options: { value: T; label: string; icon?: Component }[];
+  /** A picker one holds the `picker` slot in place of its radio. */
+  options: {
+    value: T;
+    label: string;
+    icon?: Component;
+    isPicker?: boolean;
+  }[];
   /** The group's accessible name. */
   label: string;
 }>();
@@ -22,8 +28,19 @@ const name = useId();
     role="radiogroup"
     :aria-label="label"
   >
-    <label v-for="option in options" :key="option.label" class="option">
+    <component
+      :is="option.isPicker ? 'div' : 'label'"
+      v-for="option in options"
+      :key="String(option.value)"
+      class="option"
+      :class="{
+        picker: option.isPicker,
+        picked: option.isPicker && model === option.value,
+      }"
+    >
+      <slot v-if="option.isPicker" name="picker" />
       <input
+        v-else
         type="radio"
         :name="name"
         :checked="model === option.value"
@@ -31,7 +48,7 @@ const name = useId();
       />
       <Icon v-if="option.icon" :icon="option.icon" :size="20" />
       <span>{{ option.label }}</span>
-    </label>
+    </component>
   </div>
 </template>
 
@@ -66,7 +83,8 @@ const name = useId();
   overflow-wrap: anywhere;
   cursor: pointer;
 
-  &:has(input:checked) {
+  &:has(input:checked),
+  &.picked {
     background: var(--color-accent);
     color: var(--color-accent-ink);
     font-weight: 600;
@@ -75,6 +93,12 @@ const name = useId();
   &:has(input:focus-visible) {
     outline: 2px solid var(--color-accent-strong);
     outline-offset: 1px;
+  }
+}
+// A date input shows its ring on a tap too.
+@media (hover: none) {
+  .option.picker:has(input:focus-visible) {
+    outline: none;
   }
 }
 // Hidden to the eye, not to the keyboard or a screen reader.

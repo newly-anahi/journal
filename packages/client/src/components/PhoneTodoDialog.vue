@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  Alert,
   Choice,
   FormDialog,
   type FormRowSpec,
@@ -8,6 +7,7 @@ import {
   GrowingText,
   Icon,
   IconButton,
+  PickInput,
   TextInput,
 } from "@journal/ui-common";
 import {
@@ -33,12 +33,7 @@ import { blankToNull, taskChanges, useTasks } from "../composables/useTasks";
 import { formatDayOfMonth, formatTimeRange } from "../dates";
 import { isGone } from "../errors";
 import { descriptionRow, locationRow } from "../formRowSpecs";
-import {
-  isCount,
-  nextQuarterHour,
-  notifyWords,
-  repeatWords,
-} from "../formValues";
+import { isCount, nextQuarterHour, repeatWords } from "../formValues";
 import { endAfter, lengthBetween } from "../notificationEnd";
 import { isTime } from "../notifications";
 import MapLink from "./MapLink.vue";
@@ -162,19 +157,28 @@ function pick(next: DayChoice) {
   else date.value = "";
 }
 
+// From the calendar over "Pick".
+function pickDay(day: string) {
+  choice.value = "other";
+  date.value = day;
+}
+
 // A picked date is named on its choice.
-const dayChoices = computed((): { value: DayChoice; label: string }[] => {
+const dayChoices = computed(() => {
   const isPicked = choice.value === "other" && date.value !== "";
 
-  return [
+  const choices: { value: DayChoice; label: string; isPicker?: boolean }[] = [
     { value: "today", label: "Today" },
     { value: "tomorrow", label: "Tomorrow" },
     {
       value: "other",
       label: isPicked ? formatDayOfMonth(date.value) : "Pick",
+      isPicker: true,
     },
     { value: "none", label: "None" },
   ];
+
+  return choices;
 });
 
 // ============= Time =============
@@ -215,6 +219,8 @@ function timingField() {
     notify_minutes: before.value,
   };
 }
+
+const timeFields = useTemplateRef("timeFields");
 
 function addTime() {
   if (choice.value === "none") pick("today");
@@ -305,6 +311,7 @@ const timeRow = computed((): FormRowSpec => {
     icon: Clock,
     value: isTimed.value ? words : "",
     problem: timeProblem.value,
+    inPlace: true,
   };
 });
 
@@ -313,7 +320,9 @@ const whenRows = computed((): FormRowSpec[] => {
     key: "notify",
     label: "Notify",
     icon: Bell,
-    value: before.value === null ? "" : notifyWords(before.value),
+    value: "",
+    stays: true,
+    inPlace: true,
   };
   const isRepeatValid = unit.value === "never" || isEveryValid.value;
   const repeat = {
@@ -347,14 +356,17 @@ const aboutRows = computed((): FormRowSpec[] => {
   ];
 });
 
-function onAdd(key: string) {
-  if (key === "time") addTime();
-  if (key === "notify") before.value = 0;
+// The only row added here: its start is asked for at once.
+async function onAdd(key: string) {
+  if (key !== "time") return;
+
+  addTime();
+  await nextTick();
+  timeFields.value?.openStart();
 }
 
 function onRemove(key: string) {
   if (key === "time") hasTime.value = false;
-  if (key === "notify") before.value = null;
   if (key === "repeat") unit.value = "never";
   if (key === "location") location.value = "";
   if (key === "description") description.value = "";
@@ -535,11 +547,16 @@ async function remove() {
           :options="dayChoices"
           label="Day"
           @update:model-value="pick"
-        />
-        <template v-if="choice === 'other'">
-          <TextInput v-model="date" type="date" aria-label="Pick a day" />
-          <Alert v-if="date === ''">Pick a day</Alert>
-        </template>
+        >
+          <template #picker>
+            <PickInput
+              type="date"
+              label="Pick a day"
+              :model-value="choice === 'other' ? date : ''"
+              @update:model-value="pickDay"
+            />
+          </template>
+        </Choice>
         <Choice
           v-if="asksMoved && unit !== 'never'"
           v-model="moved"
@@ -549,16 +566,19 @@ async function remove() {
       </template>
 
       <template #time>
-        <TimeSpanFields v-model:time="time" v-model:end="end" />
+        <TimeSpanFields
+          ref="timeFields"
+          v-model:time="time"
+          v-model:end="end"
+        />
       </template>
 
-      <template #notify="{ close }">
+      <template #notify>
         <NotifyFields
           v-model:before="before"
           :date="date"
           :time="time"
           :kept="startTiming?.notify_minutes ?? null"
-          @none="close"
         />
       </template>
 

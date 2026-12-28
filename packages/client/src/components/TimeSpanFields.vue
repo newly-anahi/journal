@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Field, TextInput } from "@journal/ui-common";
-import { computed, watch } from "vue";
+import { PickBox } from "@journal/ui-common";
+import { computed, useTemplateRef, watch } from "vue";
 
-import { lengthLine } from "../formValues";
+import { formatTime } from "../dates";
+import { nextDayLine } from "../formValues";
 import { movedEnd } from "../notificationEnd";
 import { isTime } from "../notifications";
 
 // A form's start and end. The end moves with the start, keeping the length.
-// One before the start is the next day's. Neither box stays empty. The length
-// is said under them, and the caller says what's wrong with equal times.
+// One before the start is the next day's, said under them. The caller says
+// what's wrong with equal times.
 const props = defineProps<{
   /** The end is kept, and has no box. */
   startOnly?: boolean;
@@ -17,7 +18,7 @@ const props = defineProps<{
 const time = defineModel<string>("time", { required: true });
 const end = defineModel<string>("end", { required: true });
 
-// The last whole start, as a box being retyped reads "".
+// The last whole start: what the end moves from.
 let start = time.value;
 watch(time, (next) => {
   if (!isTime(next)) return;
@@ -26,34 +27,33 @@ watch(time, (next) => {
   start = next;
 });
 
-// The last whole end, for a box left empty.
-let lastEnd = end.value;
-watch(end, (next) => {
-  if (isTime(next)) lastEnd = next;
-});
+const wordsOf = (value: string) => (isTime(value) ? formatTime(value) : "");
 
-// On leaving a box, as one being retyped is empty too.
-function refill() {
-  if (!isTime(time.value)) time.value = start;
-  if (!isTime(end.value)) end.value = lastEnd;
-}
-
-const length = computed(() =>
-  props.startOnly ? "" : lengthLine(time.value, end.value),
+const nextDay = computed(() =>
+  props.startOnly ? "" : nextDayLine(time.value, end.value),
 );
+
+const startBox = useTemplateRef("startBox");
+
+defineExpose({ openStart: () => startBox.value?.open() });
 </script>
 
 <template>
   <div class="time-span-fields">
     <div class="times">
-      <Field label="Start">
-        <TextInput v-model="time" type="time" @blur="refill" />
-      </Field>
-      <Field v-if="!startOnly" label="End">
-        <TextInput v-model="end" type="time" @blur="refill" />
-      </Field>
+      <PickBox
+        ref="startBox"
+        v-model="time"
+        type="time"
+        label="Start"
+        :words="wordsOf(time)"
+      />
+      <template v-if="!startOnly">
+        <span aria-hidden="true">&ndash;</span>
+        <PickBox v-model="end" type="time" label="End" :words="wordsOf(end)" />
+      </template>
     </div>
-    <p v-if="length !== ''" class="length">{{ length }}</p>
+    <p v-if="nextDay !== ''" class="next-day">{{ nextDay }}</p>
   </div>
 </template>
 
@@ -63,18 +63,17 @@ const length = computed(() =>
 .time-span-fields {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
-.length {
+.next-day {
   @include p.note;
   margin: 0;
 }
+// The end goes under the start where large text leaves no room.
 .times {
   display: flex;
-  gap: 0.5rem;
-
-  .field {
-    flex: 1;
-  }
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
 }
 </style>

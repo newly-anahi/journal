@@ -5,12 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   isCount,
   isRingPast,
-  lengthLine,
+  nextDayLine,
   nextQuarterHour,
   notifyChoices,
   repeatWords,
   weeklyWords,
-  whenWords,
 } from "./formValues";
 
 describe("nextQuarterHour", () => {
@@ -27,15 +26,15 @@ describe("nextQuarterHour", () => {
   });
 });
 
-describe("lengthLine", () => {
-  it("says the length, and a next day", () => {
-    expect(lengthLine("13:00", "14:15")).toBe("1 h 15 min");
-    expect(lengthLine("20:00", "03:00")).toBe("7 h, ends the next day");
+describe("nextDayLine", () => {
+  it("says the length of one that ends the next day", () => {
+    expect(nextDayLine("20:00", "03:00")).toBe("7 h, ends the next day");
   });
 
-  it("says nothing without one", () => {
-    expect(lengthLine("13:00", "13:00")).toBe("");
-    expect(lengthLine("13:00", "")).toBe("");
+  it("says nothing of any other", () => {
+    expect(nextDayLine("13:00", "14:15")).toBe("");
+    expect(nextDayLine("13:00", "13:00")).toBe("");
+    expect(nextDayLine("13:00", "")).toBe("");
   });
 });
 
@@ -91,31 +90,6 @@ describe("weeklyWords", () => {
     expect(weeklyWords(1, [1, 3])).toBe("Every week on Mon, Wed");
     expect(weeklyWords(2, [1, 2, 3, 4, 5, 6, 7])).toBe(
       "Every 2 weeks on every day",
-    );
-  });
-});
-
-describe("whenWords", () => {
-  const when = {
-    date: "2026-12-30",
-    lastDate: "2026-12-30",
-    allDay: false,
-    time: "13:00",
-    end: "14:00",
-  };
-
-  it("puts the day over the times", () => {
-    expect(whenWords(when, "2026-12-27")).toBe(
-      "Wed 30 Dec\n1:00 \u2013 2:00 PM",
-    );
-  });
-
-  it("says all day, over several days too", () => {
-    const allDay = { ...when, allDay: true };
-
-    expect(whenWords(allDay, "2026-12-27")).toBe("Wed 30 Dec\nAll day");
-    expect(whenWords({ ...allDay, lastDate: "2027-01-02" }, "2026-12-27")).toBe(
-      "Wed 30 Dec \u2013 Sat 2 Jan 2027\nAll day",
     );
   });
 });
