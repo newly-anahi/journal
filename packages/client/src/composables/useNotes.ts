@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 
 import { api, type Note } from "../api";
 import { listedNotes } from "../notes";
-import { createReload } from "../reload";
+import { createFirstLoad, createReload } from "../reload";
 import { createTextDrafts } from "../textDrafts";
 import { useTextBox } from "./useTextBox";
 import {
@@ -68,8 +68,11 @@ const listed = computed(() => {
   );
 });
 
+// A note a clip made while it's out stays.
+const firstLoad = createFirstLoad(saved, () => api.notes.list());
+
 async function fetchNotes() {
-  saved.value = await api.notes.list();
+  await firstLoad();
   loaded.value = true;
 }
 

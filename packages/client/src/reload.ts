@@ -32,6 +32,7 @@ export const createReload = <T>(list: Ref<T>, load: () => Promise<T>) => {
 /**
  * Makes a list's first load. An item saved or removed in `list` while the load
  * is out stays that way, whatever it answers.
+ * It sees `list.value` replaced, not changed in place: a `push` goes unseen.
  */
 export const createFirstLoad = <T extends { id: string }>(
   list: Ref<T[]>,

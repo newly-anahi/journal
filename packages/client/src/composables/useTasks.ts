@@ -9,7 +9,7 @@ import {
 import { createDrafts } from "../drafts";
 import { isGone } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
-import { createReload, createSharedLoad } from "../reload";
+import { createFirstLoad, createReload, createSharedLoad } from "../reload";
 
 // Module-level singleton: every screen shares one list.
 const tasks = ref<Task[]>([]);
@@ -17,8 +17,11 @@ const loaded = ref(false);
 // One task's writes run in order: a late response would put old fields back.
 const inOrder = createKeyedQueue();
 
+// A todo added while it's out stays.
+const firstLoad = createFirstLoad(tasks, () => api.task.list());
+
 async function fetchTasks() {
-  tasks.value = await api.task.list();
+  await firstLoad();
   loaded.value = true;
 }
 
@@ -36,7 +39,8 @@ async function createTask(body: CreateTaskBody) {
 
   // A reload, or an earlier send, may have listed it.
   const index = tasks.value.findIndex((t) => t.id === created.id);
-  if (index === -1) tasks.value.push(created);
+  // Replaced, not pushed: the first load sees only that.
+  if (index === -1) tasks.value = [...tasks.value, created];
   else tasks.value[index] = created;
 
   return created;
