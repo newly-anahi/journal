@@ -59,9 +59,12 @@ _Asides, for when something doesn't work:_
 ```sh
 curl https://raw.githubusercontent.com/zwade/piqued/refs/heads/master/rust/piqued/scripts/install.sh | bash   # once
 yarn db:new <name>   # write both SQL files
-yarn db:upgrade
+DB_NAME=journal_e2e yarn db:upgrade
 yarn db:codegen      # regenerates packages/db/src/{postgres,tables}.ts, commit them
 ```
+
+- Without `DB_NAME`, `yarn db:upgrade` changes the local `journal` database, which may hold a real journal
+- Before `db:codegen`, point the `uri` in `piqued.toml` at `journal_e2e`, and put it back after
 
 _Aside: the `piqued` binary is pinned upstream at **0.7.12**. It writes to
 `/usr/local/bin` and asks for your `sudo` password interactively, so it has to

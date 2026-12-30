@@ -17,7 +17,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - The rest of `src/` -- mostly logic without Vue, like which todos a day shows
 - `composables/` -- one `use*` per feature
   - Entries, tasks, habits, notifications, events, notes, week notes, lessons, the bucket list and the question sets are each one list, shared by every screen
-  - An entry's lists of answers, voice notes and photos are kept in memory, so a day already loaded shows at once
+  - An entry's lists of answers, voice notes and photos are kept in memory, and so are a note's voice notes. A day or note already loaded shows at once
     - They're asked for again behind it. That failing says nothing
     - While no request is out, those of the 3 days on each side of the one shown are loaded ahead, and the photos themselves of 1. None of a day to come
     - Lock and a lost session drop them, and refuse a reply still on its way
@@ -83,10 +83,11 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Lists: todos, habits with the notifications under them, question sets, the bucket list, notes and lessons, each added and edited here. A tick counts for today
   - Five places in one row, which stands still over what swipes and scrolls. Notes and lessons, still two lists, share one, with a switch on top
     - The tab opens the list used last, kept on the device
-  - A note is one text, its first line its name. Its screen has a box for the name, up to the first line break, and one for the rest. Both save as they're typed
-    - Saved blank, it's deleted, and its bin does just that: a delete is a draft too, kept until it works
-      - What another device added to it since stays
-    - Those typed but not saved yet are on top of the list, and emptied ones aren't in it
+  - A note is one text, its first line its name. Its screen has a box for the name, up to the first line break, and one for the rest, both saved as they're typed. Its voice notes are under them
+    - Saved blank, it's deleted, unless it has a voice note: the server decides
+    - Its bin deletes it with its voice notes. A delete is a draft too, kept until it works
+    - What another device added to its text since stays, either way
+    - Those typed but not saved yet are on top of the list, and emptied ones aren't in it. One with only a voice note is, as "Voice note"
 - Calendar: 1 day, 3 days or Month. The view used last is kept on the device
   - 1 and 3 days are columns of hours, a year each way: the events of the phone's calendars, Google's among them, the journal's own events, todos with a time, and notifications with an end
     - An event of the journal's is when one thing happens, timed or all day, always under its own name
@@ -118,11 +119,11 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - Their text is someone else's: only ever shown as text, and of the addresses in it only `https` ones become links
   - Month: a month grid that goes on into months to come, then every favorite, and a search over names, diary, answers and voice texts
     - A day tapped in the grid opens 3 days from it. One past the columns' year opens its own screen, as a favorite or a search result does
-    - The search finds notes too, by name or line, in a part of their own under the days
+    - The search finds notes too, by name, line or voice text, in a part of their own under the days
     - A long press on a day in the grid opens its own screen, a day to come too
 - Settings: theme, export, Lock
 - Exports are markdown files, made on the device from Settings: every day, or the day or week of a picked date
-  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes and lists the notifications and the journal's events, each event with its location and description
+  - All each day holds, like its todos, habits, mood and voice texts. Its photos are only counted. The export of every day also holds the notes, their voice texts too, and lists the notifications and the journal's events, each event with its location and description
     - A saved mood shows only here: no screen sets or shows one
   - What's typed, recorded and picked, on any day, is saved first. Something of it that won't save: no file
 - Android's Back closes what is open on top, then takes away the calendar's box for something new, then steps back toward today
@@ -197,7 +198,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Nothing comes from outside: the model from `/models/`, the engine's two files from the build
   - The library keeps both in the Cache API (`transformers-cache`), so the download happens once
 - `vite.config.ts` swaps the library's WebGPU engine for the plain WASM one
-- One run at a time for the whole app; leaving the day, deleting the voice note or "Cancel" aborts and saves nothing
+- One run at a time for the whole app; leaving the day or the note it's in, deleting the voice note or "Cancel" aborts and saves nothing
   - A save already sent still lands
 - Whisper can hear a word in silence ("you"), so a silent voice note may get a text rather than "No speech found"
 

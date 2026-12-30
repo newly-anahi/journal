@@ -193,6 +193,7 @@ packages/db/
   - Generated methods from `tables.ts` for anything ordinary
   - Hand-written `.sql` files for the few queries worth optimizing
 - Migrations: `yarn db:new <name>`, `yarn db:upgrade` (latest head; `--version <v>` targets one, `-d` allows a downgrade)
+  - A new one is tried with `DB_NAME=journal_e2e`: without it, `db:upgrade` changes the local `journal`, which may hold a real journal
 - `packages/server` and the root scripts (`db:upgrade`) consume `@journal/db`
 
 ## Data model

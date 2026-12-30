@@ -24,6 +24,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
     - A recording's one change is its `transcript`
     - A task's `timing` (time, length, how long before it rings) is one field, so half can't be sent. Clearing the task's day clears it
     - Except a note and an event: PUT `/notes/:id` and `/events/:id` send all of it, and create or replace under the client's own id
+      - A note sent with `blank: true` and no recording stored is deleted, or not made. Only the client can tell its text is blank
   - What a day or a week names: PUT, creates or replaces, repeatable
     - A habit's day: PUT `/habits/:id/completions/:date` marks it, DELETE unmarks it
     - A day's mood: PUT `/moods/:date`, DELETE clears it
@@ -46,7 +47,8 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
   - An entry for a day that has one returns that entry
   - A question group the entry already has returns its stored rows
   - A bucket-list completion is once per item and day
-  - A recording upload carries the client's own id and recording time: a repeat returns the stored row, the same id for another entry or prompt is a 409
+  - A recording upload carries the client's own id and recording time: a repeat returns the stored row, the same id for another entry, prompt or note is a 409
+    - One for a note that isn't there makes the note
     - So does a photo upload, with the time it was picked: the same id for another entry is a 409
 - Errors and validation
   - Every error body is `{ error: string }`
