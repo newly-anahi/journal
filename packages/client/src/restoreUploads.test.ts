@@ -8,6 +8,7 @@ import { api, type Photo, type Recording } from "./api";
 import { putUpload, type StoredUpload } from "./uploadStore";
 import { useAuth } from "./composables/useAuth";
 import { getDek } from "./keyStore";
+import { noteStrip } from "./notes";
 
 const stored = vi.hoisted(() => new Map<string, StoredUpload>());
 
@@ -22,7 +23,12 @@ vi.mock("./shell", () => ({ hideListed: vi.fn() }));
 vi.mock("./api", () => ({
   api: {
     auth: { logout: vi.fn() },
-    recording: { list: vi.fn(async () => []), upload: vi.fn() },
+    recording: {
+      list: vi.fn(async () => []),
+      upload: vi.fn(),
+      uploadToNote: vi.fn(),
+    },
+    notes: { list: vi.fn(async () => []) },
     photo: {
       list: vi.fn(async () => []),
       upload: vi.fn(),
@@ -32,7 +38,11 @@ vi.mock("./api", () => ({
   },
 }));
 
-const saved = { id: "saved", entry_id: "entry" } as Recording;
+const saved = {
+  id: "saved",
+  entry_id: "entry",
+  note_id: null,
+} as Recording;
 
 const savedPhoto = { id: "saved", entry_id: "entry" } as Photo;
 
@@ -95,6 +105,25 @@ it("comes back after a reload, and is removed once sent", async () => {
   const [, sent] = vi.mocked(api.recording.upload).mock.lastCall!;
   expect(sent.id).toBe(kept!.id);
   expect(await sent.blob.text()).toBe("sound");
+});
+
+it("sends a note's clip to its note after a reload", async () => {
+  vi.mocked(api.recording.uploadToNote).mockRejectedValueOnce(
+    new Error("offline"),
+  );
+  const first = await load();
+  const blob = new Blob(["sound"]);
+  await first.entry.uploadRecording(blob, "audio/webm", 1000, noteStrip("n"));
+
+  vi.mocked(api.recording.uploadToNote).mockResolvedValue(saved);
+  const { restoreUploads } = await load();
+  await restoreUploads();
+
+  await vi.waitFor(() => expect(stored.size).toBe(0));
+  const [noteId, sent] = vi.mocked(api.recording.uploadToNote).mock.lastCall!;
+  expect(noteId).toBe("n");
+  expect(await sent.blob.text()).toBe("sound");
+  expect(api.recording.upload).not.toHaveBeenCalled();
 });
 
 it("uploads when the store fails", async () => {

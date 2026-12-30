@@ -2,7 +2,7 @@
 // And its two boxes: one that changes the text saves over the note.
 import { describe, expect, it } from "vitest";
 
-import { noteBoxes, noteText, splitNote } from "./notes";
+import { listedNotes, noteBoxes, noteText, splitNote } from "./notes";
 
 describe("splitNote", () => {
   it("takes the first line that isn't blank as the name", () => {
@@ -44,5 +44,21 @@ describe("a note's two boxes", () => {
     const typed = { ...noteBoxes("Films"), body: "Alien" };
 
     expect(noteText(typed)).toBe("Films\nAlien");
+  });
+});
+
+describe("listedNotes", () => {
+  it("lists a blank note only for its voice note", () => {
+    const stored = (id: string, has_recording: boolean) => ({
+      id,
+      text: "",
+      has_recording,
+      updated_at: "2026-12-27T10:00:00.000Z",
+    });
+    const notes = [stored("voice", true), stored("empty", false)];
+
+    const listed = listedNotes(notes, [], ["new", "new"]);
+
+    expect(listed.map((note) => note.id)).toEqual(["new", "voice"]);
   });
 });

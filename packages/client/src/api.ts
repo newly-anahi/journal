@@ -490,6 +490,27 @@ const decryptRecording = async (recording: Recording): Promise<Recording> => {
   };
 };
 
+// A clip as both upload routes take it, and how long to wait for one.
+const toClipUpload = async (clip: NewRecording) => {
+  const { id, blob, mimeType, durationMs, recordedAt } = clip;
+  const dek = await requireDek();
+  const plaintext = new Uint8Array(await blob.arrayBuffer());
+  const encrypted = await encryptBytes(dek, plaintext);
+  const audio = new File([encrypted], "recording", {
+    type: "application/octet-stream",
+  });
+  const form = {
+    id,
+    recorded_at: recordedAt,
+    audio,
+    mime_type: mimeType,
+    duration_ms: String(Math.round(durationMs)),
+  };
+
+  const sendingMs = (audio.size / UPLOAD_BYTES_PER_SECOND) * 1000;
+  return { form, limit: giveUpAfter(UPLOAD_TIMEOUT_MS + sendingMs) };
+};
+
 const decryptAll = async <T, R>(
   rows: T[],
   decryptRow: (row: T) => Promise<R>,
@@ -760,38 +781,55 @@ export const api = {
       return decryptAll(rows, decryptTranscript);
     },
 
+    listForNote: async (noteId: string): Promise<Recording[]> => {
+      const res = await ok(
+        noteById.recordings.$get(
+          { param: { id: noteId } },
+          giveUpAfter(LIST_TIMEOUT_MS),
+        ),
+      );
+      const rows = await res.json();
+      return decryptAll(rows, decryptRecording);
+    },
+
     // Safe to send again: the server keeps one recording per clip id.
     upload: async (
       entryId: string,
       clip: NewRecording,
       promptResponseId?: string,
     ): Promise<Recording> => {
-      const { id, blob, mimeType, durationMs, recordedAt } = clip;
-      const dek = await requireDek();
-      const plaintext = new Uint8Array(await blob.arrayBuffer());
-      const encrypted = await encryptBytes(dek, plaintext);
-      const audio = new File([encrypted], "recording", {
-        type: "application/octet-stream",
-      });
-
-      const sendingMs = (audio.size / UPLOAD_BYTES_PER_SECOND) * 1000;
+      const { form, limit } = await toClipUpload(clip);
       const res = await ok(
         entryRecordings.$post(
           {
             param: { id: entryId },
             form: {
-              id,
-              recorded_at: recordedAt,
-              audio,
-              mime_type: mimeType,
-              duration_ms: String(Math.round(durationMs)),
+              ...form,
               // Omitted = a recording of the entry's journal body.
               ...(promptResponseId === undefined
                 ? {}
                 : { prompt_response_id: promptResponseId }),
             },
           },
-          giveUpAfter(UPLOAD_TIMEOUT_MS + sendingMs),
+          limit,
+        ),
+      );
+      return res.json();
+    },
+
+    // As `upload`. A note the server doesn't have is made, with no text.
+    uploadToNote: async (
+      noteId: string,
+      clip: NewRecording,
+    ): Promise<Recording> => {
+      const { form, limit } = await toClipUpload(clip);
+      const res = await ok(
+        noteById.recordings.$post(
+          {
+            param: { id: noteId },
+            form: { ...form, note_text: await encrypt("") },
+          },
+          limit,
         ),
       );
       return res.json();
@@ -1119,17 +1157,20 @@ export const api = {
       return decryptAll(rows, decryptNote);
     },
 
-    // Creates or replaces, so it's safe to send again.
-    save: async (id: string, text: string): Promise<Note> => {
-      const json = { text: await encrypt(text) };
+    // Creates or replaces, so it's safe to send again. A blank one with no
+    // voice note is deleted instead: undefined.
+    save: async (id: string, text: string): Promise<Note | undefined> => {
+      const blank = text.trim() === "";
+      const json = { text: await encrypt(text), blank };
 
       const res = await ok(
         noteById.$put({ param: { id }, json }, giveUpAfter(REPLY_TIMEOUT_MS)),
       );
       const row = await res.json();
-      return decryptNote(row);
+      return row === null ? undefined : decryptNote(row);
     },
 
+    // With its voice notes.
     remove: async (id: string): Promise<void> => {
       await ok(noteById.$delete({ param: { id } }));
     },

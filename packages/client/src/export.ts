@@ -28,7 +28,7 @@ import { download } from "./download";
 import { messageOf } from "./errors";
 import { weekAsked, weekOf } from "./habitWeek";
 import { MOODS } from "./mood";
-import { sortNotes, splitNote } from "./notes";
+import { noteName, sortNotes, splitNote } from "./notes";
 import {
   type JournalNotification,
   notifiedHabits,
@@ -65,14 +65,18 @@ export const exportRangeOf = (
   return kind === "day" ? { kind, date } : { kind, start: weekStartOf(date) };
 };
 
+type Clip = Pick<
+  Recording,
+  "prompt_response_id" | "duration_ms" | "transcript" | "created_at"
+>;
+
+type NotePage = Pick<Note, "id" | "text" | "updated_at"> & {
+  recordings: Clip[];
+};
+
 type Page = Pick<Entry, "entry_date" | "name" | "body"> & {
   responses: Array<Pick<PromptResponse, "id" | "prompt_text" | "response">>;
-  recordings: Array<
-    Pick<
-      Recording,
-      "prompt_response_id" | "duration_ms" | "transcript" | "created_at"
-    >
-  >;
+  recordings: Clip[];
   /** How many photos the day has. */
   photos: number;
 };
@@ -85,7 +89,7 @@ export type ExportData = {
   habits: Habit[];
   weekNotes: WeekNote[];
   /** Only the export of everything lists them. */
-  notes: Note[];
+  notes: NotePage[];
   /** Only the export of everything lists them. */
   notifications: JournalNotification[];
   /** Only the export of everything lists them. */
@@ -133,10 +137,13 @@ const contain = (text: string, level: number): string => {
   return lines.join("\n");
 };
 
-const toVoiceNote = (
-  recording: Page["recordings"][number],
-  level: number,
-): string => {
+const byRecordingTime = (recordings: Clip[]): Clip[] => {
+  return [...recordings].sort((a, b) =>
+    (a.created_at ?? "").localeCompare(b.created_at ?? ""),
+  );
+};
+
+const toVoiceNote = (recording: Clip, level: number): string => {
   const { transcript, duration_ms } = recording;
   if (!isBlank(transcript)) {
     return `Voice note: ${contain(transcript!, level)}`;
@@ -155,9 +162,7 @@ const titled = (title: string, blocks: string[]): string[] => {
 // What a page holds, its parts under headings `level` deep.
 const pageSections = (page: Page, level: number): string[] => {
   const heading = "#".repeat(level);
-  const recordings = [...page.recordings].sort((a, b) =>
-    (a.created_at ?? "").localeCompare(b.created_at ?? ""),
-  );
+  const recordings = byRecordingTime(page.recordings);
   const answerIds = new Set(page.responses.map((r) => r.id));
   const voiceNotesOf = (answerId: string | null) =>
     recordings
@@ -393,10 +398,13 @@ const eventSections = (data: ExportData): string[] => {
 const noteSections = (data: ExportData): string[] => {
   const blocks = sortNotes(data.notes).flatMap((note) => {
     const { name, rest } = splitNote(note.text);
-    if (name === "") return [];
+    const said = byRecordingTime(note.recordings).map((recording) =>
+      toVoiceNote(recording, 2),
+    );
+    if (name === "" && said.length === 0) return [];
 
     const body = isBlank(rest) ? [] : [contain(rest, 2)];
-    return [`## ${name}`, ...body];
+    return [`## ${noteName(note.text)}`, ...body, ...said];
   });
 
   return titled("# Notes", blocks);
@@ -468,6 +476,20 @@ const loadPages = async (
   return Promise.all(wanted.map(loadPage));
 };
 
+const loadNotePage = async (note: Note): Promise<NotePage> => {
+  const recordings = note.has_recording
+    ? await loadPart("the voice notes", api.recording.listForNote(note.id))
+    : [];
+
+  return { ...note, recordings };
+};
+
+const loadNotePages = async (): Promise<NotePage[]> => {
+  const notes = await loadPart("the notes", api.notes.list());
+
+  return Promise.all(notes.map(loadNotePage));
+};
+
 const loadData = async (range: ExportRange): Promise<ExportData> => {
   const today = DateTime.now().toISODate();
   const isWanted = (date: string): boolean => {
@@ -500,7 +522,7 @@ const loadData = async (range: ExportRange): Promise<ExportData> => {
     range.kind === "day"
       ? []
       : loadPart("the week's note", api.weekNote.list()),
-    range.kind === "all" ? loadPart("the notes", api.notes.list()) : [],
+    range.kind === "all" ? loadNotePages() : [],
     range.kind === "all"
       ? loadPart("the notifications", api.notification.list())
       : [],

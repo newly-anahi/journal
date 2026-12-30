@@ -106,7 +106,8 @@ export namespace Recording {
     
     export type t = {
         "id": string;
-        "entry_id": string;
+        /** The day this is a recording of, NULL for a note's. */
+        "entry_id": string | null;
         "path": string;
         "mime_type": string;
         "duration_ms": number;
@@ -115,6 +116,8 @@ export namespace Recording {
         "prompt_response_id": string | null;
         /** What was said, NULL = not transcribed. Client-side ciphertext. */
         "transcript": string | null;
+        /** The note this is a recording of, NULL for a day's. Exactly one of the two is set. */
+        "note_id": string | null;
     };
     
     export const spec = {
@@ -128,6 +131,7 @@ export namespace Recording {
             ["created_at", Date],
             ["prompt_response_id", String],
             ["transcript", String],
+            ["note_id", String],
         ] as const,
     };
 }

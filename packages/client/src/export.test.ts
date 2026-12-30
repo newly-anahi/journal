@@ -269,11 +269,13 @@ describe("buildExport", () => {
         id: "a",
         text: "Films\nAlien",
         updated_at: "2026-12-22T10:00:00.000Z",
+        recordings: [],
       },
       {
         id: "b",
         text: "\n\nLandlord\n# Heat",
         updated_at: "2026-12-23T10:00:00.000Z",
+        recordings: [],
       },
     ];
     const morning = {
@@ -297,6 +299,25 @@ describe("buildExport", () => {
     expect(
       buildExport(everything, { kind: "day", date: "2026-12-23" }),
     ).not.toContain("Films");
+  });
+
+  it("writes a note's voice notes under it, one of voice alone too", () => {
+    const clip = {
+      prompt_response_id: null,
+      duration_ms: 5000,
+      transcript: null,
+      created_at: "2026-12-22T10:00:00.000Z",
+    };
+    const updated_at = "2026-12-22T10:00:00.000Z";
+    const said = { ...clip, transcript: "Heat too" };
+    const notes = [
+      { id: "a", text: "Films\nAlien", updated_at, recordings: [said] },
+      { id: "b", text: "", updated_at, recordings: [clip] },
+    ];
+
+    expect(buildExport(data({ notes }), { kind: "all" })).toContain(
+      "## Films\n\nAlien\n\nVoice note: Heat too\n\n## Voice note\n\nVoice note, 5 sec, not written out",
+    );
   });
 
   it("gives no bracket to a habit with no number that week", () => {

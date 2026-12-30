@@ -5,7 +5,8 @@ const MAX_JSON_BYTES = 1024 * 1024;
 export const MAX_RECORDING_BYTES = 50 * 1024 * 1024;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
-const UPLOAD_PATH = /^\/api\/entries\/[^/]+\/(recordings|photos)$/;
+const UPLOAD_PATH =
+  /^\/api\/(entries\/[^/]+\/(recordings|photos)|notes\/[^/]+\/recordings)$/;
 
 // bodyLimit counts bytes as they stream in, so an oversized body is refused
 // before it is buffered into memory.

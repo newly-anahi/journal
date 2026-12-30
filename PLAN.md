@@ -32,7 +32,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - Recording mime types and durations
   - How many photos a day has, when each was picked, and its size
   - Which days have entries, and how many prompts, tasks, items and lessons exist
-  - How many notes there are and when each last changed
+  - How many notes there are, when each last changed, and which have voice notes
   - Which days are favorites
   - The weekdays each question set shows on, never which set
   - How often each habit is meant to happen and which days it was ticked, never which habit it is
@@ -118,7 +118,7 @@ Plaintext columns
 - `event.number`, `time`, `minutes`, `notify_minutes`, `days`, `repeat_every`, `repeat_unit`
 - `habit.times_per_week`, `habit.active`, `habit_week.times_per_week`
 - `prompt.position`, `prompt_group.days`
-- `recording.mime_type`, `duration_ms`, `path`
+- `recording.mime_type`, `duration_ms`, `path`, and whether it's an entry's or a note's
 - `photo.path`
 
 ## Hosting
@@ -204,7 +204,7 @@ prompt                 id, group_id (ON DELETE CASCADE), position, text, created
 entry                  id, entry_date (date, UNIQUE), name, body, favorite, created_at
 mood                   mood_date (date, PK), value
 week                   id, start_date (date, UNIQUE, a Sunday), note (null = none)
-recording              id, entry_id, prompt_response_id (null = the entry body), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
+recording              id, entry_id, note_id (exactly one of the two, note_id ON DELETE CASCADE), prompt_response_id (null = the entry body or a note; set only with entry_id), path, mime_type, duration_ms (>= 0), transcript (null = none), created_at
 prompt_response        id, entry_id, prompt_group_id (null = none), prompt_text, response, created_at, UNIQUE (id, entry_id)
 photo                  id (made by the client), entry_id (ON DELETE CASCADE), path (UNIQUE), created_at (when picked)
 
@@ -244,8 +244,11 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
 - `entry.name` is NOT NULL: the client defaults it to the formatted date ("July 19, 2026") and always sends it encrypted
 - `entry.body` is the main text, independent of prompts
 - `recording` is voice beside a text input
-  - `prompt_response_id` NULL: a recording of the entry's journal body
+  - It belongs to an entry or to a note, never both: a CHECK
+    - One table: the file, transcript, upload and backup are the same for both
+  - `prompt_response_id` NULL: a recording of the entry's journal body, or of a note
   - `prompt_response_id` set: a voice answer to that prompt
+    - Only with an `entry_id`, by a second CHECK: the composite key checks nothing without one
   - Composite FK `(prompt_response_id, entry_id)` to `prompt_response (id, entry_id)`
     - The schema refuses a recording whose prompt belongs to another entry
     - `ON DELETE CASCADE`: deleting a `prompt_response` deletes its recordings' rows
@@ -387,14 +390,21 @@ Exists today
   - POST (`text`, optional `id`), PATCH `/:id` (`text`), DELETE
 - `notes`
   - GET: every one, the last changed first, ties by `id`, each with `updated_at`
-  - PUT `/notes/:id` (`text`): creates or replaces under the client's `id`, returns the row
+  - GET also gives each `has_recording`
+  - PUT `/notes/:id` (`text`, `blank`): creates or replaces under the client's `id`, returns the row
     - One write for both: a save is the whole text, so it can be sent again
     - A note another device deleted is stored again, so what was typed isn't lost
-  - DELETE `/notes/:id`: 204
+    - `blank`: the text is blank, which only the client can tell
+      - With no recording the note is deleted, or not made, and the reply is `null`
+  - DELETE `/notes/:id`: the note, its recordings and their files, 204
 - `recordings`
   - POST `/entries/:id/recordings`: multipart upload (`audio` ciphertext, `mime_type`, `duration_ms`, optional `prompt_response_id`), 413 over 50 MB
     - 404 when the entry or `prompt_response_id` doesn't exist on it
   - GET `/entries/:id/recordings`: every row of the entry (body and prompts) by `created_at`, each with `prompt_response_id`; the client groups them
+  - GET and POST `/notes/:id/recordings`: the same for a note
+    - The POST takes `note_text`, an encrypted empty string, in place of `prompt_response_id`
+    - A missing note is made with it; a stored note's text is never written
+    - A new clip marks the note changed
   - GET `/recordings/:id/audio`: whole ciphertext bytes, no Range
   - PATCH `/recordings/:id` (`transcript`: ciphertext, or null to remove it): returns the row, 404 when missing
   - DELETE `/recordings/:id`: row, then file
@@ -410,7 +420,7 @@ Exists today
 - Markdown export (a day, a week or all days) is built in the client from decrypted data
   - All three are asked for in Settings, and each saves everything unsaved first
   - It holds voice note transcripts, mood, todos done, bucket list items done and habits, and each week its note
-  - The one of all days also holds the notes and lists the notifications and the events
+  - The one of all days also holds the notes, their voice notes under them, and lists the notifications and the events
     - An event with its location and description
   - A todo's time stands beside it
 
@@ -425,6 +435,8 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
    - A failed insert deletes the file again
 4. Playback: fetch, `decryptBytes`, object URL, `<audio>`
 5. Transcribe (on request): fetch, `decryptBytes`, Whisper in a web worker, encrypt the text, PATCH
+
+A note's screen has the same strip, and its clips take the same steps through `/notes/:id/recordings`.
 
 ## Client UI
 
@@ -493,8 +505,11 @@ The client consumes `hono/client` with the server's `AppType`: types flow SQL (p
   - Notes holds two lists, notes and lessons, picked on top of it
   - The tab opens the list used last, kept on the phone. A link opens the list it names
   - The switch stands still over the lists as they swipe and scroll
-- Notes are under Lists, each a screen of its own, named by its first line. An emptied one is deleted
-  - Its screen has a box for the name, up to the first line break, and one for the rest
+- Notes are under Lists, each a screen of its own, named by its first line
+  - Its screen has a box for the name, up to the first line break, and one for the rest, then its voice notes
+  - A note of voice alone is kept, and listed as "Voice note"
+  - An emptied one with no voice note is deleted. Its bin deletes it with its voice notes
+  - Search finds a note by what was said in one too
 - The bucket list is on a day only with something ticked on it, or when it didn't load
 - Voice: a strip (record button, that target's recordings with play/transcribe/download/delete, each note's text under it) under the diary and under each answer
   - `PhoneDayPage` provides the shown day's recordings, each strip filters its own
@@ -903,6 +918,8 @@ Later, separate item
 - 2026-12-27: notes are a table of their own, one page of text each, its first line its name
   - Not lessons: a lesson is shown back with a day, a note is only looked up
   - Not a day's page: a note belongs to no date
+- 2026-12-29: a note takes voice notes, in the `recording` table beside a day's
+  - Not a table of its own: a voice note is the same thing in both places
 
 ## Noted, not built
 

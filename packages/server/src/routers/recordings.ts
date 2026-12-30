@@ -2,13 +2,16 @@ import { Hono } from "hono";
 
 import { limitRecordingUpload } from "../body-limit.js";
 import {
+  createNoteRecording,
   createRecording,
   deleteRecording,
   getRecordingAudio,
   listRecordingsForEntry,
+  listRecordingsForNote,
   listTranscripts,
   updateRecording,
   updateRecordingSchema,
+  uploadNoteRecordingSchema,
   uploadRecordingSchema,
 } from "../db/recordings.js";
 import { idParamSchema, validate } from "../validators.js";
@@ -29,6 +32,23 @@ export const recordingsRouter = new Hono()
     validate("form", uploadRecordingSchema),
     async (c) => {
       const recording = await createRecording(
+        c.req.valid("param").id,
+        c.req.valid("form"),
+      );
+      return c.json(recording, 201);
+    },
+  )
+  .get("/notes/:id/recordings", validate("param", idParamSchema), async (c) => {
+    const recordings = await listRecordingsForNote(c.req.valid("param").id);
+    return c.json(recordings);
+  })
+  .post(
+    "/notes/:id/recordings",
+    limitRecordingUpload,
+    validate("param", idParamSchema),
+    validate("form", uploadNoteRecordingSchema),
+    async (c) => {
+      const recording = await createNoteRecording(
         c.req.valid("param").id,
         c.req.valid("form"),
       );

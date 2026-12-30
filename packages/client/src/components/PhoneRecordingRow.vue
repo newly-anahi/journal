@@ -46,8 +46,9 @@ const status = computed(() => {
     percent === null
       ? "Turning into text"
       : `Getting the speech model, ${percent}% (first time only)`;
-  // Leaving the day cancels the run.
-  return `${doing}. Stay on this day`;
+  // Leaving the screen cancels the run.
+  const place = props.recording.note_id === null ? "day" : "note";
+  return `${doing}. Stay on this ${place}`;
 });
 
 // ============= The text =============

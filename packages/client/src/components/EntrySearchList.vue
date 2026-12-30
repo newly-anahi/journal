@@ -63,7 +63,9 @@ onAppReturn(async () => {
 const results = computed(() =>
   searchEntries(props.entries, answerRows.value, voiceRows.value, query.value),
 );
-const noteResults = computed(() => searchNotes(notes.value, query.value));
+const noteResults = computed(() =>
+  searchNotes(notes.value, voiceRows.value, query.value),
+);
 const found = computed(
   () => results.value.length > 0 || noteResults.value.length > 0,
 );

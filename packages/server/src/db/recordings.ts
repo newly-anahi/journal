@@ -17,6 +17,7 @@ import { ciphertext } from "../ciphertext.js";
 import { Conflict, NotFound } from "../errors.js";
 import { deleteStoredFiles, storage } from "../storage.js";
 import { lockEntryShared } from "./entries.js";
+import { assertNoteShared, touchNote } from "./notes.js";
 
 // Form fields arrive as strings, so `duration_ms` stays one here and
 // `createRecording` converts it. Nine digits fit the integer column.
@@ -37,6 +38,12 @@ export const uploadRecordingSchema = z.object({
   prompt_response_id: z.uuid().optional(),
 });
 
+// A note's has no question, and carries the text of a note made for it.
+export const uploadNoteRecordingSchema = uploadRecordingSchema
+  .omit({ prompt_response_id: true })
+  // Encrypted empty text.
+  .extend({ note_text: ciphertext });
+
 // The text of what was said, or null to remove it.
 export const updateRecordingSchema = z.object({
   transcript: ciphertext.nullable(),
@@ -47,6 +54,7 @@ export const updateRecordingSchema = z.object({
 const toApiRecording = (row: Recording.t) => ({
   id: row.id,
   entry_id: row.entry_id,
+  note_id: row.note_id,
   mime_type: row.mime_type,
   duration_ms: row.duration_ms,
   created_at: row.created_at.toISO(),
@@ -67,11 +75,25 @@ export const listRecordingsForEntry = async (
   return rows.map(toApiRecording);
 };
 
-/** Every recording that has a text, across entries. */
+export const listRecordingsForNote = async (
+  noteId: string,
+): Promise<Array<ReturnType<typeof toApiRecording>>> => {
+  using client = await smartClient();
+  const rows = await Select(...RecordingTable.star)
+    .from(RecordingTable)
+    .where(Op.eq(RecordingTable.c.note_id, noteId))
+    .orderBy(RecordingTable.c.created_at, "asc")
+    .orderBy(RecordingTable.c.id, "asc")
+    .many(client);
+  return rows.map(toApiRecording);
+};
+
+/** Every recording that has a text, across entries and notes. */
 export const listTranscripts = async (): Promise<
   Array<{
     id: string;
-    entry_id: string;
+    entry_id: string | null;
+    note_id: string | null;
     prompt_response_id: string | null;
     transcript: string;
   }>
@@ -80,6 +102,7 @@ export const listTranscripts = async (): Promise<
   const rows = await Select(
     RecordingTable.c.id,
     RecordingTable.c.entry_id,
+    RecordingTable.c.note_id,
     RecordingTable.c.prompt_response_id,
     RecordingTable.c.transcript,
   )
@@ -109,18 +132,19 @@ const lockParentsShared = async (
   if (response.rows.length === 0) throw new NotFound("No such prompt response");
 };
 
-/**
- * A missing entry, or a `prompt_response_id` that isn't a prompt of this entry,
- * is a 404. An `id` already stored for the same entry and prompt returns that
- * recording as it is; for another, it's a 409.
- */
-export const createRecording = async (
-  entryId: string,
-  input: z.infer<typeof uploadRecordingSchema>,
-): Promise<ReturnType<typeof toApiRecording>> => {
+// Exactly one of an entry and a note.
+type Owner =
+  | { entry_id: string; note_id: null; prompt_response_id: string | null }
+  | { entry_id: null; note_id: string; prompt_response_id: null };
+
+/** Writes the file, then the row under `lockOwner`'s lock. */
+const storeRecording = async (
+  owner: Owner,
+  input: Omit<z.infer<typeof uploadRecordingSchema>, "prompt_response_id">,
+  lockOwner: (tx: SmartClient) => Promise<void>,
+): Promise<{ row: Recording.t; isNew: boolean }> => {
   using client = await smartClient();
 
-  const promptResponseId = input.prompt_response_id ?? null;
   const recordedAt = DateTime.fromISO(input.recorded_at, { zone: "utc" });
 
   const key = randomUUID();
@@ -131,14 +155,13 @@ export const createRecording = async (
     await storage.put(key, bytes);
 
     const row = await client.tx(async (tx) => {
-      await lockParentsShared(tx, entryId, input.prompt_response_id);
+      await lockOwner(tx);
 
       // The insert decides: a send still committing makes this one wait.
       const inserted = await Insert(RecordingTable)
         .values({
           id: input.id,
-          entry_id: entryId,
-          prompt_response_id: promptResponseId,
+          ...owner,
           path: key,
           mime_type: input.mime_type,
           duration_ms: Number(input.duration_ms),
@@ -155,20 +178,61 @@ export const createRecording = async (
         .where(Op.eq(RecordingTable.c.id, input.id))
         .one(tx);
       const isRepeat =
-        stored.entry_id === entryId &&
-        stored.prompt_response_id === promptResponseId;
+        stored.entry_id === owner.entry_id &&
+        stored.note_id === owner.note_id &&
+        stored.prompt_response_id === owner.prompt_response_id;
       if (!isRepeat) throw new Conflict("Another recording has this id");
 
       return stored;
     });
     // A repeat: the stored row keeps its first file.
-    if (row.path !== key) await deleteStoredFiles([key]);
+    const isNew = row.path === key;
+    if (!isNew) await deleteStoredFiles([key]);
 
-    return toApiRecording(row);
+    return { row, isNew };
   } catch (error) {
     await deleteStoredFiles([key]);
     throw error;
   }
+};
+
+/**
+ * A missing entry, or a `prompt_response_id` that isn't a prompt of this entry,
+ * is a 404. An `id` already stored for the same entry and prompt returns that
+ * recording as it is; for another owner or prompt, it's a 409.
+ */
+export const createRecording = async (
+  entryId: string,
+  input: z.infer<typeof uploadRecordingSchema>,
+): Promise<ReturnType<typeof toApiRecording>> => {
+  const owner = {
+    entry_id: entryId,
+    note_id: null,
+    prompt_response_id: input.prompt_response_id ?? null,
+  };
+  const { row } = await storeRecording(owner, input, (tx) =>
+    lockParentsShared(tx, entryId, input.prompt_response_id),
+  );
+
+  return toApiRecording(row);
+};
+
+/**
+ * A missing note is made with `note_text`; a stored one keeps its text. An `id`
+ * already stored for this note returns that recording; for another, a 409.
+ */
+export const createNoteRecording = async (
+  noteId: string,
+  input: z.infer<typeof uploadNoteRecordingSchema>,
+): Promise<ReturnType<typeof toApiRecording>> => {
+  const owner = { entry_id: null, note_id: noteId, prompt_response_id: null };
+  const { row, isNew } = await storeRecording(owner, input, (tx) =>
+    assertNoteShared(tx, noteId, input.note_text),
+  );
+  // After the commit: two uploads updating under FOR SHARE would deadlock.
+  if (isNew) await touchNote(noteId);
+
+  return toApiRecording(row);
 };
 
 export const updateRecording = async (

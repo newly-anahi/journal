@@ -147,3 +147,48 @@ describe("the wait for a reply", () => {
     await expect(status).resolves.toEqual({ setUp: true, signedIn: true });
   });
 });
+
+// The server can't read a text, so these say what it goes by.
+describe("a note sent", () => {
+  const reply = async () => {
+    const res = new Response("null", {
+      headers: { "Content-Type": "application/json" },
+    });
+    Object.defineProperty(res, "url", { value: URL_SENT });
+    return res;
+  };
+  const sentBody = (fetch: ReturnType<typeof vi.fn>) => {
+    const [, init] = fetch.mock.lastCall as [unknown, RequestInit];
+    return init.body;
+  };
+
+  it("is marked blank when its text is", async () => {
+    vi.mocked(getDek).mockResolvedValue(await generateDek());
+    const fetch = vi.fn(reply);
+    vi.stubGlobal("fetch", fetch);
+
+    await api.notes.save("note", " \n");
+
+    const body = sentBody(fetch) as string;
+    expect(JSON.parse(body)).toMatchObject({ blank: true });
+  });
+
+  it("goes with a clip as empty text, for a note to make", async () => {
+    vi.mocked(getDek).mockResolvedValue(await generateDek());
+    const fetch = vi.fn(reply);
+    vi.stubGlobal("fetch", fetch);
+
+    await api.recording.uploadToNote("note", {
+      id: "clip",
+      blob: new Blob(["sound"]),
+      mimeType: "audio/webm",
+      durationMs: 1000,
+      recordedAt: "2026-12-27T10:00:00.000Z",
+    });
+
+    const form = sentBody(fetch) as FormData;
+    const sent = form.get("note_text") as string;
+    // Encrypted nothing: the version, then its IV and tag alone.
+    expect(sent).toMatch(/^v1\.[A-Za-z0-9+/]{38}==$/);
+  });
+});

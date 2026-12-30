@@ -21,12 +21,20 @@ import {
 import type { FileCounts } from "../unsaved";
 import { markHasContent } from "./useEntries";
 
+/** The rows one uploads to: an entry's, or a note's. */
+type Owner =
+  | {
+      entryId: string;
+      /** Undefined is the entry's journal body. */
+      answerId: string | undefined;
+    }
+  | { noteId: string };
+
 /** Where voice notes and photos go: its name, and the rows they upload to. */
 export type Destination = {
   target: string;
   place: KeptPlace;
-  /** An undefined `answerId` is the entry's journal body. */
-  locate: () => Promise<{ entryId: string; answerId: string | undefined }>;
+  locate: () => Promise<Owner>;
 };
 
 type SendState = {
@@ -61,16 +69,56 @@ const photoUploads = createKeyedQueue();
 // How many are in that queue, the one running included.
 let photosInLine = 0;
 
+// ============= A note's =============
+
+// Notes binned and not opened since: a clip that stops after the bin is dropped.
+const binned = shallowReactive(new Set<string>());
+
+const noteOf = ({ place }: Pick<Destination, "place">): string | undefined => {
+  return place.kind === "note" ? place.id : undefined;
+};
+
+/** The notes with a clip the server doesn't have yet. */
+export const unsentNoteIds = computed(() => [
+  ...new Set([...unsent.values()].flatMap((item) => noteOf(item) ?? [])),
+]);
+
+export const isNoteBinned = (noteId: string): boolean => binned.has(noteId);
+
+/** Takes clips for the note again. */
+export const unbinNote = (noteId: string): void => {
+  binned.delete(noteId);
+};
+
+/**
+ * Drops the note's unsent clips, and any recorded from now on. Resolves once
+ * no upload of one runs.
+ */
+export const binNoteUploads = async (noteId: string): Promise<void> => {
+  binned.add(noteId);
+  const dropped = [...unsent.values()].filter(
+    (item) => noteOf(item) === noteId,
+  );
+  const running = dropped.map((item) => sending.get(item.id));
+  dropped.forEach((item) => discardUnsent(item.id));
+
+  await Promise.all(running);
+};
+
+// ============= Sending =============
+
 // False when it was deleted while waiting for its turn.
-const upload = async (
-  item: Unsent,
-  entryId: string,
-  answerId: string | undefined,
-): Promise<boolean> => {
+const upload = async (item: Unsent, owner: Owner): Promise<boolean> => {
   if (item.kind === "voice") {
-    lastRecording.value = await api.recording.upload(entryId, item, answerId);
+    lastRecording.value =
+      "noteId" in owner
+        ? await api.recording.uploadToNote(owner.noteId, item)
+        : await api.recording.upload(owner.entryId, item, owner.answerId);
     return true;
   }
+  // Only a day has photos.
+  if (!("entryId" in owner)) throw new Error("A note takes no photo");
+  const { entryId } = owner;
 
   const hasWaited = photosInLine > 0;
   photosInLine += 1;
@@ -105,10 +153,10 @@ const attempt = async (item: Unsent): Promise<void> => {
     await uploadWritten(item.id);
     if (!unsent.has(item.id)) return;
 
-    const { entryId, answerId } = await item.locate();
-    if (!(await upload(item, entryId, answerId))) return;
+    const owner = await item.locate();
+    if (!(await upload(item, owner))) return;
 
-    markHasContent(entryId);
+    if ("entryId" in owner) markHasContent(owner.entryId);
     unsent.delete(item.id);
     forgetUpload(item.id);
   } catch (e) {
@@ -133,8 +181,11 @@ export const sendUpload = (item: Unsent): Promise<void> => {
   return sent;
 };
 
-/** Keeps a new one on the device and sends it. */
+/** Keeps a new one on the device and sends it. A binned note's is dropped. */
 export const addUpload = (added: Destination & NewUpload): Promise<void> => {
+  const noteId = noteOf(added);
+  if (noteId !== undefined && binned.has(noteId)) return Promise.resolve();
+
   const item = { ...added, error: null, resending: false, gone: false };
   keepUpload(item);
 

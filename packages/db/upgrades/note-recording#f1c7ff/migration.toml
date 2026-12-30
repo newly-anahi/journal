@@ -1,0 +1,3 @@
+version = "note-recording#f1c7ff"
+isolatedTx = false
+parents = [ "event-details#e6e593" ]

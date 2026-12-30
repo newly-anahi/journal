@@ -1,3 +1,5 @@
+import type { Destination } from "./composables/useUploads";
+
 type NoteText = { id: string; text: string };
 
 type StoredNote = NoteText & { updated_at: string };
@@ -35,6 +37,21 @@ export const splitNote = (text: string): { name: string; rest: string } => {
   return { name: lines[at]!.trim(), rest: lines.slice(at + 1).join("\n") };
 };
 
+/** A note's name in a list. One of voice alone has no line to take. */
+export const noteName = (text: string): string => {
+  const { name } = splitNote(text);
+  return name === "" ? "Voice note" : name;
+};
+
+/** Where a note's clips go, note or not. */
+export const noteStrip = (id: string): Destination => {
+  return {
+    target: `note/${id}`,
+    place: { kind: "note", id },
+    locate: () => Promise.resolve({ noteId: id }),
+  };
+};
+
 /** The last changed first, ties by id. */
 export const sortNotes = <T extends StoredNote>(notes: T[]): T[] => {
   return [...notes].sort(
@@ -44,16 +61,24 @@ export const sortNotes = <T extends StoredNote>(notes: T[]): T[] => {
 };
 
 /**
- * The notes as typed: `typed`, not stored yet, last first, then the rest of
- * `stored`, the last changed first. A blank one is left out.
+ * The notes as typed: `unsent`, those the server lacks with a clip on its way,
+ * then `typed`, not stored yet, last first, then the rest of `stored`, the last
+ * changed first. A blank one is left out, unless it has a voice note.
  */
 export const listedNotes = (
-  stored: StoredNote[],
+  stored: Array<StoredNote & { has_recording: boolean }>,
   typed: NoteText[],
+  unsent: string[] = [],
 ): NoteText[] => {
   const typedIds = new Set(typed.map((note) => note.id));
+  const storedIds = new Set(stored.map((note) => note.id));
   const untouched = sortNotes(stored).filter((note) => !typedIds.has(note.id));
-  const notes = [...typed].reverse().concat(untouched);
+  const voiceOnly = [...new Set(unsent)]
+    .filter((id) => !typedIds.has(id) && !storedIds.has(id))
+    .map((id) => ({ id, text: "" }));
+  const notes = [...voiceOnly, ...[...typed].reverse(), ...untouched];
 
-  return notes.filter((note) => note.text.trim() !== "");
+  const recorded = stored.filter((note) => note.has_recording);
+  const voiced = new Set([...unsent, ...recorded.map((note) => note.id)]);
+  return notes.filter((note) => note.text.trim() !== "" || voiced.has(note.id));
 };

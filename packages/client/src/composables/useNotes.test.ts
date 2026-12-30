@@ -14,6 +14,7 @@ const { listed, reloadNotes } = useNotes();
 const note = (id: string, text: string) => ({
   id,
   text,
+  has_recording: false,
   updated_at: "2026-12-27T10:00:00.000Z",
 });
 

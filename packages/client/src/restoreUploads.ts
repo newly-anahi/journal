@@ -2,6 +2,7 @@ import { restoreUnsent } from "./composables/useUploads";
 import { diaryStrip } from "./dayText";
 import { questionStrip } from "./dayQuestions";
 import { readKeptUploads, type KeptPlace } from "./keptUploads";
+import { noteStrip } from "./notes";
 
 const stripOf = (place: KeptPlace) => {
   switch (place.kind) {
@@ -9,6 +10,8 @@ const stripOf = (place: KeptPlace) => {
       return diaryStrip(place.date);
     case "question":
       return questionStrip(place.key);
+    case "note":
+      return noteStrip(place.id);
     case "rows": {
       const { entryId, answerId } = place;
       return {

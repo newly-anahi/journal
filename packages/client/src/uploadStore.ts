@@ -5,6 +5,7 @@
 type StoredPlace =
   | { kind: "day"; date: string }
   | { kind: "question"; key: string }
+  | { kind: "note"; id: string }
   | { kind: "rows"; entryId: string; answerId: string | undefined };
 
 /** A voice note as stored, its audio encrypted. */

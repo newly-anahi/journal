@@ -1,4 +1,4 @@
-import { splitNote } from "./notes";
+import { noteName, splitNote } from "./notes";
 
 // How many characters show before a match in a long line.
 const LEAD = 20;
@@ -7,7 +7,9 @@ const ELLIPSIS = "\u2026";
 
 type Searchable = { id: string; name: string; body: string | null };
 type Answer = { entry_id: string; prompt_text: string; response: string };
-type VoiceText = { entry_id: string; transcript: string };
+// A note's has no entry.
+type VoiceText = { entry_id: string | null; transcript: string };
+type NoteVoiceText = { note_id: string | null; transcript: string };
 
 /** The line that matched. `source` is the question, or "Voice note"; none for the diary. */
 export type FoundLine = { source?: string; text: string };
@@ -116,19 +118,33 @@ export const searchEntries = <T extends Searchable>(
   });
 };
 
-/** The notes matching the query, as `searchEntries` matches. */
+/** The notes matching the query, by name, line or what was said in one. */
 export const searchNotes = (
   notes: { id: string; text: string }[],
+  voiceTexts: NoteVoiceText[],
   query: string,
 ): NoteResult[] => {
   const needle = normalizeText(query.trim());
   if (needle === "") return [];
 
   return notes.flatMap(({ id, text }) => {
-    const { name } = splitNote(text);
-    if (normalizeText(name).includes(needle)) return { id, name };
+    const name = noteName(text);
+    if (normalizeText(splitNote(text).name).includes(needle)) {
+      return { id, name };
+    }
 
     const found = findLine(text, needle);
-    return found === undefined ? [] : { id, name, line: { text: found } };
+    if (found !== undefined) return { id, name, line: { text: found } };
+
+    for (const voice of voiceTexts) {
+      if (voice.note_id !== id) continue;
+
+      const said = findLine(voice.transcript, needle);
+      if (said !== undefined) {
+        return { id, name, line: { source: "Voice note", text: said } };
+      }
+    }
+
+    return [];
   });
 };

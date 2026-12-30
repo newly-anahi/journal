@@ -28,6 +28,7 @@ vi.mock("../transcriber", () => ({ transcribe: vi.fn() }));
 const recording = (id: string): Recording => ({
   id,
   entry_id: "entry",
+  note_id: null,
   mime_type: "audio/webm",
   duration_ms: 1000,
   created_at: "2026-12-24T10:00:00.000Z",

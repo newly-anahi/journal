@@ -7,26 +7,45 @@ import {
   Section,
 } from "@journal/ui-common";
 import { Trash2 } from "lucide-vue-next";
-import { computed, onMounted, useTemplateRef } from "vue";
+import { computed, onMounted, ref, useTemplateRef } from "vue";
 
+import { onAppReturn } from "../composables/useAppReturn";
 import { useNoteBox } from "../composables/useNotes";
 import { usePhoneBack } from "../composables/usePhoneBack";
+import {
+  noteRecordingLists,
+  provideRecordings,
+} from "../composables/useRecordings";
 import { useToday } from "../composables/useToday";
 import { formatChangedDay } from "../dates";
-import { noteBoxes, noteText } from "../notes";
+import { noteBoxes, noteStrip, noteText } from "../notes";
 import { oneLine } from "../oneLine";
 import PhoneSaveStatus from "./PhoneSaveStatus.vue";
+import PhoneVoiceNotes from "./PhoneVoiceNotes.vue";
 
-// One note: a box for its name, one for the rest, and its bin. Mounted once
-// the notes loaded: text typed before would go under the stored text. The id is
+// One note: a box for its name, one for the rest, its voice notes and its bin.
+// Mounted once the notes loaded: text typed before would go under the stored text. The id is
 // read once.
 const props = defineProps<{ noteId: string }>();
 
 const back = usePhoneBack();
 const today = useToday();
-const { text, pending, stored, changedAt, error, flush, remove } = useNoteBox(
-  props.noteId,
+const { text, pending, stored, changedAt, hasRecording, error, flush, remove } =
+  useNoteBox(props.noteId);
+
+// ============= The voice notes =============
+
+const strip = noteStrip(props.noteId);
+const recordings = provideRecordings(ref(props.noteId), noteRecordingLists);
+// Whether the bin takes any.
+const hasVoice = computed(
+  () => hasRecording.value || recordings.recordings.value.length > 0,
 );
+
+onAppReturn(async () => {
+  if (recordings.loaded.value) await recordings.reload();
+  else await recordings.retryLoad();
+});
 
 // ============= The two boxes =============
 
@@ -49,7 +68,7 @@ const bodyBox = useTemplateRef("bodyBox");
 
 // An empty note is there to be typed in.
 onMounted(() => {
-  if (text.value === "") nameBox.value?.focus();
+  if (text.value === "" && !hasRecording.value) nameBox.value?.focus();
 });
 
 function removeNote() {
@@ -83,6 +102,7 @@ function removeNote() {
         placeholder="Note"
         @blur="flush"
       />
+      <PhoneVoiceNotes :strip="strip" :response-id="null" shown />
     </Section>
     <div class="foot">
       <PhoneSaveStatus
@@ -98,6 +118,7 @@ function removeNote() {
     <Teleport defer to="#phone-bar-slot">
       <Confirm
         title="Delete this note?"
+        :message="hasVoice ? 'Its voice notes are deleted too.' : ''"
         confirm-label="Delete"
         variant="danger"
       >
@@ -136,6 +157,7 @@ function removeNote() {
 }
 .phone-note-box textarea.page {
   flex: 1 0 auto;
+  border-bottom: 1px solid var(--color-border-soft);
 }
 .foot {
   display: flex;

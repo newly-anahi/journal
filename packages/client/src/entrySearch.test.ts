@@ -17,9 +17,27 @@ describe("searchNotes", () => {
       { id: "none", text: "Rent" },
     ];
 
-    expect(searchNotes(notes, " cafe ")).toEqual([
+    expect(searchNotes(notes, [], " cafe ")).toEqual([
       { id: "named", name: "Cafés" },
       { id: "line", name: "Films", line: { text: "The CAFE one" } },
+    ]);
+  });
+});
+
+describe("searchNotes by voice", () => {
+  it("finds a note by what was said in it, one of voice alone too", () => {
+    const notes = [
+      { id: "spoken", text: "" },
+      { id: "other", text: "Rent" },
+    ];
+    const voiceTexts = [{ note_id: "spoken", transcript: "um, a café" }];
+
+    expect(searchNotes(notes, voiceTexts, "cafe")).toEqual([
+      {
+        id: "spoken",
+        name: "Voice note",
+        line: { source: "Voice note", text: "um, a café" },
+      },
     ]);
   });
 });

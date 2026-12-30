@@ -16,6 +16,7 @@ import { messageOf } from "../errors";
 import { recordingFilename } from "../recordingFile";
 import { transcribe } from "../transcriber";
 import { useEntries } from "./useEntries";
+import { noteClipRemoved } from "./useNotes";
 import { useArrived } from "./usePage";
 import {
   addUpload,
@@ -32,7 +33,7 @@ type Playing = { id: string; url: string };
 /** `percent` is how much of the speech model has downloaded, null when not downloading. */
 export type Transcription = { recordingId: string; percent: number | null };
 
-// Every entry's unsent voice notes: each strip shows those with its `target`.
+// Every unsent voice note: each strip shows those with its `target`.
 const unsentRecordings = computed(() =>
   unsentUploads.value.filter((item) => item.kind === "voice"),
 );
@@ -50,10 +51,25 @@ export const recordingLists = createEntryLists<Recording>(
   { sort: byRecordingTime },
 );
 
+/** Every note's, the same way. */
+export const noteRecordingLists = createEntryLists<Recording>(
+  (noteId) => api.recording.listForNote(noteId),
+  { sort: byRecordingTime },
+);
+
+// The entry's or the note's: exactly one of the two is set.
+const ownerOf = (recording: Recording): string => {
+  return recording.note_id ?? recording.entry_id!;
+};
+
 watch(
   lastRecording,
   (uploaded) => {
-    if (uploaded) recordingLists.add(uploaded.entry_id, uploaded);
+    if (!uploaded) return;
+
+    const lists =
+      uploaded.note_id === null ? recordingLists : noteRecordingLists;
+    lists.add(ownerOf(uploaded), uploaded);
   },
   { flush: "sync" },
 );
@@ -73,14 +89,18 @@ export const targetKey = (promptResponseId: string | null | undefined) => {
   return promptResponseId ?? "body";
 };
 
-// One entry's recordings, body and prompts together. Revokes the playing clip's
-// object URL when another clip replaces it or the owner unmounts.
+// One entry's recordings, body and prompts together, or one note's: `lists`
+// says which. Revokes the playing clip's object URL when another clip replaces
+// it or the owner unmounts.
 // The list is from memory at once when it is there, and asked for once there is
-// an entry id.
-export function useRecordings(entryId: Ref<string | undefined>) {
-  const recordings = computed(() => recordingLists.listOf(entryId.value));
-  // True once the entry's list loaded.
-  const loaded = computed(() => recordingLists.isLoaded(entryId.value));
+// an id.
+export function useRecordings(
+  ownerId: Ref<string | undefined>,
+  lists = recordingLists,
+) {
+  const recordings = computed(() => lists.listOf(ownerId.value));
+  // True once the list loaded.
+  const loaded = computed(() => lists.isLoaded(ownerId.value));
   const playing = ref<Playing | null>(null);
   // Why the list didn't load, until a load works. `error` is the actions'.
   const loadError = ref<string | null>(null);
@@ -107,23 +127,23 @@ export function useRecordings(entryId: Ref<string | undefined>) {
 
   async function loadRecordings(id: string) {
     // Behind a list already shown, a failure says nothing.
-    const isShown = recordingLists.isLoaded(id);
+    const isShown = lists.isLoaded(id);
     try {
-      await recordingLists.ask(id);
-      if (entryId.value === id) loadError.value = null;
+      await lists.ask(id);
+      if (ownerId.value === id) loadError.value = null;
     } catch (e) {
-      if (entryId.value === id && !isShown) loadError.value = messageOf(e);
+      if (ownerId.value === id && !isShown) loadError.value = messageOf(e);
     }
   }
 
   async function reload() {
-    const id = entryId.value;
-    if (id !== undefined) await recordingLists.ask(id);
+    const id = ownerId.value;
+    if (id !== undefined) await lists.ask(id);
   }
 
   /** The first load again, after it failed. */
   async function retryLoad() {
-    if (entryId.value !== undefined) await loadRecordings(entryId.value);
+    if (ownerId.value !== undefined) await loadRecordings(ownerId.value);
   }
 
   function stopOwnTranscription() {
@@ -191,7 +211,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   }
 
   function replaceRecording(updated: Recording) {
-    recordingLists.put(updated.entry_id, updated);
+    lists.put(ownerOf(updated), updated);
   }
 
   async function transcribeRecording(recording: Recording) {
@@ -255,8 +275,9 @@ export function useRecordings(entryId: Ref<string | undefined>) {
     try {
       await api.recording.remove(id);
       if (playing.value?.id === id) stopPlaying();
-      recordingLists.remove(recording.entry_id, id);
-      // The day may hold nothing now.
+      lists.remove(ownerOf(recording), id);
+      // The day or the note may hold nothing now.
+      if (recording.note_id !== null) return noteClipRemoved(recording.note_id);
       useEntries()
         .reloadEntries()
         .catch(() => {});
@@ -266,7 +287,7 @@ export function useRecordings(entryId: Ref<string | undefined>) {
   }
 
   watch(
-    entryId,
+    ownerId,
     (id) => {
       loadError.value = null;
       error.value = null;
@@ -318,11 +339,12 @@ export type EntryRecordings = ReturnType<typeof useRecordings>;
 
 const recordingsKey: InjectionKey<EntryRecordings> = Symbol("entryRecordings");
 
-// One entry's recordings, provided once for every strip under it.
+// One entry's or note's recordings, provided once for every strip under it.
 export function provideRecordings(
-  entryId: Ref<string | undefined>,
+  ownerId: Ref<string | undefined>,
+  lists = recordingLists,
 ): EntryRecordings {
-  const recordings = useRecordings(entryId);
+  const recordings = useRecordings(ownerId, lists);
   provide(recordingsKey, recordings);
 
   return recordings;

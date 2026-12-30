@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 
 import { useLoad } from "../composables/useLoad";
 import { useNotes } from "../composables/useNotes";
-import { splitNote } from "../notes";
+import { noteName } from "../notes";
 import PhoneList from "./PhoneList.vue";
 import PhoneNoteRow from "./PhoneNoteRow.vue";
 
@@ -45,7 +45,7 @@ function add() {
       <PhoneNoteRow
         v-for="note in listed"
         :key="note.id"
-        :name="splitNote(note.text).name"
+        :name="noteName(note.text)"
         @open="open(note.id)"
       />
     </Section>
