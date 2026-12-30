@@ -126,6 +126,24 @@ it("sends a note's clip to its note after a reload", async () => {
   expect(api.recording.upload).not.toHaveBeenCalled();
 });
 
+it("drops a binned note's clip read after the bin", async () => {
+  vi.mocked(api.recording.uploadToNote).mockRejectedValueOnce(
+    new Error("offline"),
+  );
+  const first = await load();
+  const blob = new Blob(["sound"]);
+  await first.entry.uploadRecording(blob, "audio/webm", 1000, noteStrip("n"));
+
+  vi.mocked(api.recording.uploadToNote).mockClear().mockResolvedValue(saved);
+  const { restoreUploads, uploads } = await load();
+  uploads.binNoteUploads("n");
+  await restoreUploads();
+
+  await vi.waitFor(() => expect(stored.size).toBe(0));
+  expect(uploads.unsentUploads.value).toEqual([]);
+  expect(api.recording.uploadToNote).not.toHaveBeenCalled();
+});
+
 it("uploads when the store fails", async () => {
   vi.mocked(putUpload).mockRejectedValueOnce(new Error("disk full"));
   vi.mocked(api.recording.upload).mockResolvedValue(saved);

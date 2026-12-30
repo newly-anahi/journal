@@ -28,8 +28,8 @@ const putStored = (id: string, note: Note | undefined): void => {
   saved.value = note === undefined ? others : [...others, note];
 };
 
-// Each binned note's uploads ending, by id: its delete goes after them.
-const clipsDropped = new Map<string, Promise<void>>();
+// Uploads under way when their note was binned, by note id.
+const clipsDropped = new Map<string, Promise<unknown>>();
 
 /**
  * Each note's typed text until the server has it, by id. Saving a blank one
@@ -44,8 +44,13 @@ export const noteDrafts = createTextDrafts(
   },
   async (id, text) => {
     if (text.trim() === "" && isNoteBinned(id)) {
-      await clipsDropped.get(id);
+      const running = clipsDropped.get(id);
       await api.notes.remove(id);
+      // An upload under way can make the note again.
+      if (running) {
+        await running;
+        await api.notes.remove(id);
+      }
       putStored(id, undefined);
       return;
     }
@@ -146,7 +151,8 @@ export function useNoteBox(id: string) {
 
   // The bin. A blank draft: kept until it works, after earlier saves.
   const remove = () => {
-    clipsDropped.set(id, binNoteUploads(id));
+    const running = binNoteUploads(id);
+    if (running) clipsDropped.set(id, running);
     box.text.value = "";
     box.flush();
   };

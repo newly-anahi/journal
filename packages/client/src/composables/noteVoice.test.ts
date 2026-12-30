@@ -141,7 +141,11 @@ describe("a binned note", () => {
     expect(ids()).toEqual([]);
   });
 
-  it("is deleted only once an upload under way has ended", async () => {
+  it("is gone whether its upload or its delete reaches the server last", async () => {
+    let held: boolean | undefined;
+    vi.mocked(api.notes.remove).mockImplementation(async () => {
+      held = false;
+    });
     const uploaded = Promise.withResolvers<Recording>();
     vi.mocked(api.recording.uploadToNote).mockReturnValue(uploaded.promise);
     const sent = record("sending", "d");
@@ -149,13 +153,16 @@ describe("a binned note", () => {
 
     openBox("sending").remove();
     await settle();
-    expect(api.notes.remove).not.toHaveBeenCalled();
+    // At once, so closing the app now doesn't lose it.
+    expect(api.notes.remove).toHaveBeenCalledExactlyOnceWith("sending");
 
+    // The upload lands after that delete, making the note again.
+    held = true;
     uploaded.resolve(clip("d", "sending"));
     await sent;
     await noteDrafts.flush("sending");
 
-    expect(api.notes.remove).toHaveBeenCalledExactlyOnceWith("sending");
+    expect(held).toBe(false);
     expect(ids()).toEqual([]);
   });
 });

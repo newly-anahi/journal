@@ -85,24 +85,31 @@ export const unsentNoteIds = computed(() => [
 
 export const isNoteBinned = (noteId: string): boolean => binned.has(noteId);
 
+const isForBinned = (item: Pick<Destination, "place">): boolean => {
+  const noteId = noteOf(item);
+  return noteId !== undefined && binned.has(noteId);
+};
+
 /** Takes clips for the note again. */
 export const unbinNote = (noteId: string): void => {
   binned.delete(noteId);
 };
 
 /**
- * Drops the note's unsent clips, and any recorded from now on. Resolves once
- * no upload of one runs.
+ * Drops the note's unsent clips, and any recorded from now on. Returns their
+ * uploads under way, to wait for, or undefined if none is.
  */
-export const binNoteUploads = async (noteId: string): Promise<void> => {
+export const binNoteUploads = (
+  noteId: string,
+): Promise<unknown> | undefined => {
   binned.add(noteId);
   const dropped = [...unsent.values()].filter(
     (item) => noteOf(item) === noteId,
   );
-  const running = dropped.map((item) => sending.get(item.id));
+  const running = dropped.flatMap((item) => sending.get(item.id) ?? []);
   dropped.forEach((item) => discardUnsent(item.id));
 
-  await Promise.all(running);
+  return running.length > 0 ? Promise.all(running) : undefined;
 };
 
 // ============= Sending =============
@@ -183,8 +190,7 @@ export const sendUpload = (item: Unsent): Promise<void> => {
 
 /** Keeps a new one on the device and sends it. A binned note's is dropped. */
 export const addUpload = (added: Destination & NewUpload): Promise<void> => {
-  const noteId = noteOf(added);
-  if (noteId !== undefined && binned.has(noteId)) return Promise.resolve();
+  if (isForBinned(added)) return Promise.resolve();
 
   const item = { ...added, error: null, resending: false, gone: false };
   keepUpload(item);
@@ -259,10 +265,15 @@ watch(unreachable, (isUnreachable) => {
   if (!isUnreachable) resendRounds("failed", resendFailed);
 });
 
-/** Puts those kept from before back as waiting, and sends them. */
+/** Puts those kept from before back as waiting, and sends them. A binned note's is dropped. */
 export const restoreUnsent = (kept: Array<Destination & NewUpload>): void => {
   kept.forEach((item) => {
     if (unsent.has(item.id)) return;
+    // Binned before the kept ones were read.
+    if (isForBinned(item)) {
+      discardUnsent(item.id);
+      return;
+    }
 
     const error = "Waiting to be sent";
     unsent.set(item.id, { ...item, error, resending: false, gone: false });
