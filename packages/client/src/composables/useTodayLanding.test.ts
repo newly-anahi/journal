@@ -40,13 +40,12 @@ const element = () => ({
   setSelectionRange: vi.fn(),
 });
 
+const addTodo = vi.fn();
 const parts = {
-  addTodo: element(),
   diary: element(),
   record: element(),
 };
 const found: Record<string, ReturnType<typeof element>> = {
-  ".phone-new-todo-row .add-row": parts.addTodo,
   ".phone-day-diary textarea.page": parts.diary,
   ".phone-day-diary .record button": parts.record,
 };
@@ -74,7 +73,8 @@ let running = effectScope();
 const open = (isShown = ref(true), date = "2026-12-31") => {
   running.run(() => {
     trackTaps();
-    useTodayLanding({ date, isShown: () => isShown.value, root: () => root });
+    const screen = { date, isShown: () => isShown.value, root: () => root };
+    useTodayLanding({ ...screen, addTodo });
   });
 };
 
@@ -102,14 +102,14 @@ describe("a tap on a widget's button", () => {
     open();
     await tap("new-todo");
     await tap("new-todo");
-    expect(parts.addTodo.click).toHaveBeenCalledTimes(2);
+    expect(addTodo).toHaveBeenCalledTimes(2);
 
     // Back on Today later: nothing left to take.
     running.stop();
     running = effectScope();
     open();
     await settle();
-    expect(parts.addTodo.click).toHaveBeenCalledTimes(2);
+    expect(addTodo).toHaveBeenCalledTimes(2);
   });
 
   it("puts the cursor after what the diary holds", async () => {
@@ -136,11 +136,11 @@ describe("a tap on a widget's button", () => {
     await tap("new-todo");
     form.remove();
     await settle();
-    expect(parts.addTodo.click).not.toHaveBeenCalled();
+    expect(addTodo).not.toHaveBeenCalled();
 
     isShown.value = true;
     await settle();
-    expect(parts.addTodo.click).toHaveBeenCalledTimes(1);
+    expect(addTodo).toHaveBeenCalledTimes(1);
   });
 
   it("comes from another tab to Today without dropping itself", async () => {
@@ -148,7 +148,7 @@ describe("a tap on a widget's button", () => {
     await goTo("phone-week");
     await tap("new-todo");
 
-    expect(parts.addTodo.click).toHaveBeenCalledTimes(1);
+    expect(addTodo).toHaveBeenCalledTimes(1);
   });
 
   it("is dropped when Today is left while loading", async () => {
@@ -159,12 +159,12 @@ describe("a tap on a widget's button", () => {
     await goTo("phone-home");
     isShown.value = true;
     await settle();
-    expect(parts.addTodo.click).not.toHaveBeenCalled();
+    expect(addTodo).not.toHaveBeenCalled();
 
     // A later tap, from another tab, works.
     await goTo("phone-lists");
     await tap("new-todo");
-    expect(parts.addTodo.click).toHaveBeenCalledTimes(1);
+    expect(addTodo).toHaveBeenCalledTimes(1);
   });
 
   it("adds nothing with the new todo's form already open", async () => {
@@ -178,6 +178,6 @@ describe("a tap on a widget's button", () => {
     form.remove();
     await settle();
 
-    expect(parts.addTodo.click).not.toHaveBeenCalled();
+    expect(addTodo).not.toHaveBeenCalled();
   });
 });

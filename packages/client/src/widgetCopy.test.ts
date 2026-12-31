@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
 import type { Habit, JournalEvent, Task } from "./api";
+import type { JournalNotification } from "./notifications";
 import { widgetCopy, type WidgetLists } from "./widgetCopy";
 
 const NOW = DateTime.fromISO("2026-12-31T12:00");
@@ -57,14 +58,47 @@ describe("widgetCopy", () => {
       NOW,
     );
 
-    expect(copy.day).toBe("2026-12-31");
-    expect(copy.todos).toEqual([
+    const today = copy.days.at(0)!;
+    expect(today.day).toBe("2026-12-31");
+    expect(today.todos).toEqual([
       { name: "bank", time: "4:00 PM", held: false },
       { name: "tomorrow", time: undefined, held: false },
     ]);
-    expect(copy.habits).toEqual([
+    expect(today.habits).toEqual([
       { name: "read", time: undefined, held: true },
     ]);
+  });
+
+  it("has each day's todos and habits, held and later as of that day", () => {
+    const night: JournalNotification = {
+      id: "n",
+      number: 1,
+      name: "Night",
+      time: "09:00",
+      days: [1, 2, 3, 4, 5, 6, 7],
+      todos: false,
+      habitIds: ["read"],
+      notifies: true,
+      minutes: 15,
+    };
+    const timing = { time: "16:00", minutes: 30, notify_minutes: 0 };
+    const copy = widgetCopy(
+      lists({
+        tasks: [task("tomorrow", { planned_date: "2027-01-01", timing })],
+        habits: [habit("read", ["2026-12-31"])],
+        notifications: [night],
+      }),
+      ["read", "tomorrow"],
+      NOW,
+    );
+
+    expect(copy.days).toHaveLength(14);
+    // Noon is past nine today, and tomorrow has not begun.
+    expect(copy.days.at(1)).toMatchObject({
+      day: "2027-01-01",
+      todos: [{ name: "tomorrow", time: "4:00 PM", held: false }],
+      habits: [{ name: "read", time: "9:00 AM", held: false }],
+    });
   });
 
   it("has the journal's own for 14 days, a done todo left out", () => {
@@ -93,14 +127,11 @@ describe("widgetCopy", () => {
       NOW,
     );
 
-    expect(copy.events).toHaveLength(14);
-    expect(copy.events.at(0)).toEqual({
-      day: "2026-12-31",
-      name: "Standup",
-      start: 540,
-      end: 555,
-    });
-    expect(copy.events.at(-1)?.day).toBe("2027-01-13");
+    expect(copy.days.flatMap((day) => day.events)).toHaveLength(14);
+    expect(copy.days.at(0)?.events).toEqual([
+      { name: "Standup", start: 540, end: 555 },
+    ]);
+    expect(copy.days.at(-1)?.day).toBe("2027-01-13");
     expect(JSON.stringify(copy)).not.toContain("secret");
   });
 });

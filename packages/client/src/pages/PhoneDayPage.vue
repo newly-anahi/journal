@@ -266,6 +266,7 @@ watch(
 // ============= Scroll =============
 
 const screen = useTemplateRef("screen");
+const todos = useTemplateRef("todos");
 
 // Hidden under a question, the screen loses its place.
 watch(isQuestion, async (question) => {
@@ -282,6 +283,7 @@ useTodayLanding({
   date,
   isShown: () => ready.value && !isQuestion.value && arrived.value,
   root: () => screen.value?.scroller,
+  addTodo: () => todos.value?.open(),
 });
 </script>
 
@@ -324,6 +326,7 @@ useTodayLanding({
           @settled="nextSettled = true"
         />
         <PhoneDayTodos
+          ref="todos"
           :date="date"
           :today="today"
           :ready="ready"

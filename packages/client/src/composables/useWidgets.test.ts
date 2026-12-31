@@ -96,15 +96,17 @@ describe("trackWidgets", () => {
 
     app.loaded.value = true;
     await nextTick();
-    expect(written().habits).toEqual([{ name: "Read", held: false }]);
+    expect(written().days.at(0).habits).toEqual([
+      { name: "Read", held: false },
+    ]);
 
     app.held.value = ["h"];
     await nextTick();
-    expect(written().habits).toEqual([{ name: "Read", held: true }]);
+    expect(written().days.at(0).habits).toEqual([{ name: "Read", held: true }]);
 
     app.ticked.value = true;
     await nextTick();
-    expect(written().habits).toEqual([]);
+    expect(written().days.at(0).habits).toEqual([]);
 
     app.save.mockClear();
     page.visibilityState = "hidden";

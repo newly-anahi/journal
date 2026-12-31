@@ -39,6 +39,20 @@ public class FitTest {
     }
 
     @Test
+    public void dropsTheFirstHeadingInTwoLinesOrFewerSoARowShows() {
+        List<Line> todos = Arrays.asList(
+            line(Line.Kind.HEADER, "To do"),
+            line(Line.Kind.ROW, "a"),
+            line(Line.Kind.ROW, "b"),
+            line(Line.Kind.ROW, "c")
+        );
+
+        assertEquals(Arrays.asList("To do", "a", "and 2 more"), texts(Fit.lines(todos, 3)));
+        assertEquals(Arrays.asList("a", "and 2 more"), texts(Fit.lines(todos, 2)));
+        assertEquals(Arrays.asList("a"), texts(Fit.lines(todos, 1)));
+    }
+
+    @Test
     public void saysHowManyRowsAreLeftNeverEndingOnAHeader() {
         assertEquals(Arrays.asList("a", "b", "and 2 more"), texts(Fit.lines(LINES, 4)));
         assertEquals(Arrays.asList("a", "and 3 more"), texts(Fit.lines(LINES, 2)));

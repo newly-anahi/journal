@@ -34,7 +34,7 @@ public class WidgetsPlugin extends Plugin {
             return;
         }
 
-        WidgetRefresh.draw(getContext());
+        WidgetRefresh.drawLater(getContext());
         call.resolve();
     }
 
@@ -47,7 +47,7 @@ public class WidgetsPlugin extends Plugin {
             call.reject("Couldn't clear the widgets");
             return;
         } finally {
-            WidgetRefresh.draw(getContext());
+            WidgetRefresh.drawLater(getContext());
         }
 
         call.resolve();

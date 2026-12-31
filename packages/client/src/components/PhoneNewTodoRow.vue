@@ -24,6 +24,8 @@ function open() {
   adding.value = true;
 }
 
+defineExpose({ open });
+
 function onAdded(task: Task) {
   if (props.isListed(task.id)) return;
 

@@ -56,7 +56,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Today's habits come in up to three cards under one heading: those that can't be skipped today without missing the week's number, the rest, and those for later today
     - One whose number is already out of reach stays in the first
     - For later: its first notification today, a silent one too, is still to come, even if it can't be skipped. By time, which its row says
-      - Worked out only when Today opens, the app comes back or a tapped notification leads to the habits, so no row moves under a finger
+      - Worked out only when Today opens, the app comes back or a tapped notification or widget leads to the habits, so no row moves under a finger
     - Today's own tick isn't counted, so ticking never moves a row
   - On today, a long press on an open todo or habit holds it: its row is highlighted in its place. Several can be held
     - Ends on a tick for today, on any screen, a second long press, or midnight. A tick on a past day's screen leaves it
@@ -131,7 +131,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - The columns Month opened go back to Month
   - From today it sends the app to the background, never closes it: unsaved text lives in the page
 - Each return to the app loads the lists again and renews the session. On a new date, after half an hour away, it opens today, once no dialog is open
-  - Except when a tapped notification brought it back: that says where to go
+  - Except when a tapped notification or widget brought it back: that says where to go
 - A page opened while locked comes back after login. After Lock or a lost session, login opens today
 - PWA: precaches the app shell only, never `/api/*`, never the speech files
 
@@ -234,6 +234,16 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - Every page load, return to the app, and change to the notifications, events, todos or habits schedules them all again: a force stop drops alarms
   - Only once all four have loaded. A locked or offline start leaves what is set
 - An installed app too old for a plugin hides what needs it
+
+## Widgets
+
+- The Android app's home screen widgets show a copy the page writes (`useWidgets`, `widgetCopy.ts`), next to the phone's calendars, which they read themselves
+- It holds 14 days, today first: each day's open todos and habits, and what the journal has in the calendar. Only today's held ones are marked
+  - Names, days and times only: never a description, a location, a note or one of the phone's events
+- Written once the lists are in, on each change, and as the app is left
+- Lock and a lost session remove it
+- A tap on a widget opens Today or the calendar, under the same conditions as a notification's
+  - The combined one's buttons open a new todo's form, put the cursor in the diary, or focus "Record": never pressed, so a tap can't turn the microphone on
 
 ## Tasks
 

@@ -15,6 +15,7 @@ import android.view.View;
 import android.widget.RemoteViews;
 import app.journal.diary.CalendarStore;
 import app.journal.diary.R;
+import app.journal.diary.StoredCalendar;
 import app.journal.diary.StoredEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +44,7 @@ public final class WidgetRefresh {
     static void drawLater(Context context, BroadcastReceiver receiver) {
         Context app = context.getApplicationContext();
         BroadcastReceiver.PendingResult broadcast = receiver.goAsync();
-        DRAWER.execute(() -> {
+        queue(() -> {
             try {
                 draw(app);
             } finally {
@@ -52,7 +53,27 @@ public final class WidgetRefresh {
         });
     }
 
-    public static synchronized void draw(Context context) {
+    /** Asks for a draw and returns: the calendar can be slow to answer. */
+    public static void drawLater(Context context) {
+        Context app = context.getApplicationContext();
+        queue(() -> draw(app));
+    }
+
+    // One thread, in order: the last draw reads the latest copy.
+    static void queue(Runnable job) {
+        DRAWER.execute(job);
+    }
+
+    // A widget is never worth a crash.
+    private static void draw(Context context) {
+        try {
+            drawAll(context);
+        } catch (RuntimeException e) {
+            // The next draw tries again.
+        }
+    }
+
+    private static void drawAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
 
@@ -72,32 +93,45 @@ public final class WidgetRefresh {
 
         long now = System.currentTimeMillis();
         TimeZone zone = TimeZone.getDefault();
+        // Should the drawing throw, the next one is still set.
+        long next = now + Agenda.REDRAW_MILLIS;
+        try {
+            next = show(context, manager, ids, now, zone);
+        } finally {
+            // RTC, not RTC_WAKEUP: nobody reads a widget on a sleeping phone.
+            alarms.set(AlarmManager.RTC, next, alarm);
+        }
+    }
+
+    // Draws them all. Returns when what shows next changes.
+    private static long show(Context context, AppWidgetManager manager, List<int[]> ids, long now, TimeZone zone) {
         Copy copy = CopyFile.read(context);
         Content.Phone phone = Content.Phone.READ;
         List<StoredEvent> events = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
         // Locked, or never opened: nothing of the calendar shows.
         boolean isShown = copy != null && !copy.locked;
         if (isShown && context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
             phone = Content.Phone.NOT_ALLOWED;
         } else if (isShown) {
             try {
+                List<StoredCalendar> calendars = CalendarStore.calendars(context.getContentResolver());
+                missing = Content.missingCalendars(calendars);
                 events = read(context, now);
             } catch (CalendarStore.NoAnswerException | RuntimeException e) {
                 phone = Content.Phone.FAILED;
             }
         }
-        List<Copy.Own> own = isShown ? copy.events : new ArrayList<>();
-        Agenda agenda = Agenda.at(now, zone, events, own);
+        Agenda agenda = Agenda.at(now, zone, events, isShown ? copy : new Copy());
 
         for (Content.Widget widget : Content.Widget.values()) {
-            List<Line> lines = Content.of(widget, copy, agenda, phone, now, zone);
+            List<Line> lines = Content.of(widget, copy, agenda, phone, missing, now, zone);
             for (int id : ids.get(widget.ordinal())) {
                 manager.updateAppWidget(id, view(context, widget, lines, manager.getAppWidgetOptions(id)));
             }
         }
 
-        // RTC, not RTC_WAKEUP: nobody reads a widget on a sleeping phone.
-        alarms.set(AlarmManager.RTC, agenda.nextChange(now, zone), alarm);
+        return agenda.nextChange(now, zone);
     }
 
     private static Class<?> providerOf(Content.Widget widget) {
@@ -120,9 +154,7 @@ public final class WidgetRefresh {
 
     // Today's and tomorrow's, a day wider each end: all-day ones sit in UTC.
     private static List<StoredEvent> read(Context context, long now) throws CalendarStore.NoAnswerException {
-        List<StoredEvent> events = CalendarStore.events(context.getContentResolver(), now - 2 * DAY_MILLIS, now + 3 * DAY_MILLIS);
-
-        return Copies.without(events, CalendarStore.calendars(context.getContentResolver()));
+        return CalendarStore.events(context.getContentResolver(), now - 2 * DAY_MILLIS, now + 3 * DAY_MILLIS);
     }
 
     // A size in dp. Android gives a smallest and a largest, one per orientation.

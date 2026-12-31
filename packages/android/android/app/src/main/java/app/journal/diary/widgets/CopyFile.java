@@ -61,25 +61,28 @@ public final class CopyFile {
             return copy;
         }
 
-        copy.day = json.getString("day");
-        if (!copy.day.matches("\\d{4}-\\d{2}-\\d{2}")) throw new JSONException("No day");
+        JSONArray days = json.getJSONArray("days");
+        for (int i = 0; i < days.length(); i++) {
+            copy.days.add(parseDay(days.getJSONObject(i)));
+        }
+        return copy;
+    }
 
-        readRows(json.getJSONArray("todos"), copy.todos);
-        readRows(json.getJSONArray("habits"), copy.habits);
+    private static Copy.Day parseDay(JSONObject json) throws JSONException {
+        Copy.Day day = new Copy.Day(json.getString("day"));
+        if (!day.day.matches("\\d{4}-\\d{2}-\\d{2}")) throw new JSONException("No day");
+
+        readRows(json.getJSONArray("todos"), day.todos);
+        readRows(json.getJSONArray("habits"), day.habits);
 
         JSONArray events = json.getJSONArray("events");
         for (int i = 0; i < events.length(); i++) {
             JSONObject event = events.getJSONObject(i);
-            copy.events.add(
-                new Copy.Own(
-                    event.getString("day"),
-                    event.getString("name"),
-                    event.optInt("start", -1),
-                    event.optInt("end", -1)
-                )
+            day.events.add(
+                new Copy.Own(event.getString("name"), event.optInt("start", -1), event.optInt("end", -1))
             );
         }
-        return copy;
+        return day;
     }
 
     private static void readRows(JSONArray rows, java.util.List<Copy.Row> into) throws JSONException {

@@ -1,5 +1,6 @@
 package app.journal.diary.widgets;
 
+import app.journal.diary.StoredCalendar;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TimeZone;
@@ -27,14 +28,47 @@ final class Content {
     static final String NOT_ALLOWED = "Journal isn't allowed to read your calendar";
     static final String FAILED = "Couldn't read the phone's calendar";
     static final String OLD_EVENTS = "Open the journal for its own events";
+    static final String NO_GOOGLE = "No Google calendar on this phone";
+    static final String ALL_HIDDEN = "Every Google calendar is hidden on this phone";
+
+    private static final String GOOGLE_ACCOUNT_TYPE = "com.google";
 
     // Shown on the combined one when nothing is held.
     private static final int COMBINED_ROWS = 3;
 
     private Content() {}
 
-    /** `agenda` holds the phone's events only as far as `phone` says they were read. */
-    static List<Line> of(Widget widget, Copy copy, Agenda agenda, Phone phone, long now, TimeZone zone) {
+    /** The page's `missingCalendars` in `calendarEvents.ts`, in its words. */
+    static List<String> missingCalendars(List<StoredCalendar> calendars) {
+        List<StoredCalendar> google = new ArrayList<>();
+        List<StoredCalendar> shown = new ArrayList<>();
+        for (StoredCalendar calendar : calendars) {
+            if (!GOOGLE_ACCOUNT_TYPE.equals(calendar.accountType)) continue;
+
+            google.add(calendar);
+            if (calendar.visible) shown.add(calendar);
+        }
+
+        List<String> missing = new ArrayList<>();
+        if (google.isEmpty()) missing.add(NO_GOOGLE);
+        else if (shown.isEmpty()) missing.add(ALL_HIDDEN);
+        for (StoredCalendar calendar : shown) {
+            String name = calendar.name == null ? "A Google calendar" : calendar.name;
+            if (!calendar.synced) missing.add(name + " isn't synced to this phone");
+        }
+        return missing;
+    }
+
+    /** `agenda` holds the phone's events only as far as `phone` and `missing` say. */
+    static List<Line> of(
+        Widget widget,
+        Copy copy,
+        Agenda agenda,
+        Phone phone,
+        List<String> missing,
+        long now,
+        TimeZone zone
+    ) {
         List<Line> lines = new ArrayList<>();
         if (copy == null) {
             lines.add(note(NEVER_OPENED, WidgetTap.TODAY, null));
@@ -46,29 +80,36 @@ final class Content {
         }
 
         String today = Days.dayOf(now, zone);
+        Copy.Day day = copy.of(today);
+        // In each heading: a late redraw can't pass for today's.
+        String date = Days.shortOf(today);
         switch (widget) {
             case COMBINED:
-                addNext(lines, copy, agenda, phone, today, zone);
-                addPicked(lines, copy, today);
+                boolean isWhole = addProblems(lines, copy, phone, missing, today);
+                lines.add(header(date, WidgetTap.TODAY, null));
+                addNext(lines, agenda, isWhole, now, today, zone);
+                addPicked(lines, day);
                 break;
             case TODOS:
-                lines.add(header("To do", WidgetTap.TODOS, null));
-                if (copy.isOf(today)) {
-                    addAll(lines, copy.todos, WidgetTap.TODOS, "No open todos");
+                lines.add(header("To do \u00b7 " + date, WidgetTap.TODOS, null));
+                if (day != null) {
+                    addAll(lines, day.todos, WidgetTap.TODOS, "No open todos");
                 } else {
                     lines.add(note("Open the journal for today's todos", WidgetTap.TODOS, null));
                 }
                 break;
             case HABITS:
-                lines.add(header("Habits", WidgetTap.HABITS, null));
-                if (copy.isOf(today)) {
-                    addAll(lines, copy.habits, WidgetTap.HABITS, "No habits left today");
+                lines.add(header("Habits \u00b7 " + date, WidgetTap.HABITS, null));
+                if (day != null) {
+                    addAll(lines, day.habits, WidgetTap.HABITS, "No habits left today");
                 } else {
                     lines.add(note("Open the journal for today's habits", WidgetTap.HABITS, null));
                 }
                 break;
             case CALENDAR:
-                addAgenda(lines, copy, agenda, phone, today, zone);
+                boolean isAllRead = addProblems(lines, copy, phone, missing, today);
+                lines.add(header("Today \u00b7 " + date, WidgetTap.CALENDAR, today));
+                addAgenda(lines, agenda, isAllRead, today, zone);
                 break;
         }
         return lines;
@@ -112,18 +153,18 @@ final class Content {
     }
 
     // The held todos and habits, else the first few open ones.
-    private static void addPicked(List<Line> lines, Copy copy, String today) {
-        if (!copy.isOf(today)) {
+    private static void addPicked(List<Line> lines, Copy.Day day) {
+        if (day == null) {
             lines.add(note("Open the journal for today's todos and habits", WidgetTap.TODAY, null));
             return;
         }
 
         List<Line> held = new ArrayList<>();
         List<Line> open = new ArrayList<>();
-        for (Copy.Row row : copy.todos) {
+        for (Copy.Row row : day.todos) {
             (row.held ? held : open).add(row(row, WidgetTap.TODOS));
         }
-        for (Copy.Row row : copy.habits) {
+        for (Copy.Row row : day.habits) {
             (row.held ? held : open).add(row(row, WidgetTap.HABITS));
         }
 
@@ -136,31 +177,42 @@ final class Content {
         }
     }
 
-    // What keeps the list from being whole.
-    private static boolean addProblems(List<Line> lines, Copy copy, Phone phone, String today) {
+    // What keeps the list from being whole. Added first, never cut.
+    private static boolean addProblems(List<Line> lines, Copy copy, Phone phone, List<String> missing, String today) {
         if (phone == Phone.NOT_ALLOWED) lines.add(note(NOT_ALLOWED, WidgetTap.CALENDAR, today));
         if (phone == Phone.FAILED) lines.add(note(FAILED, WidgetTap.CALENDAR, today));
-        boolean isOwnWhole = copy.covers(today) && copy.covers(Days.plus(today, 1));
+        for (String each : missing) {
+            lines.add(note(each, WidgetTap.CALENDAR, today));
+        }
+        boolean isOwnWhole = copy.of(today) != null && copy.of(Days.plus(today, 1)) != null;
         if (!isOwnWhole) lines.add(note(OLD_EVENTS, WidgetTap.TODAY, null));
 
-        return phone == Phone.READ && isOwnWhole;
+        return phone == Phone.READ && missing.isEmpty() && isOwnWhole;
     }
 
-    // The next timed one, today's or tomorrow's. With none today, an all-day one.
-    private static void addNext(List<Line> lines, Copy copy, Agenda agenda, Phone phone, String today, TimeZone zone) {
-        boolean isWhole = addProblems(lines, copy, phone, today);
-        String tomorrow = Days.plus(today, 1);
-
-        Agenda.Item next = first(agenda.today, false);
-        if (next == null) next = first(agenda.today, true);
-        if (next != null) {
-            lines.add(event(next, today, zone, null));
+    // Next to start, else on now, else all day, else tomorrow's.
+    private static void addNext(List<Line> lines, Agenda agenda, boolean isWhole, long now, String today, TimeZone zone) {
+        for (Agenda.Item item : agenda.today) {
+            if (!item.allDay && item.start > now) {
+                lines.add(event(item, today, zone, "Next"));
+                return;
+            }
+        }
+        // All that's left of today's timed ones has started.
+        Agenda.Item on = first(agenda.today, false);
+        if (on != null) {
+            lines.add(event(on, today, zone, "Now"));
+            return;
+        }
+        Agenda.Item allDay = first(agenda.today, true);
+        if (allDay != null) {
+            lines.add(event(allDay, today, zone, "Today"));
             return;
         }
 
-        next = first(agenda.tomorrow, false);
+        Agenda.Item next = first(agenda.tomorrow, false);
         if (next == null) next = first(agenda.tomorrow, true);
-        if (next != null) lines.add(event(next, tomorrow, zone, "Tomorrow"));
+        if (next != null) lines.add(event(next, Days.plus(today, 1), zone, "Tomorrow"));
         else if (isWhole) lines.add(note(NOTHING_ON + " today or tomorrow", WidgetTap.CALENDAR, today));
     }
 
@@ -171,10 +223,8 @@ final class Content {
         return null;
     }
 
-    private static void addAgenda(List<Line> lines, Copy copy, Agenda agenda, Phone phone, String today, TimeZone zone) {
+    private static void addAgenda(List<Line> lines, Agenda agenda, boolean isWhole, String today, TimeZone zone) {
         String tomorrow = Days.plus(today, 1);
-        lines.add(header("Today", WidgetTap.CALENDAR, today));
-        boolean isWhole = addProblems(lines, copy, phone, today);
 
         if (isWhole && agenda.today.isEmpty() && agenda.tomorrow.isEmpty()) {
             lines.add(note(NOTHING_ON, WidgetTap.CALENDAR, today));

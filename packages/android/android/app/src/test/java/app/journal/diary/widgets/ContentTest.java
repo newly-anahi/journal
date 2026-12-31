@@ -2,6 +2,7 @@ package app.journal.diary.widgets;
 
 import static org.junit.Assert.assertEquals;
 
+import app.journal.diary.StoredCalendar;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -13,22 +14,38 @@ public class ContentTest {
     private static final TimeZone ZONE = TimeZone.getTimeZone("UTC");
     private static final String TODAY = "2026-12-31";
     private static final long NOON = Days.millisAt(TODAY, 12 * 60, ZONE);
+    private static final String CALENDAR_HEADING = "Today \u00b7 Thu 31 Dec";
 
-    private static Copy copy(String day) {
+    private static final long HOUR = 60 * 60_000L;
+
+    // Two days written: `first` and the one after.
+    private static Copy copy(String first) {
         Copy copy = new Copy();
-        copy.day = day;
-        copy.todos.add(new Copy.Row("Plants", null, false));
-        copy.todos.add(new Copy.Row("Bank", "4:00 PM", false));
-        copy.habits.add(new Copy.Row("Stretch", null, false));
-        copy.habits.add(new Copy.Row("Read", null, false));
+        Copy.Day day = new Copy.Day(first);
+        day.todos.add(new Copy.Row("Plants", null, false));
+        day.todos.add(new Copy.Row("Bank", "4:00 PM", false));
+        day.habits.add(new Copy.Row("Stretch", null, false));
+        day.habits.add(new Copy.Row("Read", null, false));
+        copy.days.add(day);
+        Copy.Day next = new Copy.Day(Days.plus(first, 1));
+        next.todos.add(new Copy.Row("Mail", null, false));
+        next.habits.add(new Copy.Row("Walk", null, false));
+        copy.days.add(next);
         return copy;
     }
 
+    private static List<Line> lines(Content.Widget widget, Copy copy, Content.Phone phone, List<String> missing, long now) {
+        Agenda agenda = Agenda.at(now, ZONE, new ArrayList<>(), copy == null ? new Copy() : copy);
+        return Content.of(widget, copy, agenda, phone, missing, now, ZONE);
+    }
+
     private static List<String> texts(Content.Widget widget, Copy copy, Content.Phone phone) {
-        List<Copy.Own> own = copy == null ? new ArrayList<>() : copy.events;
-        Agenda agenda = Agenda.at(NOON, ZONE, new ArrayList<>(), own);
+        return texts(lines(widget, copy, phone, new ArrayList<>(), NOON));
+    }
+
+    private static List<String> texts(List<Line> lines) {
         List<String> texts = new ArrayList<>();
-        for (Line line : Content.of(widget, copy, agenda, phone, NOON, ZONE)) {
+        for (Line line : lines) {
             texts.add(line.time == null ? line.text : line.text + " / " + line.time);
         }
         return texts;
@@ -49,34 +66,103 @@ public class ContentTest {
     public void neverSaysNothingOnWhenTheCalendarWasNotRead() {
         Copy copy = copy(TODAY);
 
-        assertEquals(Arrays.asList("Today", Content.NOTHING_ON), texts(Content.Widget.CALENDAR, copy, Content.Phone.READ));
-        assertEquals(Arrays.asList("Today", Content.FAILED), texts(Content.Widget.CALENDAR, copy, Content.Phone.FAILED));
+        assertEquals(Arrays.asList(CALENDAR_HEADING, Content.NOTHING_ON), texts(Content.Widget.CALENDAR, copy, Content.Phone.READ));
+        assertEquals(Arrays.asList(Content.FAILED, CALENDAR_HEADING), texts(Content.Widget.CALENDAR, copy, Content.Phone.FAILED));
         assertEquals(
-            Arrays.asList("Today", Content.NOT_ALLOWED),
+            Arrays.asList(Content.NOT_ALLOWED, CALENDAR_HEADING),
             texts(Content.Widget.CALENDAR, copy, Content.Phone.NOT_ALLOWED)
         );
     }
 
     @Test
-    public void anEarlierDaysCopyKeepsItsEventsAndNoRows() {
-        Copy copy = copy("2026-12-30");
-        copy.events.add(new Copy.Own(TODAY, "Dentist", 14 * 60, 15 * 60));
+    public void showsEachDaysOwnRowsUntilTheLastDayWritten() {
+        Copy copy = copy(TODAY);
+        List<String> none = new ArrayList<>();
 
         assertEquals(
-            Arrays.asList("Dentist / 2:00 PM", "Open the journal for today's todos and habits"),
-            texts(Content.Widget.COMBINED, copy, Content.Phone.READ)
+            Arrays.asList("To do \u00b7 Fri 1 Jan", "Mail"),
+            texts(lines(Content.Widget.TODOS, copy, Content.Phone.READ, none, NOON + 24 * HOUR))
         );
         assertEquals(
-            Arrays.asList("To do", "Open the journal for today's todos"),
-            texts(Content.Widget.TODOS, copy, Content.Phone.READ)
+            Arrays.asList(Content.OLD_EVENTS, "Fri 1 Jan", "Mail", "Walk"),
+            texts(lines(Content.Widget.COMBINED, copy, Content.Phone.READ, none, NOON + 24 * HOUR))
+        );
+        assertEquals(
+            Arrays.asList("Habits \u00b7 Sat 2 Jan", "Open the journal for today's habits"),
+            texts(lines(Content.Widget.HABITS, copy, Content.Phone.READ, none, NOON + 48 * HOUR))
         );
     }
 
     @Test
-    public void saysWhenTheCopyNoLongerReachesTomorrow() {
-        Copy copy = copy("2026-12-18");
+    public void saysTheNextEventThenTheOneOnThenAnAllDayOne() {
+        Copy copy = copy(TODAY);
+        List<Copy.Own> events = copy.days.get(0).events;
+        events.add(new Copy.Own("Holiday", -1, -1));
+        events.add(new Copy.Own("Work", 9 * 60, 17 * 60));
+        events.add(new Copy.Own("Dentist", 14 * 60, 15 * 60));
+        copy.days.get(1).events.add(new Copy.Own("Lunch", 12 * 60, 13 * 60));
 
-        assertEquals(Arrays.asList("Today", Content.OLD_EVENTS), texts(Content.Widget.CALENDAR, copy, Content.Phone.READ));
+        assertEquals("Dentist / Next 2:00 PM", second(copy, NOON));
+        assertEquals("Work / Now 9:00 AM", second(copy, NOON + 2 * HOUR));
+        assertEquals("Holiday / Today", second(copy, NOON + 6 * HOUR));
+        events.clear();
+        assertEquals("Lunch / Tomorrow 12:00 PM", second(copy, NOON));
+    }
+
+    // The combined one's line under its date.
+    private static String second(Copy copy, long now) {
+        return texts(lines(Content.Widget.COMBINED, copy, Content.Phone.READ, new ArrayList<>(), now)).get(1);
+    }
+
+    @Test
+    public void putsTheRowsDateInEveryHeading() {
+        Copy copy = copy(TODAY);
+
+        assertEquals("Thu 31 Dec", texts(Content.Widget.COMBINED, copy, Content.Phone.READ).get(0));
+        assertEquals("To do \u00b7 Thu 31 Dec", texts(Content.Widget.TODOS, copy, Content.Phone.READ).get(0));
+        assertEquals("Habits \u00b7 Thu 31 Dec", texts(Content.Widget.HABITS, copy, Content.Phone.READ).get(0));
+        assertEquals(CALENDAR_HEADING, texts(Content.Widget.CALENDAR, copy, Content.Phone.READ).get(0));
+    }
+
+    private static StoredCalendar google(String name, boolean visible, boolean synced) {
+        StoredCalendar calendar = new StoredCalendar();
+        calendar.name = name;
+        calendar.accountType = "com.google";
+        calendar.visible = visible;
+        calendar.synced = synced;
+        return calendar;
+    }
+
+    @Test
+    public void neverSaysNothingOnWithoutGooglesCalendar() {
+        assertEquals(Arrays.asList(Content.NO_GOOGLE), Content.missingCalendars(new ArrayList<>()));
+        assertEquals(
+            Arrays.asList(Content.ALL_HIDDEN),
+            Content.missingCalendars(Arrays.asList(google("Home", false, true)))
+        );
+        List<String> unsynced = Content.missingCalendars(Arrays.asList(google("Home", true, false)));
+        assertEquals(Arrays.asList("Home isn't synced to this phone"), unsynced);
+        assertEquals(new ArrayList<>(), Content.missingCalendars(Arrays.asList(google("Home", true, true))));
+
+        Copy copy = copy(TODAY);
+        assertEquals(
+            Arrays.asList(unsynced.get(0), CALENDAR_HEADING),
+            texts(lines(Content.Widget.CALENDAR, copy, Content.Phone.READ, unsynced, NOON))
+        );
+        assertEquals(
+            Arrays.asList(unsynced.get(0), "Thu 31 Dec", "Plants", "Bank / 4:00 PM", "Stretch"),
+            texts(lines(Content.Widget.COMBINED, copy, Content.Phone.READ, unsynced, NOON))
+        );
+    }
+
+    @Test
+    public void neverCutsTheLineSayingTheCalendarWasNotRead() {
+        Copy copy = copy(TODAY);
+        copy.days.get(0).events.add(new Copy.Own("Dentist", 14 * 60, 15 * 60));
+        List<Line> all = lines(Content.Widget.CALENDAR, copy, Content.Phone.FAILED, new ArrayList<>(), NOON);
+
+        assertEquals(Arrays.asList(Content.FAILED), texts(Fit.lines(all, 1)));
+        assertEquals(Arrays.asList(Content.FAILED, "Dentist / 2:00 PM"), texts(Fit.lines(all, 2)));
     }
 
     @Test
@@ -84,22 +170,19 @@ public class ContentTest {
         Copy copy = copy(TODAY);
         String none = Content.NOTHING_ON + " today or tomorrow";
         assertEquals(
-            Arrays.asList(none, "Plants", "Bank / 4:00 PM", "Stretch"),
+            Arrays.asList("Thu 31 Dec", none, "Plants", "Bank / 4:00 PM", "Stretch"),
             texts(Content.Widget.COMBINED, copy, Content.Phone.READ)
         );
 
-        copy.habits.set(1, new Copy.Row("Read", null, true));
+        copy.days.get(0).habits.set(1, new Copy.Row("Read", null, true));
 
-        assertEquals(Arrays.asList(none, "Read"), texts(Content.Widget.COMBINED, copy, Content.Phone.READ));
-        assertEquals(Arrays.asList("Habits", "Read", "Stretch"), texts(Content.Widget.HABITS, copy, Content.Phone.READ));
+        assertEquals(Arrays.asList("Thu 31 Dec", none, "Read"), texts(Content.Widget.COMBINED, copy, Content.Phone.READ));
+        assertEquals(Arrays.asList("Habits \u00b7 Thu 31 Dec", "Read", "Stretch"), texts(Content.Widget.HABITS, copy, Content.Phone.READ));
     }
 
     private static List<String> fitted(Copy copy, int room) {
-        Agenda agenda = Agenda.at(NOON, ZONE, new ArrayList<>(), copy.events);
-        List<Line> lines = Content.of(Content.Widget.COMBINED, copy, agenda, Content.Phone.READ, NOON, ZONE);
-        List<String> texts = new ArrayList<>();
-        for (Line line : Fit.lines(lines, room)) texts.add(line.text);
-        return texts;
+        List<Line> all = lines(Content.Widget.COMBINED, copy, Content.Phone.READ, new ArrayList<>(), NOON);
+        return texts(Fit.lines(all, room));
     }
 
     @Test
@@ -107,17 +190,19 @@ public class ContentTest {
         Copy copy = copy(TODAY);
         String none = Content.NOTHING_ON + " today or tomorrow";
 
-        assertEquals(Arrays.asList(none, "Plants", "Bank"), fitted(copy, 3));
+        assertEquals(Arrays.asList("Thu 31 Dec", none, "Plants", "Bank / 4:00 PM"), fitted(copy, 4));
+        assertEquals(Arrays.asList(none, "Plants"), fitted(copy, 2));
         assertEquals(Arrays.asList(none), fitted(copy, 1));
     }
 
     @Test
     public void countsEveryHeldRowLeftOut() {
         Copy copy = copy(TODAY);
-        copy.todos.clear();
-        for (int i = 1; i <= 8; i++) copy.todos.add(new Copy.Row("Held " + i, null, true));
+        List<Copy.Row> todos = copy.days.get(0).todos;
+        todos.clear();
+        for (int i = 1; i <= 8; i++) todos.add(new Copy.Row("Held " + i, null, true));
         String none = Content.NOTHING_ON + " today or tomorrow";
 
-        assertEquals(Arrays.asList(none, "Held 1", "and 7 more"), fitted(copy, 3));
+        assertEquals(Arrays.asList("Thu 31 Dec", none, "Held 1", "and 7 more"), fitted(copy, 4));
     }
 }

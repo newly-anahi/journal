@@ -6,7 +6,7 @@ import { useTappedPlace } from "./useNotificationTap";
 
 // Brings into view what `row` names. What didn't load isn't there: the screen
 // says so itself.
-const bring = (row: TodayRow, root: Element) => {
+const bring = (row: TodayRow, root: Element, addTodo: () => void) => {
   const find = (selector: string) => root.querySelector<HTMLElement>(selector);
   const show = (selector: string, block: ScrollLogicalPosition) => {
     find(selector)?.scrollIntoView({ block });
@@ -23,8 +23,7 @@ const bring = (row: TodayRow, root: Element) => {
 
   if (row.quickAdd === "todo") {
     show(".phone-day-todos", "start");
-    // As a finger on "Add a todo".
-    find(".phone-new-todo-row .add-row")?.click();
+    addTodo();
     return;
   }
 
@@ -56,6 +55,8 @@ export function useTodayLanding(screen: {
   date: string;
   isShown: () => boolean;
   root: () => Element | null | undefined;
+  /** Opens a new todo's form, as "Add a todo" does. */
+  addTodo: () => void;
 }) {
   const { todayRow } = useTappedPlace();
 
@@ -71,7 +72,7 @@ export function useTodayLanding(screen: {
       await nextTick();
 
       const root = screen.root();
-      if (root) bring(row, root);
+      if (root) bring(row, root, screen.addTodo);
     },
     { immediate: true, flush: "post" },
   );

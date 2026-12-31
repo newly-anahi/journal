@@ -5,7 +5,7 @@
     <string name="package_name">app.journal.diary</string>
     <string name="custom_url_scheme">app.journal.diary</string>
     <string name="widget_combined">Journal</string>
-    <string name="widget_combined_description">The next event, then what you\'re holding</string>
+    <string name="widget_combined_description">The next event and your highlighted todos and habits, with Todo, Voice and Diary buttons</string>
     <string name="widget_todos">To do</string>
     <string name="widget_todos_description">Today\'s open todos</string>
     <string name="widget_habits">Habits</string>

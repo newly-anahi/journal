@@ -5,12 +5,10 @@ import { shownTick } from "../drafts";
 import { saveWidgetCopy, widgetsAvailable } from "../shell";
 import { widgetCopy } from "../widgetCopy";
 import { onAppReturn } from "./useAppReturn";
-import { useEvents } from "./useEvents";
+import { useCalendarItems } from "./useCalendarItems";
 import { habitTicks, useHabits } from "./useHabits";
 import { heldOn } from "./useHeld";
-import { useNotifications } from "./useNotifications";
 import { useNow } from "./useNow";
-import { taskChanges, useTasks } from "./useTasks";
 
 /**
  * Keeps the home screen widgets' copy in step with the lists, until the calling
@@ -19,21 +17,11 @@ import { taskChanges, useTasks } from "./useTasks";
 export function trackWidgets() {
   if (!widgetsAvailable) return;
 
-  const { tasks, loaded: tasksLoaded, loadTasks, latestTask } = useTasks();
+  const { notifications, journal, settled, error, retry } = useCalendarItems();
   const { habits, loaded: habitsLoaded, loadHabits } = useHabits();
-  const { events, loaded: eventsLoaded, loadEvents } = useEvents();
-  const {
-    notifications,
-    loaded: notificationsLoaded,
-    loadNotifications,
-  } = useNotifications();
   const now = useNow();
 
   // A tick shows before the server answers, one that failed doesn't.
-  const shownTasks = () =>
-    tasks.value.map((task) =>
-      taskChanges.errorOf(task.id) === null ? latestTask(task) : task,
-    );
   const shownHabits = (today: string) =>
     habits.value.map((habit) => {
       const stored = habit.done_dates.includes(today);
@@ -46,10 +34,7 @@ export function trackWidgets() {
   // Null while a list is missing: a good copy stays.
   const copy = computed(() => {
     const isLoaded =
-      tasksLoaded.value &&
-      habitsLoaded.value &&
-      eventsLoaded.value &&
-      notificationsLoaded.value;
+      settled.value && error.value === null && habitsLoaded.value;
     if (!isLoaded) return null;
 
     const { date, minutes } = now.value;
@@ -58,9 +43,8 @@ export function trackWidgets() {
       minute: minutes % 60,
     });
     const lists = {
-      tasks: shownTasks(),
+      ...journal.value,
       habits: shownHabits(date),
-      events: events.value,
       notifications: notifications.value,
     };
 
@@ -70,13 +54,12 @@ export function trackWidgets() {
   const write = () => {
     if (copy.value === null) return;
 
-    const made = DateTime.now().toMillis();
     // The widgets keep the last one. The next change tries again.
-    saveWidgetCopy(JSON.stringify({ made, ...copy.value })).catch(() => {});
+    saveWidgetCopy(JSON.stringify(copy.value)).catch(() => {});
   };
   watch(() => JSON.stringify(copy.value), write, { immediate: true });
 
-  // As the app is left.
+  // Writes unchanged too: it redraws, with a calendar just allowed.
   const onVisibilityChange = () => {
     if (document.visibilityState === "hidden") write();
   };
@@ -85,14 +68,12 @@ export function trackWidgets() {
     document.removeEventListener("visibilitychange", onVisibilityChange);
   });
 
-  const loadMissing = async () => {
-    await Promise.allSettled([
-      tasksLoaded.value ? undefined : loadTasks(),
-      habitsLoaded.value ? undefined : loadHabits(),
-      eventsLoaded.value ? undefined : loadEvents(),
-      notificationsLoaded.value ? undefined : loadNotifications(),
-    ]);
+  const loadHabitsIfMissing = async () => {
+    if (!habitsLoaded.value) await loadHabits();
   };
-  onAppReturn(loadMissing);
-  loadMissing();
+  // `useCalendarItems` asks for the others as it starts.
+  loadHabitsIfMissing().catch(() => {});
+  onAppReturn(async () => {
+    await Promise.allSettled([retry(), loadHabitsIfMissing()]);
+  });
 }

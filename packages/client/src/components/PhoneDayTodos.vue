@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowReactive, watch } from "vue";
+import { computed, ref, shallowReactive, useTemplateRef, watch } from "vue";
 
 import type { Task } from "../api";
 import { heldOn } from "../composables/useHeld";
@@ -45,6 +45,9 @@ const isListed = (id: string) => todos.value.some((row) => row.task.id === id);
 // Read as the day goes: past midnight nothing here can be held.
 const currentDay = useToday();
 
+const newTodo = useTemplateRef("newTodo");
+defineExpose({ open: () => newTodo.value?.open() });
+
 // The todo as opened: one deleted meanwhile keeps its dialog.
 const opened = ref<Task | null>(null);
 </script>
@@ -71,7 +74,7 @@ const opened = ref<Task | null>(null);
         :holdable="date === currentDay"
         @open="opened = row.task"
       />
-      <PhoneNewTodoRow v-if="isToday" :is-listed="isListed" />
+      <PhoneNewTodoRow v-if="isToday" ref="newTodo" :is-listed="isListed" />
     </PhoneDaySection>
 
     <PhoneTodoDialog

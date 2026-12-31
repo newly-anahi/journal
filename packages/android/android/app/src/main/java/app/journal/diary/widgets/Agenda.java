@@ -4,7 +4,9 @@ import app.journal.diary.StoredEvent;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TimeZone;
 
 /**
@@ -30,7 +32,7 @@ final class Agenda {
     }
 
     private static final long DAY_MILLIS = 24 * 60 * 60_000L;
-    private static final long REDRAW_MILLIS = 30 * 60_000L;
+    static final long REDRAW_MILLIS = 30 * 60_000L;
 
     /** All-day ones first, then by start. */
     final List<Item> today;
@@ -41,38 +43,49 @@ final class Agenda {
         this.tomorrow = tomorrow;
     }
 
-    /** `phone` with copies already out, declined ones still in; `own` may hold any day. */
-    static Agenda at(long now, TimeZone zone, List<StoredEvent> phone, List<Copy.Own> own) {
+    /** `phone` as the store gives it; `own` is the page's copy. */
+    static Agenda at(long now, TimeZone zone, List<StoredEvent> phone, Copy own) {
         String day = Days.dayOf(now, zone);
         List<Item> today = new ArrayList<>();
-        for (Item item : on(day, zone, phone, own)) {
+        for (Item item : on(day, zone, phone, own.of(day))) {
             // One that's over goes.
             if (item.allDay || item.end > now) today.add(item);
         }
 
-        return new Agenda(today, on(Days.plus(day, 1), zone, phone, own));
+        String tomorrow = Days.plus(day, 1);
+
+        return new Agenda(today, on(tomorrow, zone, phone, own.of(tomorrow)));
     }
 
-    /** When what shows next changes: an end, midnight, or half an hour on. */
+    /** When what shows next changes: a start, an end, midnight, or half an hour on. */
     long nextChange(long now, TimeZone zone) {
         long midnight = Days.startOf(Days.plus(Days.dayOf(now, zone), 1), zone);
         long next = Math.min(midnight, now + REDRAW_MILLIS);
         for (Item item : today) {
-            if (!item.allDay && item.end > now) next = Math.min(next, item.end);
+            if (item.allDay) continue;
+
+            if (item.start > now) next = Math.min(next, item.start);
+            if (item.end > now) next = Math.min(next, item.end);
         }
         return next;
     }
 
-    private static List<Item> on(String day, TimeZone zone, List<StoredEvent> phone, List<Copy.Own> own) {
+    private static List<Item> on(String day, TimeZone zone, List<StoredEvent> phone, Copy.Day own) {
         long dayStart = Days.startOf(day, zone);
         long dayEnd = Days.startOf(Days.plus(day, 1), zone);
 
         List<Item> allDay = new ArrayList<>();
         List<Item> timed = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         for (StoredEvent event : phone) {
             if (event.declined) continue;
 
-            String name = Copies.trimmed(event.title).isEmpty() ? "(No title)" : event.title;
+            String title = event.title == null ? "" : event.title.trim();
+            // Several calendars can hold one event. Untitled ones all stay.
+            String key = event.allDay + " " + event.begin + " " + event.end + " " + title;
+            if (!title.isEmpty() && !seen.add(key)) continue;
+
+            String name = title.isEmpty() ? "(No title)" : event.title;
             if (event.allDay) {
                 String first = Days.utcDayOf(event.begin);
                 boolean isAfter = day.compareTo(first) > 0 && day.compareTo(Days.utcDayOf(event.end)) < 0;
@@ -93,9 +106,7 @@ final class Agenda {
         }
         sort(allDay);
 
-        for (Copy.Own event : own) {
-            if (!day.equals(event.day)) continue;
-
+        for (Copy.Own event : own == null ? new ArrayList<Copy.Own>() : own.events) {
             if (event.start < 0) {
                 allDay.add(new Item(event.name, true, dayStart, dayEnd));
             } else {

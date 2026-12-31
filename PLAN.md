@@ -65,7 +65,7 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - The server gets a notification's name encrypted, and has the todo and habit names encrypted already
   - The home screen widgets' copy is plaintext in the Android app's private storage, out of backups
-    - Today's open todo and habit names, and the names of the journal's events, timed todos and notifications for 14 days
+    - For today and the 13 days after: open todo and habit names, and the names of the journal's events, timed todos and notifications
     - No description, location or note, and none of the phone's calendar events: a widget reads those as it draws
   - The widgets show names on the home screen, a phone calendar's event titles too, with the journal closed
     - Never on the lock screen

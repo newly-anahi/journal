@@ -34,6 +34,12 @@ public class AgendaTest {
         return event;
     }
 
+    private static Copy.Day day(String date, Copy.Own... events) {
+        Copy.Day day = new Copy.Day(date);
+        day.events.addAll(Arrays.asList(events));
+        return day;
+    }
+
     private static List<String> names(List<Agenda.Item> items) {
         List<String> names = new ArrayList<>();
         for (Agenda.Item item : items) names.add(item.name);
@@ -50,7 +56,7 @@ public class AgendaTest {
             declined
         );
 
-        Agenda agenda = Agenda.at(at(TODAY, 12, 0), ZONE, phone, new ArrayList<>());
+        Agenda agenda = Agenda.at(at(TODAY, 12, 0), ZONE, phone, new Copy());
 
         assertEquals(Arrays.asList("On now"), names(agenda.today));
     }
@@ -63,7 +69,7 @@ public class AgendaTest {
             allDay("Yesterday", "2026-12-30", TODAY)
         );
 
-        Agenda agenda = Agenda.at(at(TODAY, 23, 0), ZONE, phone, new ArrayList<>());
+        Agenda agenda = Agenda.at(at(TODAY, 23, 0), ZONE, phone, new Copy());
 
         assertEquals(Arrays.asList("Both days", "Today only"), names(agenda.today));
         assertEquals(Arrays.asList("Both days"), names(agenda.tomorrow));
@@ -71,13 +77,17 @@ public class AgendaTest {
 
     @Test
     public void mergesTheJournalsByClockAllDayFirst() {
-        List<Copy.Own> own = Arrays.asList(
-            new Copy.Own(TODAY, "Early", 8 * 60, 9 * 60),
-            new Copy.Own(TODAY, "Late", 18 * 60, 19 * 60),
-            new Copy.Own(TODAY, "Holiday", -1, -1),
-            new Copy.Own(TOMORROW, "Next year", 10 * 60, 11 * 60),
-            new Copy.Own("2027-01-02", "Too far", 10 * 60, 11 * 60)
+        Copy own = new Copy();
+        own.days.add(
+            day(
+                TODAY,
+                new Copy.Own("Early", 8 * 60, 9 * 60),
+                new Copy.Own("Late", 18 * 60, 19 * 60),
+                new Copy.Own("Holiday", -1, -1)
+            )
         );
+        own.days.add(day(TOMORROW, new Copy.Own("Next year", 10 * 60, 11 * 60)));
+        own.days.add(day("2027-01-02", new Copy.Own("Too far", 10 * 60, 11 * 60)));
         List<StoredEvent> phone = Arrays.asList(event("Lunch", at(TODAY, 12, 0), at(TODAY, 13, 0)));
 
         Agenda agenda = Agenda.at(at(TODAY, 9, 0), ZONE, phone, own);
@@ -87,11 +97,38 @@ public class AgendaTest {
     }
 
     @Test
+    public void showsOneEventOnceTheDeclinedCopyOutFirst() {
+        StoredEvent declined = event("Dentist", at(TODAY, 14, 0), at(TODAY, 15, 0));
+        declined.declined = true;
+        List<StoredEvent> phone = Arrays.asList(
+            declined,
+            event("Dentist ", at(TODAY, 14, 0), at(TODAY, 15, 0)),
+            event("Dentist", at(TODAY, 14, 0), at(TODAY, 15, 0)),
+            event("Dentist", at(TODAY, 16, 0), at(TODAY, 17, 0)),
+            event("", at(TODAY, 18, 0), at(TODAY, 19, 0)),
+            event(null, at(TODAY, 18, 0), at(TODAY, 19, 0))
+        );
+
+        Agenda agenda = Agenda.at(at(TODAY, 12, 0), ZONE, phone, new Copy());
+
+        assertEquals(Arrays.asList("Dentist ", "Dentist", "(No title)", "(No title)"), names(agenda.today));
+    }
+
+    @Test
+    public void changesAtAStart() {
+        List<StoredEvent> phone = Arrays.asList(event("Soon", at(TODAY, 12, 10), at(TODAY, 13, 0)));
+
+        Agenda agenda = Agenda.at(at(TODAY, 12, 0), ZONE, phone, new Copy());
+
+        assertEquals(at(TODAY, 12, 10), agenda.nextChange(at(TODAY, 12, 0), ZONE));
+    }
+
+    @Test
     public void changesAtAnEndMidnightOrHalfAnHourOn() {
         List<StoredEvent> phone = Arrays.asList(event("Short", at(TODAY, 12, 0), at(TODAY, 12, 10)));
 
-        Agenda busy = Agenda.at(at(TODAY, 12, 0), ZONE, phone, new ArrayList<>());
-        Agenda free = Agenda.at(at(TODAY, 13, 0), ZONE, phone, new ArrayList<>());
+        Agenda busy = Agenda.at(at(TODAY, 12, 0), ZONE, phone, new Copy());
+        Agenda free = Agenda.at(at(TODAY, 13, 0), ZONE, phone, new Copy());
 
         assertEquals(at(TODAY, 12, 10), busy.nextChange(at(TODAY, 12, 0), ZONE));
         assertEquals(at(TODAY, 13, 30), free.nextChange(at(TODAY, 13, 0), ZONE));

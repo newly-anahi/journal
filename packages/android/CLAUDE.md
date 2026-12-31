@@ -1,6 +1,6 @@
 # packages/android -- Capacitor Android shell
 
-A WebView that loads the live server's web app (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, four small native plugins of our own and Capacitor's local notifications.
+A WebView that loads the live server's web app (`/journal`) through `server.url`. No bundled client, no TypeScript to run: the workspace is config, a generated native project, five small native plugins of our own, the home screen widgets and Capacitor's local notifications.
 
 ## Where things live
 
@@ -11,14 +11,18 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - `assets/` -- icon sources, copies of the originals in `packages/design/app-icon/`; `yarn workspace @journal/android icons` regenerates the launcher icons
 - `android/` -- the Capacitor-generated Android Studio project, committed
   - Gitignored inside it: build outputs, `local.properties`, and the synced `capacitor.config.json` (holds the real URL) and `assets/public`
-  - `AndroidManifest.xml` -- adds the microphone permissions and `READ_CALENDAR`, and keeps the app's data out of backups and transfers to a new phone
+  - `AndroidManifest.xml` -- adds the microphone permissions, `READ_CALENDAR` and `RECEIVE_BOOT_COMPLETED`, declares the widgets, and keeps the app's data out of backups and transfers to a new phone
     - Lists Tailscale in `<queries>`: without it Android 11+ silently drops the broadcast and hides the launch intent
   - `MainActivity.java` -- the Back button (Capacitor core has no handling), the system bars' icons, and registering our plugins
   - `JournalShellPlugin.java` -- what the page asks of the phone: Tailscale, saving a file, the screen kept on while recording, bar icons that match the page's theme
   - `NotificationSettingsPlugin.java` -- opens Android's notification settings for the app
-  - `CalendarEventsPlugin.java` -- reads the phone's calendars
+  - `CalendarEventsPlugin.java` -- hands the phone's calendars to the page
+  - `WidgetsPlugin.java` -- takes the page's copy for the widgets, and passes on their taps
   - `OpenEventPlugin.java` -- opens an event in the phone's calendar app
-    - Like the two above, a plugin of its own: the page can tell which plugins an installed app has, not which methods
+    - Like the three above, a plugin of its own: the page can tell which plugins an installed app has, not which methods
+  - `CalendarStore.java` -- the one reader of the phone's calendars, for the plugin and the widgets
+  - `widgets/` -- the four widgets: combined, to do, habits, calendar
+    - What they say, when, and how much of it fits is in `Content`, `Agenda` and `Fit`, with no Android in them
   - `res/drawable/ic_stat_journal.xml` -- the notification's status bar icon, set as `smallIcon` in the config
   - Excluded from prettier and eslint
 
@@ -71,6 +75,19 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - `OpenEvent` opens one event in the phone's calendar app, a repeating one on the day it's given
 - Needs no permission: opening isn't writing
 - No calendar app: the call rejects with a message
+
+## Widgets
+
+- Drawn from the page's copy and a live read of the phone's calendars
+  - The copy is a plain file in the app's own storage. Lock and a lost session remove it: the widgets then say "Locked", and read no calendar
+  - Its form is shared with the client's `widgetCopy.ts`. A new page has to write what an app installed earlier can read
+- Every draw runs on one thread of its own, so a plugin call, Lock's too, never waits for the calendar
+- Drawn again on a new copy, a resize, a reboot, an app update, a changed clock, time zone or language, and by one alarm
+  - The alarm is set for the next start or end of an event, or midnight, half an hour away at most
+  - It's inexact and doesn't wake the phone, so a draw can be late. Each widget's heading has its date, so an old one can't pass for today's
+    - Except one with room for two lines or fewer: it can drop its heading to fit a row
+- What keeps the calendar from being whole is said, never "Nothing on": not allowed, not read, no Google calendar shown on the phone, or one not synced
+  - So is a copy that lacks today or tomorrow
 
 ## Notifications
 

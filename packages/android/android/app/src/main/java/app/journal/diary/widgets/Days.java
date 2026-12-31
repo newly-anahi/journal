@@ -28,6 +28,11 @@ final class Days {
         return format("h:mm a", millis, zone);
     }
 
+    /** "Thu 31 Dec", the app's short form of a day. */
+    static String shortOf(String day) {
+        return format("EEE d MMM", startOf(day, UTC), UTC);
+    }
+
     static String plus(String day, int days) {
         Calendar calendar = at(day, UTC);
         calendar.add(Calendar.DAY_OF_MONTH, days);

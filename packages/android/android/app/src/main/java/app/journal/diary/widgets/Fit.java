@@ -15,10 +15,13 @@ final class Fit {
 
     /** The lines shown in `room`, the last saying how many rows are left out. */
     static List<Line> lines(List<Line> given, int room) {
+        List<Line> kept = new ArrayList<>(given);
+        // So small, the first heading gives its line to a row.
+        if (room <= 2 && kept.size() > room) dropFirstHeading(kept);
         // Samples come last, and only as many as fit.
-        int size = given.size();
-        while (size > room && given.get(size - 1).isSample) size--;
-        List<Line> all = given.subList(0, size);
+        int size = kept.size();
+        while (size > room && kept.get(size - 1).isSample) size--;
+        List<Line> all = kept.subList(0, size);
         if (all.size() <= room) return all;
 
         int shown = Math.max(1, room - 1);
@@ -43,5 +46,16 @@ final class Fit {
             fitted.add(new Line(Line.Kind.MORE, "and " + left + " more", null, place, day));
         }
         return fitted;
+    }
+
+    // One under rows stays: it says whose the next rows are.
+    private static void dropFirstHeading(List<Line> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).isItem()) return;
+            if (lines.get(i).kind == Line.Kind.HEADER) {
+                lines.remove(i);
+                return;
+            }
+        }
     }
 }

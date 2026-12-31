@@ -6,7 +6,7 @@ import java.util.List;
 /** What the page wrote for the widgets. No Android in it. */
 final class Copy {
 
-    /** A todo or a habit still open on `day`, in Today's order. */
+    /** A todo or a habit still open on its day, in Today's order. */
     static final class Row {
 
         final String name;
@@ -21,41 +21,43 @@ final class Copy {
         }
     }
 
-    /** One of the journal's own things on a day. */
+    /** One of the journal's own things on its day. */
     static final class Own {
 
-        final String day;
         final String name;
         /** Minutes on the clock, -1 for all day. */
         final int start;
         final int end;
 
-        Own(String day, String name, int start, int end) {
-            this.day = day;
+        Own(String name, int start, int end) {
             this.name = name;
             this.start = start;
             this.end = end;
         }
     }
 
-    /** How many days of the journal's own things the page writes. */
-    static final int DAYS_AHEAD = 14;
+    /** What one day holds. Only the day of writing has rows held. */
+    static final class Day {
+
+        final String day;
+        final List<Row> todos = new ArrayList<>();
+        final List<Row> habits = new ArrayList<>();
+        final List<Own> events = new ArrayList<>();
+
+        Day(String day) {
+            this.day = day;
+        }
+    }
 
     /** Lock or a lost session: there is nothing else then. */
     boolean locked;
-    /** The day the todos and habits are of. */
-    String day;
-    final List<Row> todos = new ArrayList<>();
-    final List<Row> habits = new ArrayList<>();
-    final List<Own> events = new ArrayList<>();
+    final List<Day> days = new ArrayList<>();
 
-    /** Whether the todos and habits are today's. */
-    boolean isOf(String today) {
-        return today.equals(day);
-    }
-
-    /** Whether the journal's own things of `date` are in it. */
-    boolean covers(String date) {
-        return date.compareTo(day) >= 0 && date.compareTo(Days.plus(day, DAYS_AHEAD - 1)) <= 0;
+    /** Null for a day the page didn't write. */
+    Day of(String date) {
+        for (Day day : days) {
+            if (day.day.equals(date)) return day;
+        }
+        return null;
     }
 }
