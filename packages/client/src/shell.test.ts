@@ -3,12 +3,20 @@
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hideListed, openCalendarEvent, scheduleNotifications } from "./shell";
+import {
+  hideListed,
+  openCalendarEvent,
+  removeWidgetCopy,
+  saveWidgetCopy,
+  scheduleNotifications,
+} from "./shell";
 
 const phone = vi.hoisted(() => ({
   scheduled: new Set<number>(),
   showing: new Set<number>(),
   openEvent: vi.fn(),
+  save: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("@capacitor/core", () => ({
@@ -16,7 +24,11 @@ vi.mock("@capacitor/core", () => ({
     isNativePlatform: () => true,
     isPluginAvailable: () => true,
   },
-  registerPlugin: () => ({ open: phone.openEvent }),
+  registerPlugin: () => ({
+    open: phone.openEvent,
+    save: phone.save,
+    remove: phone.remove,
+  }),
 }));
 vi.mock("@capacitor/local-notifications", () => {
   const listed = (ids: Set<number>) => ({
@@ -146,5 +158,30 @@ describe("openCalendarEvent", () => {
       begin: Date.UTC(2026, 11, 24),
       end: Date.UTC(2026, 11, 26),
     });
+  });
+});
+
+// Last: Lock closes the widgets for the rest of the page.
+describe("the widgets' copy", () => {
+  it("is removed after a write on its way, and written no more", async () => {
+    const calls: string[] = [];
+    const written = Promise.withResolvers<void>();
+    phone.save.mockImplementation(async ({ copy }: { copy: string }) => {
+      await written.promise;
+      calls.push(copy);
+    });
+    phone.remove.mockImplementation(async () => calls.push("removed"));
+
+    const first = saveWidgetCopy("first");
+    const second = saveWidgetCopy("second");
+    const removed = removeWidgetCopy();
+    written.resolve();
+    await Promise.all([first, second, removed]);
+    await saveWidgetCopy("after");
+
+    // Those still waiting their turn are dropped too.
+    expect(calls.at(-1)).toBe("removed");
+    expect(calls).not.toContain("second");
+    expect(calls).not.toContain("after");
   });
 });

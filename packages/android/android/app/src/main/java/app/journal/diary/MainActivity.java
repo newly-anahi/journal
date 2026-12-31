@@ -1,5 +1,6 @@
 package app.journal.diary;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
@@ -7,6 +8,7 @@ import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import app.journal.diary.widgets.WidgetTap;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -22,6 +24,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NotificationSettingsPlugin.class);
         registerPlugin(CalendarEventsPlugin.class);
         registerPlugin(OpenEventPlugin.class);
+        registerPlugin(WidgetsPlugin.class);
+        // A widget's tap counts once: Android hands a start's intent over again.
+        boolean fromRecents = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (savedInstanceState != null || fromRecents) WidgetTap.forget(getIntent());
         super.onCreate(savedInstanceState);
 
         // Back goes to the page first, then the background. Never the WebView's

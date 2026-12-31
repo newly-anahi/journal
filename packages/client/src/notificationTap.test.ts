@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Habit, JournalEvent, Task } from "./api";
 import { planEvents, planNameAlone, planTasks } from "./notificationPlan";
 import { ALL_DAYS, type JournalNotification } from "./notifications";
-import { isNewTap, readRang, tapPlace } from "./notificationTap";
+import { isNewTap, readRang, readWidgetTap, tapPlace } from "./notificationTap";
 
 const TODAY = "2026-12-24";
 
@@ -190,5 +190,22 @@ describe("readRang", () => {
 
   it("reads none from an older alarm", () => {
     expect([readRang(undefined), readRang({})]).toEqual([null, null]);
+  });
+});
+
+describe("readWidgetTap", () => {
+  it("goes to the calendar's day, a section of Today, or Today", () => {
+    const read = (tap: object) => readWidgetTap(tap, "2026-12-31");
+
+    expect(read({ place: "calendar", day: "2027-01-01" })).toEqual({
+      screen: "calendar",
+      spot: { day: "2027-01-01", event: null },
+    });
+    expect(read({ place: "habits" })).toEqual({
+      screen: "today",
+      row: { section: "habits" },
+    });
+    expect(read({ place: "today" })).toEqual({ screen: "today", row: null });
+    expect(read({ place: "elsewhere" })).toBeNull();
   });
 });

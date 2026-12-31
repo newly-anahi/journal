@@ -69,6 +69,24 @@ const toToday = (row: TodayRow | null): TapPlace => {
   return { screen: "today", row };
 };
 
+/** Where a tap on a home screen widget goes, null for one it can't read. */
+export const readWidgetTap = (
+  data: unknown,
+  today: string,
+): TapPlace | null => {
+  if (typeof data !== "object" || data === null) return null;
+
+  const { place, day } = data as Record<string, unknown>;
+  if (place === "today") return toToday(null);
+  if (place === "todos" || place === "habits") {
+    return toToday({ section: place });
+  }
+  if (place !== "calendar") return null;
+
+  const spot = { day: typeof day === "string" ? day : today, event: null };
+  return { screen: "calendar", spot };
+};
+
 const notificationRow = (id: string, lists: Lists): TodayRow | null => {
   const notification = lists.notifications.find((n) => n.id === id);
   if (notification === undefined) return null;

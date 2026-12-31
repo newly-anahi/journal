@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- home_screen. Android 16 and later also gets not_keyguard. -->
+    <integer name="widget_category">1</integer>
+</resources>

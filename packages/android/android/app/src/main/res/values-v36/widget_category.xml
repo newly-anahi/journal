@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- home_screen|not_keyguard: names never show on the lock screen. -->
+    <integer name="widget_category">9</integer>
+</resources>

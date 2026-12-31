@@ -75,12 +75,19 @@ type CalendarEventsPlugin = {
   openSettings(): Promise<void>;
 };
 
+type WidgetsPlugin = {
+  save(options: { copy: string }): Promise<void>;
+  remove(): Promise<void>;
+  addListener(event: "tap", handler: (tap: unknown) => void): Promise<unknown>;
+};
+
 const journalShell = registerPlugin<JournalShellPlugin>("JournalShell");
 const notificationSettings = registerPlugin<NotificationSettingsPlugin>(
   "NotificationSettings",
 );
 const calendarEvents = registerPlugin<CalendarEventsPlugin>("CalendarEvents");
 const openEvent = registerPlugin<OpenEventPlugin>("OpenEvent");
+const widgets = registerPlugin<WidgetsPlugin>("Widgets");
 
 export const inShell = Capacitor.isNativePlatform();
 
@@ -97,6 +104,9 @@ export const calendarEventsAvailable =
 
 export const openEventAvailable =
   inShell && Capacitor.isPluginAvailable("OpenEvent");
+
+export const widgetsAvailable =
+  inShell && Capacitor.isPluginAvailable("Widgets");
 
 const REMINDER_CHANNEL_ID = "reminders";
 // Android's IMPORTANCE_HIGH: pops up on screen.
@@ -371,6 +381,47 @@ export const hideListed = async (): Promise<void> => {
 
   closed = true;
   await queued(removeListed).catch(() => {});
+};
+
+// ============= Home screen widgets =============
+
+// A page load allows writing again.
+let widgetsClosed = false;
+
+/** What the widgets show from now on, until `removeWidgetCopy`. */
+export const saveWidgetCopy = (copy: string): Promise<void> => {
+  return inOrder("widgets", async () => {
+    if (widgetsClosed) return;
+
+    await widgets.save({ copy });
+  });
+};
+
+/**
+ * Takes names off the widgets, which then say the journal is locked, until the
+ * next write. Never rejects.
+ */
+export const clearWidgetCopy = async (): Promise<void> => {
+  if (!widgetsAvailable) return;
+
+  await inOrder("widgets", () => widgets.remove()).catch(() => {});
+};
+
+/**
+ * As `clearWidgetCopy`, and writes nothing again until the page loads. Never
+ * rejects: it mustn't stop a lock.
+ */
+export const removeWidgetCopy = (): Promise<void> => {
+  widgetsClosed = true;
+
+  return clearWidgetCopy();
+};
+
+/** Passes on each tap on a widget, the one that started the app included. */
+export const onWidgetTap = async (
+  handler: (tap: unknown) => void,
+): Promise<void> => {
+  await widgets.addListener("tap", handler);
 };
 
 /** Passes on each new tap's `extra`, one that started the app included. */

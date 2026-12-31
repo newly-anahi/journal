@@ -1,0 +1,192 @@
+package app.journal.diary.widgets;
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.os.Bundle;
+import android.widget.RemoteViews;
+import app.journal.diary.CalendarStore;
+import app.journal.diary.R;
+import app.journal.diary.StoredEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Draws every widget on the home screen, and sets the one alarm that draws them
+ * again. It doesn't wake the phone.
+ */
+public final class WidgetRefresh {
+
+    static final String TICK = "app.journal.diary.widget.TICK";
+
+    private static final long DAY_MILLIS = 24 * 60 * 60_000L;
+    // In dp.
+    private static final int PADDING = 24;
+    // Kept free under the combined one, for its buttons.
+    private static final int FOOT = 48;
+    private static final int LINE = 36;
+
+    private static final ExecutorService DRAWER = Executors.newSingleThreadExecutor();
+
+    private WidgetRefresh() {}
+
+    /** Off the main thread, holding `receiver`'s broadcast open until it's done. */
+    static void drawLater(Context context, BroadcastReceiver receiver) {
+        Context app = context.getApplicationContext();
+        BroadcastReceiver.PendingResult broadcast = receiver.goAsync();
+        DRAWER.execute(() -> {
+            try {
+                draw(app);
+            } finally {
+                if (broadcast != null) broadcast.finish();
+            }
+        });
+    }
+
+    public static synchronized void draw(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        if (manager == null) return;
+
+        List<int[]> ids = new ArrayList<>();
+        int count = 0;
+        for (Content.Widget widget : Content.Widget.values()) {
+            int[] own = manager.getAppWidgetIds(new ComponentName(context, providerOf(widget)));
+            ids.add(own);
+            count += own.length;
+        }
+        PendingIntent alarm = alarm(context);
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (count == 0) {
+            alarms.cancel(alarm);
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        Copy copy = CopyFile.read(context);
+        Content.Phone phone = Content.Phone.READ;
+        List<StoredEvent> events = new ArrayList<>();
+        // Locked, or never opened: nothing of the calendar shows.
+        boolean isShown = copy != null && !copy.locked;
+        if (isShown && context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            phone = Content.Phone.NOT_ALLOWED;
+        } else if (isShown) {
+            try {
+                events = read(context, now);
+            } catch (CalendarStore.NoAnswerException | RuntimeException e) {
+                phone = Content.Phone.FAILED;
+            }
+        }
+        List<Copy.Own> own = isShown ? copy.events : new ArrayList<>();
+        Agenda agenda = Agenda.at(now, zone, events, own);
+
+        for (Content.Widget widget : Content.Widget.values()) {
+            List<Line> lines = Content.of(widget, copy, agenda, phone, now, zone);
+            for (int id : ids.get(widget.ordinal())) {
+                manager.updateAppWidget(id, view(context, widget, lines, manager.getAppWidgetOptions(id)));
+            }
+        }
+
+        // RTC, not RTC_WAKEUP: nobody reads a widget on a sleeping phone.
+        alarms.set(AlarmManager.RTC, agenda.nextChange(now, zone), alarm);
+    }
+
+    private static Class<?> providerOf(Content.Widget widget) {
+        switch (widget) {
+            case COMBINED:
+                return CombinedWidget.class;
+            case TODOS:
+                return TodosWidget.class;
+            case HABITS:
+                return HabitsWidget.class;
+            default:
+                return CalendarWidget.class;
+        }
+    }
+
+    private static PendingIntent alarm(Context context) {
+        Intent tick = new Intent(context, SystemChangeReceiver.class).setAction(TICK);
+        return PendingIntent.getBroadcast(context, 0, tick, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    // Today's and tomorrow's, a day wider each end: all-day ones sit in UTC.
+    private static List<StoredEvent> read(Context context, long now) throws CalendarStore.NoAnswerException {
+        List<StoredEvent> events = CalendarStore.events(context.getContentResolver(), now - 2 * DAY_MILLIS, now + 3 * DAY_MILLIS);
+
+        return Copies.without(events, CalendarStore.calendars(context.getContentResolver()));
+    }
+
+    // The height in dp, which Android gives by orientation.
+    private static int heightOf(Context context, Bundle options) {
+        int orientation = context.getResources().getConfiguration().orientation;
+        String key = orientation == Configuration.ORIENTATION_LANDSCAPE
+            ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+            : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT;
+
+        return options == null ? 0 : options.getInt(key);
+    }
+
+    private static RemoteViews view(Context context, Content.Widget widget, List<Line> lines, Bundle options) {
+        int chrome = widget == Content.Widget.COMBINED ? PADDING + FOOT : PADDING;
+        // Larger text makes taller lines.
+        float scale = context.getResources().getConfiguration().fontScale;
+        int line = Math.max(LINE, (int) Math.ceil(22 * scale + 14));
+        int room = Fit.room(heightOf(context, options), chrome, line);
+
+        String today = Days.dayOf(System.currentTimeMillis(), TimeZone.getDefault());
+        boolean isCalendar = widget == Content.Widget.CALENDAR;
+        String place = isCalendar ? WidgetTap.CALENDAR : WidgetTap.TODAY;
+
+        RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget);
+        view.setOnClickPendingIntent(R.id.widget, open(context, place, isCalendar ? today : null));
+        view.removeAllViews(R.id.lines);
+        for (Line each : Fit.lines(lines, room)) {
+            view.addView(R.id.lines, lineView(context, each));
+        }
+        return view;
+    }
+
+    private static RemoteViews lineView(Context context, Line line) {
+        RemoteViews view = new RemoteViews(context.getPackageName(), layoutOf(line.kind));
+        view.setTextViewText(R.id.text, line.text);
+        view.setOnClickPendingIntent(R.id.line, open(context, line.place, line.day));
+        if (line.isItem()) {
+            view.setTextViewText(R.id.time, line.time == null ? "" : line.time);
+        }
+        if (line.kind == Line.Kind.HELD) {
+            // The filled background says it to the eye only.
+            String time = line.time == null ? "" : ", " + line.time;
+            view.setContentDescription(R.id.line, "Held: " + line.text + time);
+        }
+        return view;
+    }
+
+    private static int layoutOf(Line.Kind kind) {
+        switch (kind) {
+            case ROW:
+                return R.layout.widget_row;
+            case HELD:
+                return R.layout.widget_row_held;
+            case HEADER:
+                return R.layout.widget_header;
+            default:
+                return R.layout.widget_note;
+        }
+    }
+
+    private static PendingIntent open(Context context, String place, String day) {
+        Intent intent = WidgetTap.intent(context, place, day);
+
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+}

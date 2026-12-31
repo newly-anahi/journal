@@ -4,17 +4,27 @@ import { createApp } from "vue";
 
 import { setUnauthorizedHandler } from "./api";
 import App from "./App.vue";
-import { holdTap } from "./composables/useNotificationTap";
+import { holdTap, holdWidgetTap } from "./composables/useNotificationTap";
 import { flushDrafts } from "./drafts";
 import { forgetMemory } from "./memory";
 import { router } from "./router";
-import { hideListed, onReminderTap, reminderAvailable } from "./shell";
+import {
+  hideListed,
+  onReminderTap,
+  onWidgetTap,
+  reminderAvailable,
+  removeWidgetCopy,
+  widgetsAvailable,
+} from "./shell";
 
 // A full load, not a router push, so decrypted data held in memory is dropped.
 setUnauthorizedHandler(() => {
   forgetMemory();
   // Todo and habit names are for whoever is unlocked.
-  hideListed().then(() => window.location.assign("/login"));
+  // Neither rejects.
+  Promise.all([removeWidgetCopy(), hideListed()]).then(() =>
+    window.location.assign("/login"),
+  );
 });
 
 createApp(App).use(router).mount("#app");
@@ -29,3 +39,4 @@ if (reminderAvailable) {
   // Held until the journal is unlocked, and nothing is open.
   onReminderTap(holdTap);
 }
+if (widgetsAvailable) onWidgetTap(holdWidgetTap);

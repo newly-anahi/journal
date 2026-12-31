@@ -64,6 +64,12 @@ A personal journaling app for one person (the owner): voice recordings, free-for
   - No login rate limit: Tailscale is the outer wall
   - A notification's name, and the todo and habit names it lists, are plaintext on the phone and show on its lock screen
     - The server gets a notification's name encrypted, and has the todo and habit names encrypted already
+  - The home screen widgets' copy is plaintext in the Android app's private storage, out of backups
+    - Today's open todo and habit names, and the names of the journal's events, timed todos and notifications for 14 days
+    - No description, location or note, and none of the phone's calendar events: a widget reads those as it draws
+  - The widgets show names on the home screen, a phone calendar's event titles too, with the journal closed
+    - Never on the lock screen
+    - Lock and a lost session the app sees remove the copy. One that expires with the app closed leaves it until then
   - The export file, a downloaded voice note and a downloaded photo are plaintext wherever they are saved
   - Logout clears the browser's cookie only: a copied cookie stays valid until expiry (rotate `SESSION_SECRET` to revoke)
 

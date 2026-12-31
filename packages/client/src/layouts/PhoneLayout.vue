@@ -32,6 +32,7 @@ import { trackNotifications } from "../composables/useNotifications";
 import { usePhoneBack } from "../composables/usePhoneBack";
 import { useTimeBox } from "../composables/useTimeBox";
 import { useToday } from "../composables/useToday";
+import { trackWidgets } from "../composables/useWidgets";
 import { formatHeaderDay, formatWeekOf } from "../dates";
 import { dayFromQuery } from "../dayColumn";
 import { litTab } from "../phoneRoutes";
@@ -54,6 +55,7 @@ const lastList = useLastList();
 trackReturns();
 trackNotifications();
 trackTaps();
+trackWidgets();
 
 // Android's Back asks the page. False sends the app to the background.
 window.journalBack = () => closeTop() || dropBox() || back();

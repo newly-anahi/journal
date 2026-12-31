@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copies of ui-common's _palette.scss: change them together. -->
+<resources>
+    <color name="widget_surface">#fffdfd</color>
+    <color name="widget_border">#eedcde</color>
+    <color name="widget_held">#eedcde</color>
+    <color name="widget_text">#3a2630</color>
+    <color name="widget_muted">#775a63</color>
+    <color name="widget_heading">#a03d57</color>
+</resources>

@@ -7,6 +7,8 @@ import {
   type CalendarSpot,
   type Rang,
   readRang,
+  readWidgetTap,
+  type TapPlace,
   tapPlace,
   type TodayRow,
 } from "../notificationTap";
@@ -15,7 +17,8 @@ import { useHabits } from "./useHabits";
 import { useNotifications } from "./useNotifications";
 import { useTasks } from "./useTasks";
 
-type Tap = { rang: Rang | null };
+// An alarm's says what rang, a widget's where to go.
+type Tap = { rang: Rang | null } | { place: TapPlace };
 
 // The tap not yet acted on. The last one wins.
 const tapped = shallowRef<Tap | null>(null);
@@ -24,15 +27,25 @@ let tappedAt = 0;
 const todayRow = shallowRef<TodayRow | null>(null);
 const calendarSpot = shallowRef<CalendarSpot | null>(null);
 
-/** Keeps a tapped alarm until the unlocked app can go there. */
-export const holdTap = (extra: unknown): void => {
-  tapped.value = { rang: readRang(extra) };
+const hold = (tap: Tap): void => {
+  tapped.value = tap;
   tappedAt = Date.now();
   todayRow.value = null;
   calendarSpot.value = null;
 };
 
-/** Whether an alarm was tapped after `time`, in milliseconds. */
+/** Keeps a tapped alarm until the unlocked app can go there. */
+export const holdTap = (extra: unknown): void => {
+  hold({ rang: readRang(extra) });
+};
+
+/** Keeps a tap on a home screen widget, as `holdTap` does an alarm's. */
+export const holdWidgetTap = (data: unknown): void => {
+  const place = readWidgetTap(data, DateTime.now().toISODate());
+  if (place !== null) hold({ place });
+};
+
+/** Whether an alarm or a widget was tapped after `time`, in milliseconds. */
 export const isTappedSince = (time: number): boolean => {
   return tappedAt > time;
 };
@@ -77,7 +90,10 @@ export function trackTaps() {
       habits: habits.value,
       notifications: notifications.value,
     };
-    const place = tapPlace(tap.rang, lists, DateTime.now().toISODate());
+    const place =
+      "place" in tap
+        ? tap.place
+        : tapPlace(tap.rang, lists, DateTime.now().toISODate());
 
     if (place.screen === "day") {
       await router.push({ name: "phone-day", params: { date: place.day } });
@@ -101,7 +117,7 @@ export function trackTaps() {
       if (tap === null) return;
 
       // A list that fails finds nothing: the screen says why.
-      await Promise.allSettled(loadFor(tap.rang));
+      await Promise.allSettled("rang" in tap ? loadFor(tap.rang) : []);
       // Something open keeps its screen until it's closed.
       whenClear(() => go(tap));
     },

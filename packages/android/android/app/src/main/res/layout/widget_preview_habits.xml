@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made-up rows, for the widget picker. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        style="@style/WidgetHeader"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="6dp"
+        android:text="Habits" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:background="@drawable/widget_held"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="6dp">
+
+        <TextView
+            style="@style/WidgetText"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="Stretch" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="6dp">
+
+        <TextView
+            style="@style/WidgetText"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="Read" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="6dp">
+
+        <TextView
+            style="@style/WidgetText"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="Walk" />
+    </LinearLayout>
+</LinearLayout>

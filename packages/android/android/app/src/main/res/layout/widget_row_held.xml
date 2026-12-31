@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/line"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/widget_held"
+    android:gravity="center_vertical"
+    android:minHeight="36dp"
+    android:paddingHorizontal="6dp">
+
+    <TextView
+        android:id="@+id/text"
+        style="@style/WidgetText"
+        android:layout_width="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/time"
+        style="@style/WidgetTime" />
+</LinearLayout>

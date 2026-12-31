@@ -12,7 +12,7 @@ import { api, type AuthStatus } from "../api";
 import { emptyKeptUploads } from "../keptUploads";
 import { clearDek, getDek, setDek } from "../keyStore";
 import { forgetMemory } from "../memory";
-import { hideListed } from "../shell";
+import { clearWidgetCopy, hideListed, removeWidgetCopy } from "../shell";
 
 // Module-level singleton: every reader shares one auth state.
 const status = ref<AuthStatus | null>(null);
@@ -28,6 +28,9 @@ const unlocked = computed(
 async function loadStatus() {
   status.value = await api.auth.status();
   hasKey.value = (await getDek()) !== undefined;
+
+  // A session that ran out, or no key. Not waited for: login mustn't.
+  if (!unlocked.value) void clearWidgetCopy();
 }
 
 async function signIn(keys: DerivedKeys) {
@@ -65,6 +68,7 @@ async function lock() {
   await emptyKeptUploads();
   await clearDek();
   // Todo and habit names are for whoever is unlocked.
+  await removeWidgetCopy();
   await hideListed();
 
   try {
