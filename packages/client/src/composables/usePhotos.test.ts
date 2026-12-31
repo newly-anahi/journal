@@ -1,10 +1,12 @@
-// Guards a day's photos: the bytes picked are the ones sent, one that can't
-// be shown is refused alone, and a page beside fetches no image.
+// Guards a day's photos: the bytes picked are the ones sent, one that can't be
+// shown is refused alone, images download one at a time, and a page beside
+// fetches none.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref, type Ref } from "vue";
 
 import { api, type Photo } from "../api";
-import { usePhotos } from "./usePhotos";
+import { forgetMemory } from "../memory";
+import { imageOf, usePhotos } from "./usePhotos";
 import { addUpload } from "./useUploads";
 
 const page = vi.hoisted(() => ({
@@ -35,8 +37,13 @@ const strip = {
   locate: async () => ({ entryId: "entry", answerId: undefined }),
 };
 
+const photoOf = (id: string) => {
+  return { id, entry_id: "entry", created_at: id } as Photo;
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  forgetMemory();
   page.arrived = ref(true);
   vi.mocked(api.photo.list).mockResolvedValue([]);
 });
@@ -88,21 +95,76 @@ describe("adding photos", () => {
   });
 });
 
+// The day's page, its photos listed.
+const openDay = async (ids: string[]) => {
+  vi.mocked(api.photo.list).mockResolvedValue(ids.map(photoOf));
+  const scope = effectScope();
+  const photos = scope.run(() => usePhotos(ref("entry"), strip))!;
+  await vi.waitFor(() => expect(photos.items.value).toHaveLength(ids.length));
+  await nextTick();
+
+  return { scope, photos };
+};
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+describe("downloading a day's images", () => {
+  it("asks for the second only once the first is in", async () => {
+    const first = Promise.withResolvers<Blob>();
+    vi.mocked(api.photo.image)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(new Blob());
+
+    const { scope, photos } = await openDay(["a", "b"]);
+    await settle();
+    expect(api.photo.image).toHaveBeenCalledTimes(1);
+
+    first.resolve(new Blob());
+    await vi.waitFor(() => expect(photos.urls.size).toBe(2));
+    scope.stop();
+  });
+
+  it("skips one whose day was left, until it's back", async () => {
+    const first = Promise.withResolvers<Blob>();
+    vi.mocked(api.photo.image)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(new Blob());
+    const { scope, photos } = await openDay(["a", "b"]);
+
+    page.arrived.value = false;
+    first.resolve(new Blob());
+    await settle();
+    expect(api.photo.image).toHaveBeenCalledTimes(1);
+    expect(photos.unloaded.size).toBe(0);
+
+    page.arrived.value = true;
+    await vi.waitFor(() => expect(photos.urls.size).toBe(2));
+    scope.stop();
+  });
+});
+
 describe("a page beside", () => {
   it("fetches its images only once it arrives", async () => {
     page.arrived.value = false;
-    const stored = { id: "photo", entry_id: "entry", created_at: "" } as Photo;
-    vi.mocked(api.photo.list).mockResolvedValue([stored]);
     vi.mocked(api.photo.image).mockResolvedValue(new Blob());
-    const scope = effectScope();
-    const photos = scope.run(() => usePhotos(ref("entry"), strip))!;
 
-    await vi.waitFor(() => expect(photos.items.value).toHaveLength(1));
-    await nextTick();
+    const { scope, photos } = await openDay(["photo"]);
     expect(api.photo.image).not.toHaveBeenCalled();
 
     page.arrived.value = true;
     await vi.waitFor(() => expect(photos.urls.has("photo")).toBe(true));
+    scope.stop();
+  });
+
+  it("shows an image fetched for it meanwhile", async () => {
+    page.arrived.value = false;
+    vi.mocked(api.photo.image).mockResolvedValue(new Blob());
+    const { scope, photos } = await openDay(["photo"]);
+
+    await imageOf("photo");
+
+    await vi.waitFor(() => expect(photos.urls.has("photo")).toBe(true));
+    expect(api.photo.image).toHaveBeenCalledTimes(1);
     scope.stop();
   });
 });

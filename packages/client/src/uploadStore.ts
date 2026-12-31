@@ -74,8 +74,16 @@ export const deleteUpload = async (id: string): Promise<void> => {
 };
 
 // Only `putUpload` writes here.
-export const listUploads = async (): Promise<StoredUpload[]> => {
-  return inTransaction("readonly", (store) => store.getAll());
+export const listUploadIds = async (): Promise<string[]> => {
+  const ids = await inTransaction("readonly", (store) => store.getAllKeys());
+  return ids as string[];
+};
+
+/** Undefined once it's deleted. */
+export const getUpload = async (
+  id: string,
+): Promise<StoredUpload | undefined> => {
+  return inTransaction("readonly", (store) => store.get(id));
 };
 
 export const clearUploads = async (): Promise<void> => {

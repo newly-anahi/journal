@@ -63,6 +63,7 @@ const titleOf = (place: number) => `Photo ${place} of ${items.value.length}`;
 
 const stateOf = (item: DayPhoto): string | null => {
   if (unloaded.has(item.id)) return "Didn't load";
+  if (!urls.has(item.id)) return "Loading...";
   if (!item.unsent) return null;
 
   return item.unsent.error === null ? "Saving..." : "Not saved";

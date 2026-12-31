@@ -25,9 +25,10 @@ const stripOf = (place: KeptPlace) => {
 
 /** Puts what this device kept back as waiting, and sends it. */
 export const restoreUploads = async (): Promise<void> => {
-  const kept = await readKeptUploads();
-
-  restoreUnsent(
-    kept.map((upload) => ({ ...upload, ...stripOf(upload.place) })),
+  // Taken at once, or Lock would find nothing left to ask about.
+  await readKeptUploads((kept) =>
+    restoreUnsent(
+      kept.map((upload) => ({ ...upload, ...stripOf(upload.place) })),
+    ),
   );
 };

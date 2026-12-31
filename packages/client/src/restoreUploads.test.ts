@@ -1,11 +1,16 @@
 // Guards voice notes and photos kept on the device: the only copy until the
 // server has them.
 import { encryptBytes, generateDek } from "@journal/common";
-import { effectScope, nextTick, ref } from "vue";
+import { effectScope, nextTick, ref, watch } from "vue";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { api, type Photo, type Recording } from "./api";
-import { putUpload, type StoredUpload } from "./uploadStore";
+import {
+  getUpload,
+  listUploadIds,
+  putUpload,
+  type StoredUpload,
+} from "./uploadStore";
 import { useAuth } from "./composables/useAuth";
 import { getDek } from "./keyStore";
 import { noteStrip } from "./notes";
@@ -15,7 +20,8 @@ const stored = vi.hoisted(() => new Map<string, StoredUpload>());
 vi.mock("./uploadStore", () => ({
   putUpload: vi.fn(async (item: StoredUpload) => stored.set(item.id, item)),
   deleteUpload: vi.fn(async (id: string) => stored.delete(id)),
-  listUploads: vi.fn(async () => [...stored.values()]),
+  listUploadIds: vi.fn(async () => [...stored.keys()]),
+  getUpload: vi.fn(async (id: string) => stored.get(id)),
   clearUploads: vi.fn(async () => stored.clear()),
 }));
 vi.mock("./keyStore", () => ({ getDek: vi.fn(), clearDek: vi.fn() }));
@@ -64,12 +70,13 @@ const load = async () => {
   const { restoreUploads } = await import("./restoreUploads");
   const { usePhotos } = await import("./composables/usePhotos");
   const uploads = await import("./composables/useUploads");
+  const kept = await import("./keptUploads");
   const connection = await import("./connection");
   const scope = effectScope();
   const entry = scope.run(() => useRecordings(ref("entry")))!;
   const photos = scope.run(() => usePhotos(ref("entry"), strip))!;
 
-  return { entry, photos, uploads, connection, restoreUploads };
+  return { entry, photos, uploads, kept, connection, restoreUploads };
 };
 
 const record = (entry: Awaited<ReturnType<typeof load>>["entry"]) => {
@@ -339,4 +346,86 @@ it("tries one photo with the server unreachable, and all once back", async () =>
 
   await vi.waitFor(() => expect(stored.size).toBe(0));
   expect(api.photo.upload).toHaveBeenCalledTimes(3);
+});
+
+// Three kept voice notes, by id, the second's audio as given.
+const storeThree = async (second?: Uint8Array<ArrayBuffer>) => {
+  const sound = new TextEncoder().encode("sound");
+  const audio = await encryptBytes((await getDek())!, sound);
+  ["a", "b", "c"].forEach((id) => {
+    stored.set(id, {
+      id,
+      mimeType: "audio/webm",
+      durationMs: 1000,
+      recordedAt: "2026-12-20T10:00:00.000Z",
+      place: { kind: "rows", ...rows },
+      audio: id === "b" ? (second ?? audio) : audio,
+    });
+  });
+};
+
+it("reads the kept ones one at a time", async () => {
+  await storeThree();
+  const second = Promise.withResolvers<StoredUpload | undefined>();
+  vi.mocked(getUpload)
+    .mockClear()
+    .mockImplementationOnce(async (id) => stored.get(id))
+    .mockReturnValueOnce(second.promise);
+  const { kept } = await load();
+
+  const read = kept.readKeptUploads();
+  expect(kept.isUncounted.value).toBe(true);
+  await vi.waitFor(() => expect(getUpload).toHaveBeenCalledTimes(2));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(getUpload).toHaveBeenCalledTimes(2);
+  expect(kept.isUncounted.value).toBe(true);
+
+  second.resolve(stored.get("b"));
+  expect(await read).toHaveLength(3);
+  expect(kept.isUncounted.value).toBe(false);
+});
+
+it("has the kept ones waiting by the time they count as read", async () => {
+  vi.mocked(api.recording.upload).mockRejectedValue(new Error("offline"));
+  await storeThree();
+  const { kept, uploads, restoreUploads } = await load();
+  // As Lock's question watches it.
+  const waiting: number[] = [];
+  watch(kept.isUncounted, (isUncounted) => {
+    if (!isUncounted) waiting.push(uploads.unsentUploads.value.length);
+  });
+
+  await restoreUploads();
+  await nextTick();
+
+  expect(waiting).toEqual([3]);
+});
+
+it("brings back the rest, and counts one it can't read", async () => {
+  await storeThree(new Uint8Array([1, 2, 3]));
+  const { kept } = await load();
+
+  const read = await kept.readKeptUploads();
+
+  expect(read.map((upload) => upload.id)).toEqual(["a", "c"]);
+  expect(kept.unreadable.value).toEqual({ notes: 1, photos: 0 });
+  expect(kept.isUncounted.value).toBe(false);
+});
+
+it("doesn't count one sent or deleted since the listing", async () => {
+  await storeThree();
+  vi.mocked(getUpload).mockResolvedValueOnce(undefined);
+  const { kept } = await load();
+
+  expect(await kept.readKeptUploads()).toHaveLength(2);
+  expect(kept.unreadable.value).toEqual({ notes: 0, photos: 0 });
+  expect(kept.isUncounted.value).toBe(false);
+});
+
+it("says it couldn't count them when the list can't be read", async () => {
+  vi.mocked(listUploadIds).mockRejectedValueOnce(new Error("broken"));
+  const { kept } = await load();
+
+  expect(await kept.readKeptUploads()).toEqual([]);
+  expect(kept.isUncounted.value).toBe(true);
 });

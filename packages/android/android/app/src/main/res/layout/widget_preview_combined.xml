@@ -13,6 +13,12 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
+        <TextView
+            style="@style/WidgetHeader"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="6dp"
+            android:text="Thu 31 Dec" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="36dp"
@@ -27,7 +33,7 @@
 
             <TextView
                 style="@style/WidgetTime"
-                android:text="2:00 PM" />
+                android:text="Next 2:00 PM" />
         </LinearLayout>
 
         <LinearLayout
@@ -47,6 +53,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="36dp"
+            android:background="@drawable/widget_held"
             android:gravity="center_vertical"
             android:paddingHorizontal="6dp">
 

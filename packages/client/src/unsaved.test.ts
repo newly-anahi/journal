@@ -43,4 +43,13 @@ describe("unsavedLockQuestion", () => {
       "Some things, 2 voice notes and 1 photo aren't saved. Lock and lose them?",
     );
   });
+
+  it("claims no count while the kept files aren't all counted", () => {
+    const unchecked =
+      "Some voice notes and photos may not be saved. Lock and lose them?";
+    expect(unsavedLockQuestion(false, false, counts(0), true)).toBe(unchecked);
+    expect(unsavedLockQuestion(true, false, counts(1), true)).toBe(
+      `Some text isn't saved. ${unchecked}`,
+    );
+  });
 });

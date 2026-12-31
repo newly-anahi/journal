@@ -11,6 +11,7 @@ import {
 } from "vue";
 
 import { api, type Photo } from "../api";
+import { unreachable, UNREACHABLE_MESSAGE } from "../connection";
 import { download } from "../download";
 import { createEntryLists } from "../entryLists";
 import { messageOf } from "../errors";
@@ -97,7 +98,7 @@ watch(
 );
 
 // Images by photo id, and those being fetched.
-const images = new Map<string, Blob>();
+const images = shallowReactive(new Map<string, Blob>());
 const arriving = new Map<string, Promise<Blob>>();
 onForget(() => {
   images.clear();
@@ -124,8 +125,28 @@ export const imageOf = (id: string): Promise<Blob> => {
   return fetched;
 };
 
-/** Resolves once no image is on its way. */
+// One at a time: together on a slow line, each outlasts its limit.
+const turns = createKeyedQueue();
+// How many are in that queue, the one running included.
+let inLine = 0;
+
+/** Runs `fetch` after those asked before it. */
+const inTurn = async (
+  fetch: (hasWaited: boolean) => Promise<void>,
+): Promise<void> => {
+  const hasWaited = inLine > 0;
+  inLine += 1;
+
+  try {
+    await turns("images", () => fetch(hasWaited));
+  } finally {
+    inLine -= 1;
+  }
+};
+
+/** Resolves once no image is on its way, or waiting to be. */
 export const imagesArrived = async (): Promise<void> => {
+  await turns("images", async () => {});
   await Promise.allSettled(arriving.values());
 };
 
@@ -214,10 +235,22 @@ export function usePhotos(
     fetching.add(id);
     unloaded.delete(id);
 
+    // Not gone, and not come in another way.
+    const isWanted = () =>
+      !urls.has(id) && items.value.some((item) => item.id === id);
+
     try {
-      const blob = await imageOf(id);
-      const isWanted = items.value.some((item) => item.id === id);
-      if (!isDisposed && isWanted) urls.set(id, URL.createObjectURL(blob));
+      await inTurn(async (hasWaited) => {
+        // A day left asks again as it arrives.
+        if (isDisposed || !arrived.value || !isWanted()) return;
+        // Else each would wait out its own time limit.
+        if (hasWaited && unreachable.value && !heldImage(id)) {
+          throw new Error(UNREACHABLE_MESSAGE);
+        }
+
+        const blob = await imageOf(id);
+        if (!isDisposed && isWanted()) urls.set(id, URL.createObjectURL(blob));
+      });
     } catch {
       unloaded.add(id);
     } finally {
@@ -237,7 +270,12 @@ export function usePhotos(
   }
 
   watch(
-    [items, arrived],
+    [
+      items,
+      arrived,
+      // A page beside takes what comes in.
+      () => items.value.map((item) => images.has(item.id)),
+    ],
     ([shown, isHere]) => {
       const ids = new Set(shown.map((item) => item.id));
       [...urls.keys()].filter((id) => !ids.has(id)).forEach(revoke);

@@ -263,6 +263,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - `transcript` is the text of what was said, made on the device on request; the phone's search and its day and week exports read it
   - `path` is a server-generated storage key (a uuid), never client input
 - `photo` is a picture of the day: the picked file, byte for byte, encrypted. No mime type: its first bytes say what it is
+  - Not compressed again: a JPEG hardly shrinks without loss
   - Its file sits beside the recordings, under the same kind of `path`
   - A day's photos are listed by `created_at`, then `id`
 - Bucket list

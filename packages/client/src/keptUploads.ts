@@ -7,14 +7,17 @@ import {
   encryptText,
   type Dek,
 } from "@journal/common";
+import { ref, shallowRef } from "vue";
 
 import type { NewPhoto, NewRecording } from "./api";
 import { getDek } from "./keyStore";
 import { photoBlob } from "./photoFile";
+import type { FileCounts } from "./unsaved";
 import {
   clearUploads,
   deleteUpload,
-  listUploads,
+  getUpload,
+  listUploadIds,
   putUpload,
   type StoredUpload,
 } from "./uploadStore";
@@ -143,26 +146,53 @@ const readUpload = async (
   };
 };
 
-/** Every kept one that can be read, oldest first. One that can't stays stored. */
-export const readKeptUploads = async (): Promise<KeptUpload[]> => {
+/** Kept ones the last read couldn't open: on no screen, yet stored. */
+export const unreadable = shallowRef<FileCounts>({ notes: 0, photos: 0 });
+/** True while a read runs, and after one that missed some uncounted. */
+export const isUncounted = ref(false);
+
+/**
+ * Every kept one that can be read, oldest first. One that can't stays stored.
+ * `take` gets them before `isUncounted` clears.
+ */
+export const readKeptUploads = async (
+  take?: (uploads: KeptUpload[]) => void,
+): Promise<KeptUpload[]> => {
+  isUncounted.value = true;
+  const uploads: KeptUpload[] = [];
+  const missed = { notes: 0, photos: 0 };
+  let isAnyUncounted = false;
+
   try {
     const dek = await requireDek();
-    const stored = await listUploads();
-    const read = await Promise.allSettled(
-      stored.map((upload) => readUpload(dek, upload)),
-    );
-    read.forEach((result) => {
-      if (result.status === "rejected") warn(result.reason);
-    });
 
-    const uploads = read.flatMap((result) =>
-      result.status === "fulfilled" ? [result.value] : [],
-    );
-    return uploads.sort((a, b) => madeAt(a).localeCompare(madeAt(b)));
+    // One at a time: together they can outgrow the phone's memory.
+    for (const id of await listUploadIds()) {
+      let stored: StoredUpload | undefined;
+      try {
+        stored = await getUpload(id);
+        // Sent or deleted since the listing.
+        if (stored !== undefined) {
+          uploads.push(await readUpload(dek, stored));
+        }
+      } catch (e) {
+        warn(e);
+        if (stored === undefined) isAnyUncounted = true;
+        else if (stored.kind === "photo") missed.photos += 1;
+        else missed.notes += 1;
+      }
+    }
   } catch (e) {
     warn(e);
-    return [];
+    isAnyUncounted = true;
   }
+
+  uploads.sort((a, b) => madeAt(a).localeCompare(madeAt(b)));
+  take?.(uploads);
+  unreadable.value = missed;
+  isUncounted.value = isAnyUncounted;
+
+  return uploads;
 };
 
 /** Drops every kept one, for Lock. Never rejects, and gives up after a while. */

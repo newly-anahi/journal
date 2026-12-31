@@ -39,8 +39,15 @@ export function unsavedLockQuestion(
   hasText: boolean,
   hasChanges: boolean,
   counts: FileCounts,
+  isUncounted = false,
 ): string {
   const label = unsavedLabel(hasText, hasChanges);
+  if (isUncounted) {
+    const unchecked =
+      "Some voice notes and photos may not be saved. Lock and lose them?";
+    return label === undefined ? unchecked : `${label}. ${unchecked}`;
+  }
+
   const files = namedFiles(counts);
   if (files.length === 0) {
     const pronoun = hasChanges ? "them" : "it";

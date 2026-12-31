@@ -190,6 +190,15 @@ final class Content {
         return phone == Phone.READ && missing.isEmpty() && isOwnWhole;
     }
 
+    // An event going on, with how long it goes.
+    private static Line ongoing(Agenda.Item item, String today, TimeZone zone) {
+        // Cut at midnight, so its real end isn't known here.
+        boolean goesOn = item.end >= Days.startOf(Days.plus(today, 1), zone);
+        String until = "Until " + (goesOn ? "tomorrow" : Days.timeOf(item.end, zone));
+
+        return new Line(Line.Kind.ROW, item.name, until, WidgetTap.CALENDAR, today);
+    }
+
     // Next to start, else on now, else all day, else tomorrow's.
     private static void addNext(List<Line> lines, Agenda agenda, boolean isWhole, long now, String today, TimeZone zone) {
         for (Agenda.Item item : agenda.today) {
@@ -201,7 +210,7 @@ final class Content {
         // All that's left of today's timed ones has started.
         Agenda.Item on = first(agenda.today, false);
         if (on != null) {
-            lines.add(event(on, today, zone, "Now"));
+            lines.add(ongoing(on, today, zone));
             return;
         }
         Agenda.Item allDay = first(agenda.today, true);

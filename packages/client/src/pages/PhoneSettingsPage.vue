@@ -18,6 +18,7 @@ import { useUnsent } from "../composables/useUploads";
 import { formatHeaderDay, formatWeekOf } from "../dates";
 import { hasUnsavedDrafts } from "../drafts";
 import { exportRangeOf, type ExportRange } from "../export";
+import { isUncounted, unreadable } from "../keptUploads";
 import { saveAll } from "../saveAll";
 import { unsavedLockQuestion } from "../unsaved";
 
@@ -57,8 +58,14 @@ const asking = ref(false);
 
 const hasText = computed(() => hasUnsavedDrafts("text"));
 const hasChanges = computed(() => hasUnsavedDrafts("changes"));
+// Those no screen has too: Lock drops them.
+const fileCounts = computed(() => ({
+  notes: unsentCounts.value.notes + unreadable.value.notes,
+  photos: unsentCounts.value.photos + unreadable.value.photos,
+}));
 const hasFiles = computed(
-  () => unsentCounts.value.notes + unsentCounts.value.photos > 0,
+  () =>
+    fileCounts.value.notes + fileCounts.value.photos > 0 || isUncounted.value,
 );
 const isAllSaved = computed(
   () => !hasText.value && !hasChanges.value && !hasFiles.value,
@@ -70,7 +77,8 @@ const question = computed(() => {
   return unsavedLockQuestion(
     hasText.value,
     hasChanges.value,
-    unsentCounts.value,
+    fileCounts.value,
+    isUncounted.value,
   );
 });
 

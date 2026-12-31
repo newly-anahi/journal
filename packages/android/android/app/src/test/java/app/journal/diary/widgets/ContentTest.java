@@ -103,10 +103,18 @@ public class ContentTest {
         copy.days.get(1).events.add(new Copy.Own("Lunch", 12 * 60, 13 * 60));
 
         assertEquals("Dentist / Next 2:00 PM", second(copy, NOON));
-        assertEquals("Work / Now 9:00 AM", second(copy, NOON + 2 * HOUR));
+        assertEquals("Work / Until 5:00 PM", second(copy, NOON + 2 * HOUR));
         assertEquals("Holiday / Today", second(copy, NOON + 6 * HOUR));
         events.clear();
         assertEquals("Lunch / Tomorrow 12:00 PM", second(copy, NOON));
+    }
+
+    @Test
+    public void saysAnEventIntoTomorrowDoesntEndToday() {
+        Copy copy = copy(TODAY);
+        copy.days.get(0).events.add(new Copy.Own("Night shift", 9 * 60, 24 * 60));
+
+        assertEquals("Night shift / Until tomorrow", second(copy, NOON + 2 * HOUR));
     }
 
     // The combined one's line under its date.

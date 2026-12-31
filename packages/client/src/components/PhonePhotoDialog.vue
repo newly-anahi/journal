@@ -81,7 +81,6 @@ const {
       <div
         ref="row"
         class="slides"
-        :data-zoomed="isZoomed || undefined"
         @scroll.passive="onScroll"
         @scrollend="settle"
       >
@@ -169,10 +168,6 @@ const {
 
   &::-webkit-scrollbar {
     display: none;
-  }
-  // The next photo waits until this one is whole.
-  &[data-zoomed] {
-    touch-action: pan-y;
   }
 }
 .slide {
