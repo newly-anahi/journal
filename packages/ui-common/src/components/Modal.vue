@@ -9,6 +9,8 @@ defineProps<{
   title?: string;
   /** It fills the screen: its content does its own scrolling. */
   sheet?: boolean;
+  /** A sheet as wide as the screen, however wide that is. */
+  wide?: boolean;
 }>();
 
 // Set while the modal is open.
@@ -53,7 +55,7 @@ onUnmounted(hide);
     <div
       v-if="open"
       class="modal-backdrop"
-      :class="{ sheet }"
+      :class="{ sheet, wide }"
       @click.self="open = false"
     >
       <div
@@ -131,6 +133,21 @@ onUnmounted(hide);
     font-family: var(--font-sans);
     font-size: 1.0625rem;
     font-weight: 600;
+  }
+}
+.modal-backdrop.sheet.wide {
+  .modal-panel {
+    max-width: none;
+  }
+
+  // Clear of a turned phone's cutout and bars.
+  .modal-title {
+    padding-left: calc(
+      1rem + var(--safe-area-inset-left, env(safe-area-inset-left))
+    );
+    padding-right: calc(
+      1rem + var(--safe-area-inset-right, env(safe-area-inset-right))
+    );
   }
 }
 </style>

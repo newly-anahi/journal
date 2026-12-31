@@ -66,8 +66,9 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
     - A set's first answer copies its questions onto the day, so later edits to the set don't reach it
       - Except a question added to the set: today gets it too
   - Its lesson is worked out from the date, not stored: the one shown longest ago, so all of them come before any repeats
-  - An open photo swipes to the day's others
+  - An open photo fills the screen, and swipes to the day's others
     - Two fingers or a double tap zoom it, and it stays zoomed once they lift. One finger then drags it, and swipes to no other until it's whole again
+      - Except a hard swipe that starts with the photo already at that edge
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
   - On today, one line under the name for the next thing with a time in the calendar that starts before midnight and isn't done. It opens the calendar
@@ -174,7 +175,8 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
 - The diary, answers, notes and week notes keep what another device added since the box showed them
 - A voice note or photo is kept on the device, encrypted, until the server has it
   - Sent again by itself, a page reload included. It carries its own id, so a repeat stores nothing twice
-  - Both wait in one list of unsent files. Photos upload one at a time
+  - Both wait in one list of unsent files. Photos upload one at a time, and a day's download one at a time
+  - At start, the kept ones are read one at a time: together they can outgrow the phone's memory
   - Leaving the screen or hiding the app stops a recording and saves it
 - A photo is kept as the file the phone hands over, byte for byte, camera data included. Its type isn't stored: its first bytes say it
   - Its bytes are read once, at the pick, since the gallery's file can change or go
@@ -182,6 +184,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - One not checked yet isn't kept: an export misses it, and Lock or closing the app drops it
 - A strip above the screen says what failed to save, with "Try again"
 - Lock saves first, and asks before losing anything but a photo not checked yet. It then drops every draft, voice note and photo not sent yet
+  - A kept file that can't be read is on no screen, but Lock counts it. While the kept ones are still being read, Lock always asks
 
 ## Losing the server
 

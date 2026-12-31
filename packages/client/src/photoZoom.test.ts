@@ -1,5 +1,5 @@
-// Guards the open photo's zoom: what's under the fingers stays there, and no
-// gap opens that the photo could fill.
+// Guards the open photo's zoom: what's under the fingers stays there, no gap
+// opens that the photo could fill, and only a hard swipe leaves it.
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,8 +7,10 @@ import {
   doubleTapped,
   dragged,
   isDoubleTap,
+  type Lift,
   pinched,
   placed,
+  swipedSlide,
   WHOLE,
   type Zoom,
 } from "./photoZoom";
@@ -131,5 +133,65 @@ describe("a double tap", () => {
     expect(isDoubleTap(first, { x: 20, y: 0, time: 1200 })).toBe(true);
     expect(isDoubleTap(first, { x: 20, y: 0, time: 1400 })).toBe(false);
     expect(isDoubleTap(first, { x: 90, y: 0, time: 1200 })).toBe(false);
+  });
+});
+
+describe("a swipe off a zoomed photo's edge", () => {
+  // Twice as large: 150 to spare each way, here at the right-hand edge.
+  const atRight = { scale: 2, x: -150, y: 0 };
+  // Leftwards 200px in 100ms.
+  const hard: Lift = {
+    zoom: atRight,
+    from: { x: 200, y: 100 },
+    to: { x: 0, y: 100 },
+    time: 100,
+    samples: [{ x: 200, time: 0 }],
+  };
+  const from = (lift: Partial<Lift>, slide = 1) => {
+    return swipedSlide({ ...hard, ...lift }, full, slide, 3);
+  };
+
+  it("goes on to the next, or back from the other edge", () => {
+    expect(from({})).toBe(2);
+    expect(
+      from({
+        zoom: { scale: 2, x: 149.5, y: 0 },
+        from: { x: 100, y: 100 },
+        to: { x: 300, y: 100 },
+        samples: [{ x: 100, time: 0 }],
+      }),
+    ).toBe(0);
+    // Narrower than its frame: at both edges.
+    const narrow = { ...hard, zoom: { scale: 1.2, x: 0, y: 0 } };
+    expect(swipedSlide(narrow, tall, 1, 3)).toBe(2);
+  });
+
+  it("stays when it didn't start at that edge", () => {
+    expect(from({ zoom: { scale: 2, x: -140, y: 0 } })).toBeNull();
+    expect(from({ zoom: { scale: 2, x: 150, y: 0 } })).toBeNull();
+  });
+
+  it("stays when it's slow, short, stopped or mostly upward", () => {
+    // 50px every 100ms.
+    const steady = [
+      { x: 200, time: 0 },
+      { x: 150, time: 100 },
+    ];
+    const slow = { samples: steady, to: { x: 100, y: 100 }, time: 200 };
+    expect(from(slow)).toBeNull();
+    expect(from({ to: { x: 150, y: 100 }, time: 20 })).toBeNull();
+    // An ordinary quick swipe: 0.8px a ms.
+    expect(from({ to: { x: 120, y: 100 } })).toBeNull();
+    // Fast, then held still.
+    const samples = [
+      { x: 200, time: 0 },
+      { x: 0, time: 50 },
+    ];
+    expect(from({ samples, time: 300 })).toBeNull();
+    expect(from({ to: { x: 0, y: -100 } })).toBeNull();
+  });
+
+  it("has nothing past either end", () => {
+    expect(from({}, 2)).toBeNull();
   });
 });

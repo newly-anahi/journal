@@ -72,11 +72,22 @@ const {
   onTouchMove,
   onTouchEnd,
   onTouchCancel,
-} = usePhotoZoom({ shownId: () => props.photo.id, row: () => row.value });
+} = usePhotoZoom({
+  shownId: () => props.photo.id,
+  row: () => row.value,
+  place: () => ({ slide: index.value, total: total.value }),
+  go: scrollToSlide,
+});
 </script>
 
 <template>
-  <Modal :model-value="true" :title="title" @update:model-value="emit('close')">
+  <Modal
+    :model-value="true"
+    :title="title"
+    sheet
+    wide
+    @update:model-value="emit('close')"
+  >
     <div class="phone-photo-dialog">
       <div
         ref="row"
@@ -109,39 +120,42 @@ const {
           <p v-else class="status" role="status">Loading...</p>
         </div>
       </div>
-      <Alert v-if="error !== null">{{ error }}</Alert>
-
-      <template v-if="photo.unsent">
-        <p v-if="photo.unsent.error === null" class="status" role="status">
-          Saving...
-        </p>
-        <template v-else>
-          <p class="status" role="status">Not saved</p>
-          <div class="actions">
-            <RetryButton @click="emit('retry')" />
+      <div class="foot">
+        <Alert v-if="error !== null">{{ error }}</Alert>
+        <!-- One row in every state, so the photo keeps its height. -->
+        <div class="actions">
+          <Button class="close" @click="emit('close')">Close</Button>
+          <template v-if="photo.unsent">
+            <p v-if="photo.unsent.error === null" class="status" role="status">
+              Saving...
+            </p>
+            <template v-else>
+              <p class="status" role="status">Not saved</p>
+              <RetryButton @click="emit('retry')" />
+              <Confirm
+                title="Delete the photo?"
+                message="It was never saved here. It stays in the phone's gallery."
+                confirm-label="Delete"
+                variant="danger"
+              >
+                <Button variant="danger" @click="emit('remove')">Delete</Button>
+              </Confirm>
+            </template>
+          </template>
+          <template v-else>
+            <Button :disabled="downloading" @click="emit('download')">
+              Download
+            </Button>
             <Confirm
               title="Delete the photo?"
-              message="It was never saved here. It stays in the phone's gallery."
+              message="It will be gone from the journal."
               confirm-label="Delete"
               variant="danger"
             >
               <Button variant="danger" @click="emit('remove')">Delete</Button>
             </Confirm>
-          </div>
-        </template>
-      </template>
-      <div v-else class="actions">
-        <Button :disabled="downloading" @click="emit('download')">
-          Download
-        </Button>
-        <Confirm
-          title="Delete the photo?"
-          message="It will be gone from the journal."
-          confirm-label="Delete"
-          variant="danger"
-        >
-          <Button variant="danger" @click="emit('remove')">Delete</Button>
-        </Confirm>
+          </template>
+        </div>
       </div>
     </div>
   </Modal>
@@ -152,14 +166,15 @@ const {
 
 .phone-photo-dialog {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.75rem;
+  min-height: 0;
+  color: var(--color-text);
 }
 .slides {
   display: flex;
-  flex-shrink: 0;
-  // Out to the dialog's edges, past its padding.
-  margin-inline: -1.5rem;
+  flex: 1;
+  min-height: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
@@ -176,15 +191,16 @@ const {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  // All the dialog's room beside its title and buttons, a short screen's aside.
-  height: max(12rem, 100dvh - 18rem);
   min-width: 0;
+  min-height: 0;
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
 .frame {
-  width: 100%;
-  height: 100%;
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
   overflow: hidden;
   // Two fingers are ours, never the browser's own zoom.
   touch-action: pan-x pan-y;
@@ -193,8 +209,10 @@ const {
     touch-action: none;
   }
 }
+// Out of the flow: the photo's own size never pushes the frame.
 .image {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -203,13 +221,36 @@ const {
   @include p.note;
   margin: 0;
 }
+// Under the photo, as a form's buttons are.
+.foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  padding-left: calc(
+    0.75rem + var(--safe-area-inset-left, env(safe-area-inset-left))
+  );
+  padding-right: calc(
+    0.75rem + var(--safe-area-inset-right, env(safe-area-inset-right))
+  );
+  padding-bottom: calc(
+    0.5rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom))
+  );
+  background: var(--color-surface-raised);
+  border-top: 1px solid var(--color-border-soft);
+}
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
 
   .button {
     min-height: 44px;
+  }
+  .close {
+    margin-right: auto;
   }
 }
 </style>

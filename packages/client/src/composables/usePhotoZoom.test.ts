@@ -17,15 +17,24 @@ const row = {
 
 type Finger = [id: number, x: number, y: number];
 
-const event = (fingers: Finger[], time = 0, cancelable = true) => {
-  const targetTouches = fingers.map(([identifier, clientX, clientY]) => ({
-    identifier,
-    clientX,
-    clientY,
-  }));
+const event = (
+  fingers: Finger[],
+  time = 0,
+  cancelable = true,
+  lifted: Finger[] = [],
+) => {
+  const touchesOf = (list: Finger[]) =>
+    list.map(([identifier, clientX, clientY]) => ({
+      identifier,
+      clientX,
+      clientY,
+    }));
+  const targetTouches = touchesOf(fingers);
   return {
     currentTarget: frame,
     targetTouches,
+    touches: targetTouches,
+    changedTouches: touchesOf(lifted),
     timeStamp: time,
     cancelable,
     preventDefault: vi.fn(),
@@ -33,17 +42,24 @@ const event = (fingers: Finger[], time = 0, cancelable = true) => {
 };
 
 const shown = ref("a");
+const go = vi.fn();
 let scope = effectScope();
 
 const open = () => {
   return scope.run(() =>
-    usePhotoZoom({ shownId: () => shown.value, row: () => row }),
+    usePhotoZoom({
+      shownId: () => shown.value,
+      row: () => row,
+      place: () => ({ slide: 0, total: 2 }),
+      go,
+    }),
   )!;
 };
 
 beforeEach(() => {
   left = 0;
   shown.value = "a";
+  go.mockClear();
   scope = effectScope();
   vi.stubGlobal(
     "ResizeObserver",
@@ -143,6 +159,39 @@ describe("usePhotoZoom", () => {
     tap(1000);
     tap(1150);
     expect(zoom.isZoomed.value).toBe(false);
+  });
+
+  it("goes on after a hard swipe from the edge, not after a pinch", () => {
+    const zoom = open();
+    pinch(zoom);
+    // Off the pinch's finger that stays.
+    zoom.onTouchEnd(event([WIDE[1]!]));
+    zoom.onTouchMove(event([[2, 0, 100]], 50));
+    zoom.onTouchEnd(event([], 60, true, [[2, -90, 100]]));
+    expect(go).not.toHaveBeenCalled();
+
+    // Now at that edge, with a new finger.
+    zoom.onTouchStart(event([[3, 250, 100]], 1000), "a");
+    zoom.onTouchMove(event([[3, 150, 100]], 1080));
+    zoom.onTouchEnd(event([], 1100, true, [[3, 50, 100]]));
+    expect(go).toHaveBeenCalledExactlyOnceWith(1, "smooth");
+    // Left zoomed until the row gets there.
+    expect(zoom.isZoomed.value).toBe(true);
+  });
+
+  it("takes no swipe from a cancelled touch", () => {
+    const zoom = open();
+    pinch(zoom);
+    lift(zoom);
+    zoom.onTouchStart(event([[3, 250, 100]]), "a");
+    zoom.onTouchMove(event([[3, -250, 100]], 20));
+    zoom.onTouchEnd(event([], 30, true, [[3, -250, 100]]));
+    go.mockClear();
+
+    zoom.onTouchStart(event([[4, 250, 100]], 1000), "a");
+    zoom.onTouchCancel();
+    zoom.onTouchEnd(event([], 1020, true, [[4, 100, 100]]));
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("starts another photo whole", async () => {

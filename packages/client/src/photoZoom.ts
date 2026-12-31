@@ -2,6 +2,7 @@
 // Lengths are CSS px. Points are measured from the frame's middle.
 
 import { clamp } from "./calendarGesture";
+import { directionOf, type Sample, speedAt } from "./swipeGesture";
 
 /** `x`, `y`: how far the photo's middle stands from the frame's. */
 export type Zoom = { scale: number; x: number; y: number };
@@ -20,6 +21,11 @@ const NEAR_WHOLE = 1.01;
 
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 40;
+
+// How hard a swipe off a zoomed photo's edge has to be.
+const HARD_SPEED = 1.2; // px a ms, as it lifts
+const HARD_PX = 60;
+const EDGE_SLACK_PX = 1;
 
 export const boundsOf = (
   frame: Size,
@@ -110,4 +116,43 @@ export const isDoubleTap = (first: Tap, second: Tap): boolean => {
   const apart = Math.hypot(second.x - first.x, second.y - first.y);
 
   return second.time - first.time <= DOUBLE_TAP_MS && apart <= DOUBLE_TAP_PX;
+};
+
+/** A lone finger's drag, from its touch to its lift. */
+export type Lift = {
+  /** The zoom as it touched. */
+  zoom: Zoom;
+  from: Point;
+  to: Point;
+  time: number;
+  /** Where it was before, oldest first. */
+  samples: Sample[];
+};
+
+/**
+ * The slide a hard swipe off a zoomed photo's edge goes to, from `slide` of
+ * `total`. Null when it was an ordinary drag, or nothing is on that side.
+ */
+export const swipedSlide = (
+  lift: Lift,
+  bounds: Bounds,
+  slide: number,
+  total: number,
+): number | null => {
+  const { zoom, from, to, time, samples } = lift;
+  const dx = to.x - from.x;
+  const isSideways = directionOf(dx, to.y - from.y) === "sideways";
+  if (zoom.scale <= 1 || !isSideways || Math.abs(dx) < HARD_PX) return null;
+
+  // A finger going left brings the next one.
+  const way = dx < 0 ? 1 : -1;
+  const shown = bounds.photo.width * zoom.scale;
+  const spare = Math.max(0, (shown - bounds.frame.width) / 2);
+  // How far the photo could still have gone the finger's way.
+  const room = spare - zoom.x * -way;
+  const speed = speedAt(samples, to.x, time) * -way;
+  if (room > EDGE_SLACK_PX || speed < HARD_SPEED) return null;
+
+  const next = slide + way;
+  return next >= 0 && next < total ? next : null;
 };

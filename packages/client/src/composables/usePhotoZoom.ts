@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, ref, watch } from "vue";
 
 import { isMotionReduced } from "../motion";
+import type { Sample } from "../swipeGesture";
 import {
   boundsOf,
   type Bounds,
@@ -11,6 +12,7 @@ import {
   pinched,
   placed,
   type Point,
+  swipedSlide,
   type Tap,
   WHOLE,
   type Zoom,
@@ -21,9 +23,19 @@ const TAP_SLOP_PX = 10;
 const TAP_MS = 300;
 const EASE_MS = 200;
 
+// A finger that may yet swipe to another photo, in screen places.
+type Lone = { from: Point; samples: Sample[] };
+
 type Touching =
   // `from` and `zoom` are what a drag counts from.
-  | { mode: "finger"; finger: number; from: Point; zoom: Zoom; drags: boolean }
+  | {
+      mode: "finger";
+      finger: number;
+      from: Point;
+      zoom: Zoom;
+      drags: boolean;
+      lone: Lone | null;
+    }
   | { mode: "pinch"; from: Fingers; zoom: Zoom };
 
 // The frame's place and size on the screen, with the photo's in it.
@@ -49,6 +61,12 @@ const pointOf = (touch: Touch, middle: Point): Point => {
   return { x: touch.clientX - middle.x, y: touch.clientY - middle.y };
 };
 
+// A finger alone on a zoomed photo, from where it landed.
+const loneAt = (touch: Touch, time: number): Lone => {
+  const from = { x: touch.clientX, y: touch.clientY };
+  return { from, samples: [{ x: from.x, time }] };
+};
+
 const fingersOf = (a: Touch, b: Touch, middle: Point): Fingers => {
   const first = pointOf(a, middle);
   const second = pointOf(b, middle);
@@ -62,13 +80,18 @@ const fingersOf = (a: Touch, b: Touch, middle: Point): Fingers => {
 };
 
 /**
- * The fingers on the open photo: pinch, drag and double tap. The frame around
- * each photo takes the handlers. A photo that isn't `shownId` is whole.
+ * The fingers on the open photo: pinch, drag, double tap, and a hard swipe to
+ * the next. The frame around each photo takes the handlers. A photo that isn't
+ * `shownId` is whole.
  */
 export function usePhotoZoom(photos: {
   shownId: () => string;
   /** The sideways row the frames stand in. */
   row: () => HTMLElement | null | undefined;
+  /** The shown one's place in the row. */
+  place: () => { slide: number; total: number };
+  /** Scrolls the row to another. */
+  go: (slide: number, behavior: "instant" | "smooth") => void;
 }) {
   const zoom = ref<Zoom>(WHOLE);
   const isZoomed = computed(() => zoom.value.scale > 1);
@@ -118,11 +141,12 @@ export function usePhotoZoom(photos: {
     touch: Touch,
     middle: Point,
     drags: boolean,
+    lone: Lone | null = null,
   ): Touching => {
     const from = pointOf(touch, middle);
     const finger = touch.identifier;
 
-    return { mode: "finger", finger, from, zoom: zoom.value, drags };
+    return { mode: "finger", finger, from, zoom: zoom.value, drags, lone };
   };
 
   const onTouchStart = (e: TouchEvent, id: string) => {
@@ -141,12 +165,15 @@ export function usePhotoZoom(photos: {
         tap = { ...pointOf(first, measured.middle), time: e.timeStamp };
       }
       isEased.value = false;
-      touching = fingerFrom(first, measured.middle, isZoomed.value);
+      const isAlone = isOurs && isZoomed.value && e.touches.length === 1;
+      const lone = isAlone ? loneAt(first, e.timeStamp) : null;
+      touching = fingerFrom(first, measured.middle, isZoomed.value, lone);
       watchFrame(element);
       return;
     }
 
     lastTap = null;
+    if (touching?.mode === "finger") touching.lone = null;
     if (!isOurs) return;
 
     e.preventDefault();
@@ -185,6 +212,27 @@ export function usePhotoZoom(photos: {
 
     if (e.cancelable) e.preventDefault();
     zoom.value = dragged(touching.zoom, touching.from, to, bounds);
+
+    // Another finger anywhere ends its chance.
+    if (e.touches.length > 1) touching.lone = null;
+    touching.lone?.samples.push({ x: finger.clientX, time: e.timeStamp });
+  };
+
+  // A hard swipe off the edge: the row goes on, still zoomed till it's there.
+  const swipeOn = (e: TouchEvent, bounds: Bounds) => {
+    if (touching?.mode !== "finger" || e.touches.length > 0) return;
+
+    const { finger: id, lone, zoom: began } = touching;
+    const lifted = [...e.changedTouches].find((t) => t.identifier === id);
+    if (!lone || !lifted) return;
+
+    const to = { x: lifted.clientX, y: lifted.clientY };
+    const lift = { ...lone, zoom: began, to, time: e.timeStamp };
+    const { slide, total } = photos.place();
+    const next = swipedSlide(lift, bounds, slide, total);
+    if (next !== null) {
+      photos.go(next, isMotionReduced() ? "instant" : "smooth");
+    }
   };
 
   const zoomByTap = (point: Tap, bounds: Bounds) => {
@@ -211,6 +259,7 @@ export function usePhotoZoom(photos: {
       return;
     }
 
+    if (measured) swipeOn(e, measured.bounds);
     touching = null;
     if (!tap || !measured || e.timeStamp - tap.time > TAP_MS) {
       lastTap = null;
