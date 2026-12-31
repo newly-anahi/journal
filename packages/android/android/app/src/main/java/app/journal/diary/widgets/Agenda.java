@@ -5,13 +5,15 @@ import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * What's still to come today, and what tomorrow holds: the phone's events and
- * the journal's own, picked by the clock. No Android in it.
+ * What's still to come today, and what tomorrow and the days after hold: the
+ * phone's events and the journal's own, picked by the clock. No Android in it.
  */
 final class Agenda {
 
@@ -40,14 +42,20 @@ final class Agenda {
     static final int NO_COLOR = 0xffd9b9bf;
     private static final long DAY_MILLIS = 24 * 60 * 60_000L;
     static final long REDRAW_MILLIS = 30 * 60_000L;
+    // How many days after tomorrow the calendar looks.
+    static final int LATER_DAYS = 5;
 
     /** All-day ones first, then by start. */
     final List<Item> today;
     final List<Item> tomorrow;
 
-    private Agenda(List<Item> today, List<Item> tomorrow) {
+    /** The days after tomorrow that have something, by date. */
+    final Map<String, List<Item>> later;
+
+    private Agenda(List<Item> today, List<Item> tomorrow, Map<String, List<Item>> later) {
         this.today = today;
         this.tomorrow = tomorrow;
+        this.later = later;
     }
 
     /** `phone` as the store gives it; `own` is the page's copy. */
@@ -61,7 +69,17 @@ final class Agenda {
 
         String tomorrow = Days.plus(day, 1);
 
-        return new Agenda(today, on(tomorrow, zone, phone, own.of(tomorrow)));
+        Map<String, List<Item>> later = new LinkedHashMap<>();
+        for (int i = 2; i < 2 + LATER_DAYS; i++) {
+            String date = Days.plus(day, i);
+            // Past the copy's last day the journal's own would be missing.
+            if (own.of(date) == null) break;
+
+            List<Item> items = on(date, zone, phone, own.of(date));
+            if (!items.isEmpty()) later.put(date, items);
+        }
+
+        return new Agenda(today, on(tomorrow, zone, phone, own.of(tomorrow)), later);
     }
 
     /** When what shows next changes: a start, an end, midnight, or half an hour on. */

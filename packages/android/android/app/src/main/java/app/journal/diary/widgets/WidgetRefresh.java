@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.RemoteViews;
 import app.journal.diary.CalendarStore;
@@ -32,9 +33,12 @@ public final class WidgetRefresh {
     static final String TICK = "app.journal.diary.widget.TICK";
 
     private static final long DAY_MILLIS = 24 * 60 * 60_000L;
-    // In dp.
-    // On each side of the lines, and of the buttons left and right.
+    // In dp. On each side of the lines, and of the buttons left and right.
     private static final int PADDING = 10;
+    // For a launcher that gives no size: the providers' `minHeight` and `minWidth`.
+    private static final int LEAST_HEIGHT = 110;
+    private static final int LEAST_WIDTH = 110;
+    private static final int COMBINED_LEAST_WIDTH = 250;
 
     private static final ExecutorService DRAWER = Executors.newSingleThreadExecutor();
 
@@ -125,9 +129,25 @@ public final class WidgetRefresh {
         Agenda agenda = Agenda.at(now, zone, events, isShown ? copy : new Copy());
 
         for (Content.Widget widget : Content.Widget.values()) {
-            List<Line> lines = Content.of(widget, copy, agenda, phone, missing, now, zone);
             for (int id : ids.get(widget.ordinal())) {
-                manager.updateAppWidget(id, view(context, widget, lines, manager.getAppWidgetOptions(id)));
+                Bundle options = manager.getAppWidgetOptions(id);
+                int width = sizeOf(
+                    context,
+                    options,
+                    AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                    AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                    widget == Content.Widget.COMBINED ? COMBINED_LEAST_WIDTH : LEAST_WIDTH
+                );
+                int height = sizeOf(
+                    context,
+                    options,
+                    AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+                    AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+                    LEAST_HEIGHT
+                );
+                Step step = Step.of(widget, width, height);
+                List<Line> lines = Content.of(widget, copy, agenda, phone, missing, now, zone, step);
+                manager.updateAppWidget(id, view(context, widget, step, lines, width, height));
             }
         }
 
@@ -152,49 +172,65 @@ public final class WidgetRefresh {
         return PendingIntent.getBroadcast(context, 0, tick, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    // Today's and tomorrow's, a day wider each end: all-day ones sit in UTC.
+    // Today's to the last later day's, wider each end: all-day ones sit in UTC.
     private static List<StoredEvent> read(Context context, long now) throws CalendarStore.NoAnswerException {
-        return CalendarStore.events(context.getContentResolver(), now - 2 * DAY_MILLIS, now + 3 * DAY_MILLIS);
+        return CalendarStore.events(context.getContentResolver(), now - 2 * DAY_MILLIS, now + (3 + Agenda.LATER_DAYS) * DAY_MILLIS);
     }
 
     // A size in dp. Android gives a smallest and a largest, one per orientation.
-    private static int sizeOf(Context context, Bundle options, String portrait, String landscape) {
+    private static int sizeOf(Context context, Bundle options, String portrait, String landscape, int least) {
         int orientation = context.getResources().getConfiguration().orientation;
         String key = orientation == Configuration.ORIENTATION_LANDSCAPE ? landscape : portrait;
 
-        return options == null ? 0 : options.getInt(key);
+        int size = options == null ? 0 : options.getInt(key);
+
+        return size > 0 ? size : least;
     }
 
-    private static RemoteViews view(Context context, Content.Widget widget, List<Line> lines, Bundle options) {
+    private static RemoteViews view(
+        Context context,
+        Content.Widget widget,
+        Step step,
+        List<Line> lines,
+        int width,
+        int height
+    ) {
         boolean hasFoot = widget == Content.Widget.COMBINED;
-        int chrome = hasFoot ? 2 * PADDING + Foot.HEIGHT : 2 * PADDING;
+        boolean isOneColumn = step == Step.ONE_COLUMN;
+        boolean isBar = hasFoot && step == Step.ONE_ROW;
+        int side = isOneColumn ? step.padding : PADDING;
+        int top = step.padding;
+        int bottom = isBar ? 0 : top;
         // Larger text makes taller lines.
         float scale = context.getResources().getConfiguration().fontScale;
-        int height = sizeOf(
-            context,
-            options,
-            AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
-            AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
-        );
+        boolean isBeside = Step.isBeside(lines, width - 2 * PADDING, scale);
+        if (!isBeside) lines = Content.withoutTodoTimes(lines);
+        int room = height - top - bottom - (hasFoot ? Foot.HEIGHT : 0);
+
         String today = Days.dayOf(System.currentTimeMillis(), TimeZone.getDefault());
         boolean isCalendar = widget == Content.Widget.CALENDAR;
         String place = isCalendar ? WidgetTap.CALENDAR : WidgetTap.TODAY;
 
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget);
         view.setOnClickPendingIntent(R.id.widget, open(context, place, isCalendar ? today : null));
+        // Set on every draw: a redraw can keep what the last one set.
+        float density = context.getResources().getDisplayMetrics().density;
+        int sidePixels = Math.round(side * density);
+        view.setViewPadding(
+            R.id.lines,
+            sidePixels,
+            Math.round(top * density),
+            sidePixels,
+            Math.round(bottom * density)
+        );
+        // With no lines the buttons stand in the middle.
+        view.setViewVisibility(R.id.lines, lines.isEmpty() ? View.GONE : View.VISIBLE);
+        view.setInt(R.id.widget, "setGravity", lines.isEmpty() ? Gravity.CENTER_VERTICAL : Gravity.TOP);
         view.removeAllViews(R.id.lines);
-        for (Line each : Fit.lines(lines, height - chrome, scale)) {
-            view.addView(R.id.lines, lineView(context, each));
+        for (Line each : Fit.lines(lines, room, scale, isBeside)) {
+            view.addView(R.id.lines, lineView(context, each, step, isBeside));
         }
-        if (hasFoot) {
-            int width = sizeOf(
-                context,
-                options,
-                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
-                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
-            );
-            addFoot(context, view, Foot.showsWords(width - 2 * PADDING, scale));
-        }
+        if (hasFoot) addFoot(context, view, Foot.showsWords(width - 2 * PADDING, scale));
         return view;
     }
 
@@ -210,16 +246,24 @@ public final class WidgetRefresh {
         view.setViewVisibility(word, showsWord ? View.VISIBLE : View.GONE);
     }
 
-    private static RemoteViews lineView(Context context, Line line) {
-        RemoteViews view = new RemoteViews(context.getPackageName(), layoutOf(line));
+    private static RemoteViews lineView(Context context, Line line, Step step, boolean isBeside) {
+        RemoteViews view = new RemoteViews(context.getPackageName(), layoutOf(line, step));
         view.setTextViewText(R.id.text, line.text);
         view.setOnClickPendingIntent(R.id.line, open(context, line.place, line.day));
         if (line.isItem()) {
-            view.setTextViewText(R.id.time, line.time == null ? "" : line.time);
-            view.setViewVisibility(R.id.time, line.time == null ? View.GONE : View.VISIBLE);
+            setTime(view, R.id.time, isBeside ? null : line.time);
+            setTime(view, R.id.time_beside, isBeside ? line.time : null);
         }
-        if (line.color != null) {
+        if (line.kind == Line.Kind.FIGURE) {
+            view.setTextViewText(R.id.figure, line.figure);
+            if (line.color != null) {
+                view.setInt(R.id.stripe, "setColorFilter", line.color);
+                view.setTextViewText(R.id.word, line.word == null ? "" : line.word);
+                view.setViewVisibility(R.id.word, line.word == null ? View.GONE : View.VISIBLE);
+            }
+        } else if (line.color != null) {
             view.setInt(R.id.stripe, "setColorFilter", line.color);
+            view.setInt(R.id.tint, "setColorFilter", line.color);
         }
         if (line.kind == Line.Kind.HELD) {
             // The filled background says it to the eye only.
@@ -229,18 +273,29 @@ public final class WidgetRefresh {
         return view;
     }
 
-    private static int layoutOf(Line line) {
+    private static void setTime(RemoteViews view, int id, String time) {
+        view.setTextViewText(id, time == null ? "" : time);
+        view.setViewVisibility(id, time == null ? View.GONE : View.VISIBLE);
+    }
+
+    private static int layoutOf(Line line, Step step) {
+        boolean isHabit = WidgetTap.HABITS.equals(line.place);
         switch (line.kind) {
             case ROW:
+                if (isHabit) return R.layout.widget_row_habit;
                 return line.color == null ? R.layout.widget_row : R.layout.widget_row_event;
             case HELD:
-                return R.layout.widget_row_held;
+                return isHabit ? R.layout.widget_row_habit_held : R.layout.widget_row_held;
             case HEADER:
+                if (isHabit) return R.layout.widget_header_habits;
                 return R.layout.widget_header;
             case MORE:
                 return R.layout.widget_more;
+            case FIGURE:
+                if (line.color != null) return R.layout.widget_figure_event;
+                return isHabit ? R.layout.widget_figure_habits : R.layout.widget_figure;
             default:
-                return R.layout.widget_note;
+                return step == Step.ONE_COLUMN ? R.layout.widget_note_small : R.layout.widget_note;
         }
     }
 

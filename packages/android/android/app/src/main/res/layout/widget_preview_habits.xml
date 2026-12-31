@@ -9,20 +9,22 @@
 
     <TextView
         style="@style/WidgetHeader"
+        android:textColor="@color/widget_habit_heading"
         android:gravity="center_vertical"
         android:minHeight="22dp"
-        android:paddingHorizontal="4dp"
+        android:paddingHorizontal="6dp"
         android:text="Habits" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/widget_held"
+        android:layout_marginBottom="3dp"
+        android:background="@drawable/widget_habit_held"
         android:gravity="center_vertical"
-        android:minHeight="28dp"
+        android:minHeight="27dp"
         android:orientation="vertical"
-        android:paddingHorizontal="4dp"
-        android:paddingVertical="2dp">
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="3dp">
 
         <TextView
             style="@style/WidgetText"
@@ -33,11 +35,13 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="3dp"
+        android:background="@drawable/widget_habit"
         android:gravity="center_vertical"
-        android:minHeight="28dp"
+        android:minHeight="27dp"
         android:orientation="vertical"
-        android:paddingHorizontal="4dp"
-        android:paddingVertical="2dp">
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="3dp">
 
         <TextView
             style="@style/WidgetText"
@@ -48,11 +52,13 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="3dp"
+        android:background="@drawable/widget_habit"
         android:gravity="center_vertical"
-        android:minHeight="28dp"
+        android:minHeight="27dp"
         android:orientation="vertical"
-        android:paddingHorizontal="4dp"
-        android:paddingVertical="2dp">
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="3dp">
 
         <TextView
             style="@style/WidgetText"

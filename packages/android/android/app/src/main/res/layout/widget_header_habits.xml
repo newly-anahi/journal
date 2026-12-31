@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/line"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="22dp"
+    android:paddingHorizontal="6dp"
+    android:paddingVertical="2dp">
+
+    <TextView
+        android:id="@+id/text"
+        style="@style/WidgetHeader"
+    android:textColor="@color/widget_habit_heading"
+        android:layout_width="match_parent" />
+</LinearLayout>

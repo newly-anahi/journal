@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Inset, so two highlighted rows have a gap. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:insetBottom="1dp"
-    android:insetTop="1dp">
-    <shape>
-        <solid android:color="@color/widget_held" />
-        <corners android:radius="8dp" />
-    </shape>
-</inset>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/widget_held" />
+    <stroke android:width="1dp" android:color="@color/widget_held_line" />
+    <corners android:radius="8dp" />
+</shape>

@@ -9,38 +9,42 @@ import java.util.List;
  */
 final class Fit {
 
-    // With less room than this for lines, the first heading goes.
-    private static final int SMALL = 100;
+    // What a line takes around its text: its padding, and a box's gap under it.
+    private static final int PLAIN = 4;
+    private static final int BOXED = 9;
 
     private Fit() {}
 
     /** What a line takes at the phone's text size. Its layout's least height agrees. */
-    static int heightOf(Line line, float fontScale) {
+    static int heightOf(Line line, float fontScale, boolean isBeside) {
         switch (line.kind) {
             case HEADER:
             case MORE:
-                return tall(22, 16, fontScale);
+                return tall(22, 16, PLAIN, fontScale);
             case NOTE:
-                return tall(34, 30, fontScale);
+                return tall(34, 30, PLAIN, fontScale);
             default:
-                return line.time == null ? tall(28, 19, fontScale) : tall(39, 35, fontScale);
+                // A time beside its name takes no height of its own.
+                boolean isUnder = line.time != null && !isBeside;
+                return isUnder ? tall(44, 35, BOXED, fontScale) : tall(30, 19, BOXED, fontScale);
         }
     }
 
     /** The lines shown in `room`, the last saying how many rows are left out. One at least. */
-    static List<Line> lines(List<Line> given, int room, float fontScale) {
-        List<Line> kept = new ArrayList<>(given);
-        if (room < SMALL) dropFirstHeading(kept);
-        // Samples come last, and only as many as fit.
-        int size = kept.size();
-        while (size > 1 && kept.get(size - 1).isSample && fitting(kept.subList(0, size), room, fontScale) < size) {
+    static List<Line> lines(List<Line> given, int room, float fontScale, boolean isBeside) {
+        // Samples come last, and only as many as fit, never ending on a header.
+        int size = given.size();
+        while (size > 1 && given.get(size - 1).isSample) {
+            boolean isHeader = given.get(size - 1).kind == Line.Kind.HEADER;
+            if (!isHeader && fitting(given.subList(0, size), room, fontScale, isBeside) == size) break;
+
             size--;
         }
-        List<Line> all = kept.subList(0, size);
-        if (fitting(all, room, fontScale) == all.size()) return all;
+        List<Line> all = given.subList(0, size);
+        if (fitting(all, room, fontScale, isBeside) == all.size()) return all;
 
-        int more = tall(22, 16, fontScale);
-        int shown = Math.max(1, fitting(all, room - more, fontScale));
+        int more = tall(22, 16, PLAIN, fontScale);
+        int shown = Math.max(1, fitting(all, room - more, fontScale, isBeside));
         // A header with nothing under it says nothing.
         while (shown > 1 && all.get(shown - 1).kind == Line.Kind.HEADER) shown--;
 
@@ -56,7 +60,7 @@ final class Fit {
             if (first == null) first = line;
             else if (!first.place.equals(line.place)) isOnePlace = false;
         }
-        boolean hasSpace = fitting(fitted, room - more, fontScale) == fitted.size();
+        boolean hasSpace = fitting(fitted, room - more, fontScale, isBeside) == fitted.size();
         if (left > 0 && hasSpace) {
             String place = isOnePlace ? first.place : WidgetTap.TODAY;
             String day = isOnePlace ? first.day : null;
@@ -66,30 +70,19 @@ final class Fit {
     }
 
     // Never under the text, and rounded up: a line cut in half looks broken.
-    private static int tall(int least, int text, float fontScale) {
-        return Math.max(least, (int) Math.ceil(text * fontScale) + 4);
+    private static int tall(int least, int text, int around, float fontScale) {
+        return Math.max(least, (int) Math.ceil(text * fontScale) + around);
     }
 
     // How many lines from the first `room` holds.
-    private static int fitting(List<Line> lines, int room, float fontScale) {
+    private static int fitting(List<Line> lines, int room, float fontScale, boolean isBeside) {
         int taken = 0;
         int count = 0;
         for (Line line : lines) {
-            taken += heightOf(line, fontScale);
+            taken += heightOf(line, fontScale, isBeside);
             if (taken > room) break;
             count++;
         }
         return count;
-    }
-
-    // One under rows stays: it says whose the next rows are.
-    private static void dropFirstHeading(List<Line> lines) {
-        for (int i = 0; i < lines.size(); i++) {
-            if (lines.get(i).isItem()) return;
-            if (lines.get(i).kind == Line.Kind.HEADER) {
-                lines.remove(i);
-                return;
-            }
-        }
     }
 }

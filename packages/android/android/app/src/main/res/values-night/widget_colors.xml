@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copies of ui-common's _palette.scss: change them together. -->
+<resources>
+    <color name="widget_surface">#1f181c</color>
+    <color name="widget_border">#43353c</color>
+    <color name="widget_box">#43353c</color>
+    <color name="widget_box_line">#5c4852</color>
+    <!-- "accent" #e39aae at 30% over "bg" #1f181c, as one opaque color. -->
+    <color name="widget_held">#5a3f48</color>
+    <color name="widget_held_line">#e39aae</color>
+    <!-- "flower" at 20% over "bg", as one opaque color. -->
+    <color name="widget_habit">#332a39</color>
+    <color name="widget_habit_line">#8570ad</color>
+    <!-- "flower" at 50% over "bg". -->
+    <color name="widget_habit_held">#524464</color>
+    <color name="widget_habit_held_line">#d3bcff</color>
+    <color name="widget_habit_heading">#d3bcff</color>
+    <color name="widget_text">#f3e4e8</color>
+    <color name="widget_muted">#b79ca6</color>
+    <color name="widget_heading">#f0b3c2</color>
+</resources>

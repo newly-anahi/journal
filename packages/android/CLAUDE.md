@@ -22,7 +22,7 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
     - Like the three above, a plugin of its own: the page can tell which plugins an installed app has, not which methods
   - `CalendarStore.java` -- the one reader of the phone's calendars, for the plugin and the widgets
   - `widgets/` -- the four widgets: combined, to do, habits, calendar
-    - What they say, when, and how much of it fits is in `Content`, `Agenda` and `Fit`, with no Android in them
+    - What they say, when, and how much of it fits is in `Content`, `Agenda`, `Step` and `Fit`, with no Android in them
   - `res/drawable/ic_stat_journal.xml` -- the notification's status bar icon, set as `smallIcon` in the config
   - Excluded from prettier and eslint
 
@@ -84,11 +84,15 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - Every draw runs on one thread of its own, so a plugin call, Lock's too, never waits for the calendar
 - Drawn again on a new copy, a resize, a reboot, an app update, a changed clock, time zone or language, and by one alarm
   - The alarm is set for the next start or end of an event, or midnight, half an hour away at most
-  - It's inexact and doesn't wake the phone, so a draw can be late. Only the calendar's first heading has a date to tell by: until the draw, the other widgets show yesterday's as if it were today's
+  - It's inexact and doesn't wake the phone, so a draw can be late. Until it comes, a widget can show yesterday's as if it were today's
+    - Only the calendar's first heading has a date to tell by, and it has none in one row or one column
+- A smaller widget drops details, not only rows: `Step` picks by its size, down to one fact in one column. The combined one in one row is its buttons alone
+  - A time stands beside its name where that fits. Else an event's goes under it, and a todo's is left out
+  - A habit's time never shows, though the copy has it: the owner finds it noisy
+  - The calendar's days after tomorrow are extras: shown while there's room, never counted in "and N more", and none past the copy's last day
 - Rows differ in height, so `Fit` counts dp, not lines. Each kind of line has its height in `Fit` and in its layout: change them together
-  - Under 100 dp for the lines, the first heading goes, the calendar's date with it
-- A time stands under its name, not beside it: in a narrow widget the name needs the full width
-- Always light, on a dark phone too
+- Each item is a box of its own, so items stand apart, and todos and habits are told apart: a todo's is square, a habit's a lavender pill, an event's in its calendar color
+- Light or dark as the phone is, whatever theme the app has
 - What keeps the calendar from being whole is said, never "Nothing on": not allowed, not read, no Google calendar shown on the phone, or one not synced
   - So is a copy that lacks today or tomorrow
 

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A one column calendar's next event: its stripe, when, its name. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/line"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <ImageView
+        android:id="@+id/stripe"
+        android:layout_width="24dp"
+        android:layout_height="4dp"
+        android:layout_marginBottom="3dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_stripe" />
+
+    <TextView
+        android:id="@+id/word"
+        style="@style/WidgetText"
+        android:layout_width="match_parent"
+        android:gravity="center"
+        android:textColor="@color/widget_muted"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/figure"
+        style="@style/WidgetText"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:autoSizeMaxTextSize="24sp"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center"
+        android:textColor="@color/widget_text"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        tools:ignore="UnusedAttribute" />
+
+    <TextView
+        android:id="@+id/text"
+        style="@style/WidgetText"
+        android:layout_width="match_parent"
+        android:gravity="center"
+        android:textColor="@color/widget_text"
+        android:textSize="12sp" />
+</LinearLayout>

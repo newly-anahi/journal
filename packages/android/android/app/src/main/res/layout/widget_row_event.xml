@@ -1,39 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An event's: its calendar's color as a stripe, set as it's drawn. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    An event's: its calendar's color as a stripe and a tint, set as it's drawn.
+    Relative, so the tint is as tall as the words.
+-->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/line"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:baselineAligned="false"
-    android:minHeight="28dp"
-    android:orientation="horizontal"
-    android:paddingHorizontal="4dp">
+    android:layout_marginBottom="3dp">
 
     <ImageView
-        android:id="@+id/stripe"
-        android:layout_width="4dp"
+        android:id="@+id/tint"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginEnd="6dp"
-        android:layout_marginVertical="3dp"
+        android:layout_alignBottom="@+id/words"
+        android:layout_alignTop="@+id/words"
+        android:alpha="0.3"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_stripe" />
+        android:src="@drawable/widget_tint" />
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:id="@+id/words"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:paddingVertical="2dp">
+        android:baselineAligned="false"
+        android:minHeight="27dp"
+        android:orientation="horizontal"
+        android:paddingEnd="6dp"
+        android:paddingStart="0dp">
 
-        <TextView
-            android:id="@+id/text"
-            style="@style/WidgetText"
-            android:layout_width="match_parent" />
+        <ImageView
+            android:id="@+id/stripe"
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginVertical="4dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_stripe" />
 
-        <TextView
-            android:id="@+id/time"
-            style="@style/WidgetTime" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <!-- The name is cut, never the time. -->
+                <TextView
+                    android:id="@+id/text"
+                    style="@style/WidgetText"
+                    android:layout_width="0dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/time_beside"
+                    style="@style/WidgetTime"
+                    android:layout_marginStart="6dp"
+                    android:textColor="@color/widget_text"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/time"
+                style="@style/WidgetTime"
+                android:textColor="@color/widget_text" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</RelativeLayout>

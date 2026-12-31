@@ -3,6 +3,7 @@ package app.journal.diary.widgets;
 import app.journal.diary.StoredCalendar;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.TimeZone;
 
 /** The lines each widget shows, and each state's words. No Android in it. */
@@ -67,7 +68,8 @@ final class Content {
         Phone phone,
         List<String> missing,
         long now,
-        TimeZone zone
+        TimeZone zone,
+        Step step
     ) {
         List<Line> lines = new ArrayList<>();
         if (copy == null) {
@@ -83,34 +85,64 @@ final class Content {
         Copy.Day day = copy.of(today);
         switch (widget) {
             case COMBINED:
+                // One row is the buttons alone.
+                if (step == Step.ONE_ROW) break;
+
                 boolean isWhole = addProblems(lines, copy, phone, missing, today);
                 addNext(lines, agenda, isWhole, now, today, zone);
                 addPicked(lines, day);
                 break;
             case TODOS:
-                lines.add(header("To do", WidgetTap.TODOS, null));
-                if (day != null) {
-                    addAll(lines, day.todos, WidgetTap.TODOS, "No open todos");
-                } else {
+                if (step == Step.LIST) lines.add(header("To do", WidgetTap.TODOS, null));
+                if (day == null) {
                     lines.add(note("Open the journal for today's todos", WidgetTap.TODOS, null));
+                } else if (step == Step.ONE_COLUMN) {
+                    lines.add(count(day.todos, "to do", WidgetTap.TODOS));
+                } else {
+                    addAll(lines, day.todos, WidgetTap.TODOS, "No open todos");
                 }
                 break;
             case HABITS:
-                lines.add(header("Habits", WidgetTap.HABITS, null));
-                if (day != null) {
-                    addAll(lines, day.habits, WidgetTap.HABITS, "No habits left today");
-                } else {
+                if (step == Step.LIST) lines.add(header("Habits", WidgetTap.HABITS, null));
+                if (day == null) {
                     lines.add(note("Open the journal for today's habits", WidgetTap.HABITS, null));
+                } else if (step == Step.ONE_COLUMN) {
+                    String left = day.habits.size() == 1 ? "habit left" : "habits left";
+                    lines.add(count(day.habits, left, WidgetTap.HABITS));
+                } else {
+                    addAll(lines, day.habits, WidgetTap.HABITS, "No habits left today");
                 }
                 break;
             case CALENDAR:
                 boolean isAllRead = addProblems(lines, copy, phone, missing, today);
-                // Its date stays: a late redraw can't pass yesterday's events off.
-                lines.add(header("Today, " + Days.shortOf(today), WidgetTap.CALENDAR, today));
-                addAgenda(lines, agenda, isAllRead, today, zone);
+                if (step == Step.LIST) {
+                    // Its date stays: a late redraw can't pass yesterday's events off.
+                    lines.add(header("Today, " + Days.shortOf(today), WidgetTap.CALENDAR, today));
+                    addAgenda(lines, agenda, isAllRead, today, zone);
+                } else if (step == Step.ONE_ROW) {
+                    addNext(lines, agenda, isAllRead, now, today, zone);
+                } else if (isAllRead) {
+                    lines.add(nextFigure(agenda, now, today, zone));
+                } else {
+                    // Room for one thing: what's wrong comes first.
+                    return lines.subList(0, 1);
+                }
                 break;
         }
-        return lines;
+        return step == Step.ONE_ROW ? withoutTodoTimes(lines) : lines;
+    }
+
+    /** For where there's no room beside a todo's name: under is for events alone. */
+    static List<Line> withoutTodoTimes(List<Line> lines) {
+        List<Line> without = new ArrayList<>();
+        for (Line line : lines) {
+            without.add(WidgetTap.TODOS.equals(line.place) ? line.withoutTime() : line);
+        }
+        return without;
+    }
+
+    private static Line count(List<Copy.Row> rows, String label, String place) {
+        return Line.figure(String.valueOf(rows.size()), null, label, place, null, null);
     }
 
     private static Line header(String text, String place, String day) {
@@ -123,12 +155,13 @@ final class Content {
 
     private static Line row(Copy.Row row, String place) {
         Line.Kind kind = row.held ? Line.Kind.HELD : Line.Kind.ROW;
-        return new Line(kind, row.name, row.time, place, null);
+        // A habit's time is noise here.
+        String time = WidgetTap.HABITS.equals(place) ? null : row.time;
+        return new Line(kind, row.name, time, place, null);
     }
 
-    private static Line event(Agenda.Item item, String day, TimeZone zone, String before) {
+    private static Line event(Agenda.Item item, String day, TimeZone zone) {
         String time = item.allDay ? null : Days.timeOf(item.start, zone);
-        if (before != null) time = time == null ? before : before + " " + time;
         return Line.event(item.name, time, day, item.color);
     }
 
@@ -188,39 +221,67 @@ final class Content {
         return phone == Phone.READ && missing.isEmpty() && isOwnWhole;
     }
 
-    // An event going on, with how long it goes.
-    private static Line ongoing(Agenda.Item item, String today, TimeZone zone) {
-        // Cut at midnight, so its real end isn't known here.
-        boolean goesOn = item.end >= Days.startOf(Days.plus(today, 1), zone);
-        String until = "Until " + (goesOn ? "tomorrow" : Days.timeOf(item.end, zone));
+    // The event that matters now, and the words for when.
+    private static final class Next {
 
-        return Line.event(item.name, until, today, item.color);
+        final Agenda.Item item;
+        final String word;
+        // Null for all day.
+        final String time;
+        final String day;
+
+        Next(Agenda.Item item, String word, String time, String day) {
+            this.item = item;
+            this.word = word;
+            this.time = time;
+            this.day = day;
+        }
     }
 
-    // Next to start, else on now, else all day, else tomorrow's.
-    private static void addNext(List<Line> lines, Agenda agenda, boolean isWhole, long now, String today, TimeZone zone) {
+    // Next to start, else on now, else all day, else tomorrow's. Null for none.
+    private static Next next(Agenda agenda, long now, String today, TimeZone zone) {
         for (Agenda.Item item : agenda.today) {
             if (!item.allDay && item.start > now) {
-                lines.add(event(item, today, zone, "Next"));
-                return;
+                return new Next(item, "Next", Days.timeOf(item.start, zone), today);
             }
         }
         // All that's left of today's timed ones has started.
         Agenda.Item on = first(agenda.today, false);
         if (on != null) {
-            lines.add(ongoing(on, today, zone));
-            return;
+            // Cut at midnight, so its real end isn't known here.
+            boolean goesOn = on.end >= Days.startOf(Days.plus(today, 1), zone);
+            String until = goesOn ? "tomorrow" : Days.timeOf(on.end, zone);
+            return new Next(on, "Until", until, today);
         }
         Agenda.Item allDay = first(agenda.today, true);
-        if (allDay != null) {
-            lines.add(event(allDay, today, zone, "Today"));
-            return;
-        }
+        if (allDay != null) return new Next(allDay, "Today", null, today);
 
-        Agenda.Item next = first(agenda.tomorrow, false);
-        if (next == null) next = first(agenda.tomorrow, true);
-        if (next != null) lines.add(event(next, Days.plus(today, 1), zone, "Tomorrow"));
-        else if (isWhole) lines.add(note(NOTHING_ON + " today or tomorrow", WidgetTap.CALENDAR, today));
+        Agenda.Item later = first(agenda.tomorrow, false);
+        if (later == null) later = first(agenda.tomorrow, true);
+        if (later == null) return null;
+
+        String time = later.allDay ? null : Days.timeOf(later.start, zone);
+        return new Next(later, "Tomorrow", time, Days.plus(today, 1));
+    }
+
+    private static void addNext(List<Line> lines, Agenda agenda, boolean isWhole, long now, String today, TimeZone zone) {
+        Next next = next(agenda, now, today, zone);
+        if (next != null) {
+            String time = next.time == null ? next.word : next.word + " " + next.time;
+            lines.add(Line.event(next.item.name, time, next.day, next.item.color));
+        } else if (isWhole) {
+            lines.add(note(NOTHING_ON + " today or tomorrow", WidgetTap.CALENDAR, today));
+        }
+    }
+
+    // Its time large. All day, the word is all there is to say when.
+    private static Line nextFigure(Agenda agenda, long now, String today, TimeZone zone) {
+        Next next = next(agenda, now, today, zone);
+        if (next == null) return note(NOTHING_ON, WidgetTap.CALENDAR, today);
+
+        String figure = next.time == null ? next.word : next.time;
+        String word = next.time == null ? null : next.word;
+        return Line.figure(figure, word, next.item.name, WidgetTap.CALENDAR, next.day, next.item.color);
     }
 
     private static Agenda.Item first(List<Agenda.Item> items, boolean allDay) {
@@ -233,20 +294,33 @@ final class Content {
     private static void addAgenda(List<Line> lines, Agenda agenda, boolean isWhole, String today, TimeZone zone) {
         String tomorrow = Days.plus(today, 1);
 
-        if (isWhole && agenda.today.isEmpty() && agenda.tomorrow.isEmpty()) {
-            lines.add(note(NOTHING_ON, WidgetTap.CALENDAR, today));
-            return;
+        boolean isFree = isWhole && agenda.today.isEmpty() && agenda.tomorrow.isEmpty();
+        if (isFree) {
+            String free = agenda.later.isEmpty() ? NOTHING_ON : NOTHING_ON + " today or tomorrow";
+            lines.add(note(free, WidgetTap.CALENDAR, today));
+        } else if (isWhole && agenda.today.isEmpty()) {
+            lines.add(note("Nothing more today", WidgetTap.CALENDAR, today));
         }
-
-        if (isWhole && agenda.today.isEmpty()) lines.add(note("Nothing more today", WidgetTap.CALENDAR, today));
         for (Agenda.Item item : agenda.today) {
-            lines.add(event(item, today, zone, null));
+            lines.add(event(item, today, zone));
         }
-        if (agenda.tomorrow.isEmpty()) return;
+        if (!agenda.tomorrow.isEmpty()) {
+            lines.add(header("Tomorrow", WidgetTap.CALENDAR, tomorrow));
+            for (Agenda.Item item : agenda.tomorrow) {
+                lines.add(event(item, tomorrow, zone));
+            }
+        }
+        addLater(lines, agenda, zone);
+    }
 
-        lines.add(header("Tomorrow", WidgetTap.CALENDAR, tomorrow));
-        for (Agenda.Item item : agenda.tomorrow) {
-            lines.add(event(item, tomorrow, zone, null));
+    // Extras: each shows only where there is room left.
+    private static void addLater(List<Line> lines, Agenda agenda, TimeZone zone) {
+        for (Map.Entry<String, List<Agenda.Item>> each : agenda.later.entrySet()) {
+            String day = each.getKey();
+            lines.add(header(Days.shortOf(day), WidgetTap.CALENDAR, day).asSample());
+            for (Agenda.Item item : each.getValue()) {
+                lines.add(event(item, day, zone).asSample());
+            }
         }
     }
 }
