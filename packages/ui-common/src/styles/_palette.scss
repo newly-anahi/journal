@@ -6,8 +6,7 @@
 
 // "bg" (light and dark) is copied into client/index.html and
 // client/vite.config.ts; SCSS can't feed those, so change all three together.
-// The Android widgets copy colors too, into `res/values/widget_colors.xml`
-// and `res/values-night/widget_colors.xml`.
+// The Android widgets copy light ones too, into `res/values/widget_colors.xml`.
 
 $light: (
   "bg": #fbf3f3,

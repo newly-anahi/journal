@@ -28,9 +28,9 @@ final class Days {
         return format("h:mm a", millis, zone);
     }
 
-    /** "Thu 31 Dec", the app's short form of a day. */
+    /** "Thu 31", a day as a heading has it. */
     static String shortOf(String day) {
-        return format("EEE d MMM", startOf(day, UTC), UTC);
+        return format("EEE d", startOf(day, UTC), UTC);
     }
 
     static String plus(String day, int days) {

@@ -115,6 +115,20 @@ public class AgendaTest {
     }
 
     @Test
+    public void takesTheColorOfTheCopyTheAppKeeps() {
+        StoredEvent bare = event("Dentist", at(TODAY, 14, 0), at(TODAY, 15, 0));
+        bare.color = 0x111111;
+        StoredEvent placed = event("Dentist", at(TODAY, 14, 0), at(TODAY, 15, 0));
+        placed.color = 0x222222;
+        placed.location = "Main St";
+
+        Agenda agenda = Agenda.at(at(TODAY, 12, 0), ZONE, Arrays.asList(bare, placed), new Copy());
+
+        assertEquals(1, agenda.today.size());
+        assertEquals(0xff222222, agenda.today.get(0).color);
+    }
+
+    @Test
     public void changesAtAStart() {
         List<StoredEvent> phone = Arrays.asList(event("Soon", at(TODAY, 12, 10), at(TODAY, 13, 0)));
 

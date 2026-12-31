@@ -5,51 +5,58 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="10dp">
 
     <TextView
         style="@style/WidgetHeader"
-        android:paddingHorizontal="6dp"
-        android:paddingVertical="6dp"
-        android:text="Habits · Thu 31 Dec" />
+        android:gravity="center_vertical"
+        android:minHeight="22dp"
+        android:paddingHorizontal="4dp"
+        android:text="Habits" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="wrap_content"
         android:background="@drawable/widget_held"
         android:gravity="center_vertical"
-        android:paddingHorizontal="6dp">
+        android:minHeight="28dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="2dp">
 
         <TextView
             style="@style/WidgetText"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            android:layout_width="match_parent"
             android:text="Stretch" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:paddingHorizontal="6dp">
+        android:minHeight="28dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="2dp">
 
         <TextView
             style="@style/WidgetText"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            android:layout_width="match_parent"
             android:text="Read" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:paddingHorizontal="6dp">
+        android:minHeight="28dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="2dp">
 
         <TextView
             style="@style/WidgetText"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            android:layout_width="match_parent"
             android:text="Walk" />
     </LinearLayout>
 </LinearLayout>

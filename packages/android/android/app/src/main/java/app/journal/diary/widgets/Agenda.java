@@ -22,15 +22,22 @@ final class Agenda {
         /** Epoch ms, within its day. */
         final long start;
         final long end;
+        /** Opaque. */
+        final int color;
 
-        Item(String name, boolean allDay, long start, long end) {
+        Item(String name, boolean allDay, long start, long end, int color) {
             this.name = name;
             this.allDay = allDay;
             this.start = start;
             this.end = end;
+            this.color = color;
         }
     }
 
+    // The app's rose, for the journal's own.
+    static final int OWN_COLOR = 0xffc87088;
+    // The app's border color, for a phone's event with none.
+    static final int NO_COLOR = 0xffd9b9bf;
     private static final long DAY_MILLIS = 24 * 60 * 60_000L;
     static final long REDRAW_MILLIS = 30 * 60_000L;
 
@@ -77,7 +84,7 @@ final class Agenda {
         List<Item> allDay = new ArrayList<>();
         List<Item> timed = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (StoredEvent event : phone) {
+        for (StoredEvent event : copiesOrdered(phone)) {
             if (event.declined) continue;
 
             String title = event.title == null ? "" : event.title.trim();
@@ -86,10 +93,11 @@ final class Agenda {
             if (!title.isEmpty() && !seen.add(key)) continue;
 
             String name = title.isEmpty() ? "(No title)" : event.title;
+            int color = event.color == null ? NO_COLOR : event.color | 0xff000000;
             if (event.allDay) {
                 String first = Days.utcDayOf(event.begin);
                 boolean isAfter = day.compareTo(first) > 0 && day.compareTo(Days.utcDayOf(event.end)) < 0;
-                if (day.equals(first) || isAfter) allDay.add(new Item(name, true, event.begin, event.end));
+                if (day.equals(first) || isAfter) allDay.add(new Item(name, true, event.begin, event.end, color));
                 continue;
             }
 
@@ -98,26 +106,48 @@ final class Agenda {
             if (event.begin >= dayEnd || !reachesIn) continue;
 
             if (event.end - event.begin >= DAY_MILLIS) {
-                allDay.add(new Item(name, true, event.begin, event.end));
+                allDay.add(new Item(name, true, event.begin, event.end, color));
             } else {
                 long start = Math.max(event.begin, dayStart);
-                timed.add(new Item(name, false, start, Math.min(event.end, dayEnd)));
+                timed.add(new Item(name, false, start, Math.min(event.end, dayEnd), color));
             }
         }
         sort(allDay);
 
         for (Copy.Own event : own == null ? new ArrayList<Copy.Own>() : own.events) {
             if (event.start < 0) {
-                allDay.add(new Item(event.name, true, dayStart, dayEnd));
+                allDay.add(new Item(event.name, true, dayStart, dayEnd, OWN_COLOR));
             } else {
                 long start = Days.millisAt(day, event.start, zone);
-                timed.add(new Item(event.name, false, start, Days.millisAt(day, event.end, zone)));
+                long end = Days.millisAt(day, event.end, zone);
+                timed.add(new Item(event.name, false, start, end, OWN_COLOR));
             }
         }
         sort(timed);
 
         allDay.addAll(timed);
         return allDay;
+    }
+
+    // Of an event's copies the app's pick comes first, so its color shows: the
+    // order of `compareCopies` in `calendarEvents.ts`, declined ones aside.
+    private static List<StoredEvent> copiesOrdered(List<StoredEvent> phone) {
+        Collator names = Collator.getInstance();
+        List<StoredEvent> ordered = new ArrayList<>(phone);
+        Collections.sort(ordered, (a, b) -> {
+            int order = Boolean.compare(isBare(a), isBare(b));
+            if (order == 0) order = names.compare(textOf(a.calendar), textOf(b.calendar));
+            return order != 0 ? order : Long.compare(a.id, b.id);
+        });
+        return ordered;
+    }
+
+    private static boolean isBare(StoredEvent event) {
+        return textOf(event.location).trim().isEmpty() && textOf(event.description).trim().isEmpty();
+    }
+
+    private static String textOf(String value) {
+        return value == null ? "" : value;
     }
 
     private static void sort(List<Item> items) {

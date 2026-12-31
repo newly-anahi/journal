@@ -4,14 +4,15 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="36dp"
-    android:paddingHorizontal="6dp">
+    android:minHeight="28dp"
+    android:orientation="vertical"
+    android:paddingHorizontal="4dp"
+    android:paddingVertical="2dp">
 
     <TextView
         android:id="@+id/text"
         style="@style/WidgetText"
-        android:layout_width="0dp"
-        android:layout_weight="1" />
+        android:layout_width="match_parent" />
 
     <TextView
         android:id="@+id/time"

@@ -1,55 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Made-up rows, for the widget picker. -->
+<!-- Made-up rows, for the widget picker. A widget has no `app:tint`. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
+    tools:ignore="UseAppTint"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="10dp">
 
     <TextView
         style="@style/WidgetHeader"
-        android:paddingHorizontal="6dp"
-        android:paddingVertical="6dp"
-        android:text="Today · Thu 31 Dec" />
+        android:gravity="center_vertical"
+        android:minHeight="22dp"
+        android:paddingHorizontal="4dp"
+        android:text="Today, Thu 31" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="6dp">
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
 
-        <TextView
-            style="@style/WidgetText"
+        <ImageView
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_marginVertical="3dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_stripe"
+            android:tint="#039be5" />
+
+        <LinearLayout
             android:layout_width="0dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Dentist" />
+            android:orientation="vertical"
+            android:paddingVertical="2dp">
 
-        <TextView
-            style="@style/WidgetTime"
-            android:text="2:00 PM" />
+            <TextView
+                style="@style/WidgetText"
+                android:layout_width="match_parent"
+                android:text="Dentist" />
+
+            <TextView
+                style="@style/WidgetTime"
+                android:text="2:00 PM" />
+        </LinearLayout>
     </LinearLayout>
 
     <TextView
         style="@style/WidgetHeader"
-        android:paddingHorizontal="6dp"
-        android:paddingVertical="6dp"
+        android:gravity="center_vertical"
+        android:minHeight="22dp"
+        android:paddingHorizontal="4dp"
         android:text="Tomorrow" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="6dp">
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
 
-        <TextView
-            style="@style/WidgetText"
+        <ImageView
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_marginVertical="3dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_stripe"
+            android:tint="#0b8043" />
+
+        <LinearLayout
             android:layout_width="0dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Lunch with Sam" />
+            android:orientation="vertical"
+            android:paddingVertical="2dp">
 
-        <TextView
-            style="@style/WidgetTime"
-            android:text="12:30 PM" />
+            <TextView
+                style="@style/WidgetText"
+                android:layout_width="match_parent"
+                android:text="Lunch" />
+
+            <TextView
+                style="@style/WidgetTime"
+                android:text="12:30 PM" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
+
+        <ImageView
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_marginVertical="3dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_stripe"
+            android:tint="#c87088" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingVertical="2dp">
+
+            <TextView
+                style="@style/WidgetText"
+                android:layout_width="match_parent"
+                android:text="Yoga" />
+
+            <TextView
+                style="@style/WidgetTime"
+                android:text="6:00 PM" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

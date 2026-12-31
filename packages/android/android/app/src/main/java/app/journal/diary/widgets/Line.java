@@ -18,24 +18,31 @@ final class Line {
     final String place;
     /** The calendar's day, else null. */
     final String day;
+    /** An event's, for its stripe, opaque. Null on every other line. */
+    final Integer color;
     /** A taste of a longer list: shown if it fits, never counted as left out. */
     final boolean isSample;
 
     Line(Kind kind, String text, String time, String place, String day) {
-        this(kind, text, time, place, day, false);
+        this(kind, text, time, place, day, null, false);
     }
 
-    private Line(Kind kind, String text, String time, String place, String day, boolean isSample) {
+    private Line(Kind kind, String text, String time, String place, String day, Integer color, boolean isSample) {
         this.kind = kind;
         this.text = text;
         this.time = time;
         this.place = place;
         this.day = day;
+        this.color = color;
         this.isSample = isSample;
     }
 
+    static Line event(String name, String time, String day, int color) {
+        return new Line(Kind.ROW, name, time, WidgetTap.CALENDAR, day, color, false);
+    }
+
     Line asSample() {
-        return new Line(kind, text, time, place, day, true);
+        return new Line(kind, text, time, place, day, color, true);
     }
 
     boolean isItem() {

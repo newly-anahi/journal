@@ -4,9 +4,9 @@
     android:id="@+id/buttons"
     android:layout_width="match_parent"
     android:layout_height="48dp"
-    android:layout_marginTop="4dp"
     android:baselineAligned="false"
-    android:orientation="horizontal">
+    android:orientation="horizontal"
+    android:paddingHorizontal="10dp">
 
     <LinearLayout
         android:id="@+id/new_todo"
@@ -18,8 +18,8 @@
         android:gravity="center">
 
         <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:importantForAccessibility="no"
             android:src="@drawable/widget_todo" />
 
@@ -40,8 +40,8 @@
         android:gravity="center">
 
         <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:importantForAccessibility="no"
             android:src="@drawable/widget_voice" />
 
@@ -62,8 +62,8 @@
         android:gravity="center">
 
         <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:importantForAccessibility="no"
             android:src="@drawable/widget_diary" />
 

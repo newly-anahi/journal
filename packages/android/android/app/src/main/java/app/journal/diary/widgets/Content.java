@@ -25,11 +25,11 @@ final class Content {
     static final String LOCKED = "Locked";
     static final String NEVER_OPENED = "Open the journal to set this up";
     static final String NOTHING_ON = "Nothing on";
-    static final String NOT_ALLOWED = "Journal isn't allowed to read your calendar";
+    static final String NOT_ALLOWED = "Calendar not allowed";
     static final String FAILED = "Couldn't read the phone's calendar";
     static final String OLD_EVENTS = "Open the journal for its own events";
     static final String NO_GOOGLE = "No Google calendar on this phone";
-    static final String ALL_HIDDEN = "Every Google calendar is hidden on this phone";
+    static final String ALL_HIDDEN = "Google calendars are hidden";
 
     private static final String GOOGLE_ACCOUNT_TYPE = "com.google";
 
@@ -38,7 +38,7 @@ final class Content {
 
     private Content() {}
 
-    /** The page's `missingCalendars` in `calendarEvents.ts`, in its words. */
+    /** The page's `missingCalendars` in `calendarEvents.ts`, in shorter words. */
     static List<String> missingCalendars(List<StoredCalendar> calendars) {
         List<StoredCalendar> google = new ArrayList<>();
         List<StoredCalendar> shown = new ArrayList<>();
@@ -54,7 +54,7 @@ final class Content {
         else if (shown.isEmpty()) missing.add(ALL_HIDDEN);
         for (StoredCalendar calendar : shown) {
             String name = calendar.name == null ? "A Google calendar" : calendar.name;
-            if (!calendar.synced) missing.add(name + " isn't synced to this phone");
+            if (!calendar.synced) missing.add(name + " isn't synced");
         }
         return missing;
     }
@@ -81,17 +81,14 @@ final class Content {
 
         String today = Days.dayOf(now, zone);
         Copy.Day day = copy.of(today);
-        // In each heading: a late redraw can't pass for today's.
-        String date = Days.shortOf(today);
         switch (widget) {
             case COMBINED:
                 boolean isWhole = addProblems(lines, copy, phone, missing, today);
-                lines.add(header(date, WidgetTap.TODAY, null));
                 addNext(lines, agenda, isWhole, now, today, zone);
                 addPicked(lines, day);
                 break;
             case TODOS:
-                lines.add(header("To do \u00b7 " + date, WidgetTap.TODOS, null));
+                lines.add(header("To do", WidgetTap.TODOS, null));
                 if (day != null) {
                     addAll(lines, day.todos, WidgetTap.TODOS, "No open todos");
                 } else {
@@ -99,7 +96,7 @@ final class Content {
                 }
                 break;
             case HABITS:
-                lines.add(header("Habits \u00b7 " + date, WidgetTap.HABITS, null));
+                lines.add(header("Habits", WidgetTap.HABITS, null));
                 if (day != null) {
                     addAll(lines, day.habits, WidgetTap.HABITS, "No habits left today");
                 } else {
@@ -108,7 +105,8 @@ final class Content {
                 break;
             case CALENDAR:
                 boolean isAllRead = addProblems(lines, copy, phone, missing, today);
-                lines.add(header("Today \u00b7 " + date, WidgetTap.CALENDAR, today));
+                // Its date stays: a late redraw can't pass yesterday's events off.
+                lines.add(header("Today, " + Days.shortOf(today), WidgetTap.CALENDAR, today));
                 addAgenda(lines, agenda, isAllRead, today, zone);
                 break;
         }
@@ -131,7 +129,7 @@ final class Content {
     private static Line event(Agenda.Item item, String day, TimeZone zone, String before) {
         String time = item.allDay ? null : Days.timeOf(item.start, zone);
         if (before != null) time = time == null ? before : before + " " + time;
-        return new Line(Line.Kind.ROW, item.name, time, WidgetTap.CALENDAR, day);
+        return Line.event(item.name, time, day, item.color);
     }
 
     private static List<Copy.Row> heldFirst(List<Copy.Row> rows) {
@@ -196,7 +194,7 @@ final class Content {
         boolean goesOn = item.end >= Days.startOf(Days.plus(today, 1), zone);
         String until = "Until " + (goesOn ? "tomorrow" : Days.timeOf(item.end, zone));
 
-        return new Line(Line.Kind.ROW, item.name, until, WidgetTap.CALENDAR, today);
+        return Line.event(item.name, until, today, item.color);
     }
 
     // Next to start, else on now, else all day, else tomorrow's.

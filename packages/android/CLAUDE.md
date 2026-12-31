@@ -84,8 +84,11 @@ A WebView that loads the live server's web app (`/journal`) through `server.url`
 - Every draw runs on one thread of its own, so a plugin call, Lock's too, never waits for the calendar
 - Drawn again on a new copy, a resize, a reboot, an app update, a changed clock, time zone or language, and by one alarm
   - The alarm is set for the next start or end of an event, or midnight, half an hour away at most
-  - It's inexact and doesn't wake the phone, so a draw can be late. Each widget's heading has its date, so an old one can't pass for today's
-    - Except one with room for two lines or fewer: it can drop its heading to fit a row
+  - It's inexact and doesn't wake the phone, so a draw can be late. Only the calendar's first heading has a date to tell by: until the draw, the other widgets show yesterday's as if it were today's
+- Rows differ in height, so `Fit` counts dp, not lines. Each kind of line has its height in `Fit` and in its layout: change them together
+  - Under 100 dp for the lines, the first heading goes, the calendar's date with it
+- A time stands under its name, not beside it: in a narrow widget the name needs the full width
+- Always light, on a dark phone too
 - What keeps the calendar from being whole is said, never "Nothing on": not allowed, not read, no Google calendar shown on the phone, or one not synced
   - So is a copy that lacks today or tomorrow
 

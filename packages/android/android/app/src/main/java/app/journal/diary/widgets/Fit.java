@@ -3,28 +3,44 @@ package app.journal.diary.widgets;
 import java.util.ArrayList;
 import java.util.List;
 
-/** As many lines as the height holds, then "and N more". No Android in it. */
+/**
+ * As many lines as the height holds, then "and N more". Heights are in dp. No
+ * Android in it.
+ */
 final class Fit {
+
+    // With less room than this for lines, the first heading goes.
+    private static final int SMALL = 100;
 
     private Fit() {}
 
-    /** How many lines `height` holds under `chrome`, one at least. All in dp. */
-    static int room(int height, int chrome, int line) {
-        return Math.max(1, (height - chrome) / line);
+    /** What a line takes at the phone's text size. Its layout's least height agrees. */
+    static int heightOf(Line line, float fontScale) {
+        switch (line.kind) {
+            case HEADER:
+            case MORE:
+                return tall(22, 16, fontScale);
+            case NOTE:
+                return tall(34, 30, fontScale);
+            default:
+                return line.time == null ? tall(28, 19, fontScale) : tall(39, 35, fontScale);
+        }
     }
 
-    /** The lines shown in `room`, the last saying how many rows are left out. */
-    static List<Line> lines(List<Line> given, int room) {
+    /** The lines shown in `room`, the last saying how many rows are left out. One at least. */
+    static List<Line> lines(List<Line> given, int room, float fontScale) {
         List<Line> kept = new ArrayList<>(given);
-        // So small, the first heading gives its line to a row.
-        if (room <= 2 && kept.size() > room) dropFirstHeading(kept);
+        if (room < SMALL) dropFirstHeading(kept);
         // Samples come last, and only as many as fit.
         int size = kept.size();
-        while (size > room && kept.get(size - 1).isSample) size--;
+        while (size > 1 && kept.get(size - 1).isSample && fitting(kept.subList(0, size), room, fontScale) < size) {
+            size--;
+        }
         List<Line> all = kept.subList(0, size);
-        if (all.size() <= room) return all;
+        if (fitting(all, room, fontScale) == all.size()) return all;
 
-        int shown = Math.max(1, room - 1);
+        int more = tall(22, 16, fontScale);
+        int shown = Math.max(1, fitting(all, room - more, fontScale));
         // A header with nothing under it says nothing.
         while (shown > 1 && all.get(shown - 1).kind == Line.Kind.HEADER) shown--;
 
@@ -40,12 +56,30 @@ final class Fit {
             if (first == null) first = line;
             else if (!first.place.equals(line.place)) isOnePlace = false;
         }
-        if (left > 0 && room > 1) {
+        boolean hasSpace = fitting(fitted, room - more, fontScale) == fitted.size();
+        if (left > 0 && hasSpace) {
             String place = isOnePlace ? first.place : WidgetTap.TODAY;
             String day = isOnePlace ? first.day : null;
             fitted.add(new Line(Line.Kind.MORE, "and " + left + " more", null, place, day));
         }
         return fitted;
+    }
+
+    // Never under the text, and rounded up: a line cut in half looks broken.
+    private static int tall(int least, int text, float fontScale) {
+        return Math.max(least, (int) Math.ceil(text * fontScale) + 4);
+    }
+
+    // How many lines from the first `room` holds.
+    private static int fitting(List<Line> lines, int room, float fontScale) {
+        int taken = 0;
+        int count = 0;
+        for (Line line : lines) {
+            taken += heightOf(line, fontScale);
+            if (taken > room) break;
+            count++;
+        }
+        return count;
     }
 
     // One under rows stays: it says whose the next rows are.

@@ -33,8 +33,8 @@ public final class WidgetRefresh {
 
     private static final long DAY_MILLIS = 24 * 60 * 60_000L;
     // In dp.
-    private static final int PADDING = 24;
-    private static final int LINE = 36;
+    // On each side of the lines, and of the buttons left and right.
+    private static final int PADDING = 10;
 
     private static final ExecutorService DRAWER = Executors.newSingleThreadExecutor();
 
@@ -167,18 +167,15 @@ public final class WidgetRefresh {
 
     private static RemoteViews view(Context context, Content.Widget widget, List<Line> lines, Bundle options) {
         boolean hasFoot = widget == Content.Widget.COMBINED;
-        int chrome = hasFoot ? PADDING + Foot.HEIGHT : PADDING;
+        int chrome = hasFoot ? 2 * PADDING + Foot.HEIGHT : 2 * PADDING;
         // Larger text makes taller lines.
         float scale = context.getResources().getConfiguration().fontScale;
-        int line = Math.max(LINE, (int) Math.ceil(22 * scale + 14));
         int height = sizeOf(
             context,
             options,
             AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
             AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
         );
-        int room = Fit.room(height, chrome, line);
-
         String today = Days.dayOf(System.currentTimeMillis(), TimeZone.getDefault());
         boolean isCalendar = widget == Content.Widget.CALENDAR;
         String place = isCalendar ? WidgetTap.CALENDAR : WidgetTap.TODAY;
@@ -186,7 +183,7 @@ public final class WidgetRefresh {
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget);
         view.setOnClickPendingIntent(R.id.widget, open(context, place, isCalendar ? today : null));
         view.removeAllViews(R.id.lines);
-        for (Line each : Fit.lines(lines, room)) {
+        for (Line each : Fit.lines(lines, height - chrome, scale)) {
             view.addView(R.id.lines, lineView(context, each));
         }
         if (hasFoot) {
@@ -196,7 +193,7 @@ public final class WidgetRefresh {
                 AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
                 AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
             );
-            addFoot(context, view, Foot.showsWords(width - PADDING, scale));
+            addFoot(context, view, Foot.showsWords(width - 2 * PADDING, scale));
         }
         return view;
     }
@@ -214,11 +211,15 @@ public final class WidgetRefresh {
     }
 
     private static RemoteViews lineView(Context context, Line line) {
-        RemoteViews view = new RemoteViews(context.getPackageName(), layoutOf(line.kind));
+        RemoteViews view = new RemoteViews(context.getPackageName(), layoutOf(line));
         view.setTextViewText(R.id.text, line.text);
         view.setOnClickPendingIntent(R.id.line, open(context, line.place, line.day));
         if (line.isItem()) {
             view.setTextViewText(R.id.time, line.time == null ? "" : line.time);
+            view.setViewVisibility(R.id.time, line.time == null ? View.GONE : View.VISIBLE);
+        }
+        if (line.color != null) {
+            view.setInt(R.id.stripe, "setColorFilter", line.color);
         }
         if (line.kind == Line.Kind.HELD) {
             // The filled background says it to the eye only.
@@ -228,14 +229,16 @@ public final class WidgetRefresh {
         return view;
     }
 
-    private static int layoutOf(Line.Kind kind) {
-        switch (kind) {
+    private static int layoutOf(Line line) {
+        switch (line.kind) {
             case ROW:
-                return R.layout.widget_row;
+                return line.color == null ? R.layout.widget_row : R.layout.widget_row_event;
             case HELD:
                 return R.layout.widget_row_held;
             case HEADER:
                 return R.layout.widget_header;
+            case MORE:
+                return R.layout.widget_more;
             default:
                 return R.layout.widget_note;
         }
