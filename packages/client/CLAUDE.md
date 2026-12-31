@@ -69,6 +69,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An open photo fills the screen, and swipes to the day's others
     - Two fingers or a double tap zoom it, and it stays zoomed once they lift. One finger then drags it, and swipes to no other until it's whole again
       - Except a hard swipe that starts with the photo already at that edge
+    - Whole, it stands between its title and its buttons. Zoomed, both go, and it has the entire screen
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
   - On today, one line under the name for the next thing with a time in the calendar that starts before midnight and isn't done. It opens the calendar

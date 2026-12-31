@@ -18,11 +18,13 @@ import {
 // A 300 by 300 frame with a tall photo in it: 200 wide, gaps at its sides.
 const tall = boundsOf(
   { width: 300, height: 300 },
+  { width: 300, height: 300 },
   { width: 800, height: 1200 },
   2,
 );
 // One that fills its frame.
 const full = boundsOf(
+  { width: 300, height: 200 },
   { width: 300, height: 200 },
   { width: 1200, height: 800 },
   2,
@@ -40,6 +42,7 @@ describe("boundsOf", () => {
     expect(tall.largest).toBe(4);
 
     const huge = boundsOf(
+      { width: 300, height: 200 },
       { width: 300, height: 200 },
       { width: 6000, height: 4000 },
       2,
@@ -101,6 +104,7 @@ describe("the edges", () => {
     // 300 by 200 in a frame 600 tall.
     const wide = boundsOf(
       { width: 300, height: 600 },
+      { width: 300, height: 600 },
       { width: 1200, height: 800 },
       2,
     );
@@ -110,6 +114,37 @@ describe("the edges", () => {
     // 800 tall: 100 to spare each way, so no gap.
     expect(placed({ scale: 4, x: 0, y: 999 }, wide).y).toBe(100);
     expect(placed({ scale: 4, x: 0, y: -999 }, wide).y).toBe(-100);
+  });
+});
+
+describe("a room smaller than the frame", () => {
+  // A screen 600 tall, 100 of it each way for the bars: the photo is 300 by 400.
+  const between = boundsOf(
+    { width: 300, height: 600 },
+    { width: 300, height: 400 },
+    { width: 1200, height: 1600 },
+    2,
+  );
+
+  it("fits the photo to the room, and holds it to the frame's edges", () => {
+    expect(between.photo).toEqual({ width: 300, height: 400 });
+    // 480 tall: past its room, short of the screen.
+    expect(placed({ scale: 1.2, x: 0, y: 90 }, between).y).toBe(0);
+    // 800 tall: 100 to spare each way.
+    expect(placed({ scale: 2, x: 0, y: 999 }, between).y).toBe(100);
+  });
+
+  it("moves nothing as a pinch crosses into zoomed", () => {
+    const from = { middle: { x: 100, y: 50 }, spread: 100 };
+    const to = (spread: number) => ({ middle: from.middle, spread });
+
+    const first = pinched(WHOLE, from, to(102), between);
+    expect(Math.abs(first.x)).toBeLessThan(3);
+    expect(first.y).toBeCloseTo(0);
+    // Past the frame both ways, the point is exactly under them.
+    const far = pinched(WHOLE, from, to(200), between);
+    expect(under(far, from.middle)).toEqual(from.middle);
+    expect(far.scale).toBe(2);
   });
 });
 

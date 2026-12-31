@@ -481,7 +481,8 @@ A note's screen has the same strip, and its clips take the same steps through `/
   - A day the finger has come back from is again as it was
 - A form fills the screen and stands still: its title on top, its fields scrolling, its buttons under them, above the keyboard
   - A question with a few answers and a pick from a list stay small dialogs in the middle
-  - An open photo fills the screen: its title on top, its buttons under it, the photo in all the room left
+  - An open photo fills the screen: its title on top, its buttons under it, the photo whole between them
+    - Zoomed, both go and the photo has the entire screen, under the phone's bars too
   - Past a phone's width a form keeps to that width, and a tap beside it leaves it
 - A form for something new starts with the cursor in its first box that takes text
   - Another kind picked there starts without it, so no keyboard comes up

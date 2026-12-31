@@ -2,6 +2,7 @@
 import { Alert, Button, Confirm, Modal } from "@journal/ui-common";
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 
+import { usePhotoBars } from "../composables/usePhotoBars";
 import { usePhotoZoom } from "../composables/usePhotoZoom";
 import type { DayPhoto } from "../composables/usePhotos";
 import { useSnapRow } from "../composables/useSnapRow";
@@ -78,17 +79,22 @@ const {
   place: () => ({ slide: index.value, total: total.value }),
   go: scrollToSlide,
 });
+
+// ============= Bars =============
+
+const head = useTemplateRef("head");
+const foot = useTemplateRef("foot");
+const { room, barProps } = usePhotoBars([head, foot], isZoomed);
 </script>
 
 <template>
   <Modal
     :model-value="true"
     :title="title"
-    sheet
-    wide
+    full-screen
     @update:model-value="emit('close')"
   >
-    <div class="phone-photo-dialog">
+    <div class="phone-photo-dialog" :style="{ '--bar-room': `${room}px` }">
       <div
         ref="row"
         class="slides"
@@ -120,7 +126,10 @@ const {
           <p v-else class="status" role="status">Loading...</p>
         </div>
       </div>
-      <div class="foot">
+      <div ref="head" class="head" v-bind="barProps">
+        <h2 class="title">{{ title }}</h2>
+      </div>
+      <div ref="foot" class="foot" v-bind="barProps">
         <Alert v-if="error !== null">{{ error }}</Alert>
         <!-- One row in every state, so the photo keeps its height. -->
         <div class="actions">
@@ -165,16 +174,16 @@ const {
 @use "../styles/phone" as p;
 
 .phone-photo-dialog {
-  display: flex;
+  position: relative;
   flex: 1;
-  flex-direction: column;
   min-height: 0;
   color: var(--color-text);
 }
+// The entire screen, and never another size: the bars lie over it.
 .slides {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex: 1;
-  min-height: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
@@ -209,22 +218,59 @@ const {
     touch-action: none;
   }
 }
-// Out of the flow: the photo's own size never pushes the frame.
+// Its box is the whole photo's room, in the frame's middle.
 .image {
   position: absolute;
-  inset: 0;
+  top: var(--bar-room);
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - 2 * var(--bar-room));
   object-fit: contain;
 }
 .status {
   @include p.note;
   margin: 0;
 }
+.head,
+.foot {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding-left: var(--safe-area-inset-left, env(safe-area-inset-left));
+  padding-right: var(--safe-area-inset-right, env(safe-area-inset-right));
+  // Shown again at once, hidden only once it has faded.
+  transition:
+    opacity 150ms ease,
+    visibility 150ms;
+
+  &[inert] {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+// As a form's title.
+.head {
+  top: 0;
+  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top));
+  background: var(--color-bg);
+}
+.title {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin: 0;
+  padding: 0.25rem 1rem 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
 // Under the photo, as a form's buttons are.
 .foot {
+  bottom: 0;
   display: flex;
-  flex: none;
   flex-direction: column;
   gap: 0.5rem;
   padding-top: 0.5rem;

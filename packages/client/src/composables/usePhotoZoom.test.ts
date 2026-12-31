@@ -8,7 +8,12 @@ import { usePhotoZoom } from "./usePhotoZoom";
 // A 300 by 200 frame at the screen's corner, its photo filling it.
 let left = 0;
 const frame = {
-  querySelector: () => ({ naturalWidth: 1200, naturalHeight: 800 }),
+  querySelector: () => ({
+    naturalWidth: 1200,
+    naturalHeight: 800,
+    offsetWidth: 300,
+    offsetHeight: 200,
+  }),
   getBoundingClientRect: () => ({ left, top: 0, width: 300, height: 200 }),
 } as unknown as HTMLElement;
 const row = {
@@ -146,11 +151,14 @@ describe("usePhotoZoom", () => {
     const zoom = open();
     const tap = (time: number) => {
       zoom.onTouchStart(event([[1, 150, 100]], time), "a");
-      zoom.onTouchEnd(event([], time + 50));
+      const end = event([], time + 50);
+      zoom.onTouchEnd(end);
+      return end;
     };
-    tap(0);
+    expect(tap(0).preventDefault).not.toHaveBeenCalled();
     expect(zoom.isZoomed.value).toBe(false);
-    tap(150);
+    // No click follows it onto a bar.
+    expect(tap(150).preventDefault).toHaveBeenCalled();
     expect(zoom.styleOf("a")).toEqual({
       transform: "translate(0px, 0px) scale(2.5)",
       transition: "transform 200ms ease-out",

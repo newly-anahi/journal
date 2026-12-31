@@ -9,8 +9,11 @@ defineProps<{
   title?: string;
   /** It fills the screen: its content does its own scrolling. */
   sheet?: boolean;
-  /** A sheet as wide as the screen, however wide that is. */
-  wide?: boolean;
+  /**
+   * The entire screen, under the phone's bars too, its content drawing all of
+   * it. The title is then only the dialog's spoken name.
+   */
+  fullScreen?: boolean;
 }>();
 
 // Set while the modal is open.
@@ -55,7 +58,7 @@ onUnmounted(hide);
     <div
       v-if="open"
       class="modal-backdrop"
-      :class="{ sheet, wide }"
+      :class="{ sheet, 'full-screen': fullScreen }"
       @click.self="open = false"
     >
       <div
@@ -64,7 +67,9 @@ onUnmounted(hide);
         aria-modal="true"
         :aria-label="title"
       >
-        <h2 v-if="title !== undefined" class="modal-title">{{ title }}</h2>
+        <h2 v-if="title !== undefined && !fullScreen" class="modal-title">
+          {{ title }}
+        </h2>
         <slot />
       </div>
     </div>
@@ -135,19 +140,19 @@ onUnmounted(hide);
     font-weight: 600;
   }
 }
-.modal-backdrop.sheet.wide {
-  .modal-panel {
-    max-width: none;
-  }
+.modal-backdrop.full-screen {
+  padding: 0;
 
-  // Clear of a turned phone's cutout and bars.
-  .modal-title {
-    padding-left: calc(
-      1rem + var(--safe-area-inset-left, env(safe-area-inset-left))
-    );
-    padding-right: calc(
-      1rem + var(--safe-area-inset-right, env(safe-area-inset-right))
-    );
+  .modal-panel {
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    height: 100%;
+    overflow: hidden;
+    padding: 0;
+    background: var(--color-bg);
+    border: none;
+    border-radius: 0;
   }
 }
 </style>

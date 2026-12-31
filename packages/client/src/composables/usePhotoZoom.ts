@@ -48,7 +48,9 @@ const measure = (frame: HTMLElement) => {
     width: image.naturalWidth,
     height: image.naturalHeight,
   };
-  const bounds = boundsOf(rect, natural, window.devicePixelRatio);
+  // Its box as laid out: a transform leaves that alone.
+  const room = { width: image.offsetWidth, height: image.offsetHeight };
+  const bounds = boundsOf(rect, room, natural, window.devicePixelRatio);
   const middle = {
     x: rect.left + rect.width / 2,
     y: rect.top + rect.height / 2,
@@ -266,6 +268,8 @@ export function usePhotoZoom(photos: {
       return;
     }
     if (lastTap && isDoubleTap(lastTap, tap)) {
+      // Else its click lands on a bar that just came back.
+      if (e.cancelable) e.preventDefault();
       zoomByTap(tap, measured.bounds);
       lastTap = null;
     } else {

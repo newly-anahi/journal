@@ -9,7 +9,7 @@ export type Zoom = { scale: number; x: number; y: number };
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
 
-/** The frame, the photo as it shows whole inside it, and the largest scale. */
+/** The frame that holds the edges, the whole photo, and the largest scale. */
 export type Bounds = { frame: Size; photo: Size; largest: number };
 
 export const WHOLE: Zoom = { scale: 1, x: 0, y: 0 };
@@ -27,14 +27,16 @@ const HARD_SPEED = 1.2; // px a ms, as it lifts
 const HARD_PX = 60;
 const EDGE_SLACK_PX = 1;
 
+/** A photo shows whole inside `room`, in the middle of its `frame`. */
 export const boundsOf = (
   frame: Size,
+  room: Size,
   natural: Size,
   pixelRatio: number,
 ): Bounds => {
   const fit = Math.min(
-    frame.width / natural.width,
-    frame.height / natural.height,
+    room.width / natural.width,
+    room.height / natural.height,
   );
   const photo = { width: natural.width * fit, height: natural.height * fit };
   // One photo pixel on each screen pixel.
