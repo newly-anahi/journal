@@ -67,6 +67,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
       - Except a question added to the set: today gets it too
   - Its lesson is worked out from the date, not stored: the one shown longest ago, so all of them come before any repeats
   - An open photo swipes to the day's others
+    - Two fingers or a double tap zoom it, and it stays zoomed once they lift. One finger then drags it, and swipes to no other until it's whole again
   - Any day up to today can be a favorite, marked in its top bar
   - Nothing moves or deletes a day
   - On today, one line under the name for the next thing with a time in the calendar that starts before midnight and isn't done. It opens the calendar

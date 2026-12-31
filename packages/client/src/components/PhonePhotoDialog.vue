@@ -2,6 +2,7 @@
 import { Alert, Button, Confirm, Modal } from "@journal/ui-common";
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 
+import { usePhotoZoom } from "../composables/usePhotoZoom";
 import type { DayPhoto } from "../composables/usePhotos";
 import { useSnapRow } from "../composables/useSnapRow";
 import RetryButton from "./RetryButton.vue";
@@ -61,6 +62,17 @@ watch(
   },
   { immediate: true, flush: "post" },
 );
+
+// ============= Zooming =============
+
+const {
+  isZoomed,
+  styleOf,
+  onTouchStart,
+  onTouchMove,
+  onTouchEnd,
+  onTouchCancel,
+} = usePhotoZoom({ shownId: () => props.photo.id, row: () => row.value });
 </script>
 
 <template>
@@ -69,16 +81,28 @@ watch(
       <div
         ref="row"
         class="slides"
+        :data-zoomed="isZoomed || undefined"
         @scroll.passive="onScroll"
         @scrollend="settle"
       >
         <div v-for="(item, i) in photos" :key="item.id" class="slide">
-          <img
+          <div
             v-if="urls.has(item.id)"
-            :src="urls.get(item.id)"
-            :alt="titleOf(i + 1)"
-            class="image"
-          />
+            class="frame"
+            :data-zoomed="(isZoomed && item.id === photo.id) || undefined"
+            @touchstart="onTouchStart($event, item.id)"
+            @touchmove="onTouchMove"
+            @touchend="onTouchEnd"
+            @touchcancel="onTouchCancel"
+          >
+            <img
+              :src="urls.get(item.id)"
+              :alt="titleOf(i + 1)"
+              :style="styleOf(item.id)"
+              class="image"
+              draggable="false"
+            />
+          </div>
           <template v-else-if="unloaded.has(item.id)">
             <p class="status" role="status">Didn't load</p>
             <RetryButton @click="emit('reload', item.id)" />
@@ -132,7 +156,6 @@ watch(
   flex-direction: column;
   gap: 0.75rem;
 }
-// As tall as the tallest photo.
 .slides {
   display: flex;
   flex-shrink: 0;
@@ -147,6 +170,10 @@ watch(
   &::-webkit-scrollbar {
     display: none;
   }
+  // The next photo waits until this one is whole.
+  &[data-zoomed] {
+    touch-action: pan-y;
+  }
 }
 .slide {
   display: flex;
@@ -154,14 +181,27 @@ watch(
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  // All the dialog's room beside its title and buttons, a short screen's aside.
+  height: max(12rem, 100dvh - 18rem);
   min-width: 0;
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
-.image {
+.frame {
   width: 100%;
-  // Leaves room for the dialog's title and buttons.
-  max-height: calc(100dvh - 18rem);
+  height: 100%;
+  overflow: hidden;
+  // Two fingers are ours, never the browser's own zoom.
+  touch-action: pan-x pan-y;
+
+  &[data-zoomed] {
+    touch-action: none;
+  }
+}
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 .status {

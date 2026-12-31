@@ -1,0 +1,113 @@
+// The open photo's zoom as numbers: what a pinch, a drag and a double tap do.
+// Lengths are CSS px. Points are measured from the frame's middle.
+
+import { clamp } from "./calendarGesture";
+
+/** `x`, `y`: how far the photo's middle stands from the frame's. */
+export type Zoom = { scale: number; x: number; y: number };
+export type Point = { x: number; y: number };
+export type Size = { width: number; height: number };
+
+/** The frame, the photo as it shows whole inside it, and the largest scale. */
+export type Bounds = { frame: Size; photo: Size; largest: number };
+
+export const WHOLE: Zoom = { scale: 1, x: 0, y: 0 };
+
+const LARGEST_SCALE = 4;
+const TAPPED_SCALE = 2.5;
+// This near whole is whole: a swipe would wait on a zoom nobody sees.
+const NEAR_WHOLE = 1.01;
+
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_PX = 40;
+
+export const boundsOf = (
+  frame: Size,
+  natural: Size,
+  pixelRatio: number,
+): Bounds => {
+  const fit = Math.min(
+    frame.width / natural.width,
+    frame.height / natural.height,
+  );
+  const photo = { width: natural.width * fit, height: natural.height * fit };
+  // One photo pixel on each screen pixel.
+  const actual = 1 / (fit * pixelRatio);
+
+  return { frame, photo, largest: Math.max(LARGEST_SCALE, actual) };
+};
+
+// As far off the middle as leaves no gap the photo could fill.
+const within = (offset: number, shown: number, frame: number): number => {
+  const spare = Math.max(0, (shown - frame) / 2);
+  return clamp(offset, -spare, spare);
+};
+
+/** `zoom` brought inside its limits and the frame's edges. */
+export const placed = (zoom: Zoom, bounds: Bounds): Zoom => {
+  const { frame, photo, largest } = bounds;
+  const wanted = clamp(zoom.scale, 1, largest);
+  if (wanted < NEAR_WHOLE) return WHOLE;
+
+  const x = within(zoom.x, photo.width * wanted, frame.width);
+  const y = within(zoom.y, photo.height * wanted, frame.height);
+
+  return { scale: wanted, x, y };
+};
+
+// The zoom at `scale` that shows at `to` what `zoom` shows at `from`.
+const movedTo = (zoom: Zoom, from: Point, to: Point, scale: number): Zoom => {
+  const grown = scale / zoom.scale;
+
+  return {
+    scale,
+    x: to.x - (from.x - zoom.x) * grown,
+    y: to.y - (from.y - zoom.y) * grown,
+  };
+};
+
+/** Two fingers: the point between them and how far apart they are. */
+export type Fingers = { middle: Point; spread: number };
+
+/** The zoom once fingers that were at `from`, showing `zoom`, are at `to`. */
+export const pinched = (
+  zoom: Zoom,
+  from: Fingers,
+  to: Fingers,
+  bounds: Bounds,
+): Zoom => {
+  const wanted = (zoom.scale * to.spread) / from.spread;
+  const scale = clamp(wanted, 1, bounds.largest);
+
+  return placed(movedTo(zoom, from.middle, to.middle, scale), bounds);
+};
+
+/** The zoom once a finger that was at `from` is at `to`. */
+export const dragged = (
+  zoom: Zoom,
+  from: Point,
+  to: Point,
+  bounds: Bounds,
+): Zoom => {
+  return placed(movedTo(zoom, from, to, zoom.scale), bounds);
+};
+
+/** A double tap at `point`: in around it, or back to whole when zoomed. */
+export const doubleTapped = (
+  zoom: Zoom,
+  point: Point,
+  bounds: Bounds,
+): Zoom => {
+  if (zoom.scale > 1) return WHOLE;
+
+  const scale = Math.min(TAPPED_SCALE, bounds.largest);
+  return placed(movedTo(zoom, point, point, scale), bounds);
+};
+
+export type Tap = Point & { time: number };
+
+export const isDoubleTap = (first: Tap, second: Tap): boolean => {
+  const apart = Math.hypot(second.x - first.x, second.y - first.y);
+
+  return second.time - first.time <= DOUBLE_TAP_MS && apart <= DOUBLE_TAP_PX;
+};
