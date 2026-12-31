@@ -20,6 +20,12 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <style name="WidgetButton" parent="WidgetText">
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:textColor">@color/widget_heading</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
     <!-- A state's words may need two lines. -->
     <style name="WidgetNote" parent="WidgetText">
         <item name="android:maxLines">2</item>

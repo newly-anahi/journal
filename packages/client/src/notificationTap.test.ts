@@ -206,6 +206,19 @@ describe("readWidgetTap", () => {
       row: { section: "habits" },
     });
     expect(read({ place: "today" })).toEqual({ screen: "today", row: null });
+    expect(read({ place: "new-todo" })).toEqual({
+      screen: "today",
+      row: { quickAdd: "todo" },
+    });
+    expect(read({ place: "diary" })).toEqual({
+      screen: "today",
+      row: { quickAdd: "diary" },
+    });
+    expect(read({ place: "voice" })).toEqual({
+      screen: "today",
+      row: { quickAdd: "voice" },
+    });
+    expect(read({ place: "record" })).toBeNull();
     expect(read({ place: "elsewhere" })).toBeNull();
   });
 });

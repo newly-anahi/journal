@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import app.journal.diary.MainActivity;
+import java.util.Arrays;
+import java.util.List;
 
 /** Where a tap on a widget goes, as the intent that opens the app carries it. */
 public final class WidgetTap {
@@ -12,6 +14,11 @@ public final class WidgetTap {
     static final String TODOS = "todos";
     static final String HABITS = "habits";
     static final String CALENDAR = "calendar";
+    static final String NEW_TODO = "new-todo";
+    static final String VOICE = "voice";
+    static final String DIARY = "diary";
+
+    private static final List<String> PLACES = Arrays.asList(TODAY, TODOS, HABITS, CALENDAR, NEW_TODO, VOICE, DIARY);
 
     private static final String PLACE = "app.journal.diary.widget.PLACE";
     private static final String DAY = "app.journal.diary.widget.DAY";
@@ -25,13 +32,14 @@ public final class WidgetTap {
         this.day = day;
     }
 
+    static boolean isKnown(String place) {
+        return place != null && PLACES.contains(place);
+    }
+
     // Any app can start the activity: only the known values come in.
     public static WidgetTap read(Intent intent) {
         String place = intent.getStringExtra(PLACE);
-        if (place == null) return null;
-
-        boolean isKnown = place.equals(TODAY) || place.equals(TODOS) || place.equals(HABITS) || place.equals(CALENDAR);
-        if (!isKnown) return null;
+        if (!isKnown(place)) return null;
 
         String day = intent.getStringExtra(DAY);
         boolean isDay = day != null && day.matches("\\d{4}-\\d{2}-\\d{2}");

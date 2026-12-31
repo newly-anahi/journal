@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
+    android:orientation="vertical"
     android:padding="12dp">
 
+    <!-- What doesn't fit is cut here, never over the buttons. -->
     <LinearLayout
         android:id="@+id/lines"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical" />
-</FrameLayout>
+
+    <!-- The combined one's, shown as it's drawn. -->
+    <include
+        layout="@layout/widget_buttons"
+        android:visibility="gone" />
+</LinearLayout>

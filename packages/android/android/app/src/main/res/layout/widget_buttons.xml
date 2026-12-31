@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The combined widget's foot. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/buttons"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:layout_marginTop="4dp"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:id="@+id/new_todo"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:contentDescription="@string/widget_button_todo_spoken"
+        android:focusable="true"
+        android:gravity="center">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_todo" />
+
+        <TextView
+            android:id="@+id/new_todo_word"
+            style="@style/WidgetButton"
+            android:importantForAccessibility="no"
+            android:text="@string/widget_button_todo" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/voice"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:contentDescription="@string/widget_button_voice_spoken"
+        android:focusable="true"
+        android:gravity="center">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_voice" />
+
+        <TextView
+            android:id="@+id/voice_word"
+            style="@style/WidgetButton"
+            android:importantForAccessibility="no"
+            android:text="@string/widget_button_voice" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/diary"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:contentDescription="@string/widget_button_diary_spoken"
+        android:focusable="true"
+        android:gravity="center">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_diary" />
+
+        <TextView
+            android:id="@+id/diary_word"
+            style="@style/WidgetButton"
+            android:importantForAccessibility="no"
+            android:text="@string/widget_button_diary" />
+    </LinearLayout>
+</LinearLayout>

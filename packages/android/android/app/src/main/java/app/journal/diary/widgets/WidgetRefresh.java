@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.RemoteViews;
 import app.journal.diary.CalendarStore;
 import app.journal.diary.R;
@@ -32,8 +33,6 @@ public final class WidgetRefresh {
     private static final long DAY_MILLIS = 24 * 60 * 60_000L;
     // In dp.
     private static final int PADDING = 24;
-    // Kept free under the combined one, for its buttons.
-    private static final int FOOT = 48;
     private static final int LINE = 36;
 
     private static final ExecutorService DRAWER = Executors.newSingleThreadExecutor();
@@ -126,22 +125,27 @@ public final class WidgetRefresh {
         return Copies.without(events, CalendarStore.calendars(context.getContentResolver()));
     }
 
-    // The height in dp, which Android gives by orientation.
-    private static int heightOf(Context context, Bundle options) {
+    // A size in dp. Android gives a smallest and a largest, one per orientation.
+    private static int sizeOf(Context context, Bundle options, String portrait, String landscape) {
         int orientation = context.getResources().getConfiguration().orientation;
-        String key = orientation == Configuration.ORIENTATION_LANDSCAPE
-            ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
-            : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT;
+        String key = orientation == Configuration.ORIENTATION_LANDSCAPE ? landscape : portrait;
 
         return options == null ? 0 : options.getInt(key);
     }
 
     private static RemoteViews view(Context context, Content.Widget widget, List<Line> lines, Bundle options) {
-        int chrome = widget == Content.Widget.COMBINED ? PADDING + FOOT : PADDING;
+        boolean hasFoot = widget == Content.Widget.COMBINED;
+        int chrome = hasFoot ? PADDING + Foot.HEIGHT : PADDING;
         // Larger text makes taller lines.
         float scale = context.getResources().getConfiguration().fontScale;
         int line = Math.max(LINE, (int) Math.ceil(22 * scale + 14));
-        int room = Fit.room(heightOf(context, options), chrome, line);
+        int height = sizeOf(
+            context,
+            options,
+            AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+            AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+        );
+        int room = Fit.room(height, chrome, line);
 
         String today = Days.dayOf(System.currentTimeMillis(), TimeZone.getDefault());
         boolean isCalendar = widget == Content.Widget.CALENDAR;
@@ -153,7 +157,28 @@ public final class WidgetRefresh {
         for (Line each : Fit.lines(lines, room)) {
             view.addView(R.id.lines, lineView(context, each));
         }
+        if (hasFoot) {
+            int width = sizeOf(
+                context,
+                options,
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+            );
+            addFoot(context, view, Foot.showsWords(width - PADDING, scale));
+        }
         return view;
+    }
+
+    private static void addFoot(Context context, RemoteViews view, boolean showsWords) {
+        view.setViewVisibility(R.id.buttons, View.VISIBLE);
+        setButton(context, view, R.id.new_todo, R.id.new_todo_word, WidgetTap.NEW_TODO, showsWords);
+        setButton(context, view, R.id.voice, R.id.voice_word, WidgetTap.VOICE, showsWords);
+        setButton(context, view, R.id.diary, R.id.diary_word, WidgetTap.DIARY, showsWords);
+    }
+
+    private static void setButton(Context context, RemoteViews view, int button, int word, String place, boolean showsWord) {
+        view.setOnClickPendingIntent(button, open(context, place, null));
+        view.setViewVisibility(word, showsWord ? View.VISIBLE : View.GONE);
     }
 
     private static RemoteViews lineView(Context context, Line line) {

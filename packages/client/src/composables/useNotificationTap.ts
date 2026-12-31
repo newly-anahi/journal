@@ -79,6 +79,30 @@ export function trackTaps() {
     }
   };
 
+  const isOnDay = (day: string): boolean => {
+    const { name, params } = router.currentRoute.value;
+    return name === "phone-day" && params.date === day;
+  };
+
+  // With the new todo's form open on Today, a tap for one has nothing to add.
+  const isAnswered = (tap: Tap): boolean => {
+    if (!("place" in tap) || tap.place.screen !== "today") return false;
+    const { row } = tap.place;
+    if (row === null || !("quickAdd" in row) || row.quickAdd !== "todo") {
+      return false;
+    }
+    if (!isOnDay(DateTime.now().toISODate())) return false;
+
+    // By its title: a dialog stands outside the screen that opened it.
+    const form = document.querySelector(
+      '[role="dialog"][aria-label="New todo"]',
+    );
+    return form !== null;
+  };
+
+  // The day `todayRow` was asked of.
+  let rowDay = "";
+
   const go = async (tap: Tap) => {
     // A later tap goes instead.
     if (tapped.value !== tap) return;
@@ -102,6 +126,11 @@ export function trackTaps() {
 
     if (place.screen === "today") {
       await router.push({ name: "phone-home" });
+      const today = DateTime.now().toISODate();
+      // Another navigation may have won over this one.
+      if (!isOnDay(today)) return;
+
+      rowDay = today;
       todayRow.value = place.row;
       return;
     }
@@ -111,10 +140,22 @@ export function trackTaps() {
     calendarSpot.value = place.spot;
   };
 
+  // What a tap asked of Today is about now: leaving drops it.
+  watch(
+    () => router.currentRoute.value,
+    () => {
+      if (todayRow.value !== null && !isOnDay(rowDay)) todayRow.value = null;
+    },
+  );
+
   watch(
     tapped,
     async (tap) => {
       if (tap === null) return;
+      if (isAnswered(tap)) {
+        tapped.value = null;
+        return;
+      }
 
       // A list that fails finds nothing: the screen says why.
       await Promise.allSettled("rang" in tap ? loadFor(tap.rang) : []);

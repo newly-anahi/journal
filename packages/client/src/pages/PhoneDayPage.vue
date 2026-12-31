@@ -29,12 +29,12 @@ import {
 } from "../composables/useEntries";
 import { useLessons } from "../composables/useLessons";
 import { useLoad } from "../composables/useLoad";
-import { useTappedPlace } from "../composables/useNotificationTap";
 import { useArrived } from "../composables/usePage";
 import { providePhotos } from "../composables/usePhotos";
 import { usePromptBank } from "../composables/usePromptBank";
 import { usePromptResponses } from "../composables/usePromptResponses";
 import { provideRecordings } from "../composables/useRecordings";
+import { useTodayLanding } from "../composables/useTodayLanding";
 import { dayQuestions } from "../dayQuestions";
 import { diaryStrip } from "../dayText";
 import { loadAhead } from "../loadAhead";
@@ -275,32 +275,14 @@ watch(isQuestion, async (question) => {
   screen.value?.putBack();
 });
 
-// ============= A tapped notification =============
-
-const { todayRow } = useTappedPlace();
+// ============= A tap =============
 
 // After the scroll above, so it stays where the tap put it.
-watch(
-  [todayRow, ready, isQuestion, arrived],
-  async () => {
-    const row = todayRow.value;
-    if (row === null || !ready.value || isQuestion.value) return;
-    if (!arrived.value) return;
-    // Another day's screen leaves it for today's.
-    if (date !== DateTime.now().toISODate()) return;
-
-    todayRow.value = null;
-    await nextTick();
-
-    const isSection = "section" in row;
-    const selector = isSection
-      ? `.phone-day-${row.section}`
-      : `[data-todo="${row.todoId}"]`;
-    const target = screen.value?.scroller?.querySelector(selector);
-    target?.scrollIntoView({ block: isSection ? "start" : "center" });
-  },
-  { immediate: true, flush: "post" },
-);
+useTodayLanding({
+  date,
+  isShown: () => ready.value && !isQuestion.value && arrived.value,
+  root: () => screen.value?.scroller,
+});
 </script>
 
 <template>
@@ -396,7 +378,7 @@ watch(
           </ListRow>
         </Section>
 
-        <Section title="Diary">
+        <Section title="Diary" class="diary-section">
           <template v-if="ready">
             <PhoneLoadFailure
               v-if="diaryFailure !== null"

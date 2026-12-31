@@ -17,7 +17,11 @@ export type Rang =
   | { kind: "notification"; id: string };
 
 /** What Today brings into view. */
-export type TodayRow = { section: "todos" | "habits" } | { todoId: string };
+export type TodayRow =
+  | { section: "todos" | "habits" }
+  | { todoId: string }
+  // A new todo's form, the diary's box, or its Record button, never started.
+  | { quickAdd: "todo" | "diary" | "voice" };
 
 /** Where the calendar goes: a day, and the event to open, unless it's gone. */
 export type CalendarSpot = { day: string; event: JournalEvent | null };
@@ -80,6 +84,10 @@ export const readWidgetTap = (
   if (place === "today") return toToday(null);
   if (place === "todos" || place === "habits") {
     return toToday({ section: place });
+  }
+  if (place === "new-todo") return toToday({ quickAdd: "todo" });
+  if (place === "diary" || place === "voice") {
+    return toToday({ quickAdd: place });
   }
   if (place !== "calendar") return null;
 
