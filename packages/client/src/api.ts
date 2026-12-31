@@ -27,15 +27,18 @@ import { weekOf } from "./habitWeek";
 import { getDek } from "./keyStore";
 import { parseMood, type MoodLevel } from "./mood";
 import type { JournalNotification, NotificationFields } from "./notifications";
+import { photoBlob } from "./photoFile";
 import { sortByName } from "./sort";
 
 const HEALTH_TIMEOUT_MS = 5000;
 const REPLY_TIMEOUT_MS = 15_000;
 // A whole list's, long enough for a slow download.
 const LIST_TIMEOUT_MS = 60_000;
-// An upload's limit: this, plus a second per this many bytes.
-const UPLOAD_TIMEOUT_MS = 30_000;
-const UPLOAD_BYTES_PER_SECOND = 50_000;
+// A file's limit, either way: this, plus a second per this many bytes.
+const TRANSFER_TIMEOUT_MS = 30_000;
+const TRANSFER_BYTES_PER_SECOND = 50_000;
+// The server's largest photo, for a reply that states no size.
+const MAX_PHOTO_BYTES = 50 * 1024 * 1024;
 
 // Typed RPC client; types come from the server's AppType (type-only import).
 // A 401 from any route but /api/auth/* means the session is gone.
@@ -72,6 +75,10 @@ const giveUpAfter = (ms: number) => {
   setTimeout(() => limit.abort(), ms);
 
   return { init: { signal: limit.signal } };
+};
+
+const transferLimitMs = (bytes: number): number => {
+  return TRANSFER_TIMEOUT_MS + (bytes / TRANSFER_BYTES_PER_SECOND) * 1000;
 };
 
 // Rejects only when no response came back at all.
@@ -191,7 +198,7 @@ const recordingById = client.recordings[":id"];
 const entryPhotos = entryById.photos;
 export type Photo = InferResponseType<typeof entryPhotos.$get, 200>[number];
 const photoById = client.photos[":id"];
-/** A photo as shrunk on this device, before the server has it. */
+/** A photo as picked on this device, before the server has it. */
 export type NewPhoto = { id: string; blob: Blob; pickedAt: string };
 /** A voice note as recorded on this device, before the server has it. */
 export type NewRecording = {
@@ -507,8 +514,7 @@ const toClipUpload = async (clip: NewRecording) => {
     duration_ms: String(Math.round(durationMs)),
   };
 
-  const sendingMs = (audio.size / UPLOAD_BYTES_PER_SECOND) * 1000;
-  return { form, limit: giveUpAfter(UPLOAD_TIMEOUT_MS + sendingMs) };
+  return { form, limit: giveUpAfter(transferLimitMs(audio.size)) };
 };
 
 const decryptAll = async <T, R>(
@@ -868,7 +874,7 @@ export const api = {
     },
   },
 
-  // Each photo is a JPEG the server holds only as ciphertext.
+  // Each photo is the picked file, which the server holds only as ciphertext.
   photo: {
     list: async (entryId: string): Promise<Photo[]> => {
       const res = await ok(
@@ -890,28 +896,34 @@ export const api = {
         type: "application/octet-stream",
       });
 
-      const sendingMs = (file.size / UPLOAD_BYTES_PER_SECOND) * 1000;
       const res = await ok(
         entryPhotos.$post(
           {
             param: { id: entryId },
             form: { id, picked_at: pickedAt, photo: file },
           },
-          giveUpAfter(UPLOAD_TIMEOUT_MS + sendingMs),
+          giveUpAfter(transferLimitMs(file.size)),
         ),
       );
       return res.json();
     },
 
     image: async (id: string): Promise<Blob> => {
-      const res = await ok(
-        photoById.image.$get({ param: { id } }, giveUpAfter(LIST_TIMEOUT_MS)),
+      const limit = new AbortController();
+      const reply = await photoById.image.$get(
+        { param: { id } },
+        { init: { signal: limit.signal } },
       );
+      // The body's limit goes by its size, known once the reply starts.
+      const stated = reply.headers.get("Content-Length");
+      const size = stated === null ? MAX_PHOTO_BYTES : Number(stated);
+      setTimeout(() => limit.abort(), transferLimitMs(size));
+      const res = await ok(reply);
 
       const dek = await requireDek();
       const encrypted = new Uint8Array(await res.arrayBuffer());
       const decrypted = await decryptBytes(dek, encrypted);
-      return new Blob([decrypted], { type: "image/jpeg" });
+      return photoBlob(decrypted);
     },
 
     remove: async (id: string): Promise<void> => {

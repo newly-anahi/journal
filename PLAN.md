@@ -262,7 +262,7 @@ app_user               one row, id boolean PK CHECK (id), salt, auth_hash, auth_
   - Several recordings per target are allowed, listed by `created_at`
   - `transcript` is the text of what was said, made on the device on request; the phone's search and its day and week exports read it
   - `path` is a server-generated storage key (a uuid), never client input
-- `photo` is a picture of the day: a JPEG the client makes and encrypts, so no mime type
+- `photo` is a picture of the day: the picked file, byte for byte, encrypted. No mime type: its first bytes say what it is
   - Its file sits beside the recordings, under the same kind of `path`
   - A day's photos are listed by `created_at`, then `id`
 - Bucket list
@@ -340,7 +340,7 @@ Rules
 - Every `:id` is a uuid and every day a `YYYY-MM-DD` with year 1 or later: otherwise 400
 - Every error body is `{ error: string }`
   - 400 invalid input, 401 no session, 404 missing row or parent, 409 clash, 413 body too large, 500 anything else
-- Request bodies are capped at 1 MB; a recording upload at 50 MB, a photo upload at 10 MB
+- Request bodies are capped at 1 MB; a recording or photo upload at 50 MB
 - Deletes are idempotent: a missing id is still 204
 - Free-text fields accept only ciphertext (`v1.` + base64 of at least 28 bytes), anything else is a 400
 - Responses carry no `created_at`, except a recording's, a photo's, a task's and a lesson's
@@ -416,7 +416,7 @@ Exists today
   - PATCH `/recordings/:id` (`transcript`: ciphertext, or null to remove it): returns the row, 404 when missing
   - DELETE `/recordings/:id`: row, then file
 - `photos`
-  - POST `/entries/:id/photos`: multipart upload (`photo` ciphertext, `id`, `picked_at`), 413 over 10 MB
+  - POST `/entries/:id/photos`: multipart upload (`photo` ciphertext, `id`, `picked_at`), 413 over 50 MB
     - 404 when the entry doesn't exist; an `id` another entry's photo has is a 409
   - GET `/entries/:id/photos`: the day's rows by `created_at`, then `id`
   - GET `/photos/:id/image`: whole ciphertext bytes, cached by the browser for a year as `immutable`

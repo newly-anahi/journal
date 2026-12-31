@@ -17,7 +17,7 @@ import { messageOf } from "../errors";
 import { createKeyedQueue } from "../keyedQueue";
 import { onForget, unlessForgotten } from "../memory";
 import { uploadWritten } from "../keptUploads";
-import { pickedTimes, shrinkPhoto } from "../photoFile";
+import { photoFilename, pickedTimes, readPhoto } from "../photoFile";
 import { useEntries } from "./useEntries";
 import {
   addUpload,
@@ -28,6 +28,7 @@ import {
   type Destination,
   type UnsentPhoto,
 } from "./useUploads";
+import { useArrived } from "./usePage";
 
 /** One of a day's photos. `unsent` is set until the server has it. */
 export type DayPhoto = {
@@ -67,7 +68,8 @@ const addPhotos = (files: File[], strip: Destination): Promise<void> => {
 
   return picks("photos", async () => {
     for (const [i, file] of files.entries()) {
-      const blob = await shrinkPhoto(file).catch(() => undefined);
+      // Our own bytes: the gallery's file can change or go.
+      const blob = await readPhoto(file).catch(() => undefined);
       if (blob !== undefined) {
         const id = crypto.randomUUID();
         const pickedAt = times[i]!;
@@ -152,6 +154,7 @@ export function usePhotos(
   const loadError = ref<string | null>(null);
   const error = ref<string | null>(null);
   const downloading = ref(false);
+  const arrived = useArrived();
   let isDisposed = false;
 
   async function loadPhotos(id: string) {
@@ -234,8 +237,8 @@ export function usePhotos(
   }
 
   watch(
-    items,
-    (shown) => {
+    [items, arrived],
+    ([shown, isHere]) => {
       const ids = new Set(shown.map((item) => item.id));
       [...urls.keys()].filter((id) => !ids.has(id)).forEach(revoke);
 
@@ -245,7 +248,8 @@ export function usePhotos(
         // A just-saved one keeps the URL made from its unsent copy.
         const blob = item.unsent?.blob ?? heldImage(item.id);
         if (blob) urls.set(item.id, URL.createObjectURL(blob));
-        else loadImage(item.id);
+        // A page beside waits: its fetches would slow the one shown.
+        else if (isHere) loadImage(item.id);
         // Kept, so the saved photo needs no fetch on the next visit.
         if (item.unsent) images.set(item.id, item.unsent.blob);
       });
@@ -255,7 +259,8 @@ export function usePhotos(
 
   // ============= Actions =============
 
-  async function downloadPhoto(id: string, filename: string) {
+  /** Saves it as `name`, the extension added by what it is. */
+  async function downloadPhoto(id: string, name: string) {
     if (downloading.value) return;
 
     downloading.value = true;
@@ -263,7 +268,7 @@ export function usePhotos(
 
     try {
       const blob = await api.photo.image(id);
-      await download(filename, blob);
+      await download(photoFilename(name, blob.type), blob);
     } catch (e) {
       error.value = `Photo not downloaded: ${messageOf(e)}`;
     } finally {

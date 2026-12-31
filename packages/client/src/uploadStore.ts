@@ -20,7 +20,7 @@ export type StoredVoiceNote = {
   audio: Uint8Array<ArrayBuffer>;
 };
 
-/** A photo as stored, its JPEG encrypted. */
+/** A photo as stored, its file encrypted. */
 export type StoredPhoto = {
   kind: "photo";
   id: string;

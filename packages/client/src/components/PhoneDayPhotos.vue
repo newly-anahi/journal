@@ -83,8 +83,8 @@ function show(id: string) {
 }
 
 function downloadOpened() {
-  const filename = `${props.date}-photo-${openedPlace.value}.jpg`;
-  downloadPhoto(opened.value!.id, filename);
+  const name = `${props.date}-photo-${openedPlace.value}`;
+  downloadPhoto(opened.value!.id, name);
 }
 
 // An unsent one is only on this device.

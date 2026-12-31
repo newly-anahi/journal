@@ -20,6 +20,7 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - An entry's lists of answers, voice notes and photos are kept in memory, and so are a note's voice notes. A day or note already loaded shows at once
     - They're asked for again behind it. That failing says nothing
     - While no request is out, those of the 3 days on each side of the one shown are loaded ahead, and the photos themselves of 1. None of a day to come
+      - A day's page standing beside fetches no photo itself until it arrives, so none slows the one shown
     - Lock and a lost session drop them, and refuse a reply still on its way
 - `layouts/` -- `PhoneLayout`, the frame around every screen but login and setup
 - `components/`, `pages/` -- the `Phone` many names start with is a leftover: it sets nothing apart
@@ -174,10 +175,12 @@ Composition API, `<script setup lang="ts">`, vue-router 5.
   - Sent again by itself, a page reload included. It carries its own id, so a repeat stores nothing twice
   - Both wait in one list of unsent files. Photos upload one at a time
   - Leaving the screen or hiding the app stops a recording and saves it
-- A picked photo is first redrawn as a JPEG, its long side at most 2048 pixels, which drops its place and camera data
-  - One still being redrawn isn't kept yet: an export misses it, and Lock or closing the app drops it
+- A photo is kept as the file the phone hands over, byte for byte, camera data included. Its type isn't stored: its first bytes say it
+  - Its bytes are read once, at the pick, since the gallery's file can change or go
+  - One this device can't decode is refused
+  - One not checked yet isn't kept: an export misses it, and Lock or closing the app drops it
 - A strip above the screen says what failed to save, with "Try again"
-- Lock saves first, and asks before losing anything but a photo still being redrawn. It then drops every draft, voice note and photo not sent yet
+- Lock saves first, and asks before losing anything but a photo not checked yet. It then drops every draft, voice note and photo not sent yet
 
 ## Losing the server
 

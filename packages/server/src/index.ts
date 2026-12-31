@@ -6,6 +6,7 @@ import { settings } from "@journal/common/node";
 import { Hono } from "hono";
 
 import { app } from "./app.js";
+import { MAX_REQUEST_MS } from "./body-limit.js";
 import { handleNotFound } from "./errors.js";
 
 // serveStatic only takes a root relative to the working directory.
@@ -33,6 +34,13 @@ if (settings.server.production) {
   );
 }
 
-serve({ fetch: server.fetch, port: settings.server.port }, (info) => {
-  console.log(`API listening on http://localhost:${info.port}`);
-});
+serve(
+  {
+    fetch: server.fetch,
+    port: settings.server.port,
+    serverOptions: { requestTimeout: MAX_REQUEST_MS },
+  },
+  (info) => {
+    console.log(`API listening on http://localhost:${info.port}`);
+  },
+);

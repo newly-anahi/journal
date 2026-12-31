@@ -68,7 +68,7 @@ Typed RPC backend. Exports `AppType` from `src/app.ts`, consumed by the client's
 ## Flow
 
 1. `index.ts` builds `app`, adds the JSON 404 and, in production, the static client
-2. `limitBody` caps every request at 1 MB, except a recording upload, capped at 50 MB, and a photo upload, at 10 MB
+2. `limitBody` caps every request at 1 MB, except a recording or photo upload, capped at 50 MB. A request has 20 minutes to arrive, for an upload on a slow line
 3. A router above `requireSession` answers, or `requireSession` rejects with 401
 4. A route validates its param and body, then calls one `src/db` function
 5. The db function queries through `@journal/db` and throws a typed error when the row is missing or taken

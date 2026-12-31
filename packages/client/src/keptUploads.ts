@@ -10,6 +10,7 @@ import {
 
 import type { NewPhoto, NewRecording } from "./api";
 import { getDek } from "./keyStore";
+import { photoBlob } from "./photoFile";
 import {
   clearUploads,
   deleteUpload,
@@ -124,8 +125,7 @@ const readUpload = async (
   if (stored.kind === "photo") {
     const { kind, pickedAt, image } = stored;
     const bytes = await decryptBytes(dek, image);
-    const blob = new Blob([bytes], { type: "image/jpeg" });
-    return { kind, id, pickedAt, place, blob };
+    return { kind, id, pickedAt, place, blob: photoBlob(bytes) };
   }
 
   const { mimeType, durationMs, recordedAt, audio } = stored;
